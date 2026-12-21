@@ -9,7 +9,7 @@ The GitHub Actions collector subscribes to both mainnet programs:
 - Pump.fun bonding curve: \`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P\`
 - PumpSwap: \`pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA\`
 
-It uses Helius standard Solana \`logsSubscribe\` notifications at \`processed\` commitment and enriches each signature with \`getTransaction\`. It preserves transaction instructions, inner instructions, logs, account keys, token balance changes, SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps.
+It uses Helius standard Solana \`logsSubscribe\` notifications at \`processed\` commitment and enriches each signature with \`getTransaction\`. It preserves the complete Helius `getTransaction` JSON-RPC result, including transaction message, outer and inner instructions, logs, account keys (including loaded addresses), token and SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps. For Pump.fun create transactions, it extracts the mint from the documented first account of the create instruction.
 
 ## Collection-window and shutdown behaviour
 
@@ -28,6 +28,20 @@ The job can therefore finish later than 30 minutes. The extra time is deliberate
 **Important current limitation:** subscriptions are program-level, not mint-specific. During the 10-second completion tail, the collector still records raw Pump.fun/PumpSwap program notifications for all coins. It marks transactions observed in that tail and marks launch records first observed in the tail as ineligible for the session cohort. It does not yet filter tail notifications down to only the mints launched before the deadline. A later decoder/tracker must extract each mint and its bonding-curve/pool accounts to make that tail strictly per-coin. Do not interpret the tail as a clean per-mint-only capture yet.
 
 The collector's current launch identification is based on transaction log patterns. It does not yet guarantee that every token creation is decoded or that the mint address is correctly extracted. The raw transaction data is preserved so the decoder can be implemented and validated against the program IDL.
+
+## Reconstructing each coin's first 10 seconds
+
+The raw collector intentionally records all transactions mentioning the Pump.fun and PumpSwap programs. The analysis script then builds a per-launch window by matching the extracted mint against transaction account keys and selecting notifications from the launch observation time through the next 10,000 milliseconds.
+
+After downloading and extracting an artifact, run:
+
+```bash
+node analysis/build-coin-windows.mjs data/<session-directory>
+```
+
+This writes `coin_windows_10s.jsonl`. Each record contains the launch mint, launch signature, exact 10-second observation bounds, transaction count, and matching transaction details. Unresolved launches are written as `coin_window_unresolved` records rather than silently discarded.
+
+**Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. A dedicated account-tracking stage can add subscriptions for each decoded bonding curve, associated token account, and pool. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
 
 Each session produces:
 
