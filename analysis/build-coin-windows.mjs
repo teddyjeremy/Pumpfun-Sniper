@@ -23,8 +23,6 @@ function readJsonl(file) {
 }
 
 const transactions = readJsonl(transactionFile);
-const recoveredFile = path.join(sessionDir, "recovered_transactions.jsonl");
-if (fs.existsSync(recoveredFile)) transactions.push(...readJsonl(recoveredFile));
 const launches = readJsonl(launchFile);
 const accountUpdatesFile = path.join(sessionDir, "account_updates.jsonl");
 const decodedAccountUpdatesFile = path.join(sessionDir, "decoded_account_updates.jsonl");
