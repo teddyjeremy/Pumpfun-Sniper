@@ -99,6 +99,8 @@ for (const launch of launches) {
     start_at: new Date(start).toISOString(),
     end_at: new Date(end).toISOString(),
     duration_ms: 10000,
+    window_time_basis: "local_notification_receipt_time",
+    timing_warning: "For Parsed Streams, notifications are confirmed-only and blockTime is null; this is a provisional observation window, not an exact chain-execution-time window.",
     transaction_count: matching.length,
     account_update_count: matchingAccountUpdates.length,
     account_updates: matchingAccountUpdates,
