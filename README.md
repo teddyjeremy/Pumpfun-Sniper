@@ -33,21 +33,16 @@ Launch identification is still based on transaction log patterns. Create-account
 
 The raw collector intentionally records all transactions mentioning the Pump.fun and PumpSwap programs. The analysis script then builds a per-launch window by matching the extracted mint against transaction account keys and selecting notifications from the launch observation time through the next 10,000 milliseconds.
 
-After downloading and extracting an artifact, run:
+After downloading and extracting an artifact, optionally decode account snapshots first, then build each coin window. Run the decoder before the window builder if you want decoded reserve and token-account fields included in each window:
 
 ```bash
+node analysis/decode-account-updates.mjs data/<session-directory>
 node analysis/build-coin-windows.mjs data/<session-directory>
 ```
 
 This writes `coin_windows_10s.jsonl`. Each record contains the launch mint, launch signature, exact 10-second observation bounds, transaction count, and matching transaction details. Unresolved launches are written as `coin_window_unresolved` records rather than silently discarded.
 
-To decode the tracked Pump.fun bonding-curve and associated token-account snapshots, run:
-
-```bash
-node analysis/decode-account-updates.mjs data/<session-directory>
-```
-
-This writes `decoded_account_updates.jsonl`. It decodes the documented bonding-curve reserve fields and the common SPL token-account amount field while retaining the original base64 account bytes. Reserve values remain raw integer strings to avoid JavaScript precision loss. Unknown layouts and unmapped accounts are retained as undecoded records rather than guessed.
+The decoder writes `decoded_account_updates.jsonl`. It decodes the documented bonding-curve reserve fields and the common SPL token-account amount field while retaining the original base64 account bytes. Reserve values remain raw integer strings to avoid JavaScript precision loss. Unknown layouts and unmapped accounts are retained as undecoded records rather than guessed.
 
 For additional decoded instruction and transfer context, you can optionally run Helius Parsed Events after collection:
 
