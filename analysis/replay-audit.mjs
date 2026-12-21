@@ -41,6 +41,13 @@ for (const x of launchRecords.sort((a,b)=>a.t-b.t)) {
 const launches = [...uniqueLaunches.values()].map(x => ({
   ...x, accounts: new Set([x.mint, x.bonding_curve, x.associated_bonding_curve].filter(Boolean)), events: []
 }));
+const launchesByAccount = new Map();
+for (const launch of launches) {
+  for (const account of launch.accounts) {
+    if (!launchesByAccount.has(account)) launchesByAccount.set(account, []);
+    launchesByAccount.get(account).push(launch);
+  }
+}
 const stats = {
   launch_records_seen: launchExclusions.records_seen,
   failed_create_attempts_excluded: launchExclusions.failed_create_attempts,
@@ -62,7 +69,15 @@ for await (const tx of jsonl(txPath)) {
   if (!Number.isFinite(t)) stats.receipt_times_missing++;
   if (tx.slot == null) stats.slots_missing++;
   const keys = tx.account_keys_full ?? tx.facts?.account_keys_full ?? [];
-  const matched = launches.filter(l => Number.isFinite(t) && t >= l.t && t <= l.t + 10000 && keys.some(k => l.accounts.has(k)));
+  const matchedSet = new Set();
+  if (Number.isFinite(t)) {
+    for (const account of keys) {
+      for (const launch of launchesByAccount.get(account) ?? []) {
+        if (t >= launch.t && t <= launch.t + 10000) matchedSet.add(launch);
+      }
+    }
+  }
+  const matched = [...matchedSet];
   if (!matched.length) continue;
   stats.matched_to_launch_windows++;
   if (matched.length > 1) stats.matched_multiple_launches++;
