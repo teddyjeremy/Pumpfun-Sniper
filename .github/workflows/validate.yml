@@ -32,3 +32,4 @@ jobs:
           node --check analysis/replay-audit.mjs
           node --check analysis/initial-strategy-profile.mjs
           node --check analysis/price-movement-profile.mjs
+          node --check analysis/wallet-cluster-analysis.mjs
