@@ -34,7 +34,8 @@ if (fs.existsSync(outputPath)) {
 }
 const gaps = events.filter(e => e.type === "reconnect_scheduled" && Number.isFinite(Number(e.last_delivered_slot)));
 const startSlot = gaps.length ? Math.max(0, Math.min(...gaps.map(e => Number(e.last_delivered_slot))) - 100) : null;
-const finalSlot = Number(status.last_delivered_slot);
+const checkpointSlot = Number(status.last_delivered_slot);
+let finalSlot = Number.isFinite(checkpointSlot) ? checkpointSlot : null;
 const stats = { recovery_attempted: gaps.length > 0, reconnect_gaps: gaps.length, start_slot: startSlot, end_slot: Number.isFinite(finalSlot) ? finalSlot : null, signatures_discovered: 0, signatures_fetched: 0, signatures_already_present: 0, transactions_unavailable: 0, rpc_errors: 0, complete: false };
 const output = fs.createWriteStream(outputPath, { flags: "a" });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -71,6 +72,9 @@ try {
     output.end();
     process.exit(0);
   }
+  const currentSlot = await rpc("getSlot", [{ commitment: "confirmed" }]);
+  finalSlot = Math.max(finalSlot, Number(currentSlot));
+  stats.end_slot = finalSlot;
   const signatures = new Map();
   for (const program of programs) {
     let before;
@@ -137,7 +141,8 @@ try {
     stats.signatures_fetched++;
     if (stats.signatures_fetched % 100 === 0) await sleep(100);
   }
-  stats.complete = true;
+  stats.recovery_scan_complete = true;
+  stats.complete = stats.transactions_unavailable === 0 && stats.rpc_errors === 0;
   fs.writeFileSync(path.join(sessionDir, "recovery_status.json"), JSON.stringify({ ...stats, finished_at: new Date().toISOString(), note: "Signature-based overlap recovery; transaction_index is not populated. Slot-range discovery can include transactions outside the precise disconnect interval." }, null, 2));
   console.log(JSON.stringify(stats, null, 2));
 } catch (error) {
