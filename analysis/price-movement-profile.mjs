@@ -42,7 +42,7 @@ function makeTradeCandidate(obj, meta={}) {
   if (!(solRaw>0 && tokenRaw>0)) return null;
   const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
   return {
-    sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
+    mint:f.get("mint") ?? null,\n    sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
     virtual_sol_raw:num(f.get("virtualsolreserves") ?? f.get("virtual_sol_reserves")),
     virtual_token_raw:num(f.get("virtualtokenreserves") ?? f.get("virtual_token_reserves")),
     real_sol_raw:num(f.get("realsolreserves") ?? f.get("real_sol_reserves")),
@@ -57,7 +57,7 @@ function makeTradeCandidate(obj, meta={}) {
     source_name:meta.source_name ?? String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")
   };
 }
-function findTradeCandidates(event) {
+function findTradeCandidates(event, expectedMint) {
   const candidates=[];
   for (const ix of (event.trade_instructions ?? [])) {
     const args=ix?.decoded?.args ?? ix?.decoded ?? {};
@@ -67,7 +67,7 @@ function findTradeCandidates(event) {
       program_id:ix.programId ?? null,
       source_name:ix.instructionName ?? ix.name ?? null
     });
-    if (c) candidates.push(c);
+    if (c && (!c.mint || c.mint===expectedMint)) candidates.push(c);
   }
   const roots=[event.parsed_events,event.transaction_summary,event.parsed_data];
   for (const root of roots) {
@@ -75,12 +75,12 @@ function findTradeCandidates(event) {
     collectObjects(root,objects);
     for (const obj of objects) {
       const c=makeTradeCandidate(obj);
-      if (c) candidates.push(c);
+      if (c && (!c.mint || c.mint===expectedMint)) candidates.push(c);
     }
   }
   const unique=new Map();
   for (const c of candidates) {
-    const key=[c.sol_raw,c.token_raw,c.is_buy,c.trader_wallet,c.creator_wallet].join(":");
+    const key=[c.mint,c.sol_raw,c.token_raw,c.is_buy,c.trader_wallet,c.creator_wallet].join(":");
     if (!unique.has(key) || (unique.get(key).instruction_index===null && c.instruction_index!==null)) unique.set(key,c);
   }
   return [...unique.values()];
@@ -162,7 +162,7 @@ for await (const line of rl) {
     if (Number(e.elapsed_ms)>=0 && Number(e.elapsed_ms)<=2000) {
       const labels=e.classification ?? [];
       const mintTransfers=(e.token_transfers ?? []).filter(t=>t.mint===w.mint);
-      const eventCandidates=findTradeCandidates(e);
+      const eventCandidates=findTradeCandidates(e,w.mint);
       const creatorWallet=w.creator ?? eventCandidates.find(c=>c.creator_wallet)?.creator_wallet ?? null;
       const eventHasTraderIdentity=eventCandidates.some(c=>c.trader_wallet);
       if (e.status==="successful" && labels.includes("buy") && !labels.includes("sell")) {
