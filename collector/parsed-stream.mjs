@@ -23,6 +23,9 @@ function evaluateLaunch(state) {
   state.passed = state.buyTransactions >= rule.successful_buy_transactions_min && state.buyers.size >= rule.distinct_buyers_min && state.sellTransactions <= rule.successful_sell_transactions_max;
   filterStats.launches_evaluated++;
   if (state.passed) filterStats.launches_passed++; else filterStats.launches_rejected++;
+  stats.launches_evaluated = filterStats.launches_evaluated;
+  stats.launches_passed = filterStats.launches_passed;
+  stats.launches_rejected = filterStats.launches_rejected;
   writeJsonl(streams.events, { type: "launch_filter_decision", mint: state.mint, decision_elapsed_ms: rule.decision_time_ms, successful_buy_transactions_2s: state.buyTransactions, distinct_buyers_2s: state.buyers.size, successful_sell_transactions_2s: state.sellTransactions, passed: state.passed, filter_version: collectionFilter.strategy_id });
 }
 const startedAt = new Date();
@@ -259,8 +262,8 @@ function recordNotification(message) {
       if (state.passed) retainDetailed = true;
     } else if (state.passed) { retainDetailed = true; }
   }
-  if (retainDetailed) { writeJsonl(streams.transactions, record); filterStats.detailed_transactions_retained++; }
-  else if (matchedStates.length) { filterStats.detailed_transactions_skipped_after_decision++; }
+  if (retainDetailed) { writeJsonl(streams.transactions, record); filterStats.detailed_transactions_retained++; stats.detailed_transactions_retained = filterStats.detailed_transactions_retained; }
+  else if (matchedStates.length) { filterStats.detailed_transactions_skipped_after_decision++; stats.detailed_transactions_skipped_after_decision = filterStats.detailed_transactions_skipped_after_decision; }
   writeJsonl(streams.events, {
     type: "parsed_transaction_summary",
     signature: tx.signature,
