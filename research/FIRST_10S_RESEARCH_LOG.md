@@ -369,3 +369,22 @@ Within entry-time bands, the no-sell vs any-sell comparison is mixed and several
 - 3,000–10,000ms: no-sell 1, mean -24.48%; any-sell 3, mean +11.80%.
 
 The apparent benefit is concentrated in early-entry subgroups and reverses in later, very small subgroups. This is not enough to establish an independent sell-pressure effect. The next model would need to compare candidates at similar entry times and reserve depth, preferably with more launches and a separate session. Do not interpret no-sell as causal evidence of better demand.
+
+
+### Entry-time and reserve-depth matched no-sell comparison
+
+To reduce the entry-time confound, the 26 no-pre-entry-sell candidates were matched one-to-one against candidates with at least one pre-entry sell. Matching required:
+- entry receipt times within ±250ms;
+- entry virtual SOL reserve depth within 20%;
+- each control used at most once.
+
+A greedy nearest match produced 21 pairs. At zero added delay, the matched no-sell group had mean net +0.34% and median -1.97%; controls had mean -1.80% and median -5.97%. The mean paired difference was +2.14 percentage points, median paired difference +1.33 points, with 61.9% of pairs favouring no-sell. This is a modest relative difference in a small sample; the no-sell group's own mean was near zero and its median remained negative.
+
+Delay sensitivity on the same matched pairs:
+- +100ms: 20 usable pairs; no-sell mean -2.37%, control -3.17%, mean paired difference +0.80 points; 70% of pairs favoured no-sell.
+- +250ms: 20 pairs; no-sell -0.61%, control -1.35%, mean paired difference +0.74 points; 70% favoured no-sell.
+- +500ms: 20 pairs; no-sell -4.83%, control -1.16%, mean paired difference -3.66 points; only 45% favoured no-sell.
+
+This is the strongest evidence so far that absence of pre-entry selling may contain some relative information after controlling approximately for entry time and reserve depth. But the matched no-sell cohort is still not profitable on average after 100–250ms delay, and the relative advantage reverses at 500ms. Matching is across different launches in the same collection session, not a randomized comparison; there are only 21 pairs, and reserve depth/time do not control for buyer concentration, price acceleration, launch regime or hidden wallet relationships.
+
+**Decision:** keep “no pre-entry sell” as a candidate feature for a future pre-registered test, not as an active filter. Its value is currently a small relative difference in a small sample, and it does not overcome the latency problem. Added reproducible script: `analysis/match-baseline-no-sell.py`.
