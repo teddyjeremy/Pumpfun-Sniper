@@ -97,6 +97,9 @@ for await (const tx of jsonl(txPath)) {
       launch_bonding_curve: launch.bonding_curve ?? null,
       launch_associated_bonding_curve: launch.associated_bonding_curve ?? null,
       trade_instructions: tradeInstructions,
+      parsed_events: parsed.events ?? parsed.parsedEvents ?? parsed.parsed_events ?? [],
+      transaction_summary: parsed.summary ?? null,
+      parsed_data: parsed.parsedData ?? parsed.parsed_data ?? null,
       token_transfers: tokenTransfers, native_transfers: nativeTransfers,
       matched_instructions: tx.matched_instructions ?? [],
       timestamp_basis: "local_confirmed_notification_receipt"
