@@ -388,3 +388,93 @@ Delay sensitivity on the same matched pairs:
 This is the strongest evidence so far that absence of pre-entry selling may contain some relative information after controlling approximately for entry time and reserve depth. But the matched no-sell cohort is still not profitable on average after 100–250ms delay, and the relative advantage reverses at 500ms. Matching is across different launches in the same collection session, not a randomized comparison; there are only 21 pairs, and reserve depth/time do not control for buyer concentration, price acceleration, launch regime or hidden wallet relationships.
 
 **Decision:** keep “no pre-entry sell” as a candidate feature for a future pre-registered test, not as an active filter. Its value is currently a small relative difference in a small sample, and it does not overcome the latency problem. Added reproducible script: `analysis/match-baseline-no-sell.py`.
+
+
+## Follow-up: early buyer concentration and second-wave persistence — 2026-12-22
+
+### Method and coverage
+
+Used the existing replay only; no new collection and no live trading. Mayhem-mode launches were excluded. The historical windows contain 466 normal-mode launches used to build prior-wallet appearance history; 364 have usable normal-mode price profiles. Reconstructed the 500ms baseline using successful external buys/sells, excluding the create transaction and creator:
+- at least 5 external buys by 500ms;
+- at least 4 distinct external buyers;
+- no more than 1 external sell;
+- entry proxy = first later external buy after 500ms.
+
+There are 58 candidates with a later external buy and a usable 10-second price path. The unresolved 67-versus-68 baseline-pass discrepancy remains. Results below use a fixed +15% / -8% TP/SL diagnostic, $1 per trade, 1.25% fee proxy on entry and exit, and the first observed spot-price mark after the entry event plus the stated delay. This is not an actual $1 swap simulation.
+
+Buyer features:
+- first-window buyers: successful external buyers from 0–250ms;
+- second-window fresh buyers: distinct external buyers from 250–500ms who were not already buyers in the 0–250ms window;
+- early concentration: largest first-500ms buyer's SOL volume divided by total first-500ms external buy volume;
+- prior-wallet share: fraction of first-500ms buyers who had already appeared as an external first-500ms buyer in at least one earlier normal-mode launch in this replay. The history is chronological and includes normal-mode launches without usable price paths.
+
+### Simple concentration did not explain outcomes
+
+The positive-return and negative-return candidate groups had similar first-500ms buyer counts and concentration:
+- Positive outcomes (26): mean 6.85 distinct buyers, mean largest-buyer share 38.4%, mean first-500ms external buy volume 7.73 SOL.
+- Non-positive outcomes (32): mean 6.56 distinct buyers, mean largest-buyer share 40.0%, mean first-500ms external buy volume 5.28 SOL.
+
+A largest-buyer share ceiling of 40% retained 37 candidates, but the zero-delay mean was only +0.31%, median -2.27%, and 45.9% net-positive. At 100ms the mean was -1.36%. There is no evidence here for a simple “more buyers” or “no dominant buyer” rule. Early buy volume was somewhat higher among winners, but it was not a stable standalone discriminator.
+
+The prior-wallet share screen (at most half of first-500ms buyers previously seen in earlier normal launches) retained 32 candidates. Its mean/median net results were:
+- 0ms: +5.48% / +13.67%;
+- 100ms: +1.40% / +2.55%;
+- 250ms: +2.69% / +12.56%;
+- 500ms: -3.84% / -2.82%.
+
+This is a post-hoc threshold and a same-session analysis. Its apparent advantage weakens with delay and becomes negative at 500ms. Do not use prior-wallet share as an active rule.
+
+### Second 250ms window: exactly one fresh buyer
+
+A more interesting pattern appeared when the first 500ms was split into two 250ms windows. Among the 58 candidates:
+- No fresh buyer in 250–500ms: 35 candidates.
+- Exactly one fresh buyer in 250–500ms: 10 candidates.
+- Two or more fresh buyers in 250–500ms: 13 candidates.
+
+With TP +15% / SL -8% and the 1.25%-per-side fee proxy:
+
+| Fresh buyers in 250–500ms | N | Mean net at 0ms | Median | Net-positive | Mean at 100ms | Mean at 250ms | Mean at 500ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| None | 35 | -2.62% | -5.84% | 37.1% | -4.06% | -3.36% | -4.36% |
+| Exactly one | 10 | +6.34% | +14.67% | 60.0% | +5.27% | +8.59% | +3.11% |
+| Two or more | 13 | +5.67% | +2.29% | 53.8% | -3.82% | -2.90% | -14.10% |
+
+The exactly-one group had 6 target exits, 2 stop exits and 2 time exits at zero delay. At 500ms it had 5 target, 3 stop and 2 time exits; only half the trades were net-positive, although the group mean remained +3.11% and median +5.77%.
+
+The direction of the result appeared in both parts of the same-session chronological split:
+- Earlier 40: exactly-one group N=8; mean +6.14% at zero delay, +4.88% at 100ms, +9.04% at 250ms and +2.37% at 500ms.
+- Later 18: exactly-one group N=2; mean +7.14% at zero delay and +6.08% at 500ms. This is far too small to count as a holdout.
+
+The exact-one group had a median entry time of about 902ms, earlier than the no-second-window-buyer group (about 1,416ms). Entry timing could therefore explain part of the difference. The second-window price change itself was modest in the exact-one group (median approximately +0.30% from the last observed 0–250ms price to the last observed 250–500ms price), so the result is not obviously just a large immediate price chase. Price marks are sparse, however, and this comparison is still receipt-time based.
+
+### Matched control check
+
+To reduce entry-time and liquidity-depth confounding, each exact-one candidate was greedily matched to one no-second-window-buyer candidate:
+- entry receipt times within ±250ms;
+- pre-entry virtual SOL reserve depth within 20%;
+- each control used at most once.
+
+All 10 exact-one candidates found a match. The matched $1 proxy results were:
+
+| Added entry delay | Exact-one group mean / median | Matched controls mean / median | Mean paired difference | Median paired difference | Pairs favouring exact-one |
+|---:|---:|---:|---:|---:|---:|
+| 0ms | +6.34% / +14.67% | -0.37% / -6.22% | +6.71 pp | +0.95 pp | 70% |
+| 100ms | +5.27% / +12.66% | -2.00% / -6.53% | +7.27 pp | +1.72 pp | 90% |
+| 250ms | +8.59% / +13.75% | -2.25% / -6.53% | +10.84 pp | +3.16 pp | 90% |
+| 500ms | +3.11% / +5.77% | -4.39% / -10.36% | +7.51 pp | +1.85 pp | 60% |
+
+This is the strongest buyer-behaviour hypothesis from the current baseline cohort. Matching makes it less likely that the whole difference is simply earlier entry or deeper reserves. It does not control for launch regime, buyer wallet quality, creator behaviour, price path before entry, or other hidden differences. The matching is greedy and only 10 pairs; the median paired advantage is much smaller than the mean.
+
+The one second-window buyer was not a repeat co-arrival cluster: across the 10 cases, that wallet had appeared in zero or one earlier normal-mode launch's first-500ms buyer set. This suggests the candidate feature is a fresh follow-on buyer arriving after the initial burst, not a known recurring wallet group.
+
+### Interpretation and decision
+
+1. First-500ms buyer count and top-buyer concentration alone do not provide a useful simple filter in this sample.
+2. Prior-wallet recurrence share is not stable enough to promote; the apparent improvement weakens under delay and turns negative at 500ms.
+3. Exactly one fresh buyer in the 250–500ms interval is a promising **hypothesis**. It outperformed a small matched control group through the tested delay stresses, but the sample is only 10 pairs and the condition was discovered after examining the data.
+4. The two-or-more-buyer group did not behave like a stronger version of the one-buyer group. Its 100–500ms results deteriorated sharply. Do not collapse the feature into “more second-window buyers is better.”
+5. No active strategy filter is approved. Do not tune this further on the same 58 candidates and call it validation.
+
+Important limitations remain: Parsed Streams timestamps are local confirmed-notification receipt times, not exact chain execution times; transaction index is unavailable for same-slot ordering; price marks are sparse; and the proxy still omits actual $1 curve impact, priority fees, route latency, failed transactions and sellability. Even the positive matched result is not evidence of executable profitability.
+
+**Next research step:** preserve the exact condition as a pre-registered candidate—one fresh external buyer in 250–500ms, after the existing 500ms baseline has been satisfied—and test it unchanged on a later independent collection session. Do not start that collection until explicitly requested. Added reproducible script: `analysis/buyer-persistence-analysis.py`.
