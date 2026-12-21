@@ -351,3 +351,18 @@ This suggests testing an individual-wallet exit feature (near-total sell relativ
 - The other-wallet follow-up counts are small, and the 5–10s band has only two first-sell cases.
 - Horizons are based on first observed price at/after the requested delay, not an exact millisecond quote.
 - The data is still a single collection session. No strategy validation or live-trading recommendation follows from these findings.
+
+
+### Tighter sell matching: SOL size and virtual reserve depth
+
+A second matching pass required an ordinary external sell on the same mint within ±250ms or ±500ms, with SOL sell size within 2x and pre-trade virtual SOL reserve depth within 20%. The pre-trade reserve was approximated from the post-sell TradeEvent reserves (pre virtual SOL = post virtual SOL + SOL out; pre virtual tokens = post virtual tokens - tokens in). Controls were selected by combined log-distance in sell size and reserve depth, then time; each control event was used at most once.
+
+At ±250ms, 31/98 group first-sells found a control. Usable forward-price observations:
+- +250ms: 28 matched pairs; group median -2.57%, control median -1.96%.
+- +500ms: 25 matched pairs; group median -3.65%, control median -2.67%.
+- +1,000ms: 23 matched pairs; group median -2.44%, control median -3.82%.
+Paired median differences were zero at all three horizons because many events share the same sparse price observations. At ±500ms there were 37 matched events, with similarly mixed results. Restricting group events to near-full exits (at least 90% of reconstructed wallet inventory) produced 28 matches at ±250ms and 34 at ±500ms; it did not produce a consistent group-sell disadvantage.
+
+The first group seller's own sell is often a near-full liquidation: 92/98 had reconstructed sell fraction ≥90%, although some fractions exceed 100% due incomplete/ambiguous inventory reconstruction. In the 2–5s band, the median reserve-implied instantaneous curve price move from pre-sell to post-sell reserves was -3.18% (n=20). This is the sell's mechanical bonding-curve reserve effect, not the subsequent market return and not an independent predictive signal.
+
+Interpretation: a first pair-member sell is frequently a full exit by that wallet, but its immediate price response is not reliably worse than a similarly sized ordinary sell in comparable reserve depth and time. This weakens the case for a special pair-specific exit detector. The more general measurable signal may be **large liquidation relative to current bonding-curve depth**, regardless of wallet identity. That hypothesis needs a separate event-level test against all ordinary sells, with exact reserve-derived price impact and subsequent market absorption. No strategy should be promoted from this one-session sample.
