@@ -135,3 +135,21 @@ Next tests should combine delayed cluster arrival with independent confirmation:
 6. For each candidate, report remaining time to 10s and minimum time required for a realistic buy/sell route.
 7. Run ablations and later-session holdouts; do not tune thresholds on the same session and then call them out-of-sample.
 
+
+
+### Exact repeated co-arrival groups (additional full-window check)
+
+A stricter test formed maximal sets of at least three wallets whose first buys all occurred within the same one-second interval on a launch, then looked for the exact same wallet set on multiple launches. This is stricter than pair co-occurrence and reduces the combinatorial inflation from counting every pair.
+
+- 719 distinct maximal co-arrival sets were observed.
+- Only 8 exact wallet sets repeated on two or more launches; only one repeated on three launches.
+- The three-wallet set below appeared on three launches, with quorum signals at 851ms, 975ms and 926ms:
+  - 5RvyGVXhBdqyrrMSZoGJa5SYEqPuA1nfq2BwuegMo4k4
+  - E1iZvjAkwUAxTVgc2iV1MF7h1mSP3PAUxdXtrbXtm4e3
+  - Efpip1emmkhvWYst6FZUThEMUHkLfgJsiPFKm8CKV1nk
+- Their post-quorum 10-second spot-path returns were +14.33%, +72.32% and +36.98%. However, this does **not** mean the group made money: their observed first-wave buy prices were around 4.08–4.18e-8 SOL/token and their early sell prices were around 3.32–3.66e-8. Each wallet's first sell occurred between roughly 1.4s and 3.6s. The first-wave sell price was approximately 11–20% below its buy price, before the later 10-second spot path recovered.
+- On one of the three launches, one wallet made an additional buy around 9.24s, so the group's activity was not simply a single buy-and-exit sequence.
+- Another exact four-wallet set repeated twice and both 10-second paths were deeply negative (about -59.75% and -52.53%). A repeated five-wallet set appeared twice around 1.4–1.6s but had almost flat post-quorum paths (-0.18% and +0.43%).
+
+This is an important distinction: repeated co-arrival can identify a recognizable trading cohort, but their buys may be followed by rapid selling at a loss, while the broader market price later recovers. Therefore, the group's own sell timing and token balance changes matter more than treating their buys as a bullish vote. The next version should track per-wallet buy/sell token quantities, partial exits, and net token inventory, and should not infer wallet profitability from the post-signal spot chart.
+
