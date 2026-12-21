@@ -90,23 +90,58 @@ function accountKeys(tx) {
     .filter(Boolean);
 }
 
+function allAccountKeys(tx) {
+  const staticKeys = accountKeys(tx);
+  const loaded = tx?.meta?.loadedAddresses ?? {};
+  return [
+    ...staticKeys,
+    ...(loaded.writable ?? []),
+    ...(loaded.readonly ?? [])
+  ];
+}
+
+function resolveAccountIndex(index, keys) {
+  return Number.isInteger(index) ? keys[index] ?? null : (typeof index === "string" ? index : null);
+}
+
 function instructions(tx) {
   const outer = tx?.transaction?.message?.instructions ?? [];
   const innerGroups = tx?.meta?.innerInstructions ?? [];
+  const keys = allAccountKeys(tx);
   const all = [
-    ...outer.map((ix) => ({ ...ix, outer: true })),
-    ...innerGroups.flatMap((group) => (group.instructions ?? []).map((ix) => ({ ...ix, outer: false, parent_index: group.index })))
+    ...outer.map((ix, index) => ({ ...ix, outer: true, instruction_index: index })),
+    ...innerGroups.flatMap((group) => (group.instructions ?? []).map((ix, innerIndex) => ({
+      ...ix, outer: false, parent_index: group.index, inner_index: innerIndex
+    })))
   ];
-  return all.map((ix) => ({
-    outer: ix.outer,
-    parent_index: ix.parent_index ?? null,
-    program_id: ix.programId ?? null,
-    program_id_index: ix.programIdIndex ?? null,
-    accounts: ix.accounts ?? null,
-    data: ix.data ?? null,
-    parsed: ix.parsed ?? null,
-    stack_height: ix.stackHeight ?? null
-  }));
+  return all.map((ix) => {
+    const programId = ix.programId ?? resolveAccountIndex(ix.programIdIndex, keys);
+    return {
+      outer: ix.outer,
+      instruction_index: ix.instruction_index ?? null,
+      inner_index: ix.inner_index ?? null,
+      parent_index: ix.parent_index ?? null,
+      program_id: programId,
+      program_id_index: ix.programIdIndex ?? null,
+      accounts: Array.isArray(ix.accounts)
+        ? ix.accounts.map((account) => resolveAccountIndex(account, keys))
+        : null,
+      account_indices: Array.isArray(ix.accounts) ? ix.accounts : null,
+      data: ix.data ?? null,
+      parsed: ix.parsed ?? null,
+      stack_height: ix.stackHeight ?? null
+    };
+  });
+}
+
+function extractCreatedMint(tx, labels) {
+  if (!labels.includes("create")) return null;
+  const keys = allAccountKeys(tx);
+  const pumpCreate = instructions(tx).find((ix) =>
+    ix.outer && ix.program_id === programs.pumpfun && Array.isArray(ix.accounts) && ix.accounts[0]
+  );
+  // Pump.fun's documented create/create_v2 account layout places the mint first.
+  return pumpCreate?.accounts?.[0] ?? null;
 }
 
 async function rpc(method, params) {
@@ -178,6 +213,8 @@ async function fetchTransaction(item) {
   const labels = classify(logs);
   const meta = transaction.meta ?? {};
   const keys = accountKeys(transaction);
+  const fullKeys = allAccountKeys(transaction);
+  const createdMint = extractCreatedMint(transaction, labels);
   const record = {
     type: "transaction",
     observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
@@ -189,9 +226,13 @@ async function fetchTransaction(item) {
     fetched_at: now(),
     commitment: transactionCommitment,
     classification: labels,
+    created_mint: createdMint,
+    account_keys_full: fullKeys,
     transaction: transaction.transaction,
+    raw_rpc_result: transaction,
     facts: {
       account_keys: keys,
+      account_keys_full: fullKeys,
       fee_lamports: meta.fee ?? null,
       compute_units_consumed: meta.computeUnitsConsumed ?? null,
       err: meta.err ?? null,
@@ -228,6 +269,7 @@ async function fetchTransaction(item) {
     stats.launches_detected += 1;
     writeJsonl(streams.launches, {
       signature: item.signature,
+      mint: createdMint,
       eligible_for_session_cohort: new Date(item.received_at).getTime() <= collectionDeadline.getTime(),
       observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
       slot: record.slot,
@@ -236,6 +278,7 @@ async function fetchTransaction(item) {
       fetched_at: record.fetched_at,
       programs: item.programs,
       account_keys: keys,
+      account_keys_full: fullKeys,
       pre_token_balances: meta.preTokenBalances ?? [],
       post_token_balances: meta.postTokenBalances ?? [],
       log_messages: logs
