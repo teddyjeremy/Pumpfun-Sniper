@@ -21,6 +21,8 @@ Each notification is stored in `raw_transactions.jsonl` with:
 - Native SOL transfers and SPL token transfers.
 - The original Parsed Streams notification, matched instruction indexes, classification labels and local receipt timestamp.
 
+After collection, the workflow runs a signature-based RPC recovery pass when reconnects were recorded. It overlaps the last delivered slot by 100 slots (to cover mid-slot disconnects), queries both program addresses through the current confirmed slot, fetches missing transaction payloads, and writes them separately to `recovered_transactions.jsonl` with a `recovery_status.json` coverage report. The separate file is intentional: recovered RPC transactions have chain `blockTime` (second resolution), while live Parsed Streams notifications use local receipt time. They must not be silently mixed into the provisional 10-second windows until launch and trade timestamps are normalized to a common chain-time basis. Recovery is best-effort and can still report unavailable transactions or RPC errors; inspect its status file.
+
 The stream currently supports **confirmed** commitment only. Its subscription filter requests both failed transactions and CPI instructions. Its documented notification schema returns `blockTime: null` and does not include RPC pre/post token-balance arrays. Therefore, local receipt time is not chain execution time. The current 10-second analysis builder uses receipt time as a provisional observation window; it must not be interpreted as an exact chain-time replay. Slot and instruction data are retained for later ordering and enrichment. This is an important limitation for a strategy whose entry and exit must both occur within the first 10 seconds.
 
 Helius's December 2026 Gatekeeper update says Parsed Streams remains on `wss://beta.helius-rpc.com` even though standard RPC and LaserStream use `mainnet.helius-rpc.com`. Helius's changelog lists Parsed Streams as generally available on all plans and metered at 1 credit per delivered event. Check your Helius dashboard usage before long sessions.
@@ -59,6 +61,8 @@ The workflow is manual-only. Artifacts are retained for 30 days.
 | `raw_transactions.jsonl` | Full Parsed Streams notifications or full Standard RPC transaction payloads |
 | `launches.jsonl` | Detected Pump.fun create/create_v2 transactions, extracted mint and bonding-curve accounts, eligibility and slot |
 | `collector_status.json` | Session duration, notification counts, launch counts, failures, reconnects and final status |
+| `recovered_transactions.jsonl` | RPC transactions recovered after a Parsed Streams reconnect gap (when applicable) |
+| `recovery_status.json` | Recovery range, fetched/unavailable counts and whether the scan completed cleanly |
 | `account_updates.jsonl` | Standard mode only: account snapshots and updates for tracked launch accounts |
 
 ## Build provisional 10-second windows
@@ -92,7 +96,7 @@ That script batches signatures for supplemental decoded transaction data. Keep i
 - Transactions unrelated to those programs are not collected, even if they move the same token.
 - Parsed mode retains transaction-level token/native transfers, but the current schema does not provide pre/post account balance arrays or blockTime.
 - Parsed mode does not currently open per-mint account subscriptions, track every buyer token account, creator wallet, pool/vault, or arbitrary SPL account.
-- Reconnects create possible gaps. The collector records close codes, connection lifetimes, last delivered slots and notification timestamps; it detects stalled delivery and forces a reconnect. Reconnect backoff resets only after a stable connection. Missed slots are recorded as gaps but are not yet replayed automatically.
+- Reconnects create possible gaps. The collector records close codes, connection lifetimes, last delivered slots and notification timestamps; it detects stalled delivery and forces a reconnect. Reconnect backoff resets only after a stable connection. After collection, signature-based RPC recovery scans the affected slot range with a 100-slot overlap. Recovery is best-effort: inspect `recovery_status.json`; unavailable transactions or RPC errors mean coverage remains incomplete.
 - A local WebSocket receipt timestamp is not a chain execution timestamp. Same-slot transaction ordering also needs a transaction index before it can be treated as exact.
 - Pump.fun bonding-curve and PumpSwap pool activity are different venues; preserve venue identity when reconstructing price and reserves.
 - Never treat a missing notification or failed transaction as a successful trade.
