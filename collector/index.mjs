@@ -51,6 +51,7 @@ let stopping = false;
 let socket = null;
 let reconnectTimer = null;
 let stopTimer = null;
+let statusTimer = null;
 let queueRunning = 0;
 const queue = [];
 const signatures = new Map();
@@ -125,8 +126,7 @@ function enqueueSignature(signature, programName, notification) {
     signature,
     programs: [programName],
     slot: notification?.context?.slot ?? null,
-    received_at: now(),
-    notification
+    received_at: now()
   };
   signatures.set(signature, item);
   stats.unique_signatures += 1;
@@ -308,7 +308,7 @@ function connect() {
     const signature = value?.signature;
     if (!signature) return;
 
-    const programName = subscriptionPrograms.get(result.subscription) ?? "unknown";
+    const programName = subscriptionPrograms.get(message.params?.subscription) ?? "unknown";
     stats.notifications_received += 1;
     stats.last_notification_at = now();
     writeJsonl(streams.events, {
@@ -356,6 +356,7 @@ async function shutdown(reason) {
   stopping = true;
   clearTimeout(stopTimer);
   clearTimeout(reconnectTimer);
+  clearInterval(statusTimer);
   writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
   try { socket?.close(); } catch {}
   while (queue.length > 0 || queueRunning > 0) {
@@ -379,9 +380,8 @@ writeJsonl(streams.events, {
   programs
 });
 connect();
-const statusTimer = setInterval(writeStatus, 10000);
+statusTimer = setInterval(writeStatus, 10000);
 stopTimer = setTimeout(async () => {
-  clearInterval(statusTimer);
   await shutdown("duration_complete");
 }, durationMinutes * 60 * 1000);
 
