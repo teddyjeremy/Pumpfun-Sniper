@@ -237,3 +237,51 @@ This reverses the in-sample pattern between time bands. It demonstrates regime s
 6. All current event timing is local confirmed-notification receipt time. Same-slot ordering, chain execution timing, actual $1 impact, route latency, failed sells, priority fees, and sellability are not modeled.
 7. Do not select TP/SL based on the best result among many tested combinations in this same small sample. Thresholds require pre-registration and new-session holdout.
 
+
+
+## Follow-up: first group seller lead–lag — 2026-12-21
+
+Added `analysis/wallet-sell-lead-lag.py`. It reconstructs the first sell by either member of the earliest eligible known pair on each mint, the pair's event-derived token inventory at signal, the price immediately before the first sell, subsequent observed price changes, and independent external SOL flow after that sell. It also reports a broad ordinary-wallet first-sell comparator. The comparator is descriptive, not a matched control.
+
+Cohort definition: normal-mode launches only; Mayhem, creator and create transactions excluded. A known pair must have co-arrived (first buys within 1,000ms) on at least two earlier launches. Keep only the earliest eligible pair signal per mint and require at least two post-signal price observations. This reproduces the 119 unique-mint cohort from the prior latency study.
+
+### First group sell timing and subsequent price path
+
+- 119 unique mints; 98 had at least one known-pair member sell after the signal.
+- Median delay from pair signal to first group sell: 1,631.5ms.
+- At the first group sell, median price change from the first post-signal observed price was -0.193%; mean +2.971%. Only 46.9% of sells occurred while price was above the signal reference. So the group does not consistently sell into strength.
+- Across all 98 group-sell launches, the median price move from the last observed price at/before first sell to the first observed price at/after sell +250ms was -1.551%; at +500ms -1.818%; at +1,000ms -1.923%. Means were -0.599%, -0.910% and -2.277%, respectively.
+- Broad ordinary-wallet comparator: 1,666 first-sell observations. Median post-sell price changes were -1.513% at +250ms, -1.979% at +500ms and -2.435% at +1,000ms. This is not matched by mint/time/sell size, so it cannot establish that group sells have a stronger effect than ordinary sells.
+
+### Signal-band detail
+
+| Pair signal band | Mints | Group first sells | Median signal-to-sell price change | Median price after sell +250ms | Median after +500ms | Median after +1,000ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 0–500ms | 44 | 36 | -1.31% | -0.59% | -0.79% | -0.99% |
+| 500–1,000ms | 28 | 25 | -0.53% | -0.27% | -2.48% | -1.43% |
+| 1–2s | 18 | 15 | +3.74% | -1.63% | -2.44% | -1.82% |
+| 2–5s | 23 | 20 | +4.09% | -2.78% | -4.25% | -5.46% |
+| 5–10s | 6 | 2 | +6.84% | +1.89% | +1.89% | n=1, +8.32% |
+
+The 2–5s subgroup is the clearest descriptive pattern in this pass: in 15/20 cases the first group sell occurred before price had fallen 5% below the signal reference; median price was still +4.09% versus signal at the sell. The subsequent median price path was -2.78% over the next 250ms, -4.25% by 500ms and -5.46% by 1,000ms. This is consistent with some group members distributing before the next leg down, but the sample is only 20 launches and timestamps are receipt-time estimates. It does not establish causality or a profitable exit signal.
+
+The 1–2s band shows a weaker version: median price was +3.74% versus signal at first group sell, followed by median -1.63%, -2.44% and -1.82% at the same horizons. Early bands are mixed: the first group sell often occurs after price has already softened.
+
+### Is independent demand absorbing the sales?
+
+Independent external SOL flow in the 2–5s cohort after the first group sell had median net flow of 0 SOL in each measured window (250/500/1,000ms); the mean was positive but the median was zero. Only 20.0%, 25.0% and 40.0% of launches had positive independent net SOL flow in those respective windows. This does not show reliable absorption. The 1–2s cohort had positive median independent net flow only in the 1,000ms window (+0.146 SOL), with 53.3% of launches positive; this is a small sample.
+
+### Important measurement limitations
+
+- The first-seller token fraction is based on decoded TradeEvent amounts and event-derived wallet inventory. It can exceed 100% when prior inventory is incomplete or receipt-time ordering is ambiguous; treat it as a diagnostic, not a verified wallet balance.
+- A first price at/after a horizon is not an exact mark at that millisecond. Sparse trade observations can stretch the effective horizon.
+- Events are ordered by local confirmed-notification receipt time. Same-slot transaction ordering is unavailable, so apparent sell/price ordering can be wrong at sub-second resolution.
+- The ordinary-wallet comparison is not matched for mint, signal time, token amount, or market state.
+- SOL flow excludes the two pair wallets but does not identify all possible related wallets. Positive net flow is not proof that the sell was fully absorbed.
+- This is still one collection session. The 2–5s pattern is descriptive and cannot be promoted to a live filter.
+
+### Updated interpretation and next experiment
+
+The 2–5s repeated-pair cohort often sells while its signal-relative price is still positive, and the next observed price path is materially weaker. This supports investigating **first-seller exits as a warning feature**, rather than treating the group buy as an entry vote. However, the group sell does not outperform ordinary first sells clearly enough in the unmatched comparison, and independent demand does not reliably absorb the selling.
+
+Next, perform an event-level matched comparison within each mint: for every group first sell, find ordinary external sells in the same launch and nearby time window, matched by SOL sell size where possible. Compare subsequent 250/500/1,000ms price changes and net independent flow. Then test a strictly causal exit rule using only information available at the sell notification, with realistic route delay and remaining time inside the first 10 seconds. Do not tune a live strategy from this sample.
