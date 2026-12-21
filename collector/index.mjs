@@ -68,6 +68,7 @@ let statusTimer = null;
 let queueRunning = 0;
 const queue = [];
 const signatures = new Map();
+const trackedAccounts = new Set();
 const maxWorkers = 5;
 const maxTrackedAccounts = 900;
 
