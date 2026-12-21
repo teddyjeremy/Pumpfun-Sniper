@@ -20,6 +20,9 @@ async function* jsonl(file) {
     catch (e) { throw new Error(`Invalid JSON in ${file} line ${lineNo}: ${e.message}`); }
   }
 }
+async function writeLine(stream, value) {
+  if (!stream.write(JSON.stringify(value) + "\n")) await once(stream, "drain");
+}
 const launches = [];
 for await (const x of jsonl(launchPath)) {
   const t = Date.parse(x.notification_received_at ?? "");
@@ -34,11 +37,7 @@ const stats = {
   trade_events_with_amounts: 0, trade_events_without_amounts: 0,
   windows_with_events: 0, windows_empty: 0
 };
-const tapePath = path.join(dir, "reconstructed_tape.jsonl");
-const tape = fs.createWriteStream(tapePath);
-async function writeLine(stream, value) {
-  if (!stream.write(JSON.stringify(value) + "\\n")) await once(stream, "drain");
-}
+const tape = fs.createWriteStream(path.join(dir, "reconstructed_tape.jsonl"));
 for await (const tx of jsonl(txPath)) {
   stats.transactions_total++;
   if (!tx.signature) { stats.transactions_malformed++; continue; }
@@ -61,10 +60,12 @@ for await (const tx of jsonl(txPath)) {
   const isBuy = labels.includes("buy"), isSell = labels.includes("sell");
   if (isBuy) stats.buys++;
   if (isSell) stats.sells++;
-  const transferAmounts = tokenTransfers.map(x => Number(x.tokenAmount ?? x.amount)).filter(Number.isFinite);
+  const tokenAmounts = tokenTransfers.map(x => Number(x.tokenAmount ?? x.amount)).filter(Number.isFinite);
   const solAmounts = nativeTransfers.map(x => Number(x.amount)).filter(Number.isFinite);
-  const hasAmounts = transferAmounts.length > 0 && solAmounts.length > 0;
-  if (isBuy || isSell) hasAmounts ? stats.trade_events_with_amounts++ : stats.trade_events_without_amounts++;
+  if (isBuy || isSell) {
+    if (tokenAmounts.length && solAmounts.length) stats.trade_events_with_amounts++;
+    else stats.trade_events_without_amounts++;
+  }
   for (const launch of matched) {
     const ev = {
       signature: tx.signature, slot: tx.slot ?? null, received_at: tx.notification_received_at,
@@ -75,29 +76,26 @@ for await (const tx of jsonl(txPath)) {
       timestamp_basis: "local_confirmed_notification_receipt"
     };
     launch.events.push(ev);
-    tape.write(JSON.stringify({ mint: launch.mint, launch_signature: launch.signature, ...ev }) + "\n");
+    await writeLine(tape, { mint: launch.mint, launch_signature: launch.signature, ...ev });
   }
 }
-const windowsPath = path.join(dir, "coin_windows_10s.jsonl");
-const windows = fs.createWriteStream(windowsPath);
+const windows = fs.createWriteStream(path.join(dir, "coin_windows_10s.jsonl"));
 for (const l of launches) {
   l.events.sort((a,b) => (a.elapsed_ms ?? 0) - (b.elapsed_ms ?? 0));
-  l.events.length ? stats.windows_with_events++ : stats.windows_empty++;
+  if (l.events.length) stats.windows_with_events++; else stats.windows_empty++;
   await writeLine(windows, {
     mint: l.mint, launch_signature: l.signature, launch_slot: l.slot ?? null,
     launch_received_at: l.notification_received_at, duration_ms: 10000,
     time_basis: "local_confirmed_notification_receipt",
-    timing_warning: "Provisional observation-time reconstruction only; not exact chain-time replay. Same-slot transaction index is unavailable.",
+    timing_warning: "Provisional receipt-time reconstruction only; not exact chain-time replay. Same-slot transaction index is unavailable.",
     transaction_count: l.events.length, events: l.events
-  }) + "\n");
+  });
 }
 await Promise.all([new Promise(r => tape.end(r)), new Promise(r => windows.end(r))]);
 const report = {
-  generated_at: new Date().toISOString(),
-  session_directory: path.basename(dir),
-  timing_limit: "Parsed Streams notifications are confirmed-only, blockTime is null, and transaction index is unavailable. Replay ordering is provisional receipt-time ordering.",
-  ...stats,
-  output_files: ["reconstructed_tape.jsonl", "coin_windows_10s.jsonl"]
+  generated_at: new Date().toISOString(), session_directory: path.basename(dir),
+  timing_limit: "Parsed Streams notifications are confirmed-only, blockTime is null, and transaction index is unavailable. Ordering is provisional receipt-time ordering.",
+  ...stats, output_files: ["reconstructed_tape.jsonl", "coin_windows_10s.jsonl"]
 };
 fs.writeFileSync(path.join(dir, "replay_audit.json"), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
