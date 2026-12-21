@@ -23,13 +23,30 @@ async function* jsonl(file) {
 async function writeLine(stream, value) {
   if (!stream.write(JSON.stringify(value) + "\n")) await once(stream, "drain");
 }
-const launches = [];
+const launchRecords = [];
+const launchExclusions = { records_seen: 0, failed_create_attempts: 0, completion_tail_launches: 0, invalid_launch_records: 0, duplicate_successful_mints: 0 };
 for await (const x of jsonl(launchPath)) {
+  launchExclusions.records_seen++;
   const t = Date.parse(x.notification_received_at ?? "");
-  if (!x.mint || !Number.isFinite(t)) continue;
-  launches.push({ ...x, t, accounts: new Set([x.mint, x.bonding_curve, x.associated_bonding_curve].filter(Boolean)), events: [] });
+  if (!x.mint || !Number.isFinite(t)) { launchExclusions.invalid_launch_records++; continue; }
+  if (x.failed === true) { launchExclusions.failed_create_attempts++; continue; }
+  if (x.eligible_for_session_cohort === false || x.observed_in_completion_tail === true) { launchExclusions.completion_tail_launches++; continue; }
+  launchRecords.push({ ...x, t });
 }
+const uniqueLaunches = new Map();
+for (const x of launchRecords.sort((a,b)=>a.t-b.t)) {
+  if (uniqueLaunches.has(x.mint)) { launchExclusions.duplicate_successful_mints++; continue; }
+  uniqueLaunches.set(x.mint, x);
+}
+const launches = [...uniqueLaunches.values()].map(x => ({
+  ...x, accounts: new Set([x.mint, x.bonding_curve, x.associated_bonding_curve].filter(Boolean)), events: []
+}));
 const stats = {
+  launch_records_seen: launchExclusions.records_seen,
+  failed_create_attempts_excluded: launchExclusions.failed_create_attempts,
+  completion_tail_launches_excluded: launchExclusions.completion_tail_launches,
+  duplicate_successful_mints_excluded: launchExclusions.duplicate_successful_mints,
+  invalid_launch_records_excluded: launchExclusions.invalid_launch_records,
   launches_total: launches.length, transactions_total: 0, transactions_malformed: 0,
   matched_to_launch_windows: 0, matched_multiple_launches: 0, failed: 0, successful: 0,
   classifications: {}, slots_missing: 0, receipt_times_missing: 0,
