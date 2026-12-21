@@ -55,6 +55,7 @@ const diagnostics={instruction_names:{},event_names:{},candidate_pairs:0,unique_
 for await (const line of rl) {
   if (!line.trim()) continue;
   const w=JSON.parse(line), trades=[], seenSigs=new Set();
+  const earlyBuySignatures=new Set(), earlySellSignatures=new Set(), earlyBuyerWallets=new Set();
   for (const e of (w.events ?? [])) {
     if (e.status!=="successful" || !e.signature || seenSigs.has(e.signature)) continue;
     seenSigs.add(e.signature);
@@ -68,6 +69,23 @@ for await (const line of rl) {
     for (const ev of (e.parsed_events ?? [])) {
       const name=String(ev.name ?? ev.eventName ?? ev.type ?? "unknown");
       diagnostics.event_names[name]=(diagnostics.event_names[name]??0)+1;
+    }
+    if (Number(e.elapsed_ms)>=0 && Number(e.elapsed_ms)<=2000) {
+      const labels=e.classification ?? [];
+      const mintTransfers=(e.token_transfers ?? []).filter(t=>t.mint===w.mint);
+      if (e.status==="successful" && labels.includes("buy") && !labels.includes("sell")) {
+        const qualifying=[];
+        for (const t of mintTransfers) {
+          const buyer=t.toUserAccount;
+          if (buyer && (e.native_transfers ?? []).some(n=>n.fromUserAccount===buyer && Number(n.amount)>0)) qualifying.push(buyer);
+        }
+        if (qualifying.length) {
+          earlyBuySignatures.add(e.signature);
+          for (const buyer of qualifying) earlyBuyerWallets.add(buyer);
+        }
+      } else if (e.status==="successful" && labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
+        earlySellSignatures.add(e.signature);
+      }
     }
     const candidates=findTradeCandidates(e);
     diagnostics.candidate_pairs+=candidates.length;
@@ -93,6 +111,10 @@ for await (const line of rl) {
   const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
   rows.push({
     mint:w.mint,trade_count:trades.length,trades,
+    qualifying_buy_transactions_2s:earlyBuySignatures.size,
+    distinct_qualifying_buyers_2s:earlyBuyerWallets.size,
+    qualifying_sell_transactions_2s:earlySellSignatures.size,
+    v02_candidate:earlyBuySignatures.size>=5 && earlyBuyerWallets.size>=4 && earlySellSignatures.size<=1,
     first_trade_price_sol:first?.price_sol??null,last_trade_price_sol:last?.price_sol??null,
     first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,
     high_vs_first_trade_pct:first&&max10!==null?pct(first.price_sol,max10):null,
@@ -106,6 +128,21 @@ for await (const line of rl) {
 }
 const priced=rows.filter(x=>x.trade_count>=2&&x.first_to_last_trade_change_pct!==null);
 const withEntry=rows.filter(x=>x.entry_after_2s&&x.return_entry_to_last_pct!==null);
+const summarizeCohort=cohort=>{
+  const p=cohort.filter(x=>x.trade_count>=2&&x.first_to_last_trade_change_pct!==null);
+  const e=cohort.filter(x=>x.entry_after_2s&&x.return_entry_to_last_pct!==null);
+  return {
+    launches:cohort.length,
+    launches_with_two_or_more_prices:p.length,
+    first_to_last_trade_change_pct:summarize(p.map(x=>x.first_to_last_trade_change_pct)),
+    high_vs_first_trade_pct:summarize(p.map(x=>x.high_vs_first_trade_pct)),
+    low_vs_first_trade_pct:summarize(p.map(x=>x.low_vs_first_trade_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(e.map(x=>x.return_entry_to_last_pct)),
+    max_favourable_after_entry_pct:summarize(e.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
+    max_adverse_after_entry_pct:summarize(e.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
+  };
+};
+const v02=rows.filter(x=>x.v02_candidate), nonV02=rows.filter(x=>!x.v02_candidate);
 const report={
   generated_at:new Date().toISOString(),
   time_basis:"local confirmed-notification receipt time; provisional ordering, not exact chain execution time",
