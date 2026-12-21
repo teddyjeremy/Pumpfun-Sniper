@@ -37,7 +37,7 @@ with open(WINDOWS, encoding="utf-8") as fh:
                 if ix.get("instructionName") != "TradeEvent":
                     continue
                 a = (ix.get("decoded") or {}).get("args") or {}
-                if a.get("mint") != mint or not a.get("user") or is_create:
+                if a.get("mint") != mint or not a.get("user") or is_create or a.get("mayhem_mode") is not False:
                     continue
                 if creator is None:
                     creator = a.get("creator")
