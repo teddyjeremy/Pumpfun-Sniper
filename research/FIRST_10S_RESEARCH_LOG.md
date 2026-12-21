@@ -300,3 +300,54 @@ For the strict ±250ms match:
 Interpretation: the unconditioned group-sell cohort often has a falling price path after the first sell, but nearby ordinary sells on the same mint show broadly similar price deterioration. The matched 2–5s subset does not show group sells producing a worse decline than ordinary sells. This weakens the claim that a known pair's first sell is a uniquely predictive crash signal. It may still be a useful state/risk feature, but must be combined with broader market sell pressure and price structure.
 
 Limitations: the matched sample is selected, small, and not a causal impact estimate. Same-mint price path is shared by both sell types; sparse price observations make paired returns identical in many cases. Matching is based on SOL amount, not token amount, reserve impact, or exact transaction execution time. Same-slot ordering remains unknown. Do not use this as a live exit rule.
+
+
+## Follow-up: pair sell cascade and individual full exits — 2026-12-21
+
+A further replay pass reconstructed each known pair member's token inventory at the pair signal and then measured the first member's sell, the other member's first subsequent sell, cumulative pair sales, and independent market flow after the first sell. Output from the local run is `group_sell_cascade.json`; the analysis used the same 119-mint, one-earliest-known-pair-per-mint cohort as the latency study.
+
+### Main result
+
+The first seller often exits their own measured position, but the other wallet usually does not sell immediately. This is materially different from a coordinated two-wallet dump.
+
+| Pair signal band | Launches with first group sell | First seller median fraction of own signal-time inventory sold | Other wallet sells within 500ms | Other wallet sells within 1,000ms | Median delay to other wallet's first sell |
+|---|---:|---:|---:|---:|---:|
+| 0–500ms | 36 | 100% | 10/36 | 15/36 | 850ms |
+| 500–1,000ms | 25 | 100% | 10/25 | 14/25 | 414ms |
+| 1–2s | 15 | 100% | 1/15 | 2/15 | 2,304ms |
+| 2–5s | 20 | 100% (19 valid inventory estimates) | 4/20 | 5/20 | 1,194ms |
+| 5–10s | 2 | 100% | 0/2 | 0/2 | unavailable; n=2 |
+
+The first seller's sell represented a median 45% of the pair's combined reconstructed signal-time inventory in the 2–5s band. The other member therefore often retained a substantial position after the first seller exited.
+
+### How much of the pair sells immediately?
+
+The median fraction of combined pair inventory sold during the first 500ms after the first group sell was zero in every band. In the 2–5s cohort:
+- Mean fraction sold within 500ms: 13%; median: 0%.
+- Only 4/20 launches had any second-wallet sell within 500ms.
+- Only 5/20 had a second-wallet sell within 1,000ms.
+- The median second-wallet sell delay, among the 13 cases where a second-wallet sell was observed, was 1,194ms.
+
+This does not support describing the first sell as an immediate pair liquidation. The more defensible feature is a **single member's near-total exit**. Whether that event is predictive remains unproven.
+
+### Independent demand and price after the first sell
+
+For the 2–5s cohort, median independent net SOL flow remained zero across the 250ms, 500ms and 1,000ms windows after the first sell. Only 20%, 25% and 40% of launches, respectively, had positive independent net SOL flow. Median price changes from the last observed pre-sell price were -2.78%, -4.25% and -5.46% at those horizons. These are the same descriptive price-path results from the lead–lag pass, now aligned with the pair sell-cascade reconstruction.
+
+### Interpretation update
+
+The repeated-wallet signal and the subsequent sell behaviour should be kept separate:
+1. Repeated co-arrival is an observable historical association, not proof of common ownership or insider coordination.
+2. A first seller often sells nearly all of their own measured inventory.
+3. The other member usually does not immediately follow, especially for pairs whose signal arrives in the 1–5s region.
+4. The price can weaken after the first exit, but the matched ordinary-sell comparison did not show that these pair-member sells are uniquely harmful.
+
+This suggests testing an individual-wallet exit feature (near-total sell relative to that wallet's reconstructed inventory) alongside market-wide net flow and price response. Do not label it a group-dump detector or a trading rule.
+
+### Corrections and limitations
+
+- The prior 2–5s lead–lag paragraph stated 15/20 sells occurred before a 5% fall. The latest row-level reconstruction counts 16/20. Use 16/20 for this version of the calculation; this threshold is descriptive and sensitive to the chosen signal-price reference.
+- Inventory is inferred from decoded successful TradeEvents through signal time. It is not a direct token-account balance snapshot; receipt-time ordering, missing events and same-slot ambiguity can distort it.
+- The other-wallet follow-up counts are small, and the 5–10s band has only two first-sell cases.
+- Horizons are based on first observed price at/after the requested delay, not an exact millisecond quote.
+- The data is still a single collection session. No strategy validation or live-trading recommendation follows from these findings.
