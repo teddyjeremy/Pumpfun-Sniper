@@ -1,0 +1,60 @@
+name: Collect Pump.fun data
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: Collection duration (1–180 minutes)
+        required: true
+        default: "30"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpfun-data-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect on-chain launch and trade data
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+      COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
+      HELIUS_COMMITMENT: processed
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate configuration
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::Add HELIUS_API_KEY in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 1 ] || [ "$COLLECTION_MINUTES" -gt 180 ]; then
+            echo "::error::duration_minutes must be between 1 and 180."
+            exit 1
+          fi
+
+      - name: Collect transactions
+        run: node collector/index.mjs
+
+      - name: Upload raw collection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-raw-${{ github.run_id }}-${{ github.run_attempt }}
+          path: data/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
