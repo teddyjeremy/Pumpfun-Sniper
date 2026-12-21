@@ -12,7 +12,16 @@ const statusPath = path.join(sessionDir, "collector_status.json");
 const eventsPath = path.join(sessionDir, "events.jsonl");
 if (!fs.existsSync(statusPath) || !fs.existsSync(eventsPath)) throw new Error("Missing collector status/events files.");
 const status = JSON.parse(fs.readFileSync(statusPath, "utf8"));
-const events = fs.readFileSync(eventsPath, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
+async function* readJsonl(file) {
+  const input = fs.createReadStream(file, { encoding: "utf8" });
+  const rl = readline.createInterface({ input, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    try { yield JSON.parse(line); } catch {}
+  }
+}
+const events = [];
+for await (const event of readJsonl(eventsPath)) events.push(event);
 const programs = [
   "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
   "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
@@ -22,16 +31,10 @@ const outputPath = path.join(sessionDir, "recovered_transactions.jsonl");
 const existing = new Set();
 const rawPath = path.join(sessionDir, "raw_transactions.jsonl");
 if (fs.existsSync(rawPath)) {
-  for (const line of fs.readFileSync(rawPath, "utf8").split(/\r?\n/)) {
-    if (!line) continue;
-    try { const tx = JSON.parse(line); if (tx.signature) existing.add(tx.signature); } catch {}
-  }
+  for await (const tx of readJsonl(rawPath)) if (tx.signature) existing.add(tx.signature);
 }
 if (fs.existsSync(outputPath)) {
-  for (const line of fs.readFileSync(outputPath, "utf8").split(/\r?\n/)) {
-    if (!line) continue;
-    try { const tx = JSON.parse(line); if (tx.signature) existing.add(tx.signature); } catch {}
-  }
+  for await (const tx of readJsonl(outputPath)) if (tx.signature) existing.add(tx.signature);
 }
 const gaps = events.filter(e => e.type === "reconnect_scheduled" && e.last_delivered_slot !== null && e.last_delivered_slot !== undefined && Number.isFinite(Number(e.last_delivered_slot)));
 const startSlot = gaps.length ? Math.max(0, Math.min(...gaps.map(e => Number(e.last_delivered_slot))) - 100) : null;
