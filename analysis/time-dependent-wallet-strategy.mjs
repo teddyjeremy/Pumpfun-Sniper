@@ -16,13 +16,13 @@ const rl=readline.createInterface({input:fs.createReadStream(windowsPath,"utf8")
 for await(const line of rl){
  if(!line.trim())continue;
  const w=JSON.parse(line),p=profiles.get(w.mint);if(!p)continue;
- const creator=w.creator??null,firstBuy=new Map(),buys=[],sells=[];
+ let creator=w.creator??null; const firstBuy=new Map(),buys=[],sells=[];
  for(const ev of(w.events??[])){
   const ms=Number(ev.elapsed_ms);if(!Number.isFinite(ms)||ms<0||ms>10000||ev.status==="failed")continue;
   const create=ev.is_create_transaction===true||(ev.classification??[]).includes("create");
   for(const ix of(ev.trade_instructions??[])){
    if(ix.instructionName!=="TradeEvent")continue;
-   const a=ix.decoded?.args??{};if(a.mint!==w.mint||!a.user||a.user===creator||create)continue;
+   const a=ix.decoded?.args??{};if(!creator)creator=a.creator??null;if(a.mint!==w.mint||!a.user||a.user===creator||create)continue;
    const row={wallet:a.user,ms,sol:Number(a.sol_amount??0)/1e9,buy:a.is_buy===true};
    if(row.buy){buys.push(row);firstBuy.set(row.wallet,Math.min(firstBuy.get(row.wallet)??Infinity,ms));}else sells.push(row);
   }
