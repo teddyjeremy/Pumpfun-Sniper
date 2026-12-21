@@ -291,7 +291,8 @@ const report={
   generated_at:new Date().toISOString(),
   time_basis:"local confirmed-notification receipt time; provisional ordering, not exact chain execution time",
   price_basis:"decoded SOL/token amount pairs found within Helius parsed event, transaction summary, parsed data or decoded instruction objects; assumes raw lamports and raw token units with mint decimals",
-  launches:rows.length,diagnostics,\n  order_quality_summary:orderQualitySummary,
+  launches:rows.length,diagnostics,
+  order_quality_summary:orderQualitySummary,
   coverage:{
     launches_with_any_decoded_trade_price:rows.filter(x=>x.trade_count>0).length,
     launches_with_two_or_more_decoded_trade_prices:priced.length,
