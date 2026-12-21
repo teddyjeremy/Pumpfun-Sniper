@@ -35,31 +35,109 @@ function directFields(obj) {
   for (const [k,v] of Object.entries(obj ?? {})) m.set(norm(k),v);
   return m;
 }
+function makeTradeCandidate(obj, meta={}) {
+  const f=directFields(obj);
+  const solRaw=num(f.get("solamount") ?? f.get("sol_amount"));
+  const tokenRaw=num(f.get("tokenamount") ?? f.get("token_amount"));
+  if (!(solRaw>0 && tokenRaw>0)) return null;
+  const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
+  return {
+    sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
+    virtual_sol_raw:num(f.get("virtualsolreserves") ?? f.get("virtual_sol_reserves")),
+    virtual_token_raw:num(f.get("virtualtokenreserves") ?? f.get("virtual_token_reserves")),
+    real_sol_raw:num(f.get("realsolreserves") ?? f.get("real_sol_reserves")),
+    real_token_raw:num(f.get("realtokenreserves") ?? f.get("real_token_reserves")),
+    fee_bps:num(f.get("feebasispoints") ?? f.get("fee_basis_points")),
+    creator_fee_bps:num(f.get("creatorfeebasispoints") ?? f.get("creator_fee_basis_points")),
+    trader_wallet:f.get("user") ?? f.get("trader") ?? f.get("buyer") ?? null,
+    creator_wallet:f.get("creator") ?? f.get("coincreator") ?? null,
+    instruction_index:meta.instruction_index ?? null,
+    inner_instruction_index:meta.inner_instruction_index ?? null,
+    program_id:meta.program_id ?? null,
+    source_name:meta.source_name ?? String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")
+  };
+}
 function findTradeCandidates(event) {
-  const roots=[event.parsed_events,event.transaction_summary,event.parsed_data,event.trade_instructions];
-  const objects=[];
-  for (const root of roots) collectObjects(root,objects);
   const candidates=[];
-  for (const obj of objects) {
-    const f=directFields(obj);
-    const solRaw=num(f.get("solamount") ?? f.get("sol_amount"));
-    const tokenRaw=num(f.get("tokenamount") ?? f.get("token_amount"));
-    if (!(solRaw>0 && tokenRaw>0)) continue;
-    const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
-    candidates.push({
-      sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
-      virtual_sol_raw:num(f.get("virtualsolreserves") ?? f.get("virtual_sol_reserves")),
-      virtual_token_raw:num(f.get("virtualtokenreserves") ?? f.get("virtual_token_reserves")),
-      real_sol_raw:num(f.get("realsolreserves") ?? f.get("real_sol_reserves")),
-      real_token_raw:num(f.get("realtokenreserves") ?? f.get("real_token_reserves")),
-      fee_bps:num(f.get("feebasispoints") ?? f.get("fee_basis_points")),
-      creator_fee_bps:num(f.get("creatorfeebasispoints") ?? f.get("creator_fee_basis_points")),
-      trader_wallet:f.get("user") ?? f.get("trader") ?? f.get("buyer") ?? null,
-      creator_wallet:f.get("creator") ?? f.get("coincreator") ?? null,
-      source_name:String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")
+  for (const ix of (event.trade_instructions ?? [])) {
+    const args=ix?.decoded?.args ?? ix?.decoded ?? {};
+    const c=makeTradeCandidate(args,{
+      instruction_index:ix.instructionIndex ?? null,
+      inner_instruction_index:ix.innerInstructionIndex ?? null,
+      program_id:ix.programId ?? null,
+      source_name:ix.instructionName ?? ix.name ?? null
     });
+    if (c) candidates.push(c);
   }
-  return candidates;
+  const roots=[event.parsed_events,event.transaction_summary,event.parsed_data];
+  for (const root of roots) {
+    const objects=[];
+    collectObjects(root,objects);
+    for (const obj of objects) {
+      const c=makeTradeCandidate(obj);
+      if (c) candidates.push(c);
+    }
+  }
+  const unique=new Map();
+  for (const c of candidates) {
+    const key=[c.sol_raw,c.token_raw,c.is_buy,c.trader_wallet,c.creator_wallet].join(":");
+    if (!unique.has(key) || (unique.get(key).instruction_index===null && c.instruction_index!==null)) unique.set(key,c);
+  }
+  return [...unique.values()];
+}
+function orderTradesByTokenReserve(trades) {
+  const usable=trades.filter(t=>Number.isFinite(t.pre_token_reserve_raw)&&Number.isFinite(t.post_token_reserve_raw));
+  const fallback=trades.filter(t=>!Number.isFinite(t.pre_token_reserve_raw)||!Number.isFinite(t.post_token_reserve_raw));
+  if (!usable.length) {
+    const ordered=[...trades].sort((a,b)=>a.elapsed_ms-b.elapsed_ms);
+    return {trades:ordered,quality:{basis:"receipt_time_fallback",total_events:trades.length,ordered_events:ordered.length,coverage_pct:0,chain_count:0,ambiguous_links:0,fallback_events:trades.length}};
+  }
+  const keyState=v=>String(v);
+  const byPre=new Map(), postStates=new Set();
+  usable.forEach((t,i)=>{
+    const k=keyState(t.pre_token_reserve_raw);
+    if (!byPre.has(k)) byPre.set(k,[]);
+    byPre.get(k).push(i);
+    postStates.add(keyState(t.post_token_reserve_raw));
+  });
+  const used=new Set(), chains=[];
+  let ambiguous=0;
+  const cmp=(a,b)=>(Number(a.slot??0)-Number(b.slot??0))||(a.elapsed_ms-b.elapsed_ms)||
+    (Number(a.instruction_index??0)-Number(b.instruction_index??0))||
+    String(a.signature??"").localeCompare(String(b.signature??""));
+  const starts=usable.map((t,i)=>i).filter(i=>!postStates.has(keyState(usable[i].pre_token_reserve_raw))).sort((i,j)=>cmp(usable[i],usable[j]));
+  function walk(start) {
+    const chain=[];
+    let current=start;
+    while (current!==null && !used.has(current)) {
+      used.add(current);
+      chain.push(usable[current]);
+      const next=(byPre.get(keyState(usable[current].post_token_reserve_raw))??[]).filter(i=>!used.has(i));
+      if (next.length>1) ambiguous++;
+      current=next.length?next.sort((i,j)=>cmp(usable[i],usable[j]))[0]:null;
+    }
+    if (chain.length) chains.push(chain);
+  }
+  for (const start of starts) if (!used.has(start)) walk(start);
+  const leftovers=usable.map((t,i)=>i).filter(i=>!used.has(i)).sort((i,j)=>cmp(usable[i],usable[j]));
+  for (const start of leftovers) if (!used.has(start)) walk(start);
+  chains.sort((a,b)=>cmp(a[0],b[0]));
+  const ordered=chains.flat();
+  ordered.push(...fallback.sort((a,b)=>a.elapsed_ms-b.elapsed_ms));
+  return {
+    trades:ordered,
+    quality:{
+      basis:"virtual_token_reserve_continuity",
+      total_events:trades.length,
+      reserve_linked_events:usable.length,
+      ordered_events:ordered.length,
+      longest_chain_events:Math.max(0,...chains.map(c=>c.length)),
+      coverage_pct:trades.length?100*usable.length/trades.length:0,
+      chain_count:chains.length,
+      ambiguous_links:ambiguous,
+      fallback_events:fallback.length
+    }
+  };
 }
 const rows=[];
 const diagnostics={instruction_names:{},event_names:{},candidate_pairs:0,unique_trade_pairs:0,records_with_parsed_events:0,records_with_summary:0,records_with_parsed_data:0,trade_events_with_reserves:0,trade_events_with_trader_creator_identity:0};
