@@ -102,6 +102,17 @@ for await (const line of rl) {
     }
   }
   trades.sort((a,b)=>a.elapsed_ms-b.elapsed_ms);
+  const secondBars=Array.from({length:10},(_,second)=>{
+    const ts=trades.filter(t=>t.elapsed_ms>=second*1000&&t.elapsed_ms<(second+1)*1000);
+    if (!ts.length) return {second,trade_count:0,open:null,high:null,low:null,close:null,sol_volume:0,buy_count:0,sell_count:0};
+    const ps=ts.map(t=>t.price_sol);
+    return {
+      second,trade_count:ts.length,open:ps[0],high:Math.max(...ps),low:Math.min(...ps),close:ps.at(-1),
+      sol_volume:ts.reduce((sum,t)=>sum+t.sol_amount,0),
+      buy_count:ts.filter(t=>t.is_buy===true).length,
+      sell_count:ts.filter(t=>t.is_buy===false).length
+    };
+  });
   const prices=trades.map(t=>t.price_sol);
   const first=trades[0], last=trades.at(-1);
   const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
@@ -110,7 +121,7 @@ for await (const line of rl) {
   const earlyTrades=trades.filter(t=>t.elapsed_ms>=0&&t.elapsed_ms<=2000);
   const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
   rows.push({
-    mint:w.mint,trade_count:trades.length,trades,
+    mint:w.mint,trade_count:trades.length,trades,second_bars:secondBars,
     qualifying_buy_transactions_2s:earlyBuySignatures.size,
     distinct_qualifying_buyers_2s:earlyBuyerWallets.size,
     qualifying_sell_transactions_2s:earlySellSignatures.size,
