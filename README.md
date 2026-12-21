@@ -9,7 +9,7 @@ The GitHub Actions collector subscribes to both mainnet programs:
 - Pump.fun bonding curve: \`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P\`
 - PumpSwap: \`pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA\`
 
-It uses Helius standard Solana \`logsSubscribe\` notifications at \`processed\` commitment and enriches each signature with \`getTransaction\`. It preserves the complete Helius `getTransaction` JSON-RPC result, including transaction message, outer and inner instructions, logs, account keys (including loaded addresses), token and SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps. For Pump.fun create transactions, it extracts the mint from the documented first account of the create instruction.
+It uses Helius standard Solana `logsSubscribe` notifications at `processed` commitment and enriches each signature with `getTransaction`. It preserves the complete Helius `getTransaction` JSON-RPC result, including transaction message, outer and inner instructions, logs, account keys (including loaded addresses), token and SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps. For Pump.fun create transactions, it extracts the mint, bonding curve, and associated bonding-curve token account from the current documented create/create_v2 account positions. It then opens standard `accountSubscribe` subscriptions for those three accounts and writes the initial account notification and subsequent state updates as base64 account data.
 
 ## Collection-window and shutdown behaviour
 
@@ -25,9 +25,9 @@ For a 30-minute run:
 
 The job can therefore finish later than 30 minutes. The extra time is deliberate. GitHub Actions has a 6-hour job timeout to leave room for queue drainage even for longer configured sessions.
 
-**Important current limitation:** subscriptions are program-level, not mint-specific. During the 10-second completion tail, the collector still records raw Pump.fun/PumpSwap program notifications for all coins. It marks transactions observed in that tail and marks launch records first observed in the tail as ineligible for the session cohort. It does not yet filter tail notifications down to only the mints launched before the deadline. A later decoder/tracker must extract each mint and its bonding-curve/pool accounts to make that tail strictly per-coin. Do not interpret the tail as a clean per-mint-only capture yet.
+**Important current limitation:** subscriptions are program-level, not mint-specific. During the 10-second completion tail, the collector still records raw Pump.fun/PumpSwap program notifications for all coins. It marks transactions observed in that tail and marks launch records first observed in the tail as ineligible for the session cohort. It does not yet filter tail notifications down to only the mints launched before the deadline. The collector now tracks account state for detected mints and bonding curves, but the program-level tail remains broad rather than strictly per-coin. Do not interpret the tail as a clean per-mint-only capture yet.
 
-The collector's current launch identification is based on transaction log patterns. It does not yet guarantee that every token creation is decoded or that the mint address is correctly extracted. The raw transaction data is preserved so the decoder can be implemented and validated against the program IDL.
+Launch identification is still based on transaction log patterns. Create-account extraction follows the current Pump.fun IDL order (mint at instruction account index 0, bonding curve at index 2, associated bonding curve at index 3); re-check this when the IDL changes. Raw instructions are preserved for validation.
 
 ## Reconstructing each coin's first 10 seconds
 
