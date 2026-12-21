@@ -8,6 +8,14 @@ on:
         required: true
         default: "30"
         type: string
+      collector_mode:
+        description: Parsed Streams is recommended; standard mode is retained for comparison
+        required: true
+        default: parsed
+        type: choice
+        options:
+          - parsed
+          - standard
 
 permissions:
   contents: read
@@ -26,6 +34,7 @@ jobs:
       COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
       HELIUS_COMMITMENT: processed
       HELIUS_TX_COMMITMENT: confirmed
+      COLLECTOR_MODE: ${{ inputs.collector_mode }}
 
     steps:
       - name: Check out repository
@@ -50,11 +59,17 @@ jobs:
       - name: Check collector syntax
         run: |
           node --check collector/index.mjs
+          node --check collector/parsed-stream.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
 
       - name: Collect transactions
-        run: node collector/index.mjs
+        run: |
+          if [ "$COLLECTOR_MODE" = "parsed" ]; then
+            node collector/parsed-stream.mjs
+          else
+            node collector/index.mjs
+          fi
 
       - name: Upload raw collection
         if: always()
