@@ -117,6 +117,8 @@ function extractLaunch(instructions) {
     mint,
     bonding_curve: bondingCurve,
     associated_bonding_curve: associatedBondingCurve,
+    creator: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
+    create_user: find("user"),
     create_instruction_name: create.instructionName ?? null,
     create_instruction_accounts: accounts
   };
@@ -285,6 +287,8 @@ function recordNotification(message) {
       mint: launch.mint,
       bonding_curve: launch.bonding_curve,
       associated_bonding_curve: launch.associated_bonding_curve,
+      creator: launch.creator ?? null,
+      create_user: launch.create_user ?? null,
       create_instruction_name: launch.create_instruction_name,
       create_instruction_accounts: launch.create_instruction_accounts,
       eligible_for_session_cohort: eligible,
