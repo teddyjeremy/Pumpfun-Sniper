@@ -131,7 +131,7 @@ for (const l of launches) {
   if (l.events.length) stats.windows_with_events++; else stats.windows_empty++;
   await writeLine(windows, {
     mint: l.mint, launch_signature: l.signature, launch_slot: l.slot ?? null,
-    bonding_curve: l.bonding_curve ?? null, associated_bonding_curve: l.associated_bonding_curve ?? null,
+    bonding_curve: l.bonding_curve ?? null, associated_bonding_curve: l.associated_bonding_curve ?? null,\n    creator: l.creator ?? null, create_user: l.create_user ?? null,
     launch_received_at: l.notification_received_at, duration_ms: 10000,
     time_basis: "local_confirmed_notification_receipt",
     timing_warning: "Provisional receipt-time reconstruction only; not exact chain-time replay. Same-slot transaction index is unavailable.",
