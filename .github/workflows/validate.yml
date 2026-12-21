@@ -23,4 +23,5 @@ jobs:
         run: |
           node --check collector/index.mjs
           node --check analysis/build-coin-windows.mjs
+          node --check analysis/decode-account-updates.mjs
           node --check analysis/enrich-parsed-events.mjs
