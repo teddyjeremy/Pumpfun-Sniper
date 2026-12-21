@@ -12,6 +12,7 @@ on:
       - "analysis/initial-strategy-profile.mjs"
       - "analysis/price-movement-profile.mjs"
       - "analysis/wallet-cluster-analysis.mjs"
+      - "analysis/time-dependent-wallet-strategy.mjs"
       - "strategy/initial-10s-v1.json"
       - "collector/parsed-stream.mjs"
       - ".github/workflows/replay-existing.yml"
@@ -68,6 +69,9 @@ jobs:
       - name: Analyze recurring early-wallet clusters
         run: node analysis/wallet-cluster-analysis.mjs "$SESSION_DIR"
 
+      - name: Analyze time-dependent wallet coordination
+        run: node analysis/time-dependent-wallet-strategy.mjs "$SESSION_DIR"
+
       - name: Upload reconstructed dataset and audit
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +81,7 @@ jobs:
             ${{ env.SESSION_DIR }}/initial_strategy_profile.json
             ${{ env.SESSION_DIR }}/price_movement_profile.json
             ${{ env.SESSION_DIR }}/wallet_cluster_analysis.json
+            ${{ env.SESSION_DIR }}/time_dependent_wallet_strategy.json
             ${{ env.SESSION_DIR }}/trade_events.jsonl
             ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
             ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
