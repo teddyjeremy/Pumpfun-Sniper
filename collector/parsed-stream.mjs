@@ -80,7 +80,7 @@ function extractLaunch(instructions) {
   );
   if (!create) return null;
   const accounts = instructionAccounts(create);
-  const find = (needle) => accounts.find((account) => normalized(account.name).includes(needle))?.pubkey ?? null;
+  const find = (role) => accounts.find((account) => normalized(account.name) === role)?.pubkey ?? null;
   const mint = find("mint") ?? accounts.find((account) => account.index === 0)?.pubkey ?? null;
   const bondingCurve = find("bondingcurve") ?? accounts.find((account) => account.index === 2)?.pubkey ?? null;
   const associatedBondingCurve = find("associatedbondingcurve") ?? accounts.find((account) => account.index === 3)?.pubkey ?? null;
