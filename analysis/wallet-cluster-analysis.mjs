@@ -137,6 +137,65 @@ pairResults.sort((a,b)=>b.launches_together-a.launches_together ||
   (b.post_signal_to_10s_last_spot_return_pct.median ?? -Infinity) -
   (a.post_signal_to_10s_last_spot_return_pct.median ?? -Infinity));
 
+// Build repeated-wallet groups from pair edges observed together in at least three launches.
+const adjacency = new Map();
+for (const pair of pairResults) {
+  if (!adjacency.has(pair.wallet_a)) adjacency.set(pair.wallet_a, new Set());
+  if (!adjacency.has(pair.wallet_b)) adjacency.set(pair.wallet_b, new Set());
+  adjacency.get(pair.wallet_a).add(pair.wallet_b);
+  adjacency.get(pair.wallet_b).add(pair.wallet_a);
+}
+const cliques = [];
+function bronKerbosch(r, p, x) {
+  if (p.size === 0 && x.size === 0) {
+    if (r.size >= 3) cliques.push([...r].sort());
+    return;
+  }
+  const pivot = [...p, ...x][0];
+  const pivotNeighbors = pivot ? adjacency.get(pivot) ?? new Set() : new Set();
+  for (const wallet of [...p].filter(v => !pivotNeighbors.has(v))) {
+    const neighbors = adjacency.get(wallet) ?? new Set();
+    bronKerbosch(new Set([...r, wallet]), new Set([...p].filter(v=>neighbors.has(v))), new Set([...x].filter(v=>neighbors.has(v))));
+    p.delete(wallet);
+    x.add(wallet);
+  }
+}
+bronKerbosch(new Set(), new Set(adjacency.keys()), new Set());
+const repeatedClusters = [];
+for (const members of cliques) {
+  const quorum = Math.max(2, Math.ceil(members.length / 2));
+  const perLaunch = [];
+  for (const launch of launches.values()) {
+    const memberTimes = members.map(wallet => launch.buyerFirstTimes.get(wallet)).filter(Number.isFinite).sort((a,b)=>a-b);
+    if (memberTimes.length < quorum) continue;
+    const signalMs = memberTimes[quorum - 1];
+    const price = normalProfile.get(launch.mint);
+    const after = (price?.trades ?? []).filter(t => Number(t.elapsed_ms) > signalMs && Number(t.elapsed_ms) <= 10000 && Number(t.spot_price_sol) > 0);
+    if (after.length < 2) continue;
+    const entry = after[0].spot_price_sol, last = after.at(-1).spot_price_sol;
+    perLaunch.push({
+      mint: launch.mint,
+      members_seen: memberTimes.length,
+      quorum,
+      signal_elapsed_ms: signalMs,
+      post_signal_to_10s_last_spot_return_pct: (last / entry - 1) * 100,
+      post_signal_mfe_pct: (Math.max(...after.map(t=>t.spot_price_sol)) / entry - 1) * 100,
+      post_signal_mae_pct: (Math.min(...after.map(t=>t.spot_price_sol)) / entry - 1) * 100
+    });
+  }
+  repeatedClusters.push({
+    members,
+    member_count: members.length,
+    quorum,
+    launches_with_quorum_and_price_path: perLaunch.length,
+    post_signal_to_10s_last_spot_return_pct: stats(perLaunch.map(x=>x.post_signal_to_10s_last_spot_return_pct)),
+    post_signal_mfe_pct: stats(perLaunch.map(x=>x.post_signal_mfe_pct)),
+    post_signal_mae_pct: stats(perLaunch.map(x=>x.post_signal_mae_pct)),
+    launches: perLaunch
+  });
+}
+repeatedClusters.sort((a,b)=>b.launches_with_quorum_and_price_path-a.launches_with_quorum_and_price_path || b.member_count-a.member_count);
+
 const cohortRows = [...launches.values()].map(launch => {
   const price = normalProfile.get(launch.mint);
   const knownCreatorBuyers = launch.buyers.filter(wallet => creatorLaunches.has(wallet));
@@ -175,6 +234,7 @@ const report = {
   },
   cohorts,
   repeated_wallet_pairs: pairResults,
+  repeated_wallet_clusters: repeatedClusters,
   limitations: [
     "A repeated pair is a co-occurrence pattern, not proof of common ownership or control.",
     "Funding ancestry is not established by the current 10-second parsed transaction windows; incoming transfers before launch are generally absent.",
@@ -191,6 +251,7 @@ console.log(JSON.stringify({
   launches_with_wallet_windows: report.normal_mode_launches_with_wallet_windows,
   unique_early_buyers: report.unique_early_external_buyer_wallets,
   repeated_pairs_ge_3: pairResults.length,
+  repeated_cliques_ge_3_wallets: repeatedClusters.length,
   creator_buyer_crossovers: crossover.length,
   creator_buys_after_create: report.creator_buy_activity_after_create_first_500ms.launches_with_creator_buy
 }, null, 2));
