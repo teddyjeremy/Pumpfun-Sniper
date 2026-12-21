@@ -73,7 +73,7 @@ for await (const line of rl) {
     if (Number(e.elapsed_ms)>=0 && Number(e.elapsed_ms)<=2000) {
       const labels=e.classification ?? [];
       const mintTransfers=(e.token_transfers ?? []).filter(t=>t.mint===w.mint);
-      if (e.status==="successful" && labels.includes("buy") && !labels.includes("sell")) {
+      if (e.status==="successful" && !labels.includes("create") && labels.includes("buy") && !labels.includes("sell")) {
         const qualifying=[];
         for (const t of mintTransfers) {
           const buyer=t.toUserAccount;
@@ -83,10 +83,13 @@ for await (const line of rl) {
           earlyBuySignatures.add(e.signature);
           for (const buyer of qualifying) earlyBuyerWallets.add(buyer);
         }
-      } else if (e.status==="successful" && labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
+      } else if (e.status==="successful" && !labels.includes("create") && labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
         earlySellSignatures.add(e.signature);
       }
     }
+    // A create transaction may contain the creator's initial buy. Keep it out
+    // of the independent-market trade tape and early-entry signal.
+    if ((e.classification ?? []).includes("create")) continue;
     const candidates=findTradeCandidates(e);
     diagnostics.candidate_pairs+=candidates.length;
     // Deduplicate repeated copies of the same decoded amount pair within one transaction.
