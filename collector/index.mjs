@@ -50,6 +50,9 @@ const httpUrl = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(
 const wsUrl = "wss://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
 let rpcId = 1;
 let stopping = false;
+let acceptingNotifications = true;
+let collectionDeadline = null;
+let tailDeadline = null;
 let socket = null;
 let reconnectTimer = null;
 let stopTimer = null;
@@ -139,7 +142,7 @@ function enqueueSignature(signature, programName, notification) {
 async function fetchTransaction(item) {
   let transaction = null;
   let lastError = null;
-  for (let attempt = 0; attempt < 5 && !stopping; attempt += 1) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       transaction = await rpc("getTransaction", [
         item.signature,
@@ -221,6 +224,8 @@ async function fetchTransaction(item) {
     stats.launches_detected += 1;
     writeJsonl(streams.launches, {
       signature: item.signature,
+      eligible_for_session_cohort: new Date(item.received_at).getTime() <= collectionDeadline.getTime(),
+      observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
       slot: record.slot,
       block_time: record.block_time,
       notification_received_at: item.received_at,
@@ -284,6 +289,7 @@ function connect() {
   });
 
   currentSocket.addEventListener("message", (event) => {
+    if (!acceptingNotifications) return;
     let message;
     try {
       message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data));
@@ -356,35 +362,102 @@ function writeStatus() {
 async function shutdown(reason) {
   if (stopping) return;
   stopping = true;
+  acceptingNotifications = false;
   clearTimeout(stopTimer);
   clearTimeout(reconnectTimer);
   clearInterval(statusTimer);
-  writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
+  writeJsonl(streams.events, {
+    type: "collector_stopping",
+    reason,
+    at: now(),
+    queued_at_shutdown: queue.length,
+    active_workers_at_shutdown: queueRunning
+  });
   try { socket?.close(); } catch {}
+
+  // Do not abandon signatures already observed. RPC retries continue during drain.
+  let lastProgressAt = Date.now();
   while (queue.length > 0 || queueRunning > 0) {
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (Date.now() - lastProgressAt >= 15000) {
+      console.log(JSON.stringify({
+        phase: "draining",
+        queued_transactions: queue.length,
+        active_workers: queueRunning,
+        transactions_fetched: stats.transactions_fetched,
+        transactions_unavailable: stats.transactions_unavailable,
+        rpc_errors: stats.rpc_errors
+      }));
+      lastProgressAt = Date.now();
+      writeStatus();
+    }
   }
+
+  writeJsonl(streams.events, {
+    type: "collector_drain_complete",
+    at: now(),
+    transactions_fetched: stats.transactions_fetched,
+    transactions_unavailable: stats.transactions_unavailable,
+    rpc_errors: stats.rpc_errors
+  });
   stats.ended_at = now();
   stats.stop_reason = reason;
+  stats.collection_deadline_at = collectionDeadline?.toISOString() ?? null;
+  stats.tail_deadline_at = tailDeadline?.toISOString() ?? null;
+  stats.final_queue_depth = queue.length;
+  stats.final_active_workers = queueRunning;
   writeStatus();
-  await Promise.all(Object.values(streams).map((stream) => new Promise((resolve) => stream.end(resolve))));
+  await Promise.all(Object.values(streams).map((stream) => new Promise((resolve, reject) => {
+    stream.end((error) => error ? reject(error) : resolve());
+  })));
   console.log(JSON.stringify({ output_dir: outputDir, ...stats }, null, 2));
 }
 
 process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
+collectionDeadline = new Date(startedAt.getTime() + durationMinutes * 60 * 1000);
+tailDeadline = new Date(collectionDeadline.getTime() + 10000);
+
 writeJsonl(streams.events, {
   type: "collector_started",
   started_at: startedAt.toISOString(),
   duration_minutes: durationMinutes,
+  collection_deadline_at: collectionDeadline.toISOString(),
+  post_deadline_observation_tail_seconds: 10,
   commitment,
   programs
 });
 connect();
-statusTimer = setInterval(writeStatus, 10000);
-stopTimer = setTimeout(async () => {
-  await shutdown("duration_complete");
+statusTimer = setInterval(() => {
+  writeStatus();
+  console.log(JSON.stringify({
+    phase: "collecting",
+    elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
+    notifications_received: stats.notifications_received,
+    unique_signatures: stats.unique_signatures,
+    transactions_fetched: stats.transactions_fetched,
+    queued_transactions: queue.length,
+    active_workers: queueRunning,
+    reconnects: stats.reconnects
+  }));
+}, 15000);
+
+stopTimer = setTimeout(() => {
+  acceptingNotifications = false;
+  writeJsonl(streams.events, {
+    type: "collection_deadline_reached",
+    at: now(),
+    message: "No new launch candidates are admitted after this deadline; the 10-second completion tail is retained for final-window observation."
+  });
+  console.log("30-minute collection deadline reached; stopping launch admission and retaining a 10-second completion tail.");
+  // Keep the stream open only for the final 10-second observation tail. New tail-period
+  // launches are marked in raw data but are not part of the eligible launch cohort.
+  acceptingNotifications = true;
+  setTimeout(() => {
+    acceptingNotifications = false;
+    void shutdown("duration_complete_with_10s_tail");
+  }, 10000);
 }, durationMinutes * 60 * 1000);
 
-console.log("Collecting Pump.fun and PumpSwap transactions for " + durationMinutes + " minutes.");
+console.log("Collecting Pump.fun and PumpSwap transactions for " + durationMinutes + " minutes, followed by a 10-second completion tail.");
