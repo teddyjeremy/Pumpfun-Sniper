@@ -62,7 +62,7 @@ function findTradeCandidates(event) {
   return candidates;
 }
 const rows=[];
-const diagnostics={instruction_names:{},event_names:{},candidate_pairs:0,unique_trade_pairs:0,records_with_parsed_events:0,records_with_summary:0,records_with_parsed_data:0};
+const diagnostics={instruction_names:{},event_names:{},candidate_pairs:0,unique_trade_pairs:0,records_with_parsed_events:0,records_with_summary:0,records_with_parsed_data:0,trade_events_with_reserves:0,trade_events_with_trader_creator_identity:0};
 for await (const line of rl) {
   if (!line.trim()) continue;
   const w=JSON.parse(line), trades=[], seenSigs=new Set();
@@ -112,10 +112,10 @@ for await (const line of rl) {
       if ((e.classification ?? []).includes("create") && !c.trader_wallet) return false;
       return true;
     });
-    diagnostics.candidate_pairs+=candidates.length;
+    diagnostics.candidate_pairs+=candidates.length;\n    diagnostics.trade_events_with_trader_creator_identity+=candidates.filter(c=>c.trader_wallet && c.creator_wallet).length;
     // Deduplicate repeated copies of the same decoded amount pair within one transaction.
     const unique=new Map();
-    for (const c of candidates) unique.set([c.sol_raw,c.token_raw,c.is_buy].join(":"),c);
+    for (const c of candidates) unique.set([c.sol_raw,c.token_raw,c.is_buy,c.trader_wallet,c.creator_wallet].join(":"),c);
     diagnostics.unique_trade_pairs+=unique.size;
     const transfer=(e.token_transfers ?? []).find(t=>t.mint===w.mint);
     const decimals=Number(transfer?.decimals ?? 6);
@@ -176,7 +176,7 @@ for await (const line of rl) {
     low_vs_first_trade_pct:first&&min10!==null?pct(first.price_sol,min10):null,
     trades_first_2s:earlyTrades.length,
     entry_after_2s:entry?{elapsed_ms:entry.elapsed_ms,price_sol:entry.price_sol}:null,
-    return_entry_to_last_pct:entry&&last?pct(entry.price_sol,last.price_sol):null,
+    return_entry_to_last_pct:entry&&last?pct(entry.price_sol,last.price_sol):null,\n    return_entry_fill_to_last_spot_pct:entry&&last?pct(entry.execution_price_sol,last.spot_price_sol ?? last.price_sol):null,
     max_favourable_after_entry_pct:entry&&postPrices.length?pct(entry.price_sol,Math.max(...postPrices)):null,
     max_adverse_after_entry_pct:entry&&postPrices.length?pct(entry.price_sol,Math.min(...postPrices)):null
   });
