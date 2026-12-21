@@ -50,17 +50,36 @@ for await (const tx of jsonl(txPath)) {
   stats.matched_to_launch_windows++;
   if (matched.length > 1) stats.matched_multiple_launches++;
   const labels = Array.isArray(tx.classification) ? tx.classification : [];
-  const failed = tx.transaction_status === "failed" || tx.facts?.status === "error" || tx.facts?.err != null;
+  // Parsed Streams keeps decoded transfer arrays on notification.value, beside
+  // value.transaction. Older collector code looked only inside value.transaction,
+  // which silently discarded these arrays during the first replay.
+  const parsed = tx.raw_notification?.params?.result?.value ?? tx.parsed_value ?? {};
+  const firstPopulatedArray = (...values) => {
+    const arrays = values.filter(Array.isArray);
+    return arrays.find(value => value.length > 0) ?? arrays[0] ?? [];
+  };
+  const tokenTransfers = firstPopulatedArray(
+    tx.facts?.token_transfers, parsed.tokenTransfers, parsed.token_transfers,
+    parsed.transaction?.tokenTransfers, tx.transaction?.tokenTransfers
+  );
+  const nativeTransfers = firstPopulatedArray(
+    tx.facts?.native_transfers, parsed.nativeTransfers, parsed.native_transfers,
+    parsed.transaction?.nativeTransfers, tx.transaction?.nativeTransfers
+  );
+  const statusValue = String(parsed.transactionStatus ?? parsed.status ?? tx.transaction_status ?? tx.facts?.status ?? "").toLowerCase();
+  const failed = statusValue === "error" || statusValue === "failed" ||
+    tx.transaction_status === "failed" || parsed.error != null || tx.facts?.err != null;
   failed ? stats.failed++ : stats.successful++;
   for (const label of labels) stats.classifications[label] = (stats.classifications[label] ?? 0) + 1;
-  const tokenTransfers = tx.facts?.token_transfers ?? tx.transaction?.tokenTransfers ?? [];
-  const nativeTransfers = tx.facts?.native_transfers ?? tx.transaction?.nativeTransfers ?? [];
   stats.token_transfers += tokenTransfers.length;
   stats.native_transfers += nativeTransfers.length;
   const isBuy = labels.includes("buy"), isSell = labels.includes("sell");
   if (isBuy) stats.buys++;
   if (isSell) stats.sells++;
-  const tokenAmounts = tokenTransfers.map(x => Number(x.tokenAmount ?? x.amount)).filter(Number.isFinite);
+  const tokenAmounts = tokenTransfers.map(x => {
+    const raw = x.rawTokenAmount;
+    return Number(x.tokenAmount ?? x.amount ?? (raw && typeof raw === "object" ? raw.tokenAmount : raw));
+  }).filter(Number.isFinite);
   const solAmounts = nativeTransfers.map(x => Number(x.amount)).filter(Number.isFinite);
   if (isBuy || isSell) {
     if (tokenAmounts.length && solAmounts.length) stats.trade_events_with_amounts++;
@@ -70,7 +89,7 @@ for await (const tx of jsonl(txPath)) {
     const ev = {
       signature: tx.signature, slot: tx.slot ?? null, received_at: tx.notification_received_at,
       elapsed_ms: t - launch.t, status: failed ? "failed" : "successful",
-      classification: labels, fee_lamports: tx.facts?.fee_lamports ?? null,
+      classification: labels, fee_lamports: tx.facts?.fee_lamports ?? parsed.fee ?? null,
       token_transfers: tokenTransfers, native_transfers: nativeTransfers,
       matched_instructions: tx.matched_instructions ?? [],
       timestamp_basis: "local_confirmed_notification_receipt"
