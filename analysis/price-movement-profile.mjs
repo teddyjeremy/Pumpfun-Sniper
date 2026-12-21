@@ -226,7 +226,9 @@ for await (const line of rl) {
       });
     }
   }
-  const orderedTrades=orderTradesByTokenReserve(trades);\n  trades.splice(0,trades.length,...orderedTrades.trades);\n  const orderQuality=orderedTrades.quality;
+  const orderedTrades=orderTradesByTokenReserve(trades);
+  trades.splice(0,trades.length,...orderedTrades.trades);
+  const orderQuality=orderedTrades.quality;
   const secondBars=Array.from({length:10},(_,second)=>{
     const ts=trades.filter(t=>t.elapsed_ms>=second*1000&&t.elapsed_ms<(second+1)*1000);
     if (!ts.length) return {second,trade_count:0,open:null,high:null,low:null,close:null,sol_volume:0,buy_count:0,sell_count:0};
