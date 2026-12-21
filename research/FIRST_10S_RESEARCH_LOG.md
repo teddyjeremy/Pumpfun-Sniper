@@ -328,3 +328,22 @@ The chronological split is even less encouraging:
 **Decision:** the no-sell and low-pressure filters are rejected as strategy improvements for now. At most, they are descriptive candidate-quality variables for a future, pre-registered test on a new session. The current first-10s sniper baseline itself is highly sensitive to entry delay.
 
 Added reproducible script: `analysis/baseline-sell-pressure-latency.py`.
+
+
+### Sell-count breakdown among the baseline candidates
+
+The 58 price-simulatable baseline candidates had the following number of external sells strictly before entry:
+- Zero sells: 26 candidates; +15%/-8% mean net +3.34%, median -0.50%, 50.0% net-positive, fixed-$1 aggregate +$0.868.
+- One sell: 17 candidates; mean net -2.32%, median -3.55%, 29.4% net-positive, aggregate -$0.395.
+- Two or more sells: 15 candidates; mean net -0.12%, median +1.88%, 53.3% net-positive, aggregate -$0.018.
+
+Cumulative pressure buckets were non-monotonic:
+- 0 pressure (no sell): 26 candidates, mean +3.34%.
+- 0–1%: 7 candidates, mean +1.22%.
+- 1–2%: 3 candidates, mean +0.22%.
+- 2–4%: 8 candidates, mean -5.84%.
+- ≥4%: 14 candidates, mean -0.27%.
+
+The 2–4% bucket is the weakest, but each pressure bucket is small and the ≥4% bucket includes both strong winners and losses. This does not justify a universal monotonic pressure threshold. The one-sell subgroup is notably weak, but the two-or-more-sell subgroup is not worse on mean; this may reflect different entry timing, launch activity and survivorship. Keep the bucket analysis descriptive only.
+
+The baseline cross-check scripts were amended to explicitly require `mayhem_mode == false` on every decoded TradeEvent, in addition to using normal-mode price profiles. A separate count check found the 67 baseline passes were all normal-mode under this event flag, so the previously reported 67-versus-68 discrepancy is not explained by Mayhem inclusion. The one-launch discrepancy with the earlier 68-pass note remains unresolved.
