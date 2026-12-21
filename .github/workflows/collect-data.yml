@@ -48,7 +48,9 @@ jobs:
           fi
 
       - name: Check collector syntax
-        run: node --check collector/index.mjs
+        run: |
+          node --check collector/index.mjs
+          node --check analysis/build-coin-windows.mjs
 
       - name: Collect transactions
         run: node collector/index.mjs
