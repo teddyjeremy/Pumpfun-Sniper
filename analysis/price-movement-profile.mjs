@@ -184,12 +184,7 @@ for await (const line of rl) {
         earlySellSignatures.add(e.signature);
       }
     }
-    const candidates=findTradeCandidates(e).filter(c=>{
-      const creator=w.creator ?? c.creator_wallet ?? null;
-      if (c.trader_wallet && creator && c.trader_wallet===creator) return false;
-      if ((e.classification ?? []).includes("create") && (!c.trader_wallet || !(w.creator || c.creator_wallet))) return false;
-      return true;
-    });
+    const candidates=findTradeCandidates(e);
     diagnostics.candidate_pairs+=candidates.length;
     diagnostics.trade_events_with_trader_creator_identity+=candidates.filter(c=>c.trader_wallet && c.creator_wallet).length;
     // Deduplicate repeated copies of the same decoded amount pair within one transaction.
@@ -242,7 +237,7 @@ for await (const line of rl) {
   const earlyTrades=trades.filter(t=>t.elapsed_ms>=0&&t.elapsed_ms<=2000);
   const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
   rows.push({
-    mint:w.mint,trade_count:trades.length,trades,second_bars:secondBars,
+    mint:w.mint,trade_count:trades.length,trades,second_bars:secondBars,order_quality:orderQuality,
     qualifying_buy_transactions_2s:earlyBuySignatures.size,
     distinct_qualifying_buyers_2s:earlyBuyerWallets.size,
     qualifying_sell_transactions_2s:earlySellSignatures.size,
