@@ -41,6 +41,14 @@ node analysis/build-coin-windows.mjs data/<session-directory>
 
 This writes `coin_windows_10s.jsonl`. Each record contains the launch mint, launch signature, exact 10-second observation bounds, transaction count, and matching transaction details. Unresolved launches are written as `coin_window_unresolved` records rather than silently discarded.
 
+For additional decoded instruction and transfer context, you can optionally run Helius Parsed Events after collection:
+
+```bash
+HELIUS_API_KEY=your_key node analysis/enrich-parsed-events.mjs data/<session-directory>
+```
+
+This writes `parsed_events.jsonl` in batches of up to 100 signatures. Helius documents a charge of 10 credits per request, so this enrichment is deliberately a separate, opt-in step rather than an automatic part of every 30-minute collection. The raw transaction file remains the primary evidence; parsed output is supplemental and can have parser gaps.
+
 **Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. A dedicated account-tracking stage can add subscriptions for each decoded bonding curve, associated token account, and pool. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
 
 Each session produces:
