@@ -9,6 +9,7 @@ if (!apiKey) {
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
 const commitment = process.env.HELIUS_COMMITMENT ?? "processed";
+const transactionCommitment = process.env.HELIUS_TX_COMMITMENT ?? "confirmed";
 const programs = {
   pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
   pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
@@ -30,6 +31,7 @@ const stats = {
   started_at: startedAt.toISOString(),
   planned_duration_minutes: durationMinutes,
   commitment,
+  transaction_commitment: transactionCommitment,
   programs,
   websocket_connections: 0,
   reconnects: 0,
@@ -141,7 +143,7 @@ async function fetchTransaction(item) {
     try {
       transaction = await rpc("getTransaction", [
         item.signature,
-        { commitment, encoding: "json", maxSupportedTransactionVersion: 0 }
+        { commitment: transactionCommitment, encoding: "json", maxSupportedTransactionVersion: 0 }
       ]);
       if (transaction) break;
     } catch (error) {
@@ -179,7 +181,7 @@ async function fetchTransaction(item) {
     block_time: transaction.blockTime ?? null,
     notification_received_at: item.received_at,
     fetched_at: now(),
-    commitment,
+    commitment: transactionCommitment,
     classification: labels,
     transaction: transaction.transaction,
     facts: {
