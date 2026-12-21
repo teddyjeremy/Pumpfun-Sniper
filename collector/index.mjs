@@ -37,6 +37,7 @@ const stats = {
   websocket_connections: 0,
   reconnects: 0,
   notifications_received: 0,
+  slot_notifications_received: 0,
   max_queue_depth: 0,
   unique_signatures: 0,
   transactions_fetched: 0,
@@ -378,6 +379,9 @@ function connect() {
         params: [{ mentions: [programId] }, { commitment }]
       }));
     }
+    const slotRequestId = requestId++;
+    pending.set(slotRequestId, "slot_clock");
+    currentSocket.send(JSON.stringify({ jsonrpc: "2.0", id: slotRequestId, method: "slotSubscribe", params: [] }));
     for (const pubkey of trackedAccounts) {
       const id = requestId++;
       pendingAccounts.set(id, pubkey);
@@ -424,6 +428,18 @@ function connect() {
       writeJsonl(streams.events, {
         type: "account_subscription_ack", account: pubkey, received_at: now(),
         subscription_id: message.result ?? null, error: message.error ?? null
+      });
+      return;
+    }
+    if (message.method === "slotNotification") {
+      stats.slot_notifications_received += 1;
+      const result = message.params?.result ?? {};
+      writeJsonl(streams.events, {
+        type: "slot_notification",
+        slot: result.slot ?? null,
+        parent: result.parent ?? null,
+        root: result.root ?? null,
+        received_at: now()
       });
       return;
     }
@@ -568,6 +584,7 @@ statusTimer = setInterval(() => {
     phase: "collecting",
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
     notifications_received: stats.notifications_received,
+    slot_notifications_received: stats.slot_notifications_received,
     unique_signatures: stats.unique_signatures,
     transactions_fetched: stats.transactions_fetched,
     account_updates_received: stats.account_updates_received,
