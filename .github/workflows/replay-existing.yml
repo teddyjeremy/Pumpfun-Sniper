@@ -11,6 +11,7 @@ on:
       - "analysis/replay-audit.mjs"
       - "analysis/initial-strategy-profile.mjs"
       - "analysis/price-movement-profile.mjs"
+      - "analysis/wallet-cluster-analysis.mjs"
       - "strategy/initial-10s-v1.json"
       - "collector/parsed-stream.mjs"
       - ".github/workflows/replay-existing.yml"
@@ -48,7 +49,7 @@ jobs:
           RAW_FILE="$(find imported -type f -name raw_transactions.jsonl -print -quit)"
           if [ -z "$RAW_FILE" ]; then
             echo "raw_transactions.jsonl was not found in the downloaded artifact"
-            find imported -maxdepth 3 -type f -printf '%p %s bytes\n'
+            find imported -maxdepth 3 -type f -printf '%p %s bytes\\n'
             exit 1
           fi
           SESSION_DIR="$(dirname "$RAW_FILE")"
@@ -64,6 +65,9 @@ jobs:
       - name: Reconstruct first-10-second price movement profile
         run: node analysis/price-movement-profile.mjs "$SESSION_DIR"
 
+      - name: Analyze recurring early-wallet clusters
+        run: node analysis/wallet-cluster-analysis.mjs "$SESSION_DIR"
+
       - name: Upload reconstructed dataset and audit
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +76,7 @@ jobs:
             ${{ env.SESSION_DIR }}/replay_audit.json
             ${{ env.SESSION_DIR }}/initial_strategy_profile.json
             ${{ env.SESSION_DIR }}/price_movement_profile.json
+            ${{ env.SESSION_DIR }}/wallet_cluster_analysis.json
             ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
             ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
           compression-level: 6
