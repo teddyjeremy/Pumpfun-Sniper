@@ -220,7 +220,7 @@ function dequeueNext() {
 async function fetchTransaction(item) {
   let transaction = null;
   let lastError = null;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       transaction = await rpc("getTransaction", [
         item.signature,
@@ -231,7 +231,7 @@ async function fetchTransaction(item) {
       lastError = error;
       stats.rpc_errors += 1;
     }
-    await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    if (attempt < 7) {\n      const delayMs = Math.min(500 * (2 ** attempt), 8000);\n      await new Promise((resolve) => setTimeout(resolve, delayMs));\n    }
   }
 
   if (!transaction) {
@@ -243,7 +243,7 @@ async function fetchTransaction(item) {
       slot: item.slot,
       notification_received_at: item.received_at,
       recorded_at: now(),
-      error: lastError?.message ?? "getTransaction returned null after retries"
+      error: lastError?.message ?? "getTransaction returned null after 8 attempts (approximately 31.5 seconds of retry delays)"
     });
     return;
   }
