@@ -202,6 +202,8 @@ function recordNotification(message) {
       block_time: tx.blockTime ?? null,
       notification_received_at: receivedAt,
       fetched_at: receivedAt,
+      timestamp_basis: "local_confirmed_notification_receipt",
+      observed_in_completion_tail: !eligible,
       programs: record.programs,
       account_keys: accountKeys,
       account_keys_full: accountKeys,
