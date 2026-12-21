@@ -48,6 +48,12 @@ function findTradeCandidates(event) {
     const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
     candidates.push({
       sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
+      virtual_sol_raw:num(f.get("virtualsolreserves") ?? f.get("virtual_sol_reserves")),
+      virtual_token_raw:num(f.get("virtualtokenreserves") ?? f.get("virtual_token_reserves")),
+      real_sol_raw:num(f.get("realsolreserves") ?? f.get("real_sol_reserves")),
+      real_token_raw:num(f.get("realtokenreserves") ?? f.get("real_token_reserves")),
+      fee_bps:num(f.get("feebasispoints") ?? f.get("fee_basis_points")),
+      creator_fee_bps:num(f.get("creatorfeebasispoints") ?? f.get("creator_fee_basis_points")),
       trader_wallet:f.get("user") ?? f.get("trader") ?? f.get("buyer") ?? null,
       creator_wallet:f.get("creator") ?? f.get("coincreator") ?? null,
       source_name:String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")
@@ -114,9 +120,25 @@ for await (const line of rl) {
     const transfer=(e.token_transfers ?? []).find(t=>t.mint===w.mint);
     const decimals=Number(transfer?.decimals ?? 6);
     for (const c of unique.values()) {
-      const sol=c.sol_raw/1e9, token=c.token_raw/(10**decimals), price=sol/token;
-      if (!(price>0 && Number.isFinite(price))) continue;
-      trades.push({elapsed_ms:Number(e.elapsed_ms),price_sol:price,sol_amount:sol,token_amount:token,is_buy:c.is_buy,source_name:c.source_name,signature:e.signature,slot:e.slot});
+      const sol=c.sol_raw/1e9, token=c.token_raw/(10**decimals), executionPrice=sol/token;
+      const spotPrice=c.virtual_sol_raw>0 && c.virtual_token_raw>0
+        ? (c.virtual_sol_raw/1e9)/(c.virtual_token_raw/(10**decimals)) : null;
+      if (!(executionPrice>0 && Number.isFinite(executionPrice))) continue;
+      trades.push({
+        elapsed_ms:Number(e.elapsed_ms),
+        price_sol:executionPrice,
+        execution_price_sol:executionPrice,
+        spot_price_sol:spotPrice,
+        sol_amount:sol,token_amount:token,is_buy:c.is_buy,
+        virtual_sol_reserves_sol:Number.isFinite(c.virtual_sol_raw)?c.virtual_sol_raw/1e9:null,
+        virtual_token_reserves:Number.isFinite(c.virtual_token_raw)?c.virtual_token_raw/(10**decimals):null,
+        real_sol_reserves_sol:Number.isFinite(c.real_sol_raw)?c.real_sol_raw/1e9:null,
+        real_token_reserves:Number.isFinite(c.real_token_raw)?c.real_token_raw/(10**decimals):null,
+        fee_bps:Number.isFinite(c.fee_bps)?c.fee_bps:null,
+        creator_fee_bps:Number.isFinite(c.creator_fee_bps)?c.creator_fee_bps:null,
+        trader_wallet:c.trader_wallet,creator_wallet:c.creator_wallet,
+        source_name:c.source_name,signature:e.signature,slot:e.slot
+      });
     }
   }
   trades.sort((a,b)=>a.elapsed_ms-b.elapsed_ms);
@@ -131,8 +153,8 @@ for await (const line of rl) {
       sell_count:ts.filter(t=>t.is_buy===false).length
     };
   });
-  const prices=trades.map(t=>t.price_sol);
-  const first=trades[0], last=trades.at(-1);
+  const prices=trades.map(t=>t.spot_price_sol ?? t.price_sol);
+  const first=trades[0], last=trades.at(-1);\n  const executionPrices=trades.map(t=>t.execution_price_sol);\n  const spotPrices=trades.map(t=>t.spot_price_sol).filter(Number.isFinite);
   const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
   const postEntry=entry?trades.filter(t=>t.elapsed_ms>=entry.elapsed_ms):[];
   const postPrices=postEntry.map(t=>t.price_sol);
@@ -145,7 +167,7 @@ for await (const line of rl) {
     qualifying_sell_transactions_2s:earlySellSignatures.size,
     v02_candidate:earlyBuySignatures.size>=5 && earlyBuyerWallets.size>=4 && earlySellSignatures.size<=1,
     first_trade_price_sol:first?.price_sol??null,last_trade_price_sol:last?.price_sol??null,
-    first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,
+    first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,\n    first_to_last_execution_change_pct:executionPrices.length>=2?pct(executionPrices[0],executionPrices.at(-1)):null,\n    first_to_last_spot_change_pct:spotPrices.length>=2?pct(spotPrices[0],spotPrices.at(-1)):null,
     high_vs_first_trade_pct:first&&max10!==null?pct(first.price_sol,max10):null,
     low_vs_first_trade_pct:first&&min10!==null?pct(first.price_sol,min10):null,
     trades_first_2s:earlyTrades.length,
