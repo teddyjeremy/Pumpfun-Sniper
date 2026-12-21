@@ -28,7 +28,7 @@ const stats = {
   collector_mode: "helius_parsed_stream",
   started_at: startedAt.toISOString(),
   planned_duration_minutes: durationMinutes,
-  endpoint: "wss://beta.helius-rpc.com",
+  endpoint: "wss://fs-beta.helius-rpc.com",
   commitment: "confirmed",
   details: "full",
   websocket_connections: 0,
@@ -48,7 +48,7 @@ const stats = {
   ended_at: null
 };
 
-const wsUrl = "wss://beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+const wsUrl = "wss://fs-beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
 const seenSignatures = new Set();
 let socket = null;
 let reconnectTimer = null;
@@ -62,6 +62,13 @@ let tailDeadline = new Date(collectionDeadline.getTime() + 10000);
 let reconnectAttempt = 0;
 let nextRequestId = 1;
 let subscriptionId = null;
+let watchdogTimer = null;
+let ackTimer = null;
+let lastNotificationMs = Date.now();
+let lastDeliveredSlot = null;
+const STALL_TIMEOUT_MS = 25000;
+const SUBSCRIPTION_ACK_TIMEOUT_MS = 15000;
+const STABLE_CONNECTION_MS = 60000;
 
 function now() { return new Date().toISOString(); }
 function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
@@ -132,6 +139,7 @@ function recordNotification(message) {
   const receivedAt = now();
   stats.notifications_received += 1;
   stats.last_notification_at = receivedAt;
+  lastNotificationMs = Date.now();
   if (seenSignatures.has(tx.signature)) {
     stats.duplicate_notifications += 1;
     writeJsonl(streams.events, { type: "duplicate_parsed_notification", signature: tx.signature, received_at: receivedAt });
@@ -145,6 +153,7 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
+  if (Number.isFinite(Number(slot))) lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
   // Parsed Streams uses status="ok" for landed successes and status="error" plus
   // a structured error object for landed failures. Keep both: failed bot attempts
   // are valuable evidence, but report their causes separately from collector errors.
@@ -255,11 +264,29 @@ function connect() {
   socket = current;
   const requestId = nextRequestId++;
   let openedAt = null;
+  clearTimeout(ackTimer);
+  clearInterval(watchdogTimer);
 
   current.addEventListener("open", () => {
     openedAt = now();
-    reconnectAttempt = 0;
+    lastNotificationMs = Date.now();
     subscriptionId = null;
+    ackTimer = setTimeout(() => {
+      if (!subscriptionId && !stopping) {
+        writeJsonl(streams.events, { type: "subscription_ack_timeout", at: now(), timeout_ms: SUBSCRIPTION_ACK_TIMEOUT_MS });
+        console.error("Parsed Streams subscription acknowledgement timed out.");
+        try { current.close(4001, "subscription acknowledgement timeout"); } catch {}
+      }
+    }, SUBSCRIPTION_ACK_TIMEOUT_MS);
+    watchdogTimer = setInterval(() => {
+      if (stopping || current !== socket || current.readyState !== WebSocket.OPEN) return;
+      const silenceMs = Date.now() - lastNotificationMs;
+      if (subscriptionId && silenceMs > STALL_TIMEOUT_MS) {
+        writeJsonl(streams.events, { type: "stream_stall_detected", at: now(), silence_ms: silenceMs, last_notification_at: stats.last_notification_at, last_delivered_slot: lastDeliveredSlot });
+        console.error("Parsed Streams stalled; reconnecting after", silenceMs, "ms without a transaction notification.");
+        try { current.close(4002, "notification inactivity watchdog"); } catch {}
+      }
+    }, 5000);
     current.send(JSON.stringify({
       jsonrpc: "2.0",
       id: requestId,
@@ -293,6 +320,7 @@ function connect() {
         void shutdown("parsed_stream_subscription_failed");
       } else {
         subscriptionId = message.result;
+        clearTimeout(ackTimer);
         stats.last_subscription_ack_at = now();
         writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: stats.last_subscription_ack_at });
         console.log("Parsed Streams subscription acknowledged:", subscriptionId);
@@ -322,11 +350,15 @@ function connect() {
       ...stats.last_disconnect
     });
     console.error("Parsed Streams disconnected:", JSON.stringify(stats.last_disconnect));
+    clearTimeout(ackTimer);
+    clearInterval(watchdogTimer);
     if (!stopping) {
+      const connectionDurationMs = openedAt ? Date.now() - Date.parse(openedAt) : 0;
+      if (connectionDurationMs >= STABLE_CONNECTION_MS) reconnectAttempt = 0;
       reconnectAttempt += 1;
       const delay = Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
       stats.reconnects += 1;
-      writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay });
+      writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay, last_delivered_slot: lastDeliveredSlot, connection_duration_ms: connectionDurationMs });
       reconnectTimer = setTimeout(connect, delay);
     }
   });
@@ -348,6 +380,8 @@ async function shutdown(reason) {
   if (stopping) return;
   stopping = true;
   acceptingNotifications = false;
+  clearTimeout(ackTimer);
+  clearInterval(watchdogTimer);
   clearTimeout(stopTimer);
   clearTimeout(tailTimer);
   clearTimeout(reconnectTimer);
@@ -397,7 +431,9 @@ statusTimer = setInterval(() => {
     subscription_errors: stats.subscription_errors,
     last_notification_at: stats.last_notification_at,
     last_subscription_ack_at: stats.last_subscription_ack_at,
-    last_disconnect: stats.last_disconnect
+    last_disconnect: stats.last_disconnect,
+    last_delivered_slot: lastDeliveredSlot,
+    notification_silence_seconds: Math.round((Date.now() - lastNotificationMs) / 1000)
   }));
 }, 15000);
 
