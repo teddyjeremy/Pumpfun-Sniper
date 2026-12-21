@@ -1,0 +1,57 @@
+name: Replay existing Pump.fun dataset
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed collection run ID"
+        required: true
+        default: "50854477593"
+      artifact_name:
+        description: "Exact collection artifact name"
+        required: true
+        default: "pumpfun-raw-50854477593-1"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  reconstruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout analysis code
+        uses: actions/checkout@v4
+
+      - name: Download existing collection artifact (no Helius calls)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          mkdir -p imported
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir imported
+          RAW_FILE="$(find imported -type f -name raw_transactions.jsonl -print -quit)"
+          if [ -z "$RAW_FILE" ]; then
+            echo "raw_transactions.jsonl was not found in the downloaded artifact"
+            find imported -maxdepth 3 -type f -printf '%p %s bytes\n'
+            exit 1
+          fi
+          SESSION_DIR="$(dirname "$RAW_FILE")"
+          echo "SESSION_DIR=$SESSION_DIR" >> "$GITHUB_ENV"
+          du -sh imported "$SESSION_DIR"
+
+      - name: Reconstruct 10-second launch tapes and audit coverage
+        run: node analysis/replay-audit.mjs "$SESSION_DIR"
+
+      - name: Upload reconstructed dataset and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-replay-audit-${{ inputs.source_run_id }}
+          path: |
+            ${{ env.SESSION_DIR }}/replay_audit.json
+            ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
+            ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
+          compression-level: 6
+          retention-days: 14
