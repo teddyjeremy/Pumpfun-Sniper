@@ -46,6 +46,7 @@ const stats = {
   account_subscriptions_acknowledged: 0,
   account_updates_received: 0,
   account_subscription_errors: 0,
+  account_tracking_limit_reached: 0,
   failed_transactions: 0,
   rpc_errors: 0,
   last_notification_at: null,
@@ -67,6 +68,7 @@ let queueRunning = 0;
 const queue = [];
 const signatures = new Map();
 const maxWorkers = 5;
+const maxTrackedAccounts = 900;
 
 function writeJsonl(stream, value) {
   stream.write(JSON.stringify(value) + "\n");
@@ -328,7 +330,12 @@ function pumpQueue() {
 }
 
 function trackAccount(pubkey, sourceSignature) {
-  if (!pubkey || trackedAccounts.has(pubkey) || trackedAccounts.size >= 900) return;
+  if (!pubkey || trackedAccounts.has(pubkey) || stopping || !acceptingNotifications) return;
+  if (trackedAccounts.size >= maxTrackedAccounts) {
+    stats.account_tracking_limit_reached += 1;
+    writeJsonl(streams.events, { type: "account_tracking_limit_reached", account: pubkey, source_signature: sourceSignature, at: now(), max_tracked_accounts: maxTrackedAccounts });
+    return;
+  }
   trackedAccounts.add(pubkey);
   writeJsonl(streams.events, {
     type: "account_tracking_requested", account: pubkey,
@@ -479,6 +486,7 @@ function writeStatus() {
     tail_deadline_at: tailDeadline?.toISOString() ?? null,
     phase: stopping ? "draining_or_finalizing" : (Date.now() >= collectionDeadline?.getTime() ? "completion_tail" : "collecting"),
     queued_transactions: queue.length,
+    tracked_accounts: trackedAccounts.size,
     active_workers: queueRunning
   };
   fs.writeFileSync(path.join(outputDir, "collector_status.json"), JSON.stringify(snapshot, null, 2));
@@ -564,6 +572,7 @@ statusTimer = setInterval(() => {
     transactions_fetched: stats.transactions_fetched,
     account_updates_received: stats.account_updates_received,
     account_subscriptions_acknowledged: stats.account_subscriptions_acknowledged,
+    tracked_accounts: trackedAccounts.size,
     queued_transactions: queue.length,
     active_workers: queueRunning,
     reconnects: stats.reconnects
