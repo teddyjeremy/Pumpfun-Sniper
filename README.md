@@ -20,7 +20,7 @@ For a 30-minute run:
 1. From startup until the 30-minute deadline, the collector admits observed launches into the eligible session cohort.
 2. At the deadline, the cohort closes. The collector does not treat launches first observed afterward as eligible.
 3. It keeps the program-level WebSocket open for a **10-second completion tail**. This is intended to preserve the final seconds of activity for launches seen just before the deadline.
-4. At the end of the tail, it stops WebSocket intake and reconnects, then drains every already-queued signature. RPC retries continue during this drain; queued work is not silently skipped just because shutdown began.
+4. At the end of the tail, it closes the WebSocket and drains every already-queued signature. RPC retries continue during this drain; queued work is not silently skipped just because shutdown began.
 5. It writes final status, closes all JSONL streams, and lets GitHub Actions upload the artifact.
 
 The job can therefore finish later than 30 minutes. The extra time is deliberate. GitHub Actions has a 6-hour job timeout to leave room for queue drainage even for longer configured sessions.
