@@ -93,7 +93,7 @@ for await (const line of rl) {
           const buyer=t.toUserAccount;
           const isCreator=buyer && creatorWallet && buyer===creatorWallet;
           const isKnownTrader=eventCandidates.some(c=>c.trader_wallet===buyer);
-          const createWithoutIdentity=labels.includes("create") && !eventHasTraderIdentity;
+          const createWithoutIdentity=labels.includes("create") && (!eventHasTraderIdentity || !creatorWallet);
           if (buyer && !isCreator && !createWithoutIdentity &&
               (e.native_transfers ?? []).some(n=>n.fromUserAccount===buyer && Number(n.amount)>0) &&
               (!eventHasTraderIdentity || isKnownTrader)) qualifying.push(buyer);
@@ -109,7 +109,7 @@ for await (const line of rl) {
     const candidates=findTradeCandidates(e).filter(c=>{
       const creator=w.creator ?? c.creator_wallet ?? null;
       if (c.trader_wallet && creator && c.trader_wallet===creator) return false;
-      if ((e.classification ?? []).includes("create") && !c.trader_wallet) return false;
+      if ((e.classification ?? []).includes("create") && (!c.trader_wallet || !(w.creator || c.creator_wallet))) return false;
       return true;
     });
     diagnostics.candidate_pairs+=candidates.length;
