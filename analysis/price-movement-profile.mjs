@@ -46,7 +46,12 @@ function findTradeCandidates(event) {
     const tokenRaw=num(f.get("tokenamount") ?? f.get("token_amount"));
     if (!(solRaw>0 && tokenRaw>0)) continue;
     const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
-    candidates.push({sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,source_name:String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")});
+    candidates.push({
+      sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
+      trader_wallet:f.get("user") ?? f.get("trader") ?? f.get("buyer") ?? null,
+      creator_wallet:f.get("creator") ?? f.get("coincreator") ?? null,
+      source_name:String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")
+    });
   }
   return candidates;
 }
@@ -73,24 +78,34 @@ for await (const line of rl) {
     if (Number(e.elapsed_ms)>=0 && Number(e.elapsed_ms)<=2000) {
       const labels=e.classification ?? [];
       const mintTransfers=(e.token_transfers ?? []).filter(t=>t.mint===w.mint);
-      if (e.status==="successful" && !labels.includes("create") && labels.includes("buy") && !labels.includes("sell")) {
+      const eventCandidates=findTradeCandidates(e);
+      const creatorWallet=w.creator ?? eventCandidates.find(c=>c.creator_wallet)?.creator_wallet ?? null;
+      const eventHasTraderIdentity=eventCandidates.some(c=>c.trader_wallet);
+      if (e.status==="successful" && labels.includes("buy") && !labels.includes("sell")) {
         const qualifying=[];
         for (const t of mintTransfers) {
           const buyer=t.toUserAccount;
-          if (buyer && (e.native_transfers ?? []).some(n=>n.fromUserAccount===buyer && Number(n.amount)>0)) qualifying.push(buyer);
+          const isCreator=buyer && creatorWallet && buyer===creatorWallet;
+          const isKnownTrader=eventCandidates.some(c=>c.trader_wallet===buyer);
+          const createWithoutIdentity=labels.includes("create") && !eventHasTraderIdentity;
+          if (buyer && !isCreator && !createWithoutIdentity &&
+              (e.native_transfers ?? []).some(n=>n.fromUserAccount===buyer && Number(n.amount)>0) &&
+              (!eventHasTraderIdentity || isKnownTrader)) qualifying.push(buyer);
         }
         if (qualifying.length) {
           earlyBuySignatures.add(e.signature);
           for (const buyer of qualifying) earlyBuyerWallets.add(buyer);
         }
-      } else if (e.status==="successful" && !labels.includes("create") && labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
+      } else if (e.status==="successful" && labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
         earlySellSignatures.add(e.signature);
       }
     }
-    // A create transaction may contain the creator's initial buy. Keep it out
-    // of the independent-market trade tape and early-entry signal.
-    if ((e.classification ?? []).includes("create")) continue;
-    const candidates=findTradeCandidates(e);
+    const candidates=findTradeCandidates(e).filter(c=>{
+      const creator=w.creator ?? c.creator_wallet ?? null;
+      if (c.trader_wallet && creator && c.trader_wallet===creator) return false;
+      if ((e.classification ?? []).includes("create") && !c.trader_wallet) return false;
+      return true;
+    });
     diagnostics.candidate_pairs+=candidates.length;
     // Deduplicate repeated copies of the same decoded amount pair within one transaction.
     const unique=new Map();
