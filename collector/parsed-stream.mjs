@@ -151,7 +151,7 @@ function recordNotification(message) {
   const instructions = value.instructions ?? [];
   const labels = classify(instructions);
   const launch = extractLaunch(instructions);
-  const accountKeys = tx.accountKeys ?? [];
+  const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
   if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {
     lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
@@ -159,7 +159,9 @@ function recordNotification(message) {
   // Parsed Streams uses status="ok" for landed successes and status="error" plus
   // a structured error object for landed failures. Keep both: failed bot attempts
   // are valuable evidence, but report their causes separately from collector errors.
-  const failed = tx.status === "error" || tx.error != null;
+  const status = value.transactionStatus ?? tx.status ?? null;
+  const error = value.error ?? tx.error ?? null;
+  const failed = String(status ?? "").toLowerCase() === "error" || String(status ?? "").toLowerCase() === "failed" || error != null;
   if (failed) {
     stats.failed_transactions += 1;
     const errorKey = tx.error == null ? "error_missing" : JSON.stringify(tx.error);
@@ -194,7 +196,7 @@ function recordNotification(message) {
     commitment: "confirmed",
     classification: labels,
     transaction_status: failed ? "failed" : "successful",
-    failure_error: failed ? (tx.error ?? null) : null,
+    failure_error: failed ? error : null,
     matched_instructions: matchedInstructions.map((ix) => ({
       program_id: ix?.programId ?? null,
       program_name: ix?.programName ?? null,
@@ -208,12 +210,12 @@ function recordNotification(message) {
     parsed_instructions: instructions,
     matched_indexes: value.matchedIndexes ?? [],
     facts: {
-      fee_lamports: tx.fee ?? null,
-      fee_payer: tx.feePayer ?? accountKeys[0] ?? null,
-      err: tx.error ?? null,
-      status: tx.status ?? null,
-      native_transfers: tx.nativeTransfers ?? [],
-      token_transfers: tx.tokenTransfers ?? [],
+      fee_lamports: value.fee ?? tx.fee ?? null,
+      fee_payer: value.feePayer ?? tx.feePayer ?? accountKeys[0] ?? null,
+      err: error,
+      status,
+      native_transfers: value.nativeTransfers ?? tx.nativeTransfers ?? [],
+      token_transfers: value.tokenTransfers ?? tx.tokenTransfers ?? [],
       instructions
     },
     raw_notification: message
