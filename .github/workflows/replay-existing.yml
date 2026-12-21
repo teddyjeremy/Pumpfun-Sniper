@@ -1,6 +1,12 @@
 name: Replay existing Pump.fun dataset
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "analysis/replay-audit.mjs"
+      - "collector/parsed-stream.mjs"
+      - ".github/workflows/replay-existing.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -27,8 +33,8 @@ jobs:
       - name: Download existing collection artifact (no Helius calls)
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
-          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '50854477593' }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name || 'pumpfun-raw-50854477593-1' }}
         run: |
           mkdir -p imported
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir imported
