@@ -28,7 +28,7 @@ const stats = {
   collector_mode: "helius_parsed_stream",
   started_at: startedAt.toISOString(),
   planned_duration_minutes: durationMinutes,
-  endpoint: "wss://fs-beta.helius-rpc.com",
+  endpoint: "wss://beta.helius-rpc.com",
   commitment: "confirmed",
   details: "full",
   websocket_connections: 0,
@@ -48,7 +48,7 @@ const stats = {
   ended_at: null
 };
 
-const wsUrl = "wss://fs-beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+const wsUrl = "wss://beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
 const seenSignatures = new Set();
 let socket = null;
 let reconnectTimer = null;
