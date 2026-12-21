@@ -37,6 +37,9 @@ const stats = {
   websocket_connections: 0,
   reconnects: 0,
   notifications_received: 0,
+  actionable_notifications_received: 0,
+  non_actionable_notifications_skipped: 0,
+  queue_overflow_dropped: 0,
   slot_notifications_received: 0,
   max_queue_depth: 0,
   unique_signatures: 0,
@@ -66,10 +69,14 @@ let reconnectTimer = null;
 let stopTimer = null;
 let statusTimer = null;
 let queueRunning = 0;
-const queue = [];
+// Preserve every raw log notification, but only fetch transactions whose logs
+// identify launches, trades, migrations, or liquidity operations.
+const queues = { launch: [], trade: [] };
+let queuedCount = 0;
+const maxQueueDepth = 5000;
 const signatures = new Map();
 const trackedAccounts = new Set();
-const maxWorkers = 5;
+const maxWorkers = 8;
 const maxTrackedAccounts = 900;
 
 function writeJsonl(stream, value) {
@@ -172,23 +179,42 @@ async function rpc(method, params) {
   return payload.result;
 }
 
-function enqueueSignature(signature, programName, notification) {
+function enqueueSignature(signature, programName, notification, labels) {
   const existing = signatures.get(signature);
   if (existing) {
     if (!existing.programs.includes(programName)) existing.programs.push(programName);
+    return;
+  }
+  const isLaunch = labels.includes("create");
+  const isTrade = labels.some((label) => ["buy", "sell", "migration", "pool_create", "liquidity_deposit", "liquidity_withdraw"].includes(label));
+  if (!isLaunch && !isTrade) {
+    stats.non_actionable_notifications_skipped += 1;
     return;
   }
   const item = {
     signature,
     programs: [programName],
     slot: notification?.context?.slot ?? null,
-    received_at: now()
+    received_at: now(),
+    classification_from_notification: labels
   };
   signatures.set(signature, item);
   stats.unique_signatures += 1;
-  queue.push(item);
-  stats.max_queue_depth = Math.max(stats.max_queue_depth, queue.length);
+  if (queuedCount >= maxQueueDepth) {
+    stats.queue_overflow_dropped += 1;
+    writeJsonl(streams.events, { type: "transaction_queue_overflow", signature, priority: isLaunch ? "launch" : "trade", slot: item.slot, received_at: item.received_at, queue_limit: maxQueueDepth });
+    return;
+  }
+  (isLaunch ? queues.launch : queues.trade).push(item);
+  queuedCount += 1;
+  stats.max_queue_depth = Math.max(stats.max_queue_depth, queuedCount);
   pumpQueue();
+}
+
+function dequeueNext() {
+  const item = queues.launch.shift() ?? queues.trade.shift() ?? null;
+  if (item) queuedCount -= 1;
+  return item;
 }
 
 async function fetchTransaction(item) {
@@ -311,18 +337,14 @@ async function fetchTransaction(item) {
 }
 
 function pumpQueue() {
-  while (queueRunning < maxWorkers && queue.length > 0) {
-    const item = queue.shift();
+  while (queueRunning < maxWorkers && queuedCount > 0) {
+    const item = dequeueNext();
+    if (!item) break;
     queueRunning += 1;
     fetchTransaction(item)
       .catch((error) => {
         stats.rpc_errors += 1;
-        writeJsonl(streams.events, {
-          type: "transaction_fetch_error",
-          signature: item.signature,
-          recorded_at: now(),
-          error: error.message
-        });
+        writeJsonl(streams.events, { type: "transaction_fetch_error", signature: item.signature, recorded_at: now(), error: error.message });
       })
       .finally(() => {
         queueRunning -= 1;
@@ -474,7 +496,11 @@ function connect() {
       logs: value.logs ?? [],
       received_at: stats.last_notification_at
     });
-    enqueueSignature(signature, programName, result);
+    const notificationLabels = classify(value.logs ?? []);
+    if (notificationLabels.some((label) => ["create", "buy", "sell", "migration", "pool_create", "liquidity_deposit", "liquidity_withdraw"].includes(label))) {
+      stats.actionable_notifications_received += 1;
+    }
+    enqueueSignature(signature, programName, result, notificationLabels);
   });
 
   currentSocket.addEventListener("error", () => {
@@ -502,7 +528,9 @@ function writeStatus() {
     collection_deadline_at: collectionDeadline?.toISOString() ?? null,
     tail_deadline_at: tailDeadline?.toISOString() ?? null,
     phase: stopping ? "draining_or_finalizing" : (Date.now() >= collectionDeadline?.getTime() ? "completion_tail" : "collecting"),
-    queued_transactions: queue.length,
+    queued_transactions: queuedCount,
+    queued_launches: queues.launch.length,
+    queued_trades: queues.trade.length,
     tracked_accounts: trackedAccounts.size,
     active_workers: queueRunning
   };
@@ -520,19 +548,21 @@ async function shutdown(reason) {
     type: "collector_stopping",
     reason,
     at: now(),
-    queued_at_shutdown: queue.length,
+    queued_at_shutdown: queuedCount,
     active_workers_at_shutdown: queueRunning
   });
   try { socket?.close(); } catch {}
 
   // Do not abandon signatures already observed. RPC retries continue during drain.
   let lastProgressAt = Date.now();
-  while (queue.length > 0 || queueRunning > 0) {
+  while (queuedCount > 0 || queueRunning > 0) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     if (Date.now() - lastProgressAt >= 15000) {
       console.log(JSON.stringify({
         phase: "draining",
-        queued_transactions: queue.length,
+        queued_transactions: queuedCount,
+        queued_launches: queues.launch.length,
+        queued_trades: queues.trade.length,
         active_workers: queueRunning,
         transactions_fetched: stats.transactions_fetched,
         transactions_unavailable: stats.transactions_unavailable,
@@ -554,7 +584,7 @@ async function shutdown(reason) {
   stats.stop_reason = reason;
   stats.collection_deadline_at = collectionDeadline?.toISOString() ?? null;
   stats.tail_deadline_at = tailDeadline?.toISOString() ?? null;
-  stats.final_queue_depth = queue.length;
+  stats.final_queue_depth = queuedCount;
   stats.final_active_workers = queueRunning;
   writeStatus();
   await Promise.all(Object.values(streams).map((stream) => new Promise((resolve, reject) => {
@@ -585,13 +615,18 @@ statusTimer = setInterval(() => {
     phase: "collecting",
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
     notifications_received: stats.notifications_received,
+    actionable_notifications_received: stats.actionable_notifications_received,
+    non_actionable_notifications_skipped: stats.non_actionable_notifications_skipped,
+    queue_overflow_dropped: stats.queue_overflow_dropped,
     slot_notifications_received: stats.slot_notifications_received,
     unique_signatures: stats.unique_signatures,
     transactions_fetched: stats.transactions_fetched,
     account_updates_received: stats.account_updates_received,
     account_subscriptions_acknowledged: stats.account_subscriptions_acknowledged,
     tracked_accounts: trackedAccounts.size,
-    queued_transactions: queue.length,
+    queued_transactions: queuedCount,
+    queued_launches: queues.launch.length,
+    queued_trades: queues.trade.length,
     active_workers: queueRunning,
     reconnects: stats.reconnects
   }));
