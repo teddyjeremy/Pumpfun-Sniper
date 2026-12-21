@@ -31,7 +31,7 @@ Launch identification is still based on transaction log patterns. Create-account
 
 ## Reconstructing each coin's first 10 seconds
 
-The raw collector intentionally records all transactions mentioning the Pump.fun and PumpSwap programs. The analysis script then builds a per-launch window by matching the extracted mint, bonding curve, and associated bonding-curve account against transaction account keys and selecting notifications from the launch observation time through the next 10,000 milliseconds.
+The collector preserves every Pump.fun/PumpSwap log notification, but fetches full RPC transaction payloads selectively for notifications whose program logs identify create, buy, sell, migration, pool creation, or liquidity operations. This prevents generic program invocations from flooding the RPC queue. Launches are prioritized ahead of trades, the transaction queue is bounded at 5,000 items, and overflow is explicitly counted and recorded rather than consuming unbounded memory. The analysis script builds per-launch windows from fetched transaction account keys and account updates; therefore inspect skipped/overflow counters before treating a session as suitable for strategy research.
 
 After downloading and extracting an artifact, optionally decode account snapshots first, then build each coin window. Run the decoder before the window builder if you want decoded reserve and token-account fields included in each window:
 
@@ -97,7 +97,7 @@ Artifacts are retained by GitHub for 30 days. The workflow is manual-only so a c
 
 ## Intended research loop
 
-1. Collect every observed Pump.fun/PumpSwap program transaction during the session, not only launches that pass an early filter.
+1. Preserve every observed Pump.fun/PumpSwap program log notification, and fetch full transactions for launch/trade/liquidity operations with launch-first priority.
 2. Decode launches, buys, sells, creator activity, early-wallet concentration, reserve changes and migration events.
 3. Reconstruct each launch's first 10 seconds using the best available event ordering and explicit timing uncertainty.
 4. Develop qualification filters and entry/exit hypotheses from the collected dataset.
