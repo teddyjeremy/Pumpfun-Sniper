@@ -37,7 +37,10 @@ const stats = {
   unique_signatures: 0,
   duplicate_notifications: 0,
   launches_detected: 0,
+  successful_transactions: 0,
   failed_transactions: 0,
+  failure_by_error: {},
+  failure_by_instruction: {},
   subscription_errors: 0,
   ended_at: null
 };
@@ -138,8 +141,27 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
+  // Parsed Streams uses status="ok" for landed successes and status="error" plus
+  // a structured error object for landed failures. Keep both: failed bot attempts
+  // are valuable evidence, but report their causes separately from collector errors.
   const failed = tx.status === "error" || tx.error != null;
-  if (failed) stats.failed_transactions += 1;
+  if (failed) {
+    stats.failed_transactions += 1;
+    const errorKey = tx.error == null ? "error_missing" : JSON.stringify(tx.error);
+    stats.failure_by_error[errorKey] = (stats.failure_by_error[errorKey] ?? 0) + 1;
+  } else {
+    stats.successful_transactions += 1;
+  }
+  const matchedIndexes = Array.isArray(value.matchedIndexes) ? value.matchedIndexes : [];
+  const matchedInstructions = matchedIndexes.length
+    ? matchedIndexes.map((index) => instructions[index]).filter(Boolean)
+    : instructions.filter((ix) => programIds.has(ix?.programId));
+  if (failed) {
+    for (const ix of matchedInstructions) {
+      const key = [ix?.programName ?? ix?.programId ?? "unknown", ix?.instructionName ?? "undecoded"].join(":");
+      stats.failure_by_instruction[key] = (stats.failure_by_instruction[key] ?? 0) + 1;
+    }
+  }
 
   // Parsed Streams supplies complete instruction context, decoded transfers and fee data,
   // but its current schema reports blockTime as null and omits RPC pre/post balance arrays.
@@ -156,6 +178,15 @@ function recordNotification(message) {
     observed_in_completion_tail: Date.parse(receivedAt) > collectionDeadline.getTime(),
     commitment: "confirmed",
     classification: labels,
+    transaction_status: failed ? "failed" : "successful",
+    failure_error: failed ? (tx.error ?? null) : null,
+    matched_instructions: matchedInstructions.map((ix) => ({
+      program_id: ix?.programId ?? null,
+      program_name: ix?.programName ?? null,
+      instruction_name: ix?.instructionName ?? null,
+      instruction_index: ix?.instructionIndex ?? null,
+      inner_instruction_index: ix?.innerInstructionIndex ?? null
+    })),
     created_mint: launch?.mint ?? null,
     account_keys_full: accountKeys,
     transaction: tx,
@@ -345,7 +376,12 @@ statusTimer = setInterval(() => {
     notifications_received: stats.notifications_received,
     unique_signatures: stats.unique_signatures,
     launches_detected: stats.launches_detected,
+    successful_transactions: stats.successful_transactions,
     failed_transactions: stats.failed_transactions,
+    failure_rate_percent: stats.notifications_received
+      ? Number((stats.failed_transactions / stats.notifications_received * 100).toFixed(2))
+      : 0,
+    top_failure_reasons: Object.entries(stats.failure_by_error).sort((a, b) => b[1] - a[1]).slice(0, 5),
     reconnects: stats.reconnects,
     subscription_errors: stats.subscription_errors
   }));
