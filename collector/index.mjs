@@ -92,7 +92,7 @@ function classify(logs = []) {
   const text = logs.join("
 ").toLowerCase();
   const labels = [];
-  if (/\binstruction: create(?:_v2)?\b/.test(text) || /\binstruction: createv2\b/.test(text)) labels.push("create");
+  if (/\binstruction: create(?:_v2|v2)?\b/.test(text)) labels.push("create");
   if (/\binstruction: buy(?:_exact_sol_in)?\b/.test(text) || /\binstruction: buyexactsolin\b/.test(text)) labels.push("buy");
   if (/\binstruction: sell\b/.test(text)) labels.push("sell");
   if (/\binstruction: migrate\b/.test(text)) labels.push("migration");
