@@ -347,3 +347,25 @@ Cumulative pressure buckets were non-monotonic:
 The 2–4% bucket is the weakest, but each pressure bucket is small and the ≥4% bucket includes both strong winners and losses. This does not justify a universal monotonic pressure threshold. The one-sell subgroup is notably weak, but the two-or-more-sell subgroup is not worse on mean; this may reflect different entry timing, launch activity and survivorship. Keep the bucket analysis descriptive only.
 
 The baseline cross-check scripts were amended to explicitly require `mayhem_mode == false` on every decoded TradeEvent, in addition to using normal-mode price profiles. A separate count check found the 67 baseline passes were all normal-mode under this event flag, so the previously reported 67-versus-68 discrepancy is not explained by Mayhem inclusion. The one-launch discrepancy with the earlier 68-pass note remains unresolved.
+
+
+### Entry-time confounding check for the no-sell filter
+
+The no-pre-entry-sell group enters earlier than the group with sells:
+- All 58 candidates: median entry time 994ms after launch.
+- No pre-entry sells (26): median 692ms.
+- Exactly one pre-entry sell (17): median 1,040ms.
+- Two or more pre-entry sells (15): median 1,679ms.
+- Cumulative pressure <2% (36): median 803.5ms.
+
+Thus, the no-sell filter is not isolating sell pressure alone; it also selects candidates whose first later external buy arrives earlier, leaving more time for the 10-second price path to develop. This is a confounder for the apparent zero-delay improvement.
+
+Within entry-time bands, the no-sell vs any-sell comparison is mixed and several cells are tiny:
+- 500–750ms: no-sell 15 candidates, mean +5.93%; any-sell 4, mean -10.31%.
+- 750–1,000ms: no-sell 2, mean +1.92%; any-sell 8, mean +1.36%.
+- 1,000–1,500ms: no-sell 3, mean +9.72%; any-sell 6, mean -5.02%.
+- 1,500–2,000ms: no-sell 4, mean -0.80%; any-sell 7, mean -3.77%.
+- 2,000–3,000ms: no-sell 1, mean -7.46%; any-sell 4, mean +2.55%.
+- 3,000–10,000ms: no-sell 1, mean -24.48%; any-sell 3, mean +11.80%.
+
+The apparent benefit is concentrated in early-entry subgroups and reverses in later, very small subgroups. This is not enough to establish an independent sell-pressure effect. The next model would need to compare candidates at similar entry times and reserve depth, preferably with more launches and a separate session. Do not interpret no-sell as causal evidence of better demand.
