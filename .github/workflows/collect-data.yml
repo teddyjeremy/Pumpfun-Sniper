@@ -25,6 +25,7 @@ jobs:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
       HELIUS_COMMITMENT: processed
+      HELIUS_TX_COMMITMENT: confirmed
 
     steps:
       - name: Check out repository
