@@ -446,7 +446,6 @@ statusTimer = setInterval(() => {
 }, 15000);
 
 stopTimer = setTimeout(() => {
-  acceptingNotifications = false;
   writeJsonl(streams.events, {
     type: "collection_deadline_reached",
     at: now(),
