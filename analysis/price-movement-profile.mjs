@@ -145,7 +145,7 @@ for await (const line of rl) {
   const secondBars=Array.from({length:10},(_,second)=>{
     const ts=trades.filter(t=>t.elapsed_ms>=second*1000&&t.elapsed_ms<(second+1)*1000);
     if (!ts.length) return {second,trade_count:0,open:null,high:null,low:null,close:null,sol_volume:0,buy_count:0,sell_count:0};
-    const ps=ts.map(t=>t.price_sol);
+    const ps=ts.map(t=>t.spot_price_sol ?? t.price_sol);
     return {
       second,trade_count:ts.length,open:ps[0],high:Math.max(...ps),low:Math.min(...ps),close:ps.at(-1),
       sol_volume:ts.reduce((sum,t)=>sum+t.sol_amount,0),
@@ -157,7 +157,7 @@ for await (const line of rl) {
   const first=trades[0], last=trades.at(-1);\n  const executionPrices=trades.map(t=>t.execution_price_sol);\n  const spotPrices=trades.map(t=>t.spot_price_sol).filter(Number.isFinite);
   const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
   const postEntry=entry?trades.filter(t=>t.elapsed_ms>=entry.elapsed_ms):[];
-  const postPrices=postEntry.map(t=>t.price_sol);
+  const postPrices=postEntry.map(t=>t.spot_price_sol ?? t.price_sol);
   const earlyTrades=trades.filter(t=>t.elapsed_ms>=0&&t.elapsed_ms<=2000);
   const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
   rows.push({
@@ -185,10 +185,10 @@ const summarizeCohort=cohort=>{
   return {
     launches:cohort.length,
     launches_with_two_or_more_prices:p.length,
-    first_to_last_trade_change_pct:summarize(p.map(x=>x.first_to_last_trade_change_pct)),
+    first_to_last_trade_change_pct:summarize(p.map(x=>x.first_to_last_trade_change_pct)),\n    first_to_last_spot_change_pct:summarize(p.map(x=>x.first_to_last_spot_change_pct)),
     high_vs_first_trade_pct:summarize(p.map(x=>x.high_vs_first_trade_pct)),
     low_vs_first_trade_pct:summarize(p.map(x=>x.low_vs_first_trade_pct)),
-    entry_after_2s_to_last_trade_pct:summarize(e.map(x=>x.return_entry_to_last_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(e.map(x=>x.return_entry_to_last_pct)),\n    entry_fill_to_last_spot_pct:summarize(e.map(x=>x.return_entry_fill_to_last_spot_pct)),
     max_favourable_after_entry_pct:summarize(e.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
     max_adverse_after_entry_pct:summarize(e.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
   };
@@ -206,10 +206,10 @@ const report={
     percent_launches_with_price:rows.length?100*rows.filter(x=>x.trade_count>0).length/rows.length:0
   },
   all_launches:{
-    first_to_last_trade_change_pct:summarize(priced.map(x=>x.first_to_last_trade_change_pct)),
+    first_to_last_trade_change_pct:summarize(priced.map(x=>x.first_to_last_trade_change_pct)),\n    first_to_last_spot_change_pct:summarize(priced.map(x=>x.first_to_last_spot_change_pct)),
     high_vs_first_trade_pct:summarize(priced.map(x=>x.high_vs_first_trade_pct)),
     low_vs_first_trade_pct:summarize(priced.map(x=>x.low_vs_first_trade_pct)),
-    entry_after_2s_to_last_trade_pct:summarize(withEntry.map(x=>x.return_entry_to_last_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(withEntry.map(x=>x.return_entry_to_last_pct)),\n    entry_fill_to_last_spot_pct:summarize(withEntry.map(x=>x.return_entry_fill_to_last_spot_pct)),
     max_favourable_after_entry_pct:summarize(withEntry.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
     max_adverse_after_entry_pct:summarize(withEntry.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
   },
