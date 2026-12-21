@@ -13,6 +13,18 @@ const programs = {
   pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
 };
 const programIds = new Set(Object.values(programs));
+const collectionFilter = JSON.parse(fs.readFileSync(path.resolve("strategy/collection-filter-v0.2.json"), "utf8"));
+const launchStates = new Map();
+const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
+function evaluateLaunch(state) {
+  if (state.decided) return;
+  state.decided = true;
+  const rule = collectionFilter.entry_signal;
+  state.passed = state.buyTransactions >= rule.successful_buy_transactions_min && state.buyers.size >= rule.distinct_buyers_min && state.sellTransactions <= rule.successful_sell_transactions_max;
+  filterStats.launches_evaluated++;
+  if (state.passed) filterStats.launches_passed++; else filterStats.launches_rejected++;
+  writeJsonl(streams.events, { type: "launch_filter_decision", mint: state.mint, decision_elapsed_ms: rule.decision_time_ms, successful_buy_transactions_2s: state.buyTransactions, distinct_buyers_2s: state.buyers.size, successful_sell_transactions_2s: state.sellTransactions, passed: state.passed, filter_version: collectionFilter.strategy_id });
+}
 const startedAt = new Date();
 const sessionId = startedAt.toISOString().replaceAll(":", "-").replaceAll(".", "-");
 const outputDir = path.resolve("data", sessionId);
@@ -41,6 +53,7 @@ const stats = {
   failed_transactions: 0,
   failure_by_error: {},
   failure_by_instruction: {},
+  ...filterStats,
   subscription_errors: 0,
   last_notification_at: null,
   last_subscription_ack_at: null,
@@ -220,7 +233,34 @@ function recordNotification(message) {
     },
     raw_notification: message
   };
-  writeJsonl(streams.transactions, record);
+  if (launch?.mint) {
+    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false });
+  }
+  const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
+  const tokenTransfers = value.tokenTransfers ?? tx.tokenTransfers ?? [];
+  const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
+  let retainDetailed = Boolean(launch?.mint);
+  for (const state of matchedStates) {
+    const elapsed = Date.parse(receivedAt) - state.startedAt;
+    if (elapsed < 0) continue;
+    if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
+      retainDetailed = true;
+      if (state.decided || failed || labels.includes("create")) continue;
+      const mintTransfers = tokenTransfers.filter(item => item.mint === state.mint);
+      if (labels.includes("buy") && !labels.includes("sell")) {
+        const recipients = new Set(mintTransfers.map(item => item.toUserAccount).filter(Boolean));
+        const buyers = [...recipients].filter(buyer => nativeTransfers.some(item => item.fromUserAccount === buyer && Number.isFinite(Number(item.amount)) && Number(item.amount) > 0));
+        if (buyers.length) { state.buyTransactions++; for (const buyer of buyers) state.buyers.add(buyer); }
+      } else if (labels.includes("sell") && !labels.includes("buy") && mintTransfers.length) {
+        state.sellTransactions++;
+      }
+    } else if (!state.decided) {
+      evaluateLaunch(state);
+      if (state.passed) retainDetailed = true;
+    } else if (state.passed) { retainDetailed = true; }
+  }
+  if (retainDetailed) { writeJsonl(streams.transactions, record); filterStats.detailed_transactions_retained++; }
+  else if (matchedStates.length) { filterStats.detailed_transactions_skipped_after_decision++; }
   writeJsonl(streams.events, {
     type: "parsed_transaction_summary",
     signature: tx.signature,
