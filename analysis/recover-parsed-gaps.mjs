@@ -32,9 +32,9 @@ if (fs.existsSync(outputPath)) {
     try { const tx = JSON.parse(line); if (tx.signature) existing.add(tx.signature); } catch {}
   }
 }
-const gaps = events.filter(e => e.type === "reconnect_scheduled" && Number.isFinite(Number(e.last_delivered_slot)));
+const gaps = events.filter(e => e.type === "reconnect_scheduled" && e.last_delivered_slot !== null && e.last_delivered_slot !== undefined && Number.isFinite(Number(e.last_delivered_slot)));
 const startSlot = gaps.length ? Math.max(0, Math.min(...gaps.map(e => Number(e.last_delivered_slot))) - 100) : null;
-const checkpointSlot = Number(status.last_delivered_slot);
+const checkpointSlot = status.last_delivered_slot == null ? NaN : Number(status.last_delivered_slot);
 let finalSlot = Number.isFinite(checkpointSlot) ? checkpointSlot : null;
 const stats = { recovery_attempted: gaps.length > 0, reconnect_gaps: gaps.length, start_slot: startSlot, end_slot: Number.isFinite(finalSlot) ? finalSlot : null, signatures_discovered: 0, signatures_fetched: 0, signatures_already_present: 0, transactions_unavailable: 0, rpc_errors: 0, complete: false };
 const output = fs.createWriteStream(outputPath, { flags: "a" });
@@ -68,10 +68,12 @@ function ixProgramId(ix, keys) {
 }
 try {
   if (!gaps.length || !Number.isFinite(finalSlot)) {
-    console.log(JSON.stringify({ ...stats, message: "No reconnect gap with a known slot checkpoint; recovery skipped." }, null, 2));
-    output.end();
-    process.exit(0);
-  }
+    stats.complete = true;
+    stats.recovery_scan_complete = true;
+    stats.reason = "no_reconnect_gap_with_known_slot_checkpoint";
+    fs.writeFileSync(path.join(sessionDir, "recovery_status.json"), JSON.stringify({ ...stats, finished_at: new Date().toISOString() }, null, 2));
+    console.log(JSON.stringify(stats, null, 2));
+  } else {
   const currentSlot = await rpc("getSlot", [{ commitment: "confirmed" }]);
   finalSlot = Math.max(finalSlot, Number(currentSlot));
   stats.end_slot = finalSlot;
@@ -145,6 +147,7 @@ try {
   stats.complete = stats.transactions_unavailable === 0 && stats.rpc_errors === 0;
   fs.writeFileSync(path.join(sessionDir, "recovery_status.json"), JSON.stringify({ ...stats, finished_at: new Date().toISOString(), note: "Signature-based overlap recovery; transaction_index is not populated. Slot-range discovery can include transactions outside the precise disconnect interval." }, null, 2));
   console.log(JSON.stringify(stats, null, 2));
+  }
 } catch (error) {
   fs.writeFileSync(path.join(sessionDir, "recovery_status.json"), JSON.stringify({ ...stats, finished_at: new Date().toISOString(), complete: false, error: String(error) }, null, 2));
   console.error("Gap recovery failed:", error);
