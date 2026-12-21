@@ -71,6 +71,16 @@ jobs:
             node collector/index.mjs
           fi
 
+      - name: Recover transactions missed during Parsed Streams reconnects
+        if: always() && inputs.collector_mode == 'parsed'
+        run: |
+          SESSION_DIR="$(find data -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [ -n "$SESSION_DIR" ] && [ -f "$SESSION_DIR/collector_status.json" ]; then
+            node analysis/recover-parsed-gaps.mjs "$SESSION_DIR"
+          else
+            echo "No completed Parsed Streams session directory found; recovery skipped."
+          fi
+
       - name: Upload raw collection
         if: always()
         uses: actions/upload-artifact@v4
