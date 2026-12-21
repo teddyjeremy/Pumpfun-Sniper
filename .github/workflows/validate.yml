@@ -22,6 +22,7 @@ jobs:
       - name: Check source syntax
         run: |
           node --check collector/index.mjs
+          node --check collector/parsed-stream.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/decode-account-updates.mjs
           node --check analysis/test-account-decoder.mjs
