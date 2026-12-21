@@ -120,3 +120,26 @@ Initial entry screen:
 The initial replay of 1,373 launches produced 127 candidates (9.25%) under the reproducible profiler. This is a candidate-selection baseline only. Native outflow is not yet verified swap cost, receipt timestamps are not chain execution timestamps, and price-based take-profit/stop-loss rules remain disabled until swap price reconstruction is validated. The provisional paper-replay time exit is 9,500 ms after the launch notification.
 
 The replay workflow runs `analysis/initial-strategy-profile.mjs` and includes `initial_strategy_profile.json` in its artifact. Use the same profiler on later collection runs to compare candidate rates and signal distributions without changing the first-10-second horizon.
+
+
+## First-500ms wallet-cluster research
+
+The replay workflow also runs:
+
+```bash
+node analysis/wallet-cluster-analysis.mjs <session-directory>
+```
+
+This writes `wallet_cluster_analysis.json`. It:
+- Restricts the analysis to normal-mode launches with reconstructed trade profiles; Mayhem is excluded.
+- Identifies distinct non-creator wallets buying during the first 500ms, excluding the create transaction.
+- Finds wallet pairs that co-occur as early buyers across at least three launches.
+- Measures each pair's observed spot-price path strictly after the later wallet's first buy receipt time through the 10-second window.
+- Reports creator buy/sell activity after the create transaction and creator-wallet/early-buyer crossovers within the normal-mode cohort.
+
+Interpretation cautions:
+- Repeated co-occurrence is not proof of common ownership or control.
+- Current 10-second windows do not establish pre-launch funding ancestry.
+- Pair observations overlap when several pairs appear in the same launch; they are not independent samples.
+- Returns are spot-path proxies, not $1 swap fills or realized P&L. Receipt time is not chain execution time, and latency, fees, failed sells, token taxes and actual swap impact are not fully modeled.
+- Do not use a wallet pair as an entry signal until it has been evaluated on later unseen collection sessions.
