@@ -32,7 +32,8 @@ jobs:
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
-      HELIUS_COMMITMENT: processed
+      # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
+      HELIUS_COMMITMENT: ${{ inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
       COLLECTOR_MODE: ${{ inputs.collector_mode }}
 
