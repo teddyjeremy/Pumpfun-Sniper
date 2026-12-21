@@ -167,7 +167,9 @@ for await (const line of rl) {
     qualifying_sell_transactions_2s:earlySellSignatures.size,
     v02_candidate:earlyBuySignatures.size>=5 && earlyBuyerWallets.size>=4 && earlySellSignatures.size<=1,
     first_trade_price_sol:first?.price_sol??null,last_trade_price_sol:last?.price_sol??null,
-    first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,\n    first_to_last_execution_change_pct:executionPrices.length>=2?pct(executionPrices[0],executionPrices.at(-1)):null,\n    first_to_last_spot_change_pct:spotPrices.length>=2?pct(spotPrices[0],spotPrices.at(-1)):null,
+    first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,
+    first_to_last_execution_change_pct:executionPrices.length>=2?pct(executionPrices[0],executionPrices.at(-1)):null,
+    first_to_last_spot_change_pct:spotPrices.length>=2?pct(spotPrices[0],spotPrices.at(-1)):null,
     high_vs_first_trade_pct:first&&max10!==null?pct(first.price_sol,max10):null,
     low_vs_first_trade_pct:first&&min10!==null?pct(first.price_sol,min10):null,
     trades_first_2s:earlyTrades.length,
@@ -185,10 +187,12 @@ const summarizeCohort=cohort=>{
   return {
     launches:cohort.length,
     launches_with_two_or_more_prices:p.length,
-    first_to_last_trade_change_pct:summarize(p.map(x=>x.first_to_last_trade_change_pct)),\n    first_to_last_spot_change_pct:summarize(p.map(x=>x.first_to_last_spot_change_pct)),
+    first_to_last_trade_change_pct:summarize(p.map(x=>x.first_to_last_trade_change_pct)),
+    first_to_last_spot_change_pct:summarize(p.map(x=>x.first_to_last_spot_change_pct)),
     high_vs_first_trade_pct:summarize(p.map(x=>x.high_vs_first_trade_pct)),
     low_vs_first_trade_pct:summarize(p.map(x=>x.low_vs_first_trade_pct)),
-    entry_after_2s_to_last_trade_pct:summarize(e.map(x=>x.return_entry_to_last_pct)),\n    entry_fill_to_last_spot_pct:summarize(e.map(x=>x.return_entry_fill_to_last_spot_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(e.map(x=>x.return_entry_to_last_pct)),
+    entry_fill_to_last_spot_pct:summarize(e.map(x=>x.return_entry_fill_to_last_spot_pct)),
     max_favourable_after_entry_pct:summarize(e.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
     max_adverse_after_entry_pct:summarize(e.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
   };
@@ -206,10 +210,12 @@ const report={
     percent_launches_with_price:rows.length?100*rows.filter(x=>x.trade_count>0).length/rows.length:0
   },
   all_launches:{
-    first_to_last_trade_change_pct:summarize(priced.map(x=>x.first_to_last_trade_change_pct)),\n    first_to_last_spot_change_pct:summarize(priced.map(x=>x.first_to_last_spot_change_pct)),
+    first_to_last_trade_change_pct:summarize(priced.map(x=>x.first_to_last_trade_change_pct)),
+    first_to_last_spot_change_pct:summarize(priced.map(x=>x.first_to_last_spot_change_pct)),
     high_vs_first_trade_pct:summarize(priced.map(x=>x.high_vs_first_trade_pct)),
     low_vs_first_trade_pct:summarize(priced.map(x=>x.low_vs_first_trade_pct)),
-    entry_after_2s_to_last_trade_pct:summarize(withEntry.map(x=>x.return_entry_to_last_pct)),\n    entry_fill_to_last_spot_pct:summarize(withEntry.map(x=>x.return_entry_fill_to_last_spot_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(withEntry.map(x=>x.return_entry_to_last_pct)),
+    entry_fill_to_last_spot_pct:summarize(withEntry.map(x=>x.return_entry_fill_to_last_spot_pct)),
     max_favourable_after_entry_pct:summarize(withEntry.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
     max_adverse_after_entry_pct:summarize(withEntry.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
   },
