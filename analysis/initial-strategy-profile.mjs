@@ -7,7 +7,7 @@ if (!dir) throw new Error("Usage: node analysis/initial-strategy-profile.mjs <se
 const inputPath = path.join(dir, "coin_windows_10s.jsonl");
 if (!fs.existsSync(inputPath)) throw new Error(`Missing ${inputPath}`);
 
-const configPath = new URL("../strategy/initial-10s-v1.json", import.meta.url);
+const configPath = new URL("../strategy/collection-filter-v0.2.json", import.meta.url);
 const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
 const input = fs.createReadStream(inputPath, { encoding: "utf8" });
 const rl = readline.createInterface({ input, crlfDelay: Infinity });
