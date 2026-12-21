@@ -6,6 +6,7 @@ on:
     paths:
       - "analysis/replay-audit.mjs"
       - "analysis/initial-strategy-profile.mjs"
+      - "analysis/price-movement-profile.mjs"
       - "strategy/initial-10s-v1.json"
       - "collector/parsed-stream.mjs"
       - ".github/workflows/replay-existing.yml"
@@ -56,6 +57,9 @@ jobs:
       - name: Profile initial first-10-second entry screen
         run: node analysis/initial-strategy-profile.mjs "$SESSION_DIR"
 
+      - name: Reconstruct first-10-second price movement profile
+        run: node analysis/price-movement-profile.mjs "$SESSION_DIR"
+
       - name: Upload reconstructed dataset and audit
         uses: actions/upload-artifact@v4
         with:
@@ -63,6 +67,7 @@ jobs:
           path: |
             ${{ env.SESSION_DIR }}/replay_audit.json
             ${{ env.SESSION_DIR }}/initial_strategy_profile.json
+            ${{ env.SESSION_DIR }}/price_movement_profile.json
             ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
             ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
           compression-level: 6
