@@ -32,7 +32,9 @@ const accountUpdates = fs.existsSync(decodedAccountUpdatesFile)
 const accountUpdateTimes = accountUpdates.map((update) => ({
   update,
   time: Date.parse(update.received_at ?? "")
-})).filter((entry) => Number.isFinite(entry.time));\n\nconst transactionTimes = transactions.map((tx) => ({
+})).filter((entry) => Number.isFinite(entry.time));
+
+const transactionTimes = transactions.map((tx) => ({
   tx,
   time: Date.parse(tx.notification_received_at ?? "")
 })).filter((entry) => Number.isFinite(entry.time));
@@ -61,7 +63,8 @@ for (const launch of launches) {
   const matchingAccountUpdates = accountUpdateTimes
     .filter(({ update, time }) => time >= start && time <= end && trackedAddresses.has(update.account))
     .sort((a, b) => a.time - b.time)
-    .map(({ update }) => update);\n  const matching = transactionTimes
+    .map(({ update }) => update);
+  const matching = transactionTimes
     .filter(({ tx, time }) =>
       time >= start &&
       time <= end &&
