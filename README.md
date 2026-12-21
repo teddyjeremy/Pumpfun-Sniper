@@ -102,3 +102,21 @@ That script batches signatures for supplemental decoded transaction data. Keep i
 - Never treat a missing notification or failed transaction as a successful trade.
 
 The first research stage is broad collection, not strategy filtering. Keep raw evidence, measure coverage, then derive features and qualification thresholds. The intended research loop is: collect launches → reconstruct their early activity → analyze wallet concentration and liquidity/flow → form entry/exit hypotheses → replay with fees, impact, latency, failures and sellability → test on later unseen sessions.
+
+
+## Initial first-10-second research setup
+
+The first baseline is deliberately a short-horizon screen, not a profitability claim. It uses only each launch's first 10-second window and evaluates an entry signal at 2 seconds.
+
+Configuration: `strategy/initial-10s-v1.json`
+
+Initial entry screen:
+- Ignore the launch/create transaction so the creator's initial activity does not count as independent demand.
+- Require at least 3 successful non-create buy transactions within the first 2,000 ms.
+- Require at least 3 distinct token recipients with a matching native outflow.
+- Allow no more than 1 successful non-create sell transaction with a matching mint transfer in that same period.
+- Exclude failed transactions from executed buy/sell counts.
+
+The initial replay of 1,373 launches produced 127 candidates (9.25%) under the reproducible profiler. This is a candidate-selection baseline only. Native outflow is not yet verified swap cost, receipt timestamps are not chain execution timestamps, and price-based take-profit/stop-loss rules remain disabled until swap price reconstruction is validated. The provisional paper-replay time exit is 9,500 ms after the launch notification.
+
+The replay workflow runs `analysis/initial-strategy-profile.mjs` and includes `initial_strategy_profile.json` in its artifact. Use the same profiler on later collection runs to compare candidate rates and signal distributions without changing the first-10-second horizon.
