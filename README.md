@@ -4,16 +4,18 @@ A data collection and historical-replay research project for discovering which P
 
 ## What the collector captures
 
-The GitHub Actions collector subscribes to both mainnet programs:
+The GitHub Actions workflow offers two collection modes. **Parsed Streams is the default and recommended mode**; Standard RPC remains available for comparison. Both modes subscribe to these mainnet programs:
 
 - Pump.fun bonding curve: \`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P\`
 - PumpSwap: \`pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA\`
 
-It uses Helius standard Solana `logsSubscribe` notifications at `processed` commitment, records a continuous `slotSubscribe` clock for slot/parent/root timing context, and enriches each signature with `getTransaction` (including legacy and versioned transactions through version 1). It preserves the complete Helius `getTransaction` JSON-RPC result, including transaction message, outer and inner instructions, logs, account keys (including loaded addresses), token and SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps. For Pump.fun create transactions, it extracts the mint, bonding curve, and associated bonding-curve token account from the current documented create/create_v2 account positions. It then opens standard `accountSubscribe` subscriptions for those three accounts and writes the initial account notification and subsequent state updates as base64 account data.
+**Parsed mode** connects to `wss://beta.helius-rpc.com` and subscribes directly to full decoded transactions for both programs. It captures top-level and CPI instructions, named instruction/account data where Helius has an IDL, raw fallback instruction data otherwise, fee payer, fee, transaction status/error, native transfers, token transfers, account keys and slot. Failed transactions are included. It does not make one HTTP `getTransaction` request per notification, removing the bottleneck seen in the previous collector. Parsed Streams currently supports confirmed commitment only; its current notification schema returns `blockTime: null` and does not expose RPC pre/post token-balance arrays. Local receipt time is therefore an observation timestamp, not an execution timestamp. Helius's current quickstart documents Parsed Streams as available on all plans at 1 credit per delivered event; verify usage in your dashboard before long sessions.
+
+**Standard mode** retains the earlier `logsSubscribe` + `getTransaction` collector. It records raw logs, fetches selected transactions, preserves the full RPC result and account balance changes, and opens account subscriptions for detected mint/bonding-curve accounts. Its bounded queue can fall behind at high volume, so it is retained for comparison rather than the default.
 
 ## Collection-window and shutdown behaviour
 
-The requested duration is the **launch-cohort admission window**, not a hard process kill time.
+The requested duration is the **launch-cohort admission window**, not a hard process kill time. In Parsed mode, cohort eligibility is based on when the launch notification reaches this collector; confirmation latency means this differs from the chain execution time.
 
 For a 30-minute run:
 
@@ -31,7 +33,7 @@ Launch identification is still based on transaction log patterns. Create-account
 
 ## Reconstructing each coin's first 10 seconds
 
-The collector preserves every Pump.fun/PumpSwap log notification, but fetches full RPC transaction payloads selectively for notifications whose program logs identify create, buy, sell, migration, pool creation, or liquidity operations. This prevents generic program invocations from flooding the RPC queue. Launches are prioritized ahead of trades, the transaction queue is bounded at 5,000 items, and overflow is explicitly counted and recorded rather than consuming unbounded memory. The analysis script builds per-launch windows from fetched transaction account keys and account updates; therefore inspect skipped/overflow counters before treating a session as suitable for strategy research.
+In Parsed mode, matching transactions arrive directly from Helius and are written without a per-signature HTTP fetch queue. The server-side program filter is intentionally broad: it retains all matching Pump.fun/PumpSwap transactions, including failed transactions, rather than applying strategy thresholds prematurely. Standard mode retains selective fetching and a bounded 5,000-signature queue; inspect its overflow counters carefully.
 
 After downloading and extracting an artifact, optionally decode account snapshots first, then build each coin window. Run the decoder before the window builder if you want decoded reserve and token-account fields included in each window:
 
@@ -52,7 +54,7 @@ HELIUS_API_KEY=your_key node analysis/enrich-parsed-events.mjs data/<session-dir
 
 This writes `parsed_events.jsonl` in batches of up to 100 signatures. Helius documents a charge of 10 credits per request, so this enrichment is deliberately a separate, opt-in step rather than an automatic part of every 30-minute collection. The raw transaction file remains the primary evidence; parsed output is supplemental and can have parser gaps.
 
-**Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. The collector now subscribes to each detected launch mint, bonding curve, and associated bonding-curve token account. This adds account-state snapshots/updates, but subscriptions begin only after the create transaction has been fetched and decoded, so the earliest account changes can be missed. The current collector caps tracked accounts at 900 per WebSocket connection to leave room for program subscriptions; any accounts skipped after reaching that cap are explicitly logged and counted in `collector_status.json`. It does not yet track every buyer token account, creator wallet, PumpSwap pool/vault, or arbitrary token account. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
+**Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. The legacy Standard collector subscribes to each detected launch mint, bonding curve, and associated bonding-curve token account after the create transaction is fetched, so the earliest changes can be missed. Parsed mode currently does not open those account subscriptions. The current collector caps tracked accounts at 900 per WebSocket connection to leave room for program subscriptions; any accounts skipped after reaching that cap are explicitly logged and counted in `collector_status.json`. It does not yet track every buyer token account, creator wallet, PumpSwap pool/vault, or arbitrary token account. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
 
 Each session produces:
 
