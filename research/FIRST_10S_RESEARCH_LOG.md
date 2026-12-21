@@ -128,3 +128,18 @@ A simplified 2.5% round-trip fee haircut (1.25% each side, matching the prior ex
 
 ### Next experiment
 The next useful step is a **matched, per-mint event study**: compare high-pressure bursts with lower-pressure sell bursts on the same mint at similar launch age and similar starting virtual SOL depth. Then test whether buy flow after the burst is sufficient to absorb the sell in SOL terms and whether the price holds above the post-burst low. Keep one candidate per mint for any $1 simulation. Do not select thresholds on the same sample and call them validated; use a later independent collection session as holdout.
+
+
+### Same-mint matched pressure comparison
+
+To reduce launch-age and reserve-depth confounding, a second pass matched each higher-pressure 250ms sell burst to a lower-pressure burst on the **same mint**, within ±500ms, and with starting virtual SOL reserve depth within 20%. Each lower-pressure control was used at most once. Controls were 0.5–2% of starting depth; the high-pressure group was tested at ≥2% and ≥4%. Forward return was measured from each burst's post-sell reserve price to the last observed trade price within the next 500ms.
+
+- For ≥2% high-pressure bursts: 94 matches from 541 eligible high-pressure bursts. High-pressure median forward return +1.62%, control median +0.02%, paired median difference +0.96%. High bursts had positive net SOL flow in 60.6% of matches versus 50.0% for controls.
+- For ≥4% bursts: 48 matches from 322 eligible high-pressure bursts. High-pressure median forward return +2.59%, control median -0.22%, paired median difference +1.17%. Positive net flow: 68.8% versus 47.9%.
+- The match coverage is low (17.4% of ≥2% candidates; 14.9% of ≥4% candidates). The matched bursts are not independent: the 94 ≥2% pairs represent fewer unique mints than pairs, with some launches contributing multiple events.
+- By age, the 2–5s subgroup did **not** show a stable high-pressure advantage: for ≥2% pressure, 38 matched events across 31 mints had high median +3.18% versus control +0.88%, but paired median difference -0.58% and only 47.4% positive paired differences. For ≥4%, 20 matches across 17 mints had paired median difference -1.13%.
+- The 5–10s subgroup showed larger positive paired differences (+2.07% for ≥2%, +5.60% for ≥4%), but only 42 and 21 matched events respectively, representing 30 and 20 unique mints. The remaining time to the 10s cutoff is extremely short, so this does not establish an executable sniper opportunity.
+
+This matched comparison suggests the observed rebound after high-pressure sells is partly associated with the same-mint, same-time market state and stronger subsequent net buying. However, the result is not consistent across age bands, especially in the 2–5s interval. The price is marked from the post-burst low, so a rebound is not the same as a profitable entry: a real entry must wait for the burst and confirmation, then pay fees and survive latency. The earlier one-entry-per-mint confirmation screen remains negative after a simplified 2.5% round-trip fee haircut. Do not call the rebound a strategy edge.
+
+The next test should focus on whether the buy flow after the sell burst is **large enough to absorb the liquidation** (subsequent buy SOL versus burst sell SOL), and whether the price makes a higher low after the burst. This must be tested with one earliest signal per mint and an explicit entry delay, not with overlapping event-level returns.
