@@ -42,6 +42,9 @@ const stats = {
   failure_by_error: {},
   failure_by_instruction: {},
   subscription_errors: 0,
+  last_notification_at: null,
+  last_subscription_ack_at: null,
+  last_disconnect: null,
   ended_at: null
 };
 
@@ -128,6 +131,7 @@ function recordNotification(message) {
   }
   const receivedAt = now();
   stats.notifications_received += 1;
+  stats.last_notification_at = receivedAt;
   if (seenSignatures.has(tx.signature)) {
     stats.duplicate_notifications += 1;
     writeJsonl(streams.events, { type: "duplicate_parsed_notification", signature: tx.signature, received_at: receivedAt });
@@ -289,7 +293,8 @@ function connect() {
         void shutdown("parsed_stream_subscription_failed");
       } else {
         subscriptionId = message.result;
-        writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: now() });
+        stats.last_subscription_ack_at = now();
+        writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: stats.last_subscription_ack_at });
         console.log("Parsed Streams subscription acknowledged:", subscriptionId);
       }
       return;
@@ -303,14 +308,20 @@ function connect() {
   });
 
   current.addEventListener("close", (event) => {
-    writeJsonl(streams.events, {
-      type: "parsed_stream_disconnected",
+    stats.last_disconnect = {
       at: now(),
       connected_at: openedAt,
+      connection_duration_ms: openedAt ? Date.now() - Date.parse(openedAt) : null,
       code: event.code,
       reason: event.reason ?? "",
+      was_clean: event.wasClean ?? null,
       subscription_id: subscriptionId
+    };
+    writeJsonl(streams.events, {
+      type: "parsed_stream_disconnected",
+      ...stats.last_disconnect
     });
+    console.error("Parsed Streams disconnected:", JSON.stringify(stats.last_disconnect));
     if (!stopping) {
       reconnectAttempt += 1;
       const delay = Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
@@ -383,7 +394,10 @@ statusTimer = setInterval(() => {
       : 0,
     top_failure_reasons: Object.entries(stats.failure_by_error).sort((a, b) => b[1] - a[1]).slice(0, 5),
     reconnects: stats.reconnects,
-    subscription_errors: stats.subscription_errors
+    subscription_errors: stats.subscription_errors,
+    last_notification_at: stats.last_notification_at,
+    last_subscription_ack_at: stats.last_subscription_ack_at,
+    last_disconnect: stats.last_disconnect
   }));
 }, 15000);
 
