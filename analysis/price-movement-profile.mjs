@@ -4,139 +4,136 @@ import readline from "node:readline";
 
 const dir = process.argv[2];
 if (!dir) throw new Error("Usage: node analysis/price-movement-profile.mjs <session-directory>");
-const inputPath = path.join(dir, "coin_windows_10s.jsonl");
-const input = fs.createReadStream(inputPath, { encoding: "utf8" });
-const rl = readline.createInterface({ input, crlfDelay: Infinity });
-
+const rl = readline.createInterface({ input: fs.createReadStream(path.join(dir, "coin_windows_10s.jsonl"), { encoding: "utf8" }), crlfDelay: Infinity });
 const norm = x => String(x).replace(/[^a-z0-9]/gi, "").toLowerCase();
-function findFields(root) {
-  const found = new Map();
-  const seen = new Set();
-  function walk(x, depth = 0) {
-    if (!x || typeof x !== "object" || depth > 8 || seen.has(x)) return;
-    seen.add(x);
-    for (const [k, v] of Object.entries(x)) {
-      const key = norm(k);
-      if (["solamount", "tokenamount", "isbuy", "virtualsolreserves", "virtualtokenreserves", "realsolreserves", "realtokenreserves", "fee", "creatorfee"].includes(key) && (typeof v !== "object" || v === null)) {
-        if (!found.has(key)) found.set(key, v);
-      }
-      if (v && typeof v === "object") walk(v, depth + 1);
-    }
-  }
-  walk(root);
-  return found;
-}
-function number(v) {
-  if (typeof v === "bigint") return Number(v);
-  if (typeof v === "string" && /^\d+$/.test(v)) return Number(v);
-  return Number(v);
-}
+const num = v => {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && /^\d+(\.\d+)?$/.test(v)) return Number(v);
+  return NaN;
+};
+const bool = v => v === true || v === 1 || String(v).toLowerCase() === "true" || String(v) === "1";
 const quantile = (xs, q) => {
   if (!xs.length) return null;
-  const a = [...xs].sort((x,y) => x-y), p=(a.length-1)*q, lo=Math.floor(p), hi=Math.ceil(p);
-  return a[lo] + (a[hi]-a[lo])*(p-lo);
+  const a=[...xs].sort((x,y)=>x-y), p=(a.length-1)*q, lo=Math.floor(p), hi=Math.ceil(p);
+  return a[lo]+(a[hi]-a[lo])*(p-lo);
 };
 const summarize = xs => ({
-  n: xs.length,
-  median: quantile(xs, .5), p10: quantile(xs, .1), p25: quantile(xs, .25),
-  p75: quantile(xs, .75), p90: quantile(xs, .9),
-  positive_pct: xs.length ? 100*xs.filter(x=>x>0).length/xs.length : null
+  n:xs.length, median:quantile(xs,.5), p10:quantile(xs,.1), p25:quantile(xs,.25),
+  p75:quantile(xs,.75), p90:quantile(xs,.9),
+  positive_pct:xs.length?100*xs.filter(x=>x>0).length/xs.length:null,
+  negative_pct:xs.length?100*xs.filter(x=>x<0).length/xs.length:null
 });
-const all = [];
-let tradeInstructionsSeen = 0, usableTradeEvents = 0, noDecodedFields = 0;
+const pct=(a,b)=>a>0&&Number.isFinite(b)?(b/a-1)*100:null;
+function collectObjects(root, out=[], seen=new Set(), depth=0) {
+  if (!root || typeof root !== "object" || depth>12 || seen.has(root)) return out;
+  seen.add(root); out.push(root);
+  for (const v of Object.values(root)) if (v && typeof v==="object") collectObjects(v,out,seen,depth+1);
+  return out;
+}
+function directFields(obj) {
+  const m=new Map();
+  for (const [k,v] of Object.entries(obj ?? {})) m.set(norm(k),v);
+  return m;
+}
+function findTradeCandidates(event) {
+  const roots=[event.parsed_events,event.transaction_summary,event.parsed_data,event.trade_instructions];
+  const objects=[];
+  for (const root of roots) collectObjects(root,objects);
+  const candidates=[];
+  for (const obj of objects) {
+    const f=directFields(obj);
+    const solRaw=num(f.get("solamount") ?? f.get("sol_amount"));
+    const tokenRaw=num(f.get("tokenamount") ?? f.get("token_amount"));
+    if (!(solRaw>0 && tokenRaw>0)) continue;
+    const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
+    candidates.push({sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,source_name:String(obj.name ?? obj.eventName ?? obj.instructionName ?? obj.type ?? "decoded_object")});
+  }
+  return candidates;
+}
+const rows=[];
+const diagnostics={instruction_names:{},event_names:{},candidate_pairs:0,unique_trade_pairs:0,records_with_parsed_events:0,records_with_summary:0,records_with_parsed_data:0};
 for await (const line of rl) {
   if (!line.trim()) continue;
-  const w = JSON.parse(line);
-  const trades = [];
+  const w=JSON.parse(line), trades=[], seenSigs=new Set();
   for (const e of (w.events ?? [])) {
-    if (e.status !== "successful") continue;
+    if (e.status!=="successful" || !e.signature || seenSigs.has(e.signature)) continue;
+    seenSigs.add(e.signature);
+    if ((e.parsed_events ?? []).length) diagnostics.records_with_parsed_events++;
+    if (e.transaction_summary) diagnostics.records_with_summary++;
+    if (e.parsed_data) diagnostics.records_with_parsed_data++;
     for (const ix of (e.trade_instructions ?? [])) {
-      tradeInstructionsSeen++;
-      const f = findFields(ix);
-      const solRaw = number(f.get("solamount"));
-      const tokenRaw = number(f.get("tokenamount"));
-      const transfer = (e.token_transfers ?? []).find(t => t.mint === w.mint);
-      const decimals = Number(transfer?.decimals ?? 6);
-      if (Number.isFinite(solRaw) && solRaw > 0 && Number.isFinite(tokenRaw) && tokenRaw > 0) {
-        const price = (solRaw / 1e9) / (tokenRaw / (10 ** decimals));
-        if (Number.isFinite(price) && price > 0) {
-          trades.push({
-            elapsed_ms: Number(e.elapsed_ms), price_sol: price,
-            is_buy: f.has("isbuy") ? Boolean(f.get("isbuy")) : (e.classification ?? []).includes("buy"),
-            sol_amount: solRaw / 1e9, token_amount: tokenRaw / (10 ** decimals),
-            fee_raw: f.has("fee") ? number(f.get("fee")) : null,
-            signature: e.signature, slot: e.slot
-          });
-          usableTradeEvents++;
-        } else noDecodedFields++;
-      } else noDecodedFields++;
+      const name=String(ix.instructionName ?? ix.name ?? "unknown");
+      diagnostics.instruction_names[name]=(diagnostics.instruction_names[name]??0)+1;
+    }
+    for (const ev of (e.parsed_events ?? [])) {
+      const name=String(ev.name ?? ev.eventName ?? ev.type ?? "unknown");
+      diagnostics.event_names[name]=(diagnostics.event_names[name]??0)+1;
+    }
+    const candidates=findTradeCandidates(e);
+    diagnostics.candidate_pairs+=candidates.length;
+    // Deduplicate repeated copies of the same decoded amount pair within one transaction.
+    const unique=new Map();
+    for (const c of candidates) unique.set([c.sol_raw,c.token_raw,c.is_buy].join(":"),c);
+    diagnostics.unique_trade_pairs+=unique.size;
+    const transfer=(e.token_transfers ?? []).find(t=>t.mint===w.mint);
+    const decimals=Number(transfer?.decimals ?? 6);
+    for (const c of unique.values()) {
+      const sol=c.sol_raw/1e9, token=c.token_raw/(10**decimals), price=sol/token;
+      if (!(price>0 && Number.isFinite(price))) continue;
+      trades.push({elapsed_ms:Number(e.elapsed_ms),price_sol:price,sol_amount:sol,token_amount:token,is_buy:c.is_buy,source_name:c.source_name,signature:e.signature,slot:e.slot});
     }
   }
   trades.sort((a,b)=>a.elapsed_ms-b.elapsed_ms);
-  const prices = trades.map(t=>t.price_sol);
-  const first = prices[0], last = prices.at(-1);
-  const earlyBuys = [], earlySells = [];
-  for (const e of (w.events ?? [])) {
-    if (e.status !== "successful" || e.elapsed_ms < 0 || e.elapsed_ms > 2000) continue;
-    const labels=e.classification ?? [];
-    const ts=(e.token_transfers ?? []).filter(t=>t.mint===w.mint);
-    if (labels.includes("buy") && !labels.includes("sell")) {
-      const buyers=new Set();
-      for (const t of ts) {
-        const buyer=t.toUserAccount;
-        if (buyer && (e.native_transfers ?? []).some(n=>n.fromUserAccount===buyer && Number(n.amount)>0)) buyers.add(buyer);
-      }
-      if (buyers.size) earlyBuys.push({buyers:[...buyers]});
-    } else if (labels.includes("sell") && !labels.includes("buy") && ts.length) earlySells.push(e);
-  }
-  const distinct=new Set(earlyBuys.flatMap(x=>x.buyers));
-  const candidate=earlyBuys.length>=5 && distinct.size>=4 && earlySells.length<=1;
-  all.push({
-    mint:w.mint, trade_count:trades.length, trades, candidate,
-    first_price_sol:first ?? null, last_price_sol:last ?? null,
-    return_pct:first && last ? (last/first-1)*100 : null,
-    high_vs_first_pct:first && prices.length ? (Math.max(...prices)/first-1)*100 : null,
-    low_vs_first_pct:first && prices.length ? (Math.min(...prices)/first-1)*100 : null
+  const prices=trades.map(t=>t.price_sol);
+  const first=trades[0], last=trades.at(-1);
+  const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
+  const postEntry=entry?trades.filter(t=>t.elapsed_ms>=entry.elapsed_ms):[];
+  const postPrices=postEntry.map(t=>t.price_sol);
+  const earlyTrades=trades.filter(t=>t.elapsed_ms>=0&&t.elapsed_ms<=2000);
+  const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
+  rows.push({
+    mint:w.mint,trade_count:trades.length,trades,
+    first_trade_price_sol:first?.price_sol??null,last_trade_price_sol:last?.price_sol??null,
+    first_to_last_trade_change_pct:first&&last?pct(first.price_sol,last.price_sol):null,
+    high_vs_first_trade_pct:first&&max10!==null?pct(first.price_sol,max10):null,
+    low_vs_first_trade_pct:first&&min10!==null?pct(first.price_sol,min10):null,
+    trades_first_2s:earlyTrades.length,
+    entry_after_2s:entry?{elapsed_ms:entry.elapsed_ms,price_sol:entry.price_sol}:null,
+    return_entry_to_last_pct:entry&&last?pct(entry.price_sol,last.price_sol):null,
+    max_favourable_after_entry_pct:entry&&postPrices.length?pct(entry.price_sol,Math.max(...postPrices)):null,
+    max_adverse_after_entry_pct:entry&&postPrices.length?pct(entry.price_sol,Math.min(...postPrices)):null
   });
 }
-const withPrices=all.filter(x=>x.trade_count>=2 && x.return_pct!==null);
-const candidates=withPrices.filter(x=>x.candidate);
-const rejected=withPrices.filter(x=>!x.candidate);
+const priced=rows.filter(x=>x.trade_count>=2&&x.first_to_last_trade_change_pct!==null);
+const withEntry=rows.filter(x=>x.entry_after_2s&&x.return_entry_to_last_pct!==null);
 const report={
   generated_at:new Date().toISOString(),
-  time_basis:"local confirmed-notification receipt time; ordering is provisional, not exact chain execution order",
-  price_basis:"decoded Pump TradeEvent solAmount/tokenAmount; price is executed swap ratio in SOL per token, before any separately assessed strategy-level execution costs",
-  launches:all.length,
-  trade_instructions_seen:tradeInstructionsSeen,
-  usable_trade_events:usableTradeEvents,
-  trade_instructions_without_decoded_amounts:noDecodedFields,
-  launches_with_two_or_more_prices:withPrices.length,
+  time_basis:"local confirmed-notification receipt time; provisional ordering, not exact chain execution time",
+  price_basis:"decoded SOL/token amount pairs found within Helius parsed event, transaction summary, parsed data or decoded instruction objects; assumes raw lamports and raw token units with mint decimals",
+  launches:rows.length,diagnostics,
+  coverage:{
+    launches_with_any_decoded_trade_price:rows.filter(x=>x.trade_count>0).length,
+    launches_with_two_or_more_decoded_trade_prices:priced.length,
+    launches_with_buy_entry_after_2s:withEntry.length,
+    percent_launches_with_price:rows.length?100*rows.filter(x=>x.trade_count>0).length/rows.length:0
+  },
   all_launches:{
-    return_10s_proxy_pct:summarize(withPrices.map(x=>x.return_pct)),
-    max_upside_from_first_trade_pct:summarize(withPrices.map(x=>x.high_vs_first_pct)),
-    max_downside_from_first_trade_pct:summarize(withPrices.map(x=>x.low_vs_first_pct)),
-    trade_count:summarize(all.map(x=>x.trade_count))
-  },
-  v02_candidate_cohort:{
-    launches:candidates.length,
-    return_10s_proxy_pct:summarize(candidates.map(x=>x.return_pct)),
-    max_upside_from_first_trade_pct:summarize(candidates.map(x=>x.high_vs_first_pct)),
-    max_downside_from_first_trade_pct:summarize(candidates.map(x=>x.low_vs_first_pct))
-  },
-  non_candidate_cohort:{
-    launches:rejected.length,
-    return_10s_proxy_pct:summarize(rejected.map(x=>x.return_pct)),
-    max_upside_from_first_trade_pct:summarize(rejected.map(x=>x.high_vs_first_pct)),
-    max_downside_from_first_trade_pct:summarize(rejected.map(x=>x.low_vs_first_pct))
+    first_to_last_trade_change_pct:summarize(priced.map(x=>x.first_to_last_trade_change_pct)),
+    high_vs_first_trade_pct:summarize(priced.map(x=>x.high_vs_first_trade_pct)),
+    low_vs_first_trade_pct:summarize(priced.map(x=>x.low_vs_first_trade_pct)),
+    entry_after_2s_to_last_trade_pct:summarize(withEntry.map(x=>x.return_entry_to_last_pct)),
+    max_favourable_after_entry_pct:summarize(withEntry.map(x=>x.max_favourable_after_entry_pct).filter(Number.isFinite)),
+    max_adverse_after_entry_pct:summarize(withEntry.map(x=>x.max_adverse_after_entry_pct).filter(Number.isFinite))
   },
   limitations:[
-    "Only decoded trade events with both solAmount and tokenAmount are used; raw transfer sums are not treated as swap amounts.",
-    "The first-to-last executed trade ratio is a market-activity proxy, not a guaranteed entry-to-exit return.",
-    "No simulated position is assumed. Fee, priority fee, slippage, latency, and sellability must be incorporated before strategy profitability is evaluated.",
-    "Receipt-time ordering can differ from on-chain ordering, especially for same-slot transactions."
+    "This is a decoded trade-price profile, not yet an executable PnL backtest.",
+    "Price amount units and token decimals must be validated against sample decoded Pump events before trusting returns.",
+    "The first-to-last trade price is not necessarily a price available to our bot at entry or exit.",
+    "A post-2s first buy is used only as a provisional entry proxy; latency, fees, priority fees, slippage and sellability are not included.",
+    "Receipt-time ordering can differ from on-chain ordering, especially within the same slot.",
+    "Launches with incomplete retained transaction windows must not be treated as complete 10-second observations."
   ],
-  per_launch:all
+  per_launch:rows
 };
-const out=path.join(dir,"price_movement_profile.json");
-fs.writeFileSync(out,JSON.stringify(report,null,2));
+fs.writeFileSync(path.join(dir,"price_movement_profile.json"),JSON.stringify(report,null,2));
 console.log(JSON.stringify({...report,per_launch:"written to price_movement_profile.json"},null,2));
