@@ -74,3 +74,64 @@ This first pass still needs proximity sensitivity tests at 250ms, 500ms, 2s and 
 
 ## Data integrity gate
 The updated replay workflow is still reconstructing the original raw artifact. It must finish before claiming compact TradeEvent merge success. Inspect counts, raw/compact deduplication, rerun wallet analysis and run the time-dependent analysis. No new collection is started by this research update.
+
+
+## Full-window time-dependent wallet analysis — 2026-12-21 replay
+
+The original collection artifact replay completed successfully (run 50887821489). It contains 1,242 eligible launches, 991,765 raw transaction records, 124,289 transactions matched to launch windows, and 17,359 decoded TradeEvents in the price profile. Reserve-chain coverage is 99.372% across 17,250 events in longest chains; 1,042 launches are fully linked, 19 have gaps and 137 links are ambiguous.
+
+Important artifact caveat: replay audit reports compact_trade_events_read=0. The source collection artifact predates the collector change that writes trade_events.jsonl. The 17,359 TradeEvents in this replay came from the retained raw transactions. The new compact tape is therefore not backfilled into this historical artifact; it will be present only in a collection made after the collector change. Do not claim this old artifact validated compact-tape merging.
+
+### Time-dependent pair study
+Expanded from first 500ms to the full first 10 seconds. For each normal-mode launch, record each external wallet's first buy receipt time. A pair is considered a provisional co-arrival if its two first buys are within 1,000ms. Signal time is the later wallet's first buy. Pair outcomes use the first observed spot price strictly after signal through the final observed price by 10,000ms.
+
+- 364 normal-mode launches; 1,396 distinct external buyers observed over the full 10s (versus 393 in the old first-500ms view).
+- 21,251 pair-signal observations, 17,691 distinct wallet pairs.
+- 701 pairs co-occurred in at least three launches.
+- Requiring two prior pair appearances before scoring a later occurrence produced 1,568 pair-signal observations across 119 launches. These are overlapping pairs, not independent trades.
+- Among all pair observations (including repeated and non-repeated pairs), signal timing and gross post-signal spot path:
+  - 0–500ms: 2,006 observations / 161 launches; median -4.06%; 41.1% positive.
+  - 500–1,000ms: 2,701 / 92 launches; median -8.34%; 21.5% positive.
+  - 1–2s: 2,991 / 87 launches; median -8.34%; 29.9% positive.
+  - 2–5s: 7,945 / 97 launches; median -7.37%; 38.5% positive.
+  - 5–10s: 5,608 / 82 launches; median +0.41%; 51.1% positive.
+- For repeated pairs only, after the two-prior-occurrence walk-forward gate, pair-level signal observations showed median gross returns:
+  - 0–500ms: 117 observations / 44 launches; median -6.86%; 24.8% positive.
+  - 500–1,000ms: 141 / 51 launches; median -14.32%; 39.7% positive.
+  - 1–2s: 337 / 45 launches; median -5.80%; 40.1% positive.
+  - 2–5s: 632 / 48 launches; median -5.35%; 41.5% positive.
+  - 5–10s: 341 / 43 launches; median +1.79%; 54.3% positive.
+The pair-level counts are inflated by multiple pairs on the same launch. Do not interpret them as independent samples or a direct trade count. Late pair signals have a more positive *remaining spot path* in this cohort, but often leave very little time before the 10s cutoff.
+
+### One-position-per-mint simulation
+To avoid pretending that several pair signals on one coin are several independent trades, keep only the earliest eligible known-pair signal per mint. This yields 119 unique mint entries. The pair must have appeared on at least two earlier launches before the scored occurrence. For this exploratory replay:
+- Entry proxy: first observed spot price strictly after signal.
+- Exit: first later observed price that crosses TP or SL; if neither crosses, use the last observed price through 10s.
+- Stop/target fills occur at the next observed trade price, so overshoots are retained.
+- Fees: simplified 1.25% entry and 1.25% exit haircut. No actual $1 impact, priority fee, transaction latency, failed sell or sellability model.
+
+Across all 119 unique entries:
+- TP +15% / SL -8%: 35.3% net-positive, mean net -1.67%, fixed-$1 aggregate -$1.984.
+- TP +10% / SL -5%: 37.8% net-positive, mean net -1.85%, aggregate -$2.201.
+- TP +8% / SL -5%: 39.5% net-positive, mean net -2.26%, aggregate -$2.689.
+No overall known-pair strategy is profitable in this simulation.
+
+The 2–5s signal band is a lead worth testing, not a conclusion:
+- 23 unique mint entries (earliest known-pair signal per mint).
+- TP +15% / SL -8%: 12 target exits, 10 stop exits, 1 time exit.
+- 52.2% net-positive, mean net +2.86%, median net +12.21%, fixed-$1 aggregate +$0.657.
+- This is a small post-hoc subgroup in one session. It may be luck, repeated wallet overlap, or regime-specific. It is not validated.
+The 5–10s band had only 6 unique mint entries after enforcing one position per mint; TP +15% / SL -8% showed 50% positive and mean +4.88%, too small to be meaningful. Late signals can also leave almost no time for a real entry and exit.
+
+### Interpretation
+The evidence supports the user's correction: wallet co-arrivals do occur later in the first 10 seconds, and a first-500ms-only detector misses much of that activity. But simple "two wallets bought within one second" is not a sufficient entry signal. Most of the full-cohort pair observations and the overall one-position-per-mint known-pair simulation lose after the fee proxy. The 2–5s band with a wider TP/SL is a research candidate only.
+
+Next tests should combine delayed cluster arrival with independent confirmation:
+1. Net external SOL flow over trailing 250ms/500ms/1s must be positive and accelerating.
+2. Price must hold a higher low or break a local high after the cluster signal; avoid buying if the cluster buys but price does not respond.
+3. Reject synchronized group selling or creator sells before entry.
+4. Measure wallet concentration (largest buyer share, top-3 share, entropy) and compare both high-concentration and distributed buying.
+5. Test pair-arrival tolerances 250ms, 500ms, 1s, 2s and 3s.
+6. For each candidate, report remaining time to 10s and minimum time required for a realistic buy/sell route.
+7. Run ablations and later-session holdouts; do not tune thresholds on the same session and then call them out-of-sample.
+
