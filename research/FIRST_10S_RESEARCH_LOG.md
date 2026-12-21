@@ -305,3 +305,26 @@ Do not promote a sell-pressure filter to the strategy yet. The next pass should:
 - add a conservative $1 curve-impact model and realistic route latency before any paper-trading promotion.
 
 Added reproducible script: `analysis/baseline-sell-pressure-crosscheck.py`. It accepts the replay's `coin_windows_10s.jsonl` and `price_movement_profile.json`, reports the full candidate coverage, strict pre-entry sell features, fixed-$1 fee-proxy results, and chronological split.
+
+
+### Added entry-delay stress test — 2026-12-22
+
+A separate delay pass tested the baseline, no-pre-entry-sell filter, and cumulative pressure <2% filter at 0ms, 100ms, 250ms and 500ms after the first qualifying external buy. For each delay, entry is the first observed price mark at or after entry-event receipt time plus delay. TP +15% / SL -8% and 1.25% fees per side were held fixed. Candidates with no price mark after the delay were excluded and the executable count is reported.
+
+| Delay | Baseline N / mean net | No-pre-entry-sell N / mean net | Pressure <2% N / mean net |
+|---:|---:|---:|---:|
+| 0ms | 58 / +0.78% | 26 / +3.34% | 36 / +2.67% |
+| 100ms | 56 / -2.34% | 25 / -4.05% | 34 / -3.07% |
+| 250ms | 55 / -1.08% | 25 / -2.72% | 34 / -1.96% |
+| 500ms | 55 / -5.30% | 25 / -12.09% | 34 / -8.85% |
+
+The filters' apparent zero-delay advantage disappears under even a 100ms delay. At 500ms, both filters underperform the unfiltered baseline. This is a stress test on local receipt timestamps, not a measurement of actual route latency; the price mark after the delay can occur later than the nominal delay. Nevertheless, the result strongly cautions against promoting a filter whose apparent advantage depends on immediate entry.
+
+The chronological split is even less encouraging:
+- Earlier 40 candidates: baseline mean -0.76% at zero delay, versus -3.53% at 100ms and -6.01% at 500ms. No-sell filter: +0.65% at zero delay, -7.04% at 100ms and -14.49% at 500ms.
+- Later 18 candidates: baseline +4.20% at zero delay, +0.65% at 100ms and -3.58% at 500ms. No-sell filter: +8.42% at zero delay, +2.31% at 100ms and -6.97% at 500ms.
+- Pressure <2% later segment: +9.57% at zero delay, +5.73% at 100ms, +6.77% at 250ms and -1.15% at 500ms. This remains a tiny 13-candidate, post-hoc subgroup and does not validate the threshold.
+
+**Decision:** the no-sell and low-pressure filters are rejected as strategy improvements for now. At most, they are descriptive candidate-quality variables for a future, pre-registered test on a new session. The current first-10s sniper baseline itself is highly sensitive to entry delay.
+
+Added reproducible script: `analysis/baseline-sell-pressure-latency.py`.
