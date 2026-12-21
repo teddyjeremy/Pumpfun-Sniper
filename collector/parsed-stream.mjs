@@ -253,6 +253,7 @@ function connect() {
         stats.subscription_errors += 1;
         writeJsonl(streams.events, { type: "parsed_subscription_error", received_at: now(), error: message.error ?? "Missing subscription id" });
         console.error("Parsed Streams subscription failed:", JSON.stringify(message.error ?? message));
+        void shutdown("parsed_stream_subscription_failed");
       } else {
         subscriptionId = message.result;
         writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: now() });
