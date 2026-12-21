@@ -404,7 +404,7 @@ function connect() {
       });
       return;
     }
-    if (message.id && pendingAccounts.has(message.id)) {
+    if (message.id && (pendingAccounts.has(message.id) || activeAccountRequests.has(message.id))) {
       const pubkey = pendingAccounts.get(message.id) ?? activeAccountRequests.get(message.id);
       pendingAccounts.delete(message.id);
       activeAccountRequests.delete(message.id);
@@ -575,9 +575,8 @@ stopTimer = setTimeout(() => {
     message: "The eligible launch cohort is closed. Raw program notifications continue for 10 seconds to complete observation for launches admitted before the deadline."
   });
   console.log("Collection deadline reached; closing the eligible launch cohort and retaining a 10-second raw-data tail. Tail-period launches are marked ineligible.");
-  // The current collector subscribes at program level, not per mint. It therefore
-  // records all program notifications during this short tail, but excludes tail-created
-  // launches from the eligible cohort. Per-mint filtering requires the decoder stage.
+  // Program-level subscriptions still record all program notifications in this short
+  // tail. Account subscriptions already created for tracked launches also remain active.
   setTimeout(() => {
     acceptingNotifications = false;
     void shutdown("duration_complete_with_10s_tail");
