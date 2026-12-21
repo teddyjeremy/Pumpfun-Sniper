@@ -1,5 +1,64 @@
 # Pumpfun-Sniper
 
-A research and replay data-collection project for evaluating Pump.fun launch filters and ultra-short sniper strategies. The initial collector records launch-related program transactions for later offline analysis. It does not submit trades or manage a wallet.
+A data collection and historical-replay research project for discovering which Pump.fun launches qualify for a **first-10-seconds sniper strategy**. The initial version collects on-chain evidence only; it does not connect a wallet, submit trades, or execute buys/sells.
 
-See the workflow and collector instructions below once the initial implementation is added.
+## What the collector captures
+
+The GitHub Actions collector subscribes to both mainnet programs:
+
+- Pump.fun bonding curve: \`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P\`
+- PumpSwap: \`pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA\`
+
+It uses Helius standard Solana \`logsSubscribe\` notifications at \`processed\` commitment and enriches each signature with \`getTransaction\`. It preserves transaction instructions, inner instructions, logs, account keys, token balance changes, SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps.
+
+Each session produces:
+
+| File | Contents |
+|---|---|
+| \`events.jsonl\` | WebSocket notifications, subscription state, connection events, transaction summaries and fetch errors |
+| \`raw_transactions.jsonl\` | Full fetched transaction payloads and normalized facts |
+| \`launches.jsonl\` | Transactions whose logs are classified as token creation |
+| \`collector_status.json\` | Session duration, counts, reconnects and collection health |
+
+Raw JSONL is intentionally retained. We should derive filter thresholds and strategy features from the raw evidence rather than prematurely discarding launches that our first filters might reject.
+
+## Configure Helius
+
+1. Open the repository **Settings → Secrets and variables → Actions**.
+2. Create a repository secret named exactly \`HELIUS_API_KEY\`.
+3. Paste the Helius API key as its value. Do not put the key in source files, workflow YAML, commits, issues or logs.
+
+The workflow uses the Helius mainnet WebSocket and HTTP RPC endpoints. The standard \`logsSubscribe\` method is used, so this initial implementation does not require Helius's enhanced \`transactionSubscribe\` method.
+
+## Run a collection
+
+1. Open the repository **Actions** tab.
+2. Select **Collect Pump.fun data**.
+3. Click **Run workflow**.
+4. Set \`duration_minutes\` to \`30\` for the initial session (allowed range: 1–180).
+5. Start the workflow and wait for it to finish.
+6. Open the completed run and download the \`pumpfun-raw-...\` artifact.
+
+Artifacts are retained by GitHub for 30 days. The workflow is manual-only so a collection does not unexpectedly consume Helius credits or GitHub runner time.
+
+## Important data interpretation notes
+
+- A 30-minute run captures activity from that session onward. It does not backfill launches that happened before the collector started.
+- The collector records local notification receipt time and transaction fetch time separately from Solana's \`blockTime\`. \`blockTime\` has only second-level precision; do not treat it as a millisecond execution timestamp.
+- Slots and notification receipt order are retained, but this RPC path does not provide a definitive transaction index within each slot. For sub-second replay, treat the available ordering as an approximation and preserve uncertainty.
+- The collector records failed transactions and transaction-fetch misses. A missing transaction is not a successful trade.
+- \`logsSubscribe\` notifications are followed by \`getTransaction\` calls. High launch volume, RPC limits, temporary null responses, or disconnects can create gaps. Inspect \`collector_status.json\` and \`events.jsonl\` before using a session.
+- The \`launches.jsonl\` classification is log-pattern based. Use the raw transaction instructions and logs as the source of truth when building the decoder.
+- Pump.fun bonding-curve activity and PumpSwap activity are different venues. Keep the venue label when building replay state; do not treat their reserve mechanics as interchangeable.
+- This is a research collector, not a live sniper. No trading keys or wallet secrets are required.
+
+## Intended research loop
+
+1. Collect every observed Pump.fun/PumpSwap program transaction during the session, not only launches that pass an early filter.
+2. Decode launches, buys, sells, creator activity, early-wallet concentration, reserve changes and migration events.
+3. Reconstruct each launch's first 10 seconds using the best available event ordering and explicit timing uncertainty.
+4. Develop qualification filters and entry/exit hypotheses from the collected dataset.
+5. Replay candidates with realistic fees, price impact, transaction delay, failed execution and sellability assumptions.
+6. Compare filter thresholds and strategies on later, unseen collection sessions.
+
+The initial collector deliberately avoids hard-coded qualification thresholds. The data should inform those thresholds.
