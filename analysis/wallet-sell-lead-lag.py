@@ -125,7 +125,7 @@ for observation in by_mint.values():
         if event["wallet"] in pair and not event["buy"] and event["t"] > signal
     ]
     first_sell = group_sells[0] if group_sells else None
-    entry_price = first_price_at_or_after(prices, signal)
+    entry_price = next(((t, price) for t, price in prices if t > signal), None)
     row = {
         "mint": observation["mint"], "signal_ms": signal,
         "band": (
