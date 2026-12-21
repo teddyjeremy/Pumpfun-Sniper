@@ -209,16 +209,24 @@ for await (const line of rl) {
         sol_amount:sol,token_amount:token,is_buy:c.is_buy,
         virtual_sol_reserves_sol:Number.isFinite(c.virtual_sol_raw)?c.virtual_sol_raw/1e9:null,
         virtual_token_reserves:Number.isFinite(c.virtual_token_raw)?c.virtual_token_raw/(10**decimals):null,
+        pre_token_reserve_raw:Number.isFinite(c.virtual_token_raw)&&c.is_buy!==null?(c.is_buy?c.virtual_token_raw+c.token_raw:c.virtual_token_raw-c.token_raw):null,
+        post_token_reserve_raw:Number.isFinite(c.virtual_token_raw)?c.virtual_token_raw:null,
         real_sol_reserves_sol:Number.isFinite(c.real_sol_raw)?c.real_sol_raw/1e9:null,
         real_token_reserves:Number.isFinite(c.real_token_raw)?c.real_token_raw/(10**decimals):null,
         fee_bps:Number.isFinite(c.fee_bps)?c.fee_bps:null,
         creator_fee_bps:Number.isFinite(c.creator_fee_bps)?c.creator_fee_bps:null,
-        trader_wallet:c.trader_wallet,creator_wallet:c.creator_wallet,
+        fee_sol:Number.isFinite(c.fee_raw)?c.fee_raw/1e9:null,
+        creator_fee_sol:Number.isFinite(c.creator_fee_raw)?c.creator_fee_raw/1e9:null,
+        buyback_fee_sol:Number.isFinite(c.buyback_fee_raw)?c.buyback_fee_raw/1e9:null,
+        mayhem_mode:c.mayhem_mode,
+        trader_wallet:c.trader_wallet,creator_wallet:c.creator_wallet ?? w.creator,
+        is_creator_trade:Boolean(c.trader_wallet && (w.creator ?? c.creator_wallet) && c.trader_wallet===(w.creator ?? c.creator_wallet)),
+        instruction_index:c.instruction_index,inner_instruction_index:c.inner_instruction_index,
         source_name:c.source_name,signature:e.signature,slot:e.slot
       });
     }
   }
-  trades.sort((a,b)=>a.elapsed_ms-b.elapsed_ms);
+  const orderedTrades=orderTradesByTokenReserve(trades);\n  trades.splice(0,trades.length,...orderedTrades.trades);\n  const orderQuality=orderedTrades.quality;
   const secondBars=Array.from({length:10},(_,second)=>{
     const ts=trades.filter(t=>t.elapsed_ms>=second*1000&&t.elapsed_ms<(second+1)*1000);
     if (!ts.length) return {second,trade_count:0,open:null,high:null,low:null,close:null,sol_volume:0,buy_count:0,sell_count:0};
