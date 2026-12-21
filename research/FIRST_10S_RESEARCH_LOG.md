@@ -478,3 +478,12 @@ The one second-window buyer was not a repeat co-arrival cluster: across the 10 c
 Important limitations remain: Parsed Streams timestamps are local confirmed-notification receipt times, not exact chain execution times; transaction index is unavailable for same-slot ordering; price marks are sparse; and the proxy still omits actual $1 curve impact, priority fees, route latency, failed transactions and sellability. Even the positive matched result is not evidence of executable profitability.
 
 **Next research step:** preserve the exact condition as a pre-registered candidate—one fresh external buyer in 250–500ms, after the existing 500ms baseline has been satisfied—and test it unchanged on a later independent collection session. Do not start that collection until explicitly requested. Added reproducible script: `analysis/buyer-persistence-analysis.py`.
+
+
+### Audit of the 10 exact-one cases: wallet novelty and buyer size
+
+The 10 candidates each had exactly one external TradeEvent from one fresh wallet in the 250–500ms window; none of these 10 had multiple buy instructions from that second-window wallet in the interval. The second-window buy size was small in most cases (median 0.0865 SOL; observed range approximately 0 to 1.98 SOL). Thus, the pattern is not simply a large second-wave capital injection.
+
+A notable post-hoc split appeared in the first-500ms buyer history: all 6 target-hit cases had prior-wallet share at or below 20%, while all 4 non-positive cases had prior-wallet share above 20%. This may mean the exact-one second-window feature is partly proxying for a broader launch whose initial buyers are less recycled. It is a 10-case separation discovered after looking at outcomes, not a validated threshold. The earlier time/depth matched comparison did not match prior-wallet share, so it does not isolate the second-window arrival from this possible confound.
+
+A sensitivity match adding a prior-wallet-share tolerance of 0.20 to the entry-time and reserve-depth matching retained 9 pairs. The exact-one group remained stronger on average at the tested delays, but the tolerance was chosen after seeing the data and the match remains greedy and tiny. This is only a robustness note, not independent confirmation. Do not add a 20% prior-wallet-share cutoff to the strategy.
