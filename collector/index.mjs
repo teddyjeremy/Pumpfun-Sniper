@@ -80,8 +80,7 @@ const maxWorkers = 8;
 const maxTrackedAccounts = 900;
 
 function writeJsonl(stream, value) {
-  stream.write(JSON.stringify(value) + "
-");
+  stream.write(JSON.stringify(value) + "\n");
 }
 
 function now() {
@@ -89,8 +88,7 @@ function now() {
 }
 
 function classify(logs = []) {
-  const text = logs.join("
-").toLowerCase();
+  const text = logs.join("\n").toLowerCase();
   const labels = [];
   if (/\binstruction: create(?:_v2|v2)?\b/.test(text)) labels.push("create");
   if (/\binstruction: buy(?:_exact_sol_in)?\b/.test(text) || /\binstruction: buyexactsolin\b/.test(text)) labels.push("buy");
