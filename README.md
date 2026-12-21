@@ -133,8 +133,8 @@ node analysis/wallet-cluster-analysis.mjs <session-directory>
 This writes `wallet_cluster_analysis.json`. It:
 - Restricts the analysis to normal-mode launches with reconstructed trade profiles; Mayhem is excluded.
 - Identifies distinct non-creator wallets buying during the first 500ms, excluding the create transaction.
-- Finds wallet pairs that co-occur as early buyers across at least three launches.
-- Measures each pair's observed spot-price path strictly after the later wallet's first buy receipt time through the 10-second window.
+- Finds wallet pairs that co-occur as early buyers across at least three launches and groups tightly recurring pairs into multi-wallet cliques.
+- Measures pair and cluster spot-price paths after a wallet quorum appears, through the 10-second window.
 - Reports creator buy/sell activity after the create transaction and creator-wallet/early-buyer crossovers within the normal-mode cohort.
 
 Interpretation cautions:
