@@ -373,6 +373,10 @@ function writeStatus(phase) {
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
     collection_deadline_at: collectionDeadline.toISOString(),
     tail_deadline_at: tailDeadline.toISOString(),
+    last_delivered_slot: lastDeliveredSlot,
+    notification_silence_seconds: Math.round((Date.now() - lastNotificationMs) / 1000),
+    subscription_id: subscriptionId,
+    websocket_open: socket?.readyState === WebSocket.OPEN,
     seen_signature_count: seenSignatures.size
   };
   fs.writeFileSync(path.join(outputDir, "collector_status.json"), JSON.stringify(snapshot, null, 2));
@@ -396,7 +400,7 @@ async function shutdown(reason) {
   await Promise.all(Object.values(streams).map((stream) => new Promise((resolve, reject) => {
     stream.end((error) => error ? reject(error) : resolve());
   })));
-  console.log(JSON.stringify({ output_dir: outputDir, ...stats }, null, 2));
+  console.log(JSON.stringify({ output_dir: outputDir, ...stats, last_delivered_slot: lastDeliveredSlot }, null, 2));
 }
 
 process.on("SIGINT", () => void shutdown("SIGINT"));
