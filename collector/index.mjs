@@ -80,7 +80,8 @@ const maxWorkers = 8;
 const maxTrackedAccounts = 900;
 
 function writeJsonl(stream, value) {
-  stream.write(JSON.stringify(value) + "\n");
+  stream.write(JSON.stringify(value) + "
+");
 }
 
 function now() {
@@ -88,7 +89,8 @@ function now() {
 }
 
 function classify(logs = []) {
-  const text = logs.join("\n").toLowerCase();
+  const text = logs.join("
+").toLowerCase();
   const labels = [];
   if (/\binstruction: create(?:_v2)?\b/.test(text) || /\binstruction: createv2\b/.test(text)) labels.push("create");
   if (/\binstruction: buy(?:_exact_sol_in)?\b/.test(text) || /\binstruction: buyexactsolin\b/.test(text)) labels.push("buy");
@@ -231,7 +233,10 @@ async function fetchTransaction(item) {
       lastError = error;
       stats.rpc_errors += 1;
     }
-    if (attempt < 7) {\n      const delayMs = Math.min(500 * (2 ** attempt), 8000);\n      await new Promise((resolve) => setTimeout(resolve, delayMs));\n    }
+    if (attempt < 7) {
+      const delayMs = Math.min(500 * (2 ** attempt), 8000);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
   }
 
   if (!transaction) {
