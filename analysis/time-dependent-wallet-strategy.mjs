@@ -34,7 +34,7 @@ for await(const line of rl){
   const signal=Math.max(ta,tb),band=bands.find(x=>signal>=x.lo&&(signal<x.hi||(x.hi===10000&&signal<=10000)));if(!band)continue;
   const after=prices.filter(t=>Number(t.elapsed_ms)>signal);if(after.length<2)continue;
   const entry=Number(after[0].spot_price_sol),vals=after.map(t=>Number(t.spot_price_sol));
-  pairs.push({a,b,signal_ms:signal,band:band.name,last_return_pct:(Number(after.at(-1).spot_price_sol)/entry-1)*100,
+  pairs.push({a,b,signal_ms:signal,band:band.name,entry_price:entry,price_path:after.map(t=>({elapsed_ms:Number(t.elapsed_ms),price:Number(t.spot_price_sol)})),last_return_pct:(Number(after.at(-1).spot_price_sol)/entry-1)*100,
    mfe_pct:(Math.max(...vals)/entry-1)*100,mae_pct:(Math.min(...vals)/entry-1)*100,
    post_signal_external_sells:sells.filter(s=>s.ms>signal).length,launch_date:w.launch_received_at??null,mint:w.mint});
  }
@@ -52,6 +52,34 @@ for(const obj of pairMap.values()){
   walk_forward_known_pair:{n:walk.length,return_pct:stats(walk.map(x=>x.last_return_pct)),mfe_pct:stats(walk.map(x=>x.mfe_pct)),mae_pct:stats(walk.map(x=>x.mae_pct)),observations:walk}});
 }
 repeated.sort((a,b)=>b.cooccurrence_launches-a.cooccurrence_launches);
+const walkRows=repeated.flatMap(x=>x.walk_forward_known_pair.observations)
+ .sort((a,b)=>String(a.launch_date).localeCompare(String(b.launch_date))||a.mint.localeCompare(b.mint)||a.signal_ms-b.signal_ms);
+const onePerMint=new Map();
+for(const row of walkRows) if(!onePerMint.has(row.mint)||row.signal_ms<onePerMint.get(row.mint).signal_ms) onePerMint.set(row.mint,row);
+const selected=[...onePerMint.values()];
+const sim=(row,tp,sl)=>{
+ const entry=row.entry_price;let exit=row.price_path.at(-1).price,reason="time";
+ for(const point of row.price_path.slice(1)){
+  const move=(point.price/entry-1)*100;
+  if(move>=tp){exit=point.price;reason="tp";break;}
+  if(move<=-sl){exit=point.price;reason="sl";break;}
+ }
+ const gross=exit/entry-1,net=(1+gross)*(1-0.0125)*(1-0.0125)-1;
+ return {net_pct:net*100,gross_pct:gross*100,reason};
+};
+const strategyGrid=[[3,3],[5,3],[5,5],[8,5],[10,5],[12,6],[15,8],[20,8]];
+const summarizeSim=rows=>{
+ const out={entries:rows.length,unique_mints:new Set(rows.map(x=>x.mint)).size,strategies:{}};
+ for(const [tp,sl] of strategyGrid){
+  const results=rows.map(x=>sim(x,tp,sl)),values=results.map(x=>x.net_pct);
+  out.strategies[`tp_${tp}_sl_${sl}`]={net_positive_pct:values.length?100*values.filter(x=>x>0).length/values.length:null,
+   mean_net_pct:stats(values).mean,median_net_pct:stats(values).median,fixed_1_usd_total_pnl:values.reduce((s,x)=>s+x/100,0),
+   exits:{tp:results.filter(x=>x.reason==="tp").length,sl:results.filter(x=>x.reason==="sl").length,time:results.filter(x=>x.reason==="time").length}};
+ }
+ return out;
+};
+const onePositionPerMintSimulation={overall:summarizeSim(selected),by_signal_time_band:{}};
+for(const band of bands) onePositionPerMintSimulation.by_signal_time_band[band.name]=summarizeSim(selected.filter(x=>x.band===band.name));
 const all=launches.flatMap(x=>x.pairs),byBand={};
 for(const band of bands){const rows=all.filter(x=>x.band===band.name);byBand[band.name]={observations:rows.length,unique_launches:new Set(rows.map(x=>x.mint)).size,
  return_pct:stats(rows.map(x=>x.last_return_pct)),mfe_pct:stats(rows.map(x=>x.mfe_pct)),mae_pct:stats(rows.map(x=>x.mae_pct)),
@@ -59,7 +87,7 @@ for(const band of bands){const rows=all.filter(x=>x.band===band.name);byBand[ban
 const report={generated_at:new Date().toISOString(),cohort:"normal-mode launches only; Mayhem excluded; launches with price profiles and wallet windows",
  horizon_ms:10000,pair_rule:"two distinct external buyers with first-buy receipt times within 1000ms; signal at later first-buy time",
  timing_basis:"local confirmed-notification receipt time, not exact chain execution time",normal_launches:launches.length,pair_signal_observations:all.length,
- signal_time_bands:byBand,repeated_wallet_pairs:repeated,
+ signal_time_bands:byBand,repeated_wallet_pairs:repeated,one_position_per_mint_simulation:onePositionPerMintSimulation,
  hypotheses:["Delayed coordinated arrival: compare all signal-time bands, not only first 500ms.",
  "Rolling flow acceleration: unique buyers and net external SOL flow over 250ms/500ms/1s windows.",
  "Absorption: sell flow rises while spot price holds or makes higher lows.",
