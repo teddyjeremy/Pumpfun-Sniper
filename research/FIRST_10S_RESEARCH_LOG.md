@@ -230,3 +230,78 @@ To avoid counting many overlapping bursts from the same coin, this test selected
 This does **not** establish weak absorption as a reliable continuation-risk filter. The full-absorption group has only 14 mints and is more volatile: larger upside excursions but also a worse median minimum drawdown. The weak-absorption group has 117 mints and still ends with a negative median path, but its terminal median is not materially worse than the small full-absorption group. The 10-mint middle group is too small to interpret.
 
 The key issue is that 250ms buy-SOL absorption alone does not tell us whether price has formed a higher low or whether the buy flow is sustainable. A higher-low confirmation must be based on subsequent price observations after the 250ms window, not on the same trades used to compute the absorption ratio. In this single session, this feature does not rescue the sell-pressure idea. Keep it as a descriptive risk variable only; do not add it to the entry filter.
+
+
+## Follow-up: sell-pressure filters on the 500ms baseline candidates — 2026-12-22
+
+### Reconstructing the baseline cohort and coverage
+
+Reconstructed the earlier broad 500ms baseline directly from the historical replay, using normal-mode launches only, excluding the create transaction and creator's trades. At 500ms the rule is:
+- at least 5 successful external buys;
+- at least 4 distinct external buyers;
+- no more than 1 successful external sell.
+
+The entry proxy is the first later external buy after 500ms. This independent reconstruction found 67 launches passing the 500ms rule and 62 with a later external buy. The previous research note recorded 68 passes and 62 later buys; the one-launch pass-count discrepancy has not yet been reconciled, so the exact candidate-generation count should be treated as provisional. Of the 62 with a later buy, 4 did not have a usable normal-mode price profile in this replay. The price-path cross-check therefore uses 58 candidates. This is an explicit coverage limitation, not a claim that the other four were losses or skipped by the strategy.
+
+### Strictly pre-entry sell-pressure features
+
+For each of the 58 price-simulatable candidates, sell features use only external sell events with receipt time **strictly earlier** than the first later external buy used as the entry proxy. Events with the same receipt timestamp as entry are excluded because same-slot ordering is unavailable. This avoids using a same-time sell that may have occurred after entry.
+
+- Pre-entry sell count = number of successful external sells from launch through strictly before entry.
+- Cumulative sell pressure = total external SOL sold before entry divided by the first pre-entry sell's reconstructed pre-sell virtual SOL reserve. It is zero when there are no pre-entry sells.
+- Maximum single-sell pressure = largest individual external sell divided by its own reconstructed pre-sell virtual SOL reserve.
+- The baseline rule already allows at most one external sell in the first 500ms; additional sells may occur between the 500ms signal and the later entry.
+
+### Full 58-candidate comparison
+
+All results below use one $1 stake per candidate, a 1.25% entry fee and 1.25% exit fee proxy, entry at the first observed trade associated with the first later external buy, and exits at the first subsequent observed price crossing TP or SL, otherwise the last observed price by 10 seconds. Stop/target overshoots are retained. No $1 market impact, priority fee, route latency, failed transaction, or sellability model is included.
+
+For the +15% / -8% TP/SL diagnostic:
+
+| Pre-entry filter | Candidates | Mean net | Median net | Net-positive | Fixed-$1 aggregate |
+|---|---:|---:|---:|---:|---:|
+| No extra filter (baseline) | 58 | +0.78% | -2.01% | 44.8% | +$0.454 |
+| No external sells before entry | 26 | +3.34% | -0.50% | 50.0% | +$0.868 |
+| Cumulative sell pressure <1% | 33 | +2.89% | -1.83% | 48.5% | +$0.953 |
+| Cumulative sell pressure <2% | 36 | +2.67% | -1.90% | 47.2% | +$0.960 |
+| Cumulative sell pressure <4% | 44 | +1.12% | -2.01% | 43.2% | +$0.493 |
+| Maximum single-sell pressure <2% | 38 | +3.24% | -0.50% | 50.0% | +$1.233 |
+
+These filters improve the full-sample mean in this particular TP/SL diagnostic, but median returns remain negative for every group. The mean is influenced by a small number of large winners. Thresholds were examined after seeing the data and are therefore exploratory, not pre-registered.
+
+### Chronological split
+
+The 58 price-simulatable candidates were sorted by launch time and split into the first 40 (earlier 70%) and last 18 (later 30%). This is a within-session split, not an independent-session holdout.
+
+| Segment and filter | N | Mean net at +15/-8 | Median | Positive | Fixed-$1 aggregate |
+|---|---:|---:|---:|---:|---:|
+| Earlier 40: baseline | 40 | -0.76% | -2.01% | 45.0% | -$0.302 |
+| Earlier 40: no pre-entry sells | 17 | +0.65% | -1.83% | 47.1% | +$0.110 |
+| Earlier 40: cumulative pressure <2% | 23 | -1.24% | -2.05% | 39.1% | -$0.284 |
+| Earlier 40: max single pressure <2% | 25 | -0.04% | -1.97% | 44.0% | -$0.011 |
+| Later 18: baseline | 18 | +4.20% | -2.10% | 44.4% | +$0.757 |
+| Later 18: no pre-entry sells | 9 | +8.42% | +12.34% | 55.6% | +$0.758 |
+| Later 18: cumulative pressure <2% | 13 | +9.57% | +15.31% | 61.5% | +$1.244 |
+| Later 18: max single pressure <2% | 13 | +9.57% | +15.31% | 61.5% | +$1.244 |
+
+The later segment is much stronger than the earlier segment even without a filter. The no-sell filter's fixed-$1 aggregate in the later segment is essentially identical to the unfiltered baseline (+$0.758 versus +$0.757), despite reducing the candidate count from 18 to 9. The pressure filters have better later-segment results, but this may be a regime effect and the thresholds were selected after inspecting the sample. The early segment does not show a consistent improvement for cumulative pressure <2%.
+
+### Interpretation
+
+1. Sell pressure may help describe risk among the baseline candidates, but the present sample does not establish a robust exclusion rule.
+2. No pre-entry external sells is the clearest simple filter in the full sample, but its later-segment aggregate does not improve over the unfiltered baseline; it mostly halves the number of trades.
+3. Cumulative pressure <2% and max individual pressure <2% appear stronger in the later segment, but the late-session performance uplift is also present in the unfiltered baseline. The filter result is not independent validation.
+4. The negative median despite positive mean shows that the apparent aggregate result is skewed by large winners. A strategy assessment must include tail losses, actual execution, and the distribution of outcomes, not just mean return.
+5. The prior +15/-8 stop/target combination is held fixed here as a comparison setting; it is not reselected or validated by this test.
+6. The 500ms pass-count discrepancy (68 in the prior note versus 67 in this reconstruction) must be reconciled before freezing the baseline cohort.
+
+### Decision and next test
+
+Do not promote a sell-pressure filter to the strategy yet. The next pass should:
+- reconcile the 67-versus-68 baseline pass count and identify the exact differing mint;
+- preserve the 62 later-entry candidates and explicitly report all 4 without usable price paths;
+- run a per-candidate audit of the 500ms buy/sell counts, entry timestamp, pre-entry sell pressure and exit path;
+- test the filter on a new collection session without changing thresholds;
+- add a conservative $1 curve-impact model and realistic route latency before any paper-trading promotion.
+
+Added reproducible script: `analysis/baseline-sell-pressure-crosscheck.py`. It accepts the replay's `coin_windows_10s.jsonl` and `price_movement_profile.json`, reports the full candidate coverage, strict pre-entry sell features, fixed-$1 fee-proxy results, and chronological split.
