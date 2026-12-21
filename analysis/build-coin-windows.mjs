@@ -1,0 +1,98 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const sessionDir = process.argv[2];
+if (!sessionDir) {
+  console.error("Usage: node analysis/build-coin-windows.mjs <session-directory>");
+  process.exit(1);
+}
+
+const transactionFile = path.join(sessionDir, "raw_transactions.jsonl");
+const launchFile = path.join(sessionDir, "launches.jsonl");
+if (!fs.existsSync(transactionFile) || !fs.existsSync(launchFile)) {
+  console.error("Session directory must contain raw_transactions.jsonl and launches.jsonl");
+  process.exit(1);
+}
+
+function readJsonl(file) {
+  const content = fs.readFileSync(file, "utf8");
+  return content.split(/\r?\n/).filter(Boolean).map((line, index) => {
+    try { return JSON.parse(line); }
+    catch (error) { throw new Error(`Invalid JSON at ${file} line ${index + 1}: ${error.message}`); }
+  });
+}
+
+const transactions = readJsonl(transactionFile);
+const launches = readJsonl(launchFile);
+const transactionTimes = transactions.map((tx) => ({
+  tx,
+  time: Date.parse(tx.notification_received_at ?? "")
+})).filter((entry) => Number.isFinite(entry.time));
+
+const output = path.join(sessionDir, "coin_windows_10s.jsonl");
+const stream = fs.createWriteStream(output);
+let windows = 0;
+let windowsWithoutMint = 0;
+
+for (const launch of launches) {
+  const mint = launch.mint;
+  const start = Date.parse(launch.notification_received_at ?? "");
+  if (!mint || !Number.isFinite(start)) {
+    windowsWithoutMint += 1;
+    stream.write(JSON.stringify({
+      type: "coin_window_unresolved",
+      launch_signature: launch.signature,
+      mint: mint ?? null,
+      reason: !mint ? "mint_not_extracted" : "invalid_launch_notification_timestamp"
+    }) + "\n");
+    continue;
+  }
+
+  const end = start + 10000;
+  const matching = transactionTimes
+    .filter(({ tx, time }) =>
+      time >= start &&
+      time <= end &&
+      (tx.account_keys_full ?? tx.facts?.account_keys_full ?? []).includes(mint)
+    )
+    .sort((a, b) => a.time - b.time)
+    .map(({ tx }) => ({
+      signature: tx.signature,
+      slot: tx.slot,
+      block_time: tx.block_time,
+      notification_received_at: tx.notification_received_at,
+      fetched_at: tx.fetched_at,
+      classification: tx.classification,
+      failed: Boolean(tx.facts?.err),
+      fee_lamports: tx.facts?.fee_lamports ?? null,
+      compute_units_consumed: tx.facts?.compute_units_consumed ?? null,
+      pre_token_balances: tx.facts?.pre_token_balances ?? [],
+      post_token_balances: tx.facts?.post_token_balances ?? [],
+      account_keys_full: tx.account_keys_full ?? tx.facts?.account_keys_full ?? [],
+      instructions: tx.facts?.instructions ?? [],
+      raw_transaction: tx.raw_rpc_result ?? tx.transaction
+    }));
+
+  stream.write(JSON.stringify({
+    type: "coin_window_10s",
+    mint,
+    launch_signature: launch.signature,
+    creator_candidate: launch.account_keys?.[0] ?? null,
+    start_at: new Date(start).toISOString(),
+    end_at: new Date(end).toISOString(),
+    duration_ms: 10000,
+    transaction_count: matching.length,
+    transactions: matching
+  }) + "\n");
+  windows += 1;
+}
+
+stream.end(() => {
+  console.log(JSON.stringify({
+    output,
+    launches_seen: launches.length,
+    windows_written: windows,
+    windows_unresolved: windowsWithoutMint,
+    raw_transactions_available: transactions.length
+  }, null, 2));
+});
