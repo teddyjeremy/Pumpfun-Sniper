@@ -20,7 +20,7 @@ jobs:
   collect:
     name: Collect on-chain launch and trade data
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 360
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
