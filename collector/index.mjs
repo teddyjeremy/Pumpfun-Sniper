@@ -36,6 +36,7 @@ const stats = {
   websocket_connections: 0,
   reconnects: 0,
   notifications_received: 0,
+  max_queue_depth: 0,
   unique_signatures: 0,
   transactions_fetched: 0,
   transactions_unavailable: 0,
@@ -136,6 +137,7 @@ function enqueueSignature(signature, programName, notification) {
   signatures.set(signature, item);
   stats.unique_signatures += 1;
   queue.push(item);
+  stats.max_queue_depth = Math.max(stats.max_queue_depth, queue.length);
   pumpQueue();
 }
 
@@ -355,6 +357,9 @@ function writeStatus() {
   const snapshot = {
     ...stats,
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
+    collection_deadline_at: collectionDeadline?.toISOString() ?? null,
+    tail_deadline_at: tailDeadline?.toISOString() ?? null,
+    phase: stopping ? "draining_or_finalizing" : (Date.now() >= collectionDeadline?.getTime() ? "completion_tail" : "collecting"),
     queued_transactions: queue.length,
     active_workers: queueRunning
   };
@@ -449,7 +454,7 @@ stopTimer = setTimeout(() => {
   writeJsonl(streams.events, {
     type: "collection_deadline_reached",
     at: now(),
-    message: "No new launch candidates are admitted after this deadline; the 10-second completion tail is retained for final-window observation."
+    message: "The eligible launch cohort is closed. Raw program notifications continue for 10 seconds to complete observation for launches admitted before the deadline."
   });
   console.log("Collection deadline reached; closing the eligible launch cohort and retaining a 10-second raw-data tail. Tail-period launches are marked ineligible.");
   // The current collector subscribes at program level, not per mint. It therefore
