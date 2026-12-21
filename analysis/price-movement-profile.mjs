@@ -70,13 +70,15 @@ function findTradeCandidates(event, expectedMint) {
     });
     if (c && (!c.mint || c.mint===expectedMint)) candidates.push(c);
   }
-  const roots=[event.parsed_events,event.transaction_summary,event.parsed_data];
-  for (const root of roots) {
-    const objects=[];
-    collectObjects(root,objects);
-    for (const obj of objects) {
-      const c=makeTradeCandidate(obj);
-      if (c && (!c.mint || c.mint===expectedMint)) candidates.push(c);
+  if (!candidates.length) {
+    const roots=[event.parsed_events,event.transaction_summary,event.parsed_data];
+    for (const root of roots) {
+      const objects=[];
+      collectObjects(root,objects);
+      for (const obj of objects) {
+        const c=makeTradeCandidate(obj);
+        if (c && (!c.mint || c.mint===expectedMint)) candidates.push(c);
+      }
     }
   }
   const unique=new Map();
