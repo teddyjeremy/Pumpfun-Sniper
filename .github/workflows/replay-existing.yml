@@ -1,5 +1,9 @@
 name: Replay existing Pump.fun dataset
 
+concurrency:
+  group: pumpfun-replay-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
