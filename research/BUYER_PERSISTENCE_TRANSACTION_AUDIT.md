@@ -80,3 +80,24 @@ A stricter exploratory match also constrained the 500ms price move to within 10 
 5. Preserve the condition only as a pre-registered research hypothesis for a later independent collection session. Do not tune it further on these 58 launches and call that validation.
 
 The current dataset is one collection session. Receipt timestamps are local confirmed-notification times, not chain execution timestamps; same-slot ordering is provisional. No profitability claim is justified without actual $1 curve-impact and execution modelling.
+
+
+## Follow-through of the second-window buyer
+
+I traced each qualifying wallet's decoded TradeEvents from its 250–500ms purchase through the end of the 10-second window. This is an event-derived inventory approximation, not a token-account balance audit.
+
+- 7 of the 10 fresh second-window buyers made a later sell during the 10-second window.
+- Each of those 7 sold 100% of its reconstructed token amount from the qualifying second-window buy.
+- The median first-sell delay from the qualifying buy was 2,625ms (range 1,237–8,019ms).
+- All six candidates that hit the simulated TP had a later full exit by that fresh buyer. One of the four non-positive candidates also had a full exit; the other three had no decoded sell by 10 seconds (one was the dust-sized buy).
+
+The fresh buyers' approximate transaction-price returns from their qualifying buy to their first sell were mixed: five were positive and two were negative. This does not establish wallet profitability after fees or other inventory activity.
+
+After each fresh buyer's first sell, the median observed spot-price change was:
+- +250ms: -0.09% (n=7);
+- +500ms: -0.48% (n=7);
+- +1,000ms: -0.16% (n=7).
+
+The mean is distorted by a few positive cases; the median is near flat to slightly negative. One large fresh buyer's exit coincided with further upward movement, while several smaller exits coincided with declines. The buyer's eventual full exit is therefore not a reliable standalone dump signal, and the exit timing is too late to treat the buyer as a durable holder.
+
+Interpretation: the second-window buyer may be a short-horizon momentum participant. Its arrival could confirm that a launch still attracts another participant after the initial burst, but that wallet frequently exits within the same 10-second window. Any strategy based on this feature must model the buyer's subsequent sell and the wider curve's depth; it must not assume the buyer is holding or accumulating.
