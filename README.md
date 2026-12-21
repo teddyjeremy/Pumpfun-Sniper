@@ -21,7 +21,7 @@ For a 30-minute run:
 2. At the deadline, the cohort closes. The collector does not treat launches first observed afterward as eligible.
 3. It keeps the program-level WebSocket open for a **10-second completion tail**. This is intended to preserve the final seconds of activity for launches seen just before the deadline.
 4. At the end of the tail, it closes the WebSocket and drains every already-queued signature. RPC retries continue during this drain; queued work is not silently skipped just because shutdown began.
-5. It writes final status, closes all JSONL streams, and lets GitHub Actions upload the artifact.
+5. It writes final status, closes all JSONL streams, and lets GitHub Actions upload the artifact. Account-state updates already received are flushed with the other output streams.
 
 The job can therefore finish later than 30 minutes. The extra time is deliberate. GitHub Actions has a 6-hour job timeout to leave room for queue drainage even for longer configured sessions.
 
@@ -49,7 +49,7 @@ HELIUS_API_KEY=your_key node analysis/enrich-parsed-events.mjs data/<session-dir
 
 This writes `parsed_events.jsonl` in batches of up to 100 signatures. Helius documents a charge of 10 credits per request, so this enrichment is deliberately a separate, opt-in step rather than an automatic part of every 30-minute collection. The raw transaction file remains the primary evidence; parsed output is supplemental and can have parser gaps.
 
-**Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. A dedicated account-tracking stage can add subscriptions for each decoded bonding curve, associated token account, and pool. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
+**Coverage boundary:** this reconstruction captures transactions whose account keys include the mint and that were observed by the program-level Pump.fun/PumpSwap subscriptions. It does not yet guarantee capture of every arbitrary SPL-token transfer involving token accounts where the mint itself is absent from the transaction account list, nor events missed during WebSocket disconnects. We preserve loaded account keys and full raw RPC results to support later decoding. The collector now subscribes to each detected launch mint, bonding curve, and associated bonding-curve token account. This adds account-state snapshots/updates, but subscriptions begin only after the create transaction has been fetched and decoded, so the earliest account changes can be missed. It does not yet track every buyer token account, creator wallet, PumpSwap pool/vault, or arbitrary token account. No RPC collector can promise literally every event if the upstream subscription disconnects or the provider omits/delays data; gaps must be measured.
 
 Each session produces:
 
