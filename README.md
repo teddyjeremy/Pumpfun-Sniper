@@ -13,7 +13,7 @@ Both modes subscribe to Pump.fun (`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`)
 
 ### Parsed mode data
 
-Parsed mode connects to `wss://fs-beta.helius-rpc.com` and subscribes to all matching transactions for both programs. The filter intentionally does not restrict instruction names, so new or unfamiliar instruction variants are not discarded. Failed transactions and CPI instructions are included.
+Parsed mode connects to `wss://beta.helius-rpc.com` and subscribes to all matching transactions for both programs. The filter intentionally does not restrict instruction names, so new or unfamiliar instruction variants are not discarded. Failed transactions and CPI instructions are included.
 
 Each notification is stored in `raw_transactions.jsonl` with:
 - Full transaction account keys, slot, fee payer, fee and status/error.
@@ -21,9 +21,9 @@ Each notification is stored in `raw_transactions.jsonl` with:
 - Native SOL transfers and SPL token transfers.
 - The original Parsed Streams notification, matched instruction indexes, classification labels and local receipt timestamp.
 
-The stream currently supports **confirmed** commitment only. Its documented notification schema returns `blockTime: null` and does not include RPC pre/post token-balance arrays. Therefore, local receipt time is not chain execution time. The current 10-second analysis builder uses receipt time as a provisional observation window; it must not be interpreted as an exact chain-time replay. Slot and instruction data are retained for later ordering and enrichment. This is an important limitation for a strategy whose entry and exit must both occur within the first 10 seconds.
+The stream currently supports **confirmed** commitment only. Its subscription filter requests both failed transactions and CPI instructions. Its documented notification schema returns `blockTime: null` and does not include RPC pre/post token-balance arrays. Therefore, local receipt time is not chain execution time. The current 10-second analysis builder uses receipt time as a provisional observation window; it must not be interpreted as an exact chain-time replay. Slot and instruction data are retained for later ordering and enrichment. This is an important limitation for a strategy whose entry and exit must both occur within the first 10 seconds.
 
-Helius's current Parsed Streams quickstart documents availability on all plans at 1 credit per delivered event. Check your Helius dashboard usage before running long sessions. The service is beta and its schema may change.
+Helius's December 2026 Gatekeeper update says Parsed Streams remains on `wss://beta.helius-rpc.com` even though standard RPC and LaserStream use `mainnet.helius-rpc.com`. Helius's changelog lists Parsed Streams as generally available on all plans and metered at 1 credit per delivered event. Check your Helius dashboard usage before long sessions.
 
 ### Standard mode data
 
