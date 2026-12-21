@@ -275,11 +275,23 @@ const summarizeCohort=cohort=>{
   };
 };
 const v02=rows.filter(x=>x.v02_candidate), nonV02=rows.filter(x=>!x.v02_candidate);
+const orderRows=rows.filter(x=>x.trade_count>0);
+const totalOrderEvents=orderRows.reduce((n,x)=>n+x.order_quality.total_events,0);
+const totalLongestChainEvents=orderRows.reduce((n,x)=>n+x.order_quality.longest_chain_events,0);
+const orderQualitySummary={
+  coins_with_trade_events:orderRows.length,
+  fully_linked_coins:orderRows.filter(x=>x.order_quality.chain_count===1 && x.order_quality.fallback_events===0).length,
+  total_trade_events:totalOrderEvents,
+  events_in_longest_chains:totalLongestChainEvents,
+  overall_longest_chain_coverage_pct:totalOrderEvents?100*totalLongestChainEvents/totalOrderEvents:null,
+  coins_with_gaps:orderRows.filter(x=>x.order_quality.chain_count>1 || x.order_quality.fallback_events>0).length,
+  total_ambiguous_links:orderRows.reduce((n,x)=>n+x.order_quality.ambiguous_links,0)
+};
 const report={
   generated_at:new Date().toISOString(),
   time_basis:"local confirmed-notification receipt time; provisional ordering, not exact chain execution time",
   price_basis:"decoded SOL/token amount pairs found within Helius parsed event, transaction summary, parsed data or decoded instruction objects; assumes raw lamports and raw token units with mint decimals",
-  launches:rows.length,diagnostics,
+  launches:rows.length,diagnostics,\n  order_quality_summary:orderQualitySummary,
   coverage:{
     launches_with_any_decoded_trade_price:rows.filter(x=>x.trade_count>0).length,
     launches_with_two_or_more_decoded_trade_prices:priced.length,
@@ -301,7 +313,7 @@ const report={
     "Price amount units and token decimals must be validated against sample decoded Pump events before trusting returns.",
     "The first-to-last trade price is not necessarily a price available to our bot at entry or exit.",
     "A post-2s first buy is used only as a provisional entry proxy; latency, fees, priority fees, slippage and sellability are not included.",
-    "Receipt-time ordering can differ from on-chain ordering, especially within the same slot.",
+    "Transaction order is reconstructed by virtual-token-reserve continuity where possible; disconnected chains and ambiguous links are reported per coin.",
     "Launches with incomplete retained transaction windows must not be treated as complete 10-second observations."
   ],
   per_launch:rows
