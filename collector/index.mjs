@@ -23,7 +23,8 @@ fs.mkdirSync(outputDir, { recursive: true });
 const streams = {
   events: fs.createWriteStream(path.join(outputDir, "events.jsonl"), { flags: "a" }),
   transactions: fs.createWriteStream(path.join(outputDir, "raw_transactions.jsonl"), { flags: "a" }),
-  launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" })
+  launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
+  accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" })
 };
 
 const stats = {
@@ -41,6 +42,10 @@ const stats = {
   transactions_fetched: 0,
   transactions_unavailable: 0,
   launches_detected: 0,
+  account_subscriptions_requested: 0,
+  account_subscriptions_acknowledged: 0,
+  account_updates_received: 0,
+  account_subscription_errors: 0,
   failed_transactions: 0,
   rpc_errors: 0,
   last_notification_at: null,
@@ -134,14 +139,20 @@ function instructions(tx) {
   });
 }
 
-function extractCreatedMint(tx, labels) {
+function extractCreateAccounts(tx, labels) {
   if (!labels.includes("create")) return null;
-  const keys = allAccountKeys(tx);
   const pumpCreate = instructions(tx).find((ix) =>
     ix.outer && ix.program_id === programs.pumpfun && Array.isArray(ix.accounts) && ix.accounts[0]
   );
-  // Pump.fun's documented create/create_v2 account layout places the mint first.
-  return pumpCreate?.accounts?.[0] ?? null;
+  if (!pumpCreate) return null;
+  // Current Pump.fun create/create_v2 IDL: mint, mint_authority,
+  // bonding_curve, associated_bonding_curve are accounts 0..3.
+  return {
+    mint: pumpCreate.accounts[0] ?? null,
+    bonding_curve: pumpCreate.accounts[2] ?? null,
+    associated_bonding_curve: pumpCreate.accounts[3] ?? null,
+    instruction_accounts: pumpCreate.accounts
+  };
 }
 
 async function rpc(method, params) {
@@ -214,7 +225,8 @@ async function fetchTransaction(item) {
   const meta = transaction.meta ?? {};
   const keys = accountKeys(transaction);
   const fullKeys = allAccountKeys(transaction);
-  const createdMint = extractCreatedMint(transaction, labels);
+  const createAccounts = extractCreateAccounts(transaction, labels);
+  const createdMint = createAccounts?.mint ?? null;
   const record = {
     type: "transaction",
     observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
@@ -267,9 +279,17 @@ async function fetchTransaction(item) {
 
   if (labels.includes("create")) {
     stats.launches_detected += 1;
+    if (createAccounts) {
+      for (const address of [createAccounts.mint, createAccounts.bonding_curve, createAccounts.associated_bonding_curve]) {
+        if (address) trackAccount(address, item.signature);
+      }
+    }
     writeJsonl(streams.launches, {
       signature: item.signature,
       mint: createdMint,
+      bonding_curve: createAccounts?.bonding_curve ?? null,
+      associated_bonding_curve: createAccounts?.associated_bonding_curve ?? null,
+      create_instruction_accounts: createAccounts?.instruction_accounts ?? null,
       eligible_for_session_cohort: new Date(item.received_at).getTime() <= collectionDeadline.getTime(),
       observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
       slot: record.slot,
@@ -307,6 +327,28 @@ function pumpQueue() {
   }
 }
 
+function trackAccount(pubkey, sourceSignature) {
+  if (!pubkey || trackedAccounts.has(pubkey) || trackedAccounts.size >= 900) return;
+  trackedAccounts.add(pubkey);
+  writeJsonl(streams.events, {
+    type: "account_tracking_requested", account: pubkey,
+    source_signature: sourceSignature, at: now(),
+    tracked_account_count: trackedAccounts.size
+  });
+  if (socket?.readyState === WebSocket.OPEN) {
+    const id = activeSocketRequestId++;
+    activeAccountRequests.set(id, pubkey);
+    socket.send(JSON.stringify({
+      jsonrpc: "2.0", id, method: "accountSubscribe",
+      params: [pubkey, { encoding: "base64", commitment }]
+    }));
+    stats.account_subscriptions_requested += 1;
+  }
+}
+
+let activeSocketRequestId = 1000000;
+const activeAccountRequests = new Map();
+
 function connect() {
   if (stopping) return;
   stats.websocket_connections += 1;
@@ -314,7 +356,9 @@ function connect() {
   socket = currentSocket;
   let requestId = 1;
   const pending = new Map();
+  const pendingAccounts = new Map();
   const subscriptionPrograms = new Map();
+  const subscriptionAccounts = new Map();
 
   currentSocket.addEventListener("open", () => {
     for (const [programName, programId] of Object.entries(programs)) {
@@ -326,6 +370,12 @@ function connect() {
         method: "logsSubscribe",
         params: [{ mentions: [programId] }, { commitment }]
       }));
+    }
+    for (const pubkey of trackedAccounts) {
+      const id = requestId++;
+      pendingAccounts.set(id, pubkey);
+      stats.account_subscriptions_requested += 1;
+      currentSocket.send(JSON.stringify({ jsonrpc: "2.0", id, method: "accountSubscribe", params: [pubkey, { encoding: "base64", commitment }] }));
     }
     writeJsonl(streams.events, {
       type: "websocket_connected",
@@ -349,12 +399,37 @@ function connect() {
       pending.delete(message.id);
       if (message.result != null) subscriptionPrograms.set(message.result, programName);
       writeJsonl(streams.events, {
-        type: "subscription_ack",
-        program: programName,
-        received_at: now(),
-        subscription_id: message.result ?? null,
-        error: message.error ?? null
+        type: "subscription_ack", program: programName, received_at: now(),
+        subscription_id: message.result ?? null, error: message.error ?? null
       });
+      return;
+    }
+    if (message.id && pendingAccounts.has(message.id)) {
+      const pubkey = pendingAccounts.get(message.id) ?? activeAccountRequests.get(message.id);
+      pendingAccounts.delete(message.id);
+      activeAccountRequests.delete(message.id);
+      if (message.result != null) {
+        subscriptionAccounts.set(message.result, pubkey);
+        stats.account_subscriptions_acknowledged += 1;
+      } else {
+        stats.account_subscription_errors += 1;
+      }
+      writeJsonl(streams.events, {
+        type: "account_subscription_ack", account: pubkey, received_at: now(),
+        subscription_id: message.result ?? null, error: message.error ?? null
+      });
+      return;
+    }
+    if (message.method === "accountNotification") {
+      const pubkey = subscriptionAccounts.get(message.params?.subscription) ?? null;
+      const result = message.params?.result;
+      if (pubkey && result) {
+        stats.account_updates_received += 1;
+        writeJsonl(streams.accountUpdates, {
+          account: pubkey, slot: result.context?.slot ?? null,
+          received_at: now(), value: result.value ?? null
+        });
+      }
       return;
     }
 
