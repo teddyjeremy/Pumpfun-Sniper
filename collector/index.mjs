@@ -194,7 +194,7 @@ async function fetchTransaction(item) {
     try {
       transaction = await rpc("getTransaction", [
         item.signature,
-        { commitment: transactionCommitment, encoding: "json", maxSupportedTransactionVersion: 0 }
+        { commitment: transactionCommitment, encoding: "json", maxSupportedTransactionVersion: 1 }
       ]);
       if (transaction) break;
     } catch (error) {
@@ -562,6 +562,8 @@ statusTimer = setInterval(() => {
     notifications_received: stats.notifications_received,
     unique_signatures: stats.unique_signatures,
     transactions_fetched: stats.transactions_fetched,
+    account_updates_received: stats.account_updates_received,
+    account_subscriptions_acknowledged: stats.account_subscriptions_acknowledged,
     queued_transactions: queue.length,
     active_workers: queueRunning,
     reconnects: stats.reconnects
