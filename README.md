@@ -13,7 +13,7 @@ Both modes subscribe to Pump.fun (`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`)
 
 ### Parsed mode data
 
-Parsed mode connects to `wss://beta.helius-rpc.com` and subscribes to all matching transactions for both programs. The filter intentionally does not restrict instruction names, so new or unfamiliar instruction variants are not discarded. Failed transactions and CPI instructions are included.
+Parsed mode connects to `wss://fs-beta.helius-rpc.com` and subscribes to all matching transactions for both programs. The filter intentionally does not restrict instruction names, so new or unfamiliar instruction variants are not discarded. Failed transactions and CPI instructions are included.
 
 Each notification is stored in `raw_transactions.jsonl` with:
 - Full transaction account keys, slot, fee payer, fee and status/error.
@@ -92,7 +92,7 @@ That script batches signatures for supplemental decoded transaction data. Keep i
 - Transactions unrelated to those programs are not collected, even if they move the same token.
 - Parsed mode retains transaction-level token/native transfers, but the current schema does not provide pre/post account balance arrays or blockTime.
 - Parsed mode does not currently open per-mint account subscriptions, track every buyer token account, creator wallet, pool/vault, or arbitrary SPL account.
-- Reconnects create possible gaps. The collector records disconnect/reconnect events but does not yet replay missed slots automatically.
+- Reconnects create possible gaps. The collector records close codes, connection lifetimes, last delivered slots and notification timestamps; it detects stalled delivery and forces a reconnect. Reconnect backoff resets only after a stable connection. Missed slots are recorded as gaps but are not yet replayed automatically.
 - A local WebSocket receipt timestamp is not a chain execution timestamp. Same-slot transaction ordering also needs a transaction index before it can be treated as exact.
 - Pump.fun bonding-curve and PumpSwap pool activity are different venues; preserve venue identity when reconstructing price and reserves.
 - Never treat a missing notification or failed transaction as a successful trade.
