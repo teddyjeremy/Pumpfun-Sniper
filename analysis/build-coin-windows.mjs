@@ -24,7 +24,12 @@ function readJsonl(file) {
 
 const transactions = readJsonl(transactionFile);
 const launches = readJsonl(launchFile);
-const transactionTimes = transactions.map((tx) => ({
+const accountUpdatesFile = path.join(sessionDir, "account_updates.jsonl");
+const decodedAccountUpdatesFile = path.join(sessionDir, "decoded_account_updates.jsonl");
+const accountUpdates = fs.existsSync(decodedAccountUpdatesFile)
+  ? readJsonl(decodedAccountUpdatesFile)
+  : (fs.existsSync(accountUpdatesFile) ? readJsonl(accountUpdatesFile) : []);
+const accountUpdateTimes = accountUpdates.map((update) => ({\n  update,\n  time: Date.parse(update.received_at ?? "")\n})).filter((entry) => Number.isFinite(entry.time));\n\nconst transactionTimes = transactions.map((tx) => ({
   tx,
   time: Date.parse(tx.notification_received_at ?? "")
 })).filter((entry) => Number.isFinite(entry.time));
@@ -48,8 +53,7 @@ for (const launch of launches) {
     continue;
   }
 
-  const end = start + 10000;
-  const matching = transactionTimes
+  const end = start + 10000;\n  const trackedAddresses = new Set([mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean));\n  const matchingAccountUpdates = accountUpdateTimes\n    .filter(({ update, time }) => time >= start && time <= end && trackedAddresses.has(update.account))\n    .sort((a, b) => a.time - b.time)\n    .map(({ update }) => update);\n  const matching = transactionTimes
     .filter(({ tx, time }) =>
       time >= start &&
       time <= end &&
@@ -77,12 +81,10 @@ for (const launch of launches) {
     type: "coin_window_10s",
     mint,
     launch_signature: launch.signature,
-    creator_candidate: launch.account_keys?.[0] ?? null,
     start_at: new Date(start).toISOString(),
     end_at: new Date(end).toISOString(),
     duration_ms: 10000,
-    transaction_count: matching.length,
-    transactions: matching
+    transaction_count: matching.length,\n    account_update_count: matchingAccountUpdates.length,\n    account_updates: matchingAccountUpdates,\n    transactions: matching
   }) + "\n");
   windows += 1;
 }
@@ -93,6 +95,6 @@ stream.end(() => {
     launches_seen: launches.length,
     windows_written: windows,
     windows_unresolved: windowsWithoutMint,
-    raw_transactions_available: transactions.length
+    raw_transactions_available: transactions.length,\n    account_updates_available: accountUpdates.length,\n    account_updates_source: fs.existsSync(decodedAccountUpdatesFile) ? "decoded_account_updates.jsonl" : "account_updates.jsonl"
   }, null, 2));
 });
