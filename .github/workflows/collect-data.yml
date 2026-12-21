@@ -47,6 +47,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check collector syntax
+        run: node --check collector/index.mjs
+
       - name: Collect transactions
         run: node collector/index.mjs
 
