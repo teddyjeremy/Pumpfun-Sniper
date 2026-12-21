@@ -65,14 +65,16 @@ for (const launch of launches) {
     .sort((a, b) => a.time - b.time)
     .map(({ update }) => update);
   const matching = transactionTimes
-    .filter(({ tx, time }) =>
-      time >= start &&
-      time <= end &&
-      (tx.account_keys_full ?? tx.facts?.account_keys_full ?? []).includes(mint)
-    )
+    .filter(({ tx, time }) => {
+      const keys = tx.account_keys_full ?? tx.facts?.account_keys_full ?? [];
+      return time >= start && time <= end && [...trackedAddresses].some((address) => keys.includes(address));
+    })
     .sort((a, b) => a.time - b.time)
     .map(({ tx }) => ({
       signature: tx.signature,
+      matched_tracked_accounts: [...trackedAddresses].filter((address) =>
+        (tx.account_keys_full ?? tx.facts?.account_keys_full ?? []).includes(address)
+      ),
       slot: tx.slot,
       block_time: tx.block_time,
       notification_received_at: tx.notification_received_at,
