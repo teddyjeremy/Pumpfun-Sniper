@@ -66,6 +66,10 @@ for await (const tx of jsonl(txPath)) {
     tx.facts?.native_transfers, parsed.nativeTransfers, parsed.native_transfers,
     parsed.transaction?.nativeTransfers, tx.transaction?.nativeTransfers
   );
+  const parsedInstructions = tx.parsed_instructions ?? parsed.instructions ?? parsed.transaction?.instructions ?? [];
+  const tradeInstructions = Array.isArray(parsedInstructions)
+    ? parsedInstructions.filter(ix => /tradeevent/i.test(String(ix?.instructionName ?? ix?.name ?? ix?.decoded?.name ?? "")))
+    : [];
   const statusValue = String(parsed.transactionStatus ?? parsed.status ?? tx.transaction_status ?? tx.facts?.status ?? "").toLowerCase();
   const failed = statusValue === "error" || statusValue === "failed" ||
     tx.transaction_status === "failed" || parsed.error != null || tx.facts?.err != null;
@@ -90,6 +94,9 @@ for await (const tx of jsonl(txPath)) {
       signature: tx.signature, slot: tx.slot ?? null, received_at: tx.notification_received_at,
       elapsed_ms: t - launch.t, status: failed ? "failed" : "successful",
       classification: labels, fee_lamports: tx.facts?.fee_lamports ?? parsed.fee ?? null,
+      launch_bonding_curve: launch.bonding_curve ?? null,
+      launch_associated_bonding_curve: launch.associated_bonding_curve ?? null,
+      trade_instructions: tradeInstructions,
       token_transfers: tokenTransfers, native_transfers: nativeTransfers,
       matched_instructions: tx.matched_instructions ?? [],
       timestamp_basis: "local_confirmed_notification_receipt"
@@ -104,6 +111,7 @@ for (const l of launches) {
   if (l.events.length) stats.windows_with_events++; else stats.windows_empty++;
   await writeLine(windows, {
     mint: l.mint, launch_signature: l.signature, launch_slot: l.slot ?? null,
+    bonding_curve: l.bonding_curve ?? null, associated_bonding_curve: l.associated_bonding_curve ?? null,
     launch_received_at: l.notification_received_at, duration_ms: 10000,
     time_basis: "local_confirmed_notification_receipt",
     timing_warning: "Provisional receipt-time reconstruction only; not exact chain-time replay. Same-slot transaction index is unavailable.",
