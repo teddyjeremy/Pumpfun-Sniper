@@ -1,0 +1,361 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const apiKey = process.env.HELIUS_API_KEY;
+if (!apiKey) {
+  console.error("Missing HELIUS_API_KEY environment variable.");
+  process.exit(1);
+}
+
+const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
+const programs = {
+  pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+  pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+};
+const programIds = new Set(Object.values(programs));
+const startedAt = new Date();
+const sessionId = startedAt.toISOString().replaceAll(":", "-").replaceAll(".", "-");
+const outputDir = path.resolve("data", sessionId);
+fs.mkdirSync(outputDir, { recursive: true });
+
+const streams = {
+  events: fs.createWriteStream(path.join(outputDir, "events.jsonl"), { flags: "a" }),
+  transactions: fs.createWriteStream(path.join(outputDir, "raw_transactions.jsonl"), { flags: "a" }),
+  launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" })
+};
+const stats = {
+  session_id: sessionId,
+  collector_mode: "helius_parsed_stream",
+  started_at: startedAt.toISOString(),
+  planned_duration_minutes: durationMinutes,
+  endpoint: "wss://beta.helius-rpc.com",
+  commitment: "confirmed",
+  details: "full",
+  websocket_connections: 0,
+  reconnects: 0,
+  notifications_received: 0,
+  unique_signatures: 0,
+  duplicate_notifications: 0,
+  launches_detected: 0,
+  failed_transactions: 0,
+  subscription_errors: 0,
+  ended_at: null
+};
+
+const wsUrl = "wss://beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+const seenSignatures = new Set();
+let socket = null;
+let reconnectTimer = null;
+let stopTimer = null;
+let tailTimer = null;
+let statusTimer = null;
+let stopping = false;
+let acceptingNotifications = true;
+let collectionDeadline = new Date(startedAt.getTime() + durationMinutes * 60000);
+let tailDeadline = new Date(collectionDeadline.getTime() + 10000);
+let reconnectAttempt = 0;
+let nextRequestId = 1;
+let subscriptionId = null;
+
+function now() { return new Date().toISOString(); }
+function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
+function normalized(value) { return String(value ?? "").toLowerCase().replaceAll("_", "").replaceAll("-", ""); }
+
+function instructionAccounts(ix) {
+  const decoded = ix?.decoded?.accounts;
+  if (Array.isArray(decoded)) {
+    return decoded.map((account) => ({
+      name: account?.name ?? null,
+      pubkey: account?.pubkey ?? null
+    }));
+  }
+  return (ix?.rawAccounts ?? []).map((pubkey, index) => ({ name: null, pubkey, index }));
+}
+
+function extractLaunch(instructions) {
+  const create = instructions.find((ix) =>
+    ix?.programId === programs.pumpfun &&
+    ["create", "createv2"].includes(normalized(ix?.instructionName))
+  );
+  if (!create) return null;
+  const accounts = instructionAccounts(create);
+  const find = (needle) => accounts.find((account) => normalized(account.name).includes(needle))?.pubkey ?? null;
+  const mint = find("mint") ?? accounts.find((account) => account.index === 0)?.pubkey ?? null;
+  const bondingCurve = find("bondingcurve") ?? accounts.find((account) => account.index === 2)?.pubkey ?? null;
+  const associatedBondingCurve = find("associatedbondingcurve") ?? accounts.find((account) => account.index === 3)?.pubkey ?? null;
+  return {
+    mint,
+    bonding_curve: bondingCurve,
+    associated_bonding_curve: associatedBondingCurve,
+    create_instruction_name: create.instructionName ?? null,
+    create_instruction_accounts: accounts
+  };
+}
+
+function classify(instructions) {
+  const labels = new Set();
+  for (const ix of instructions) {
+    const name = normalized(ix?.instructionName);
+    const programId = ix?.programId;
+    if (programId === programs.pumpfun) {
+      if (name === "create" || name === "createv2") labels.add("create");
+      else if (name.includes("buy")) labels.add("buy");
+      else if (name.includes("sell")) labels.add("sell");
+      else if (name.includes("migrate")) labels.add("migration");
+    }
+    if (programId === programs.pumpswap) {
+      if (name.includes("createpool")) labels.add("pool_create");
+      else if (name.includes("buy")) labels.add("buy");
+      else if (name.includes("sell")) labels.add("sell");
+      else if (name.includes("deposit")) labels.add("liquidity_deposit");
+      else if (name.includes("withdraw")) labels.add("liquidity_withdraw");
+    }
+  }
+  return [...labels];
+}
+
+function recordNotification(message) {
+  const result = message?.params?.result;
+  const value = result?.value;
+  const tx = value?.transaction;
+  if (!tx?.signature) {
+    writeJsonl(streams.events, { type: "malformed_parsed_notification", received_at: now(), message });
+    return;
+  }
+  const receivedAt = now();
+  stats.notifications_received += 1;
+  if (seenSignatures.has(tx.signature)) {
+    stats.duplicate_notifications += 1;
+    writeJsonl(streams.events, { type: "duplicate_parsed_notification", signature: tx.signature, received_at: receivedAt });
+    return;
+  }
+  seenSignatures.add(tx.signature);
+  stats.unique_signatures += 1;
+
+  const instructions = value.instructions ?? [];
+  const labels = classify(instructions);
+  const launch = extractLaunch(instructions);
+  const accountKeys = tx.accountKeys ?? [];
+  const slot = tx.slot ?? result.context?.slot ?? null;
+  const failed = tx.status === "error" || tx.error != null;
+  if (failed) stats.failed_transactions += 1;
+
+  // Parsed Streams supplies complete instruction context, decoded transfers and fee data,
+  // but its current schema reports blockTime as null and omits RPC pre/post balance arrays.
+  const record = {
+    type: "transaction",
+    source: "helius_parsed_stream",
+    signature: tx.signature,
+    programs: [...new Set(instructions.map((ix) => ix.programId).filter((id) => programIds.has(id)))],
+    slot,
+    block_time: tx.blockTime ?? null,
+    notification_received_at: receivedAt,
+    fetched_at: receivedAt,
+    commitment: "confirmed",
+    classification: labels,
+    created_mint: launch?.mint ?? null,
+    account_keys_full: accountKeys,
+    transaction: tx,
+    parsed_instructions: instructions,
+    matched_indexes: value.matchedIndexes ?? [],
+    facts: {
+      fee_lamports: tx.fee ?? null,
+      fee_payer: tx.feePayer ?? accountKeys[0] ?? null,
+      err: tx.error ?? null,
+      status: tx.status ?? null,
+      native_transfers: tx.nativeTransfers ?? [],
+      token_transfers: tx.tokenTransfers ?? [],
+      instructions
+    },
+    raw_notification: message
+  };
+  writeJsonl(streams.transactions, record);
+  writeJsonl(streams.events, {
+    type: "parsed_transaction_summary",
+    signature: tx.signature,
+    slot,
+    received_at: receivedAt,
+    classification: labels,
+    failed,
+    fee_lamports: tx.fee ?? null,
+    account_keys: accountKeys,
+    token_transfer_count: (tx.tokenTransfers ?? []).length,
+    native_transfer_count: (tx.nativeTransfers ?? []).length
+  });
+
+  if (launch) {
+    stats.launches_detected += 1;
+    const eligible = Date.parse(receivedAt) <= collectionDeadline.getTime();
+    writeJsonl(streams.launches, {
+      signature: tx.signature,
+      mint: launch.mint,
+      bonding_curve: launch.bonding_curve,
+      associated_bonding_curve: launch.associated_bonding_curve,
+      create_instruction_name: launch.create_instruction_name,
+      create_instruction_accounts: launch.create_instruction_accounts,
+      eligible_for_session_cohort: eligible,
+      observed_in_completion_tail: !eligible,
+      slot,
+      block_time: tx.blockTime ?? null,
+      notification_received_at: receivedAt,
+      fetched_at: receivedAt,
+      programs: record.programs,
+      account_keys: accountKeys,
+      account_keys_full: accountKeys,
+      failed,
+      raw_parsed_transaction: tx
+    });
+  }
+}
+
+function connect() {
+  if (stopping) return;
+  stats.websocket_connections += 1;
+  const current = new WebSocket(wsUrl);
+  socket = current;
+  const requestId = nextRequestId++;
+  let openedAt = null;
+
+  current.addEventListener("open", () => {
+    openedAt = now();
+    reconnectAttempt = 0;
+    subscriptionId = null;
+    current.send(JSON.stringify({
+      jsonrpc: "2.0",
+      id: requestId,
+      method: "parsedTransactionSubscribe",
+      params: [
+        { programs: Object.values(programs), includeFailed: true, includeCpi: true },
+        { commitment: "confirmed", details: "full" }
+      ]
+    }));
+    writeJsonl(streams.events, {
+      type: "parsed_stream_connected",
+      connected_at: openedAt,
+      connection_number: stats.websocket_connections,
+      endpoint: "wss://beta.helius-rpc.com"
+    });
+  });
+
+  current.addEventListener("message", (event) => {
+    if (!acceptingNotifications) return;
+    let message;
+    try { message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data)); }
+    catch {
+      writeJsonl(streams.events, { type: "invalid_websocket_json", received_at: now() });
+      return;
+    }
+    if (message.id === requestId) {
+      if (message.error || message.result == null) {
+        stats.subscription_errors += 1;
+        writeJsonl(streams.events, { type: "parsed_subscription_error", received_at: now(), error: message.error ?? "Missing subscription id" });
+        console.error("Parsed Streams subscription failed:", JSON.stringify(message.error ?? message));
+      } else {
+        subscriptionId = message.result;
+        writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: now() });
+        console.log("Parsed Streams subscription acknowledged:", subscriptionId);
+      }
+      return;
+    }
+    if (message.method === "parsedTransactionNotification") recordNotification(message);
+    else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
+  });
+
+  current.addEventListener("error", () => {
+    writeJsonl(streams.events, { type: "websocket_error", at: now() });
+  });
+
+  current.addEventListener("close", (event) => {
+    writeJsonl(streams.events, {
+      type: "parsed_stream_disconnected",
+      at: now(),
+      connected_at: openedAt,
+      code: event.code,
+      reason: event.reason ?? "",
+      subscription_id: subscriptionId
+    });
+    if (!stopping) {
+      reconnectAttempt += 1;
+      const delay = Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
+      stats.reconnects += 1;
+      writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay });
+      reconnectTimer = setTimeout(connect, delay);
+    }
+  });
+}
+
+function writeStatus(phase) {
+  const snapshot = {
+    ...stats,
+    phase,
+    elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
+    collection_deadline_at: collectionDeadline.toISOString(),
+    tail_deadline_at: tailDeadline.toISOString(),
+    seen_signature_count: seenSignatures.size
+  };
+  fs.writeFileSync(path.join(outputDir, "collector_status.json"), JSON.stringify(snapshot, null, 2));
+}
+
+async function shutdown(reason) {
+  if (stopping) return;
+  stopping = true;
+  acceptingNotifications = false;
+  clearTimeout(stopTimer);
+  clearTimeout(tailTimer);
+  clearTimeout(reconnectTimer);
+  clearInterval(statusTimer);
+  writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
+  try { socket?.close(); } catch {}
+  stats.ended_at = now();
+  stats.stop_reason = reason;
+  writeStatus("finalizing");
+  await Promise.all(Object.values(streams).map((stream) => new Promise((resolve, reject) => {
+    stream.end((error) => error ? reject(error) : resolve());
+  })));
+  console.log(JSON.stringify({ output_dir: outputDir, ...stats }, null, 2));
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
+writeJsonl(streams.events, {
+  type: "collector_started",
+  collector_mode: "helius_parsed_stream",
+  started_at: startedAt.toISOString(),
+  duration_minutes: durationMinutes,
+  collection_deadline_at: collectionDeadline.toISOString(),
+  post_deadline_observation_tail_seconds: 10,
+  endpoint: "wss://beta.helius-rpc.com",
+  commitment: "confirmed",
+  programs
+});
+connect();
+statusTimer = setInterval(() => {
+  const phase = Date.now() >= collectionDeadline.getTime() ? "completion_tail" : "collecting";
+  writeStatus(phase);
+  console.log(JSON.stringify({
+    phase,
+    elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
+    notifications_received: stats.notifications_received,
+    unique_signatures: stats.unique_signatures,
+    launches_detected: stats.launches_detected,
+    failed_transactions: stats.failed_transactions,
+    reconnects: stats.reconnects,
+    subscription_errors: stats.subscription_errors
+  }));
+}, 15000);
+
+stopTimer = setTimeout(() => {
+  writeJsonl(streams.events, {
+    type: "collection_deadline_reached",
+    at: now(),
+    message: "The launch cohort is closed. Continue observing stream notifications for the 10-second completion tail."
+  });
+  console.log("Collection deadline reached; retaining the 10-second completion tail.");
+  tailTimer = setTimeout(() => {
+    acceptingNotifications = false;
+    void shutdown("duration_complete_with_10s_tail");
+  }, 10000);
+}, durationMinutes * 60000);
+
+console.log("Collecting Pump.fun and PumpSwap transactions through Helius Parsed Streams for " + durationMinutes + " minutes, followed by a 10-second completion tail.");
