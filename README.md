@@ -31,7 +31,7 @@ Launch identification is still based on transaction log patterns. Create-account
 
 ## Reconstructing each coin's first 10 seconds
 
-The raw collector intentionally records all transactions mentioning the Pump.fun and PumpSwap programs. The analysis script then builds a per-launch window by matching the extracted mint against transaction account keys and selecting notifications from the launch observation time through the next 10,000 milliseconds.
+The raw collector intentionally records all transactions mentioning the Pump.fun and PumpSwap programs. The analysis script then builds a per-launch window by matching the extracted mint, bonding curve, and associated bonding-curve account against transaction account keys and selecting notifications from the launch observation time through the next 10,000 milliseconds.
 
 After downloading and extracting an artifact, optionally decode account snapshots first, then build each coin window. Run the decoder before the window builder if you want decoded reserve and token-account fields included in each window:
 
