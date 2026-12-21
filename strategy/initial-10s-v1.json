@@ -1,0 +1,37 @@
+{
+  "strategy_id": "pumpfun-first-10s-flow-v0.1",
+  "purpose": "Initial research-only entry screen for Pump.fun launches, based on the first 10 seconds.",
+  "mode": "paper_research_only",
+  "window_ms": 10000,
+  "entry_signal": {
+    "decision_time_ms": 2000,
+    "exclude_launch_transaction": true,
+    "successful_buy_transactions_min": 3,
+    "distinct_buyers_min": 3,
+    "successful_sell_transactions_max": 1,
+    "buy_requires_matching_mint_token_transfer": true,
+    "buy_requires_native_outflow_from_token_recipient": true,
+    "failed_transactions_count_as_fills": false
+  },
+  "exit": {
+    "hard_time_exit_ms": 9500,
+    "take_profit_pct": null,
+    "stop_loss_pct": null,
+    "status": "price_based_exits_not_enabled_until_swap_price_reconstruction_is_validated",
+    "reason": "The current replay does not yet provide trustworthy per-swap execution prices or chain-time ordering."
+  },
+  "execution_assumptions": {
+    "entry_and_exit_are_simulated_only": true,
+    "live_wallet_or_order_submission": false,
+    "timing_basis": "local_confirmed_notification_receipt",
+    "timing_is_provisional": true,
+    "native_outflow_is_a_proxy_not_verified_swap_cost": true
+  },
+  "baseline_observation": {
+    "source_launches": 1373,
+    "candidate_launches": 127,
+    "candidate_rate_pct": 9.25,
+    "candidate_rule": "Within first 2000ms after launch notification: at least 3 successful unique non-create buy transactions, at least 3 distinct token recipients with a matching native outflow, and no more than 1 successful non-create sell transaction with a matching mint transfer.",
+    "warning": "This is a screening baseline, not a profitable strategy result. The sample is one collection and uses provisional notification receipt times."
+  }
+}
