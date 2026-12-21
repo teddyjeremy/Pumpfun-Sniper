@@ -153,3 +153,87 @@ A stricter test formed maximal sets of at least three wallets whose first buys a
 
 This is an important distinction: repeated co-arrival can identify a recognizable trading cohort, but their buys may be followed by rapid selling at a loss, while the broader market price later recovers. Therefore, the group's own sell timing and token balance changes matter more than treating their buys as a bullish vote. The next version should track per-wallet buy/sell token quantities, partial exits, and net token inventory, and should not infer wallet profitability from the post-signal spot chart.
 
+
+
+## Follow-up: group inventory, selling pressure and latency sensitivity — 2026-12-21
+
+Replay run 50889905667 completed successfully. Artifact 17475553911 contains the updated analysis:
+- 1,242 launch windows, 991,765 raw transaction records, 124,289 transactions matched to launch windows.
+- 364 normal-mode launches used in the time-dependent wallet study.
+- 21,225 pair-signal observations.
+- Compact TradeEvent counts remain zero in this historical replay because the source collection predates the compact tape collector change. The historical raw transaction data still supplied 17,359 decoded TradeEvents in the price profile.
+
+### Critical refinement: pair sell activity must be measured against inventory held at signal
+A first exploratory pass compared post-signal sells with post-signal buys. That is not a correct measure of selling pressure because the two wallets may have accumulated tokens before the later wallet's arrival. The corrected measure reconstructs each pair member's token inventory up to the signal, then measures subsequent sold tokens as a fraction of pair inventory at signal. Token quantities are reconstructed from decoded TradeEvents and remain subject to receipt-time ordering limitations.
+
+For the 1,568 walk-forward known-pair observations, pair members sold some of their signal-time token inventory later in the 10-second window in:
+- 0–500ms signals: 84/117 observations (71.8%).
+- 500–1,000ms: 125/141 (88.7%).
+- 1–2s: 270/337 (80.1%).
+- 2–5s: 514/632 (81.3%).
+- 5–10s: 212/341 (62.2%).
+
+These are full-remaining-window observations, useful for characterizing behaviour but not entry filters because they include future selling after the signal. They show why the strategy needs to track group inventory and exits rather than simply count coordinated buys.
+
+### Confirmation delay / execution sensitivity
+For each of the 119 unique mints selected by the causal known-pair rule, entry was delayed by a fixed amount after the pair signal. Entry price was the first observed spot price after signal + delay. TP/SL simulation then used subsequent observed prices through 10 seconds, 1.25% assumed fee on each side, and next-observation fills with overshoot. The 15% TP / 8% SL results:
+
+| Pair signal band | Delay | Entries | Mean net | Fixed-$1 aggregate | Positive |
+|---|---:|---:|---:|---:|---:|
+| 0–500ms | 0ms | 44 | -4.37% | -$1.924 | 29.5% |
+| 500–1,000ms | 0ms | 28 | -0.67% | -$0.188 | 32.1% |
+| 1–2s | 0ms | 18 | -0.48% | -$0.087 | 33.3% |
+| 1–2s | 500ms | 18 | +3.66% | +$0.658 | 50.0% |
+| 1–2s | 750ms | 18 | +2.34% | +$0.422 | 44.4% |
+| 1–2s | 1,000ms | 18 | -2.03% | -$0.365 | 27.8% |
+| 2–5s | 0ms | 23 | +2.86% | +$0.657 | 52.2% |
+| 2–5s | 250ms | 23 | +2.00% | +$0.460 | 52.2% |
+| 2–5s | 400ms | 23 | -0.03% | -$0.007 | 43.5% |
+| 2–5s | 500ms | 23 | -2.68% | -$0.616 | 34.8% |
+| 2–5s | 750ms | 23 | -5.66% | -$1.302 | 26.1% |
+| 2–5s | 1,000ms | 23 | -7.27% | -$1.672 | 17.4% |
+
+This is one of the most important findings so far: the 2–5s cluster subgroup's apparent edge decays rapidly with added delay. At 400ms it is approximately break-even before realistic $1 impact, priority fees and execution failures; at 500ms it is clearly negative. Current receipt timestamps are not exact execution timestamps, so this is not a real latency benchmark, but it warns that this subgroup may not survive the actual route.
+
+The 1–2s band looks more promising in the full sample at a 500ms delay (+3.66% mean with 18 entries), but its chronological holdout fails (see below). It should not be promoted.
+
+### Short post-signal sell/flow confirmation
+A causal 500ms observation window was tested after the pair signal:
+- Pair selling fraction = pair tokens sold in the next 500ms divided by pair token inventory at signal.
+- Market net SOL flow = external buy SOL minus external sell SOL during that same 500ms.
+- Price confirmation = first observed price after the 500ms window relative to the last observed price at/before the pair signal.
+- Entry = first observed price after the 500ms window.
+
+For the 1–2s band (18 mints), TP +15% / SL -8%:
+- All entries after 500ms: mean +3.66%, aggregate +$0.658, 50.0% positive.
+- No pair sells during the 500ms window: 16 entries, mean +5.79%, aggregate +$0.927, 56.2% positive.
+- Positive market net flow: 9 entries, mean +5.59%, aggregate +$0.503, 55.6% positive.
+These filters overlap. Small, in-sample results; no statistical significance or independent session.
+
+For the 2–5s band (23 mints), at a 500ms confirmation delay:
+- All entries: mean -2.68%, aggregate -$0.616, 34.8% positive.
+- No pair sells: 19 entries, mean -3.26%, aggregate -$0.619, 31.6% positive.
+- Positive market net flow: 14 entries, mean -3.30%, aggregate -$0.462, 35.7% positive.
+- Price confirmation positive: 11 entries, mean -2.98%, aggregate -$0.327, 36.4% positive.
+Thus, a simple "wait for no group selling" or "positive net flow" did not rescue the 2–5s cohort at 500ms.
+
+### Chronological split: the apparent edge does not hold
+The 119 unique-mint entries were split chronologically: first 83 entries as an earlier segment, last 36 as a holdout segment. This is a within-session temporal split, not independent-session validation. TP +15% / SL -8%, 500ms post-signal delay:
+- All bands, earlier 82 executable entries: mean -2.69%, aggregate -$2.206, 35.4% positive.
+- All bands, holdout 35 executable entries: mean -3.92%, aggregate -$1.371, 22.9% positive.
+- 1–2s earlier segment: 14 entries, mean +6.19%, 64.3% positive; no-group-sell subset 12 entries, mean +9.46%.
+- 1–2s holdout: only 4 entries, mean -5.21%, zero positive.
+- 2–5s earlier segment: 18 entries, mean -5.04%.
+- 2–5s holdout: only 5 entries, mean +5.82%, 60% positive.
+
+This reverses the in-sample pattern between time bands. It demonstrates regime sensitivity and small-sample instability. No strategy is validated. The chronological holdout must remain untouched while thresholds are being selected; subsequent sessions are needed.
+
+### Conclusions from this pass
+1. Wallet coordination does occur at different points throughout the first 10 seconds. A detector limited to the first 500ms is inadequate.
+2. Repeated-wallet co-arrival alone is not a useful bullish entry signal; the overall known-pair $1 simulations lose.
+3. Group inventory and sell timing are essential. Future selling over the rest of the window must not be used as a feature at entry.
+4. A 500ms "no group sell" confirmation looked promising only in the 1–2s in-sample subgroup; its tiny chronological holdout was negative.
+5. The 2–5s subgroup's positive zero-delay result collapses with realistic additional delay. This is particularly concerning for a sniper strategy.
+6. All current event timing is local confirmed-notification receipt time. Same-slot ordering, chain execution timing, actual $1 impact, route latency, failed sells, priority fees, and sellability are not modeled.
+7. Do not select TP/SL based on the best result among many tested combinations in this same small sample. Thresholds require pre-registration and new-session holdout.
+
