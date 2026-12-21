@@ -178,6 +178,7 @@ async function fetchTransaction(item) {
   const keys = accountKeys(transaction);
   const record = {
     type: "transaction",
+    observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
     signature: item.signature,
     programs: item.programs,
     slot: transaction.slot ?? item.slot,
@@ -205,6 +206,7 @@ async function fetchTransaction(item) {
   writeJsonl(streams.transactions, record);
   writeJsonl(streams.events, {
     type: "transaction_summary",
+    observed_in_completion_tail: new Date(item.received_at).getTime() > collectionDeadline.getTime(),
     signature: item.signature,
     programs: item.programs,
     slot: record.slot,
@@ -450,10 +452,10 @@ stopTimer = setTimeout(() => {
     at: now(),
     message: "No new launch candidates are admitted after this deadline; the 10-second completion tail is retained for final-window observation."
   });
-  console.log("30-minute collection deadline reached; stopping launch admission and retaining a 10-second completion tail.");
-  // Keep the stream open only for the final 10-second observation tail. New tail-period
-  // launches are marked in raw data but are not part of the eligible launch cohort.
-  acceptingNotifications = true;
+  console.log("Collection deadline reached; closing the eligible launch cohort and retaining a 10-second raw-data tail. Tail-period launches are marked ineligible.");
+  // The current collector subscribes at program level, not per mint. It therefore
+  // records all program notifications during this short tail, but excludes tail-created
+  // launches from the eligible cohort. Per-mint filtering requires the decoder stage.
   setTimeout(() => {
     acceptingNotifications = false;
     void shutdown("duration_complete_with_10s_tail");
