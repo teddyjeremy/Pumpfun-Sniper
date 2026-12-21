@@ -71,8 +71,7 @@ const SUBSCRIPTION_ACK_TIMEOUT_MS = 15000;
 const STABLE_CONNECTION_MS = 60000;
 
 function now() { return new Date().toISOString(); }
-function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "
-"); }
+function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
 function normalized(value) { return String(value ?? "").toLowerCase().replaceAll("_", "").replaceAll("-", ""); }
 
 function instructionAccounts(ix) {
