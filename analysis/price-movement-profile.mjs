@@ -42,7 +42,8 @@ function makeTradeCandidate(obj, meta={}) {
   if (!(solRaw>0 && tokenRaw>0)) return null;
   const dir=f.has("isbuy") ? bool(f.get("isbuy")) : null;
   return {
-    mint:f.get("mint") ?? null,\n    sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
+    mint:f.get("mint") ?? null,
+    sol_raw:solRaw,token_raw:tokenRaw,is_buy:dir,
     virtual_sol_raw:num(f.get("virtualsolreserves") ?? f.get("virtual_sol_reserves")),
     virtual_token_raw:num(f.get("virtualtokenreserves") ?? f.get("virtual_token_reserves")),
     real_sol_raw:num(f.get("realsolreserves") ?? f.get("real_sol_reserves")),
@@ -184,7 +185,7 @@ for await (const line of rl) {
         earlySellSignatures.add(e.signature);
       }
     }
-    const candidates=findTradeCandidates(e);
+    const candidates=findTradeCandidates(e,w.mint);
     diagnostics.candidate_pairs+=candidates.length;
     diagnostics.trade_events_with_trader_creator_identity+=candidates.filter(c=>c.trader_wallet && c.creator_wallet).length;
     // Deduplicate repeated copies of the same decoded amount pair within one transaction.
