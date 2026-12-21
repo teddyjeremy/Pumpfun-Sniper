@@ -200,6 +200,7 @@ for await (const line of rl) {
       const sol=c.sol_raw/1e9, token=c.token_raw/(10**decimals), executionPrice=sol/token;
       const spotPrice=c.virtual_sol_raw>0 && c.virtual_token_raw>0
         ? (c.virtual_sol_raw/1e9)/(c.virtual_token_raw/(10**decimals)) : null;
+      if (spotPrice!==null) diagnostics.trade_events_with_reserves++;
       if (!(executionPrice>0 && Number.isFinite(executionPrice))) continue;
       trades.push({
         elapsed_ms:Number(e.elapsed_ms),
@@ -244,8 +245,9 @@ for await (const line of rl) {
   const first=trades[0], last=trades.at(-1);
   const executionPrices=trades.map(t=>t.execution_price_sol);
   const spotPrices=trades.map(t=>t.spot_price_sol).filter(Number.isFinite);
-  const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
-  const postEntry=entry?trades.filter(t=>t.elapsed_ms>=entry.elapsed_ms):[];
+  const entryIndex=trades.findIndex(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy===true && !t.is_creator_trade);
+  const entry=entryIndex>=0?trades[entryIndex]:null;
+  const postEntry=entry?trades.slice(entryIndex):[];
   const postPrices=postEntry.map(t=>t.spot_price_sol ?? t.price_sol);
   const earlyTrades=trades.filter(t=>t.elapsed_ms>=0&&t.elapsed_ms<=2000);
   const max10=prices.length?Math.max(...prices):null, min10=prices.length?Math.min(...prices):null;
