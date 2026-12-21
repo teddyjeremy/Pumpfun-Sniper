@@ -172,3 +172,46 @@ The next valid confirmation test must separate:
 3. **Trade simulation:** enter only after the confirmation window, apply a fixed delay, include the 1.25% per-side fee proxy, $1 size impact and remaining time to the 10s cutoff.
 
 No profitability claim follows from the absorption ratios.
+
+
+### One-position-per-mint $1 proxy simulation after sell-pressure confirmation
+
+The screen was carried into a TP/SL simulation to avoid judging it only by short-horizon rebound marks.
+
+Causal rule:
+1. Normal-mode only.
+2. Detect a 250ms sell burst with cumulative SOL sold at least 2% (or 4%) of the first sell's reconstructed pre-burst virtual SOL reserve.
+3. Observe the next 250ms; require external buy SOL to exceed external sell SOL.
+4. Enter at the first observed trade after that confirmation window.
+5. Keep only the earliest eligible signal per mint.
+6. Exit at the first observed trade crossing TP or SL; otherwise exit at the final observed trade by 10s. Stop/target overshoots are retained.
+7. Apply 1.25% fee haircut on entry and 1.25% on exit.
+
+Results:
+
+| Minimum burst pressure | TP / SL | Trades | Net-positive | Mean net | Median net | Fixed-$1 aggregate | Worst net |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ≥2% | +5% / -3% | 98 | 38.8% | -3.49% | -5.82% | -$3.417 | -39.48% |
+| ≥2% | +8% / -5% | 98 | 35.7% | -3.89% | -7.61% | -$3.812 | -39.48% |
+| ≥2% | +10% / -5% | 98 | 32.7% | -3.97% | -7.79% | -$3.894 | -39.48% |
+| ≥2% | +15% / -8% | 98 | 33.7% | -3.15% | -8.48% | -$3.086 | -39.48% |
+| ≥2% | +20% / -10% | 98 | 34.7% | -2.49% | -6.60% | -$2.444 | -39.48% |
+| ≥4% | +5% / -3% | 87 | 36.8% | -3.58% | -5.89% | -$3.117 | -39.48% |
+| ≥4% | +8% / -5% | 87 | 34.5% | -3.63% | -7.71% | -$3.154 | -39.48% |
+| ≥4% | +10% / -5% | 87 | 31.0% | -3.81% | -7.88% | -$3.316 | -39.48% |
+| ≥4% | +15% / -8% | 87 | 33.3% | -2.62% | -8.16% | -$2.279 | -39.48% |
+| ≥4% | +20% / -10% | 87 | 32.2% | -2.80% | -8.04% | -$2.435 | -39.48% |
+
+The exit counts for the ≥2% pressure cohort were:
+- TP +5 / SL -3: 37 target, 52 stop, 9 time exits.
+- TP +10 / SL -5: 28 target, 54 stop, 16 time exits.
+- TP +15 / SL -8: 26 target, 48 stop, 24 time exits.
+
+For the ≥4% cohort:
+- TP +5 / SL -3: 32 target, 47 stop, 8 time exits.
+- TP +10 / SL -5: 25 target, 49 stop, 13 time exits.
+- TP +15 / SL -8: 24 target, 42 stop, 21 time exits.
+
+This fails as an entry strategy in the current sample. Even though the event-level matched study found short-term rebound after some large sell bursts, waiting for positive 250ms net flow and then entering did not produce positive $1 proxy results. The result is negative across all tested TP/SL pairs, with a severe stop overshoot. The fee proxy is simplified and there is still no actual swap impact, priority fee, failed transaction or sellability model; those omissions do not rescue this negative result.
+
+**Decision:** do not promote the sell-pressure rebound screen as a candidate strategy. Retain sell pressure as a descriptive market-state/risk feature, not a buy signal. The next useful research direction is to test whether the *absence* of absorption or a lower low after a burst predicts continuation risk, and whether avoiding those states improves an independent baseline entry strategy. Use one earliest signal per mint and a later collection session as holdout.
