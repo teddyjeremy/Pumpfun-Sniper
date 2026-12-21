@@ -64,9 +64,10 @@ function normalized(value) { return String(value ?? "").toLowerCase().replaceAll
 function instructionAccounts(ix) {
   const decoded = ix?.decoded?.accounts;
   if (Array.isArray(decoded)) {
-    return decoded.map((account) => ({
+    return decoded.map((account, index) => ({
       name: account?.name ?? null,
-      pubkey: account?.pubkey ?? null
+      pubkey: account?.pubkey ?? null,
+      index
     }));
   }
   return (ix?.rawAccounts ?? []).map((pubkey, index) => ({ name: null, pubkey, index }));
@@ -145,12 +146,14 @@ function recordNotification(message) {
   const record = {
     type: "transaction",
     source: "helius_parsed_stream",
+    timestamp_semantics: "local_confirmed_notification_receipt; blockTime is null in the current Parsed Streams schema",
     signature: tx.signature,
     programs: [...new Set(instructions.map((ix) => ix.programId).filter((id) => programIds.has(id)))],
     slot,
     block_time: tx.blockTime ?? null,
     notification_received_at: receivedAt,
     fetched_at: receivedAt,
+    observed_in_completion_tail: Date.parse(receivedAt) > collectionDeadline.getTime(),
     commitment: "confirmed",
     classification: labels,
     created_mint: launch?.mint ?? null,
