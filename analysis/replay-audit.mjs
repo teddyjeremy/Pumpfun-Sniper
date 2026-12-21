@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { once } from "node:events";
 
 const dir = process.argv[2];
 if (!dir) throw new Error("Usage: node analysis/replay-audit.mjs <session-directory>");
@@ -35,6 +36,9 @@ const stats = {
 };
 const tapePath = path.join(dir, "reconstructed_tape.jsonl");
 const tape = fs.createWriteStream(tapePath);
+async function writeLine(stream, value) {
+  if (!stream.write(JSON.stringify(value) + "\\n")) await once(stream, "drain");
+}
 for await (const tx of jsonl(txPath)) {
   stats.transactions_total++;
   if (!tx.signature) { stats.transactions_malformed++; continue; }
@@ -79,7 +83,7 @@ const windows = fs.createWriteStream(windowsPath);
 for (const l of launches) {
   l.events.sort((a,b) => (a.elapsed_ms ?? 0) - (b.elapsed_ms ?? 0));
   l.events.length ? stats.windows_with_events++ : stats.windows_empty++;
-  windows.write(JSON.stringify({
+  await writeLine(windows, {
     mint: l.mint, launch_signature: l.signature, launch_slot: l.slot ?? null,
     launch_received_at: l.notification_received_at, duration_ms: 10000,
     time_basis: "local_confirmed_notification_receipt",
