@@ -91,6 +91,8 @@ for (const launch of launches) {
   stream.write(JSON.stringify({
     type: "coin_window_10s",
     mint,
+    bonding_curve: launch.bonding_curve ?? null,
+    associated_bonding_curve: launch.associated_bonding_curve ?? null,
     launch_signature: launch.signature,
     start_at: new Date(start).toISOString(),
     end_at: new Date(end).toISOString(),
