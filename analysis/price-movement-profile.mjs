@@ -154,7 +154,9 @@ for await (const line of rl) {
     };
   });
   const prices=trades.map(t=>t.spot_price_sol ?? t.price_sol);
-  const first=trades[0], last=trades.at(-1);\n  const executionPrices=trades.map(t=>t.execution_price_sol);\n  const spotPrices=trades.map(t=>t.spot_price_sol).filter(Number.isFinite);
+  const first=trades[0], last=trades.at(-1);
+  const executionPrices=trades.map(t=>t.execution_price_sol);
+  const spotPrices=trades.map(t=>t.spot_price_sol).filter(Number.isFinite);
   const entry=trades.find(t=>t.elapsed_ms>=2000 && t.elapsed_ms<=10000 && t.is_buy!==false);
   const postEntry=entry?trades.filter(t=>t.elapsed_ms>=entry.elapsed_ms):[];
   const postPrices=postEntry.map(t=>t.spot_price_sol ?? t.price_sol);
