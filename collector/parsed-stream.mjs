@@ -36,7 +36,8 @@ fs.mkdirSync(outputDir, { recursive: true });
 const streams = {
   events: fs.createWriteStream(path.join(outputDir, "events.jsonl"), { flags: "a" }),
   transactions: fs.createWriteStream(path.join(outputDir, "raw_transactions.jsonl"), { flags: "a" }),
-  launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" })
+  launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
+  tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -52,6 +53,8 @@ const stats = {
   unique_signatures: 0,
   duplicate_notifications: 0,
   launches_detected: 0,
+  trade_events_retained: 0,
+  trade_events_outside_launch_window: 0,
   successful_transactions: 0,
   failed_transactions: 0,
   failure_by_error: {},
@@ -242,6 +245,58 @@ function recordNotification(message) {
     launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false });
   }
   const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
+
+  // Keep every decoded Pump.fun TradeEvent for every admitted launch's first 10 seconds,
+  // even when the larger raw transaction payload is discarded by the storage filter.
+  // This compact tape is the price-path evidence needed to evaluate rejected launches too.
+  for (const ix of instructions) {
+    if (ix?.programId !== programs.pumpfun || ix?.instructionName !== "TradeEvent") continue;
+    const args = ix?.decoded?.args ?? {};
+    const state = launchStates.get(args.mint);
+    if (!state) continue;
+    const elapsedMs = Date.parse(receivedAt) - state.startedAt;
+    if (elapsedMs < 0 || elapsedMs > 10000) {
+      if (elapsedMs > 10000) stats.trade_events_outside_launch_window += 1;
+      continue;
+    }
+    writeJsonl(streams.tradeEvents, {
+      mint: args.mint,
+      signature: tx.signature,
+      slot,
+      received_at: receivedAt,
+      elapsed_ms: elapsedMs,
+      timestamp_basis: "local_confirmed_notification_receipt",
+      commitment: "confirmed",
+      status: failed ? "failed" : "successful",
+      classification: labels,
+      is_create_transaction: labels.includes("create"),
+      instruction_name: ix.instructionName,
+      program_id: ix.programId,
+      instruction_index: ix.instructionIndex ?? null,
+      inner_instruction_index: ix.innerInstructionIndex ?? null,
+      user: args.user ?? null,
+      creator: args.creator ?? null,
+      is_buy: args.is_buy ?? null,
+      mayhem_mode: args.mayhem_mode ?? null,
+      sol_amount: args.sol_amount ?? null,
+      token_amount: args.token_amount ?? null,
+      quote_amount: args.quote_amount ?? null,
+      virtual_sol_reserves: args.virtual_sol_reserves ?? null,
+      virtual_token_reserves: args.virtual_token_reserves ?? null,
+      real_sol_reserves: args.real_sol_reserves ?? null,
+      real_token_reserves: args.real_token_reserves ?? null,
+      fee: args.fee ?? null,
+      fee_basis_points: args.fee_basis_points ?? null,
+      creator_fee: args.creator_fee ?? null,
+      creator_fee_basis_points: args.creator_fee_basis_points ?? null,
+      buyback_fee: args.buyback_fee ?? null,
+      buyback_fee_basis_points: args.buyback_fee_basis_points ?? null,
+      quote_transfer_fee: args.quote_transfer_fee ?? null,
+      timestamp: args.timestamp ?? null
+    });
+    stats.trade_events_retained += 1;
+  }
+
   const tokenTransfers = value.tokenTransfers ?? tx.tokenTransfers ?? [];
   const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
   let retainDetailed = Boolean(launch?.mint);
