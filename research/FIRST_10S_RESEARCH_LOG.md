@@ -215,3 +215,18 @@ For the ≥4% cohort:
 This fails as an entry strategy in the current sample. Even though the event-level matched study found short-term rebound after some large sell bursts, waiting for positive 250ms net flow and then entering did not produce positive $1 proxy results. The result is negative across all tested TP/SL pairs, with a severe stop overshoot. The fee proxy is simplified and there is still no actual swap impact, priority fee, failed transaction or sellability model; those omissions do not rescue this negative result.
 
 **Decision:** do not promote the sell-pressure rebound screen as a candidate strategy. Retain sell pressure as a descriptive market-state/risk feature, not a buy signal. The next useful research direction is to test whether the *absence* of absorption or a lower low after a burst predicts continuation risk, and whether avoiding those states improves an independent baseline entry strategy. Use one earliest signal per mint and a later collection session as holdout.
+
+
+### Does weak absorption predict continuation risk? One-first-burst-per-mint check
+
+To avoid counting many overlapping bursts from the same coin, this test selected only the **earliest ≥2%-of-depth sell burst per mint**. It measured external buy SOL during the next 250ms divided by burst sell SOL, then entered the descriptive price-path analysis at the first observed trade after that confirmation window. It tracked terminal return to the last observed trade by 10s, the minimum price after the entry mark, and the maximum price after the entry mark. These are spot-path statistics, not executable trade results.
+
+| 250ms buy SOL / burst sell SOL | Unique mints | Median terminal return to 10s | Median worst move after entry | Median best move after entry |
+|---|---:|---:|---:|---:|
+| <0.5x | 117 | -4.06% | -10.14% | +3.19% |
+| 0.5–1.0x | 10 | -5.13% | -9.39% | +1.04% |
+| ≥1.0x | 14 | -3.09% | -14.87% | +17.11% |
+
+This does **not** establish weak absorption as a reliable continuation-risk filter. The full-absorption group has only 14 mints and is more volatile: larger upside excursions but also a worse median minimum drawdown. The weak-absorption group has 117 mints and still ends with a negative median path, but its terminal median is not materially worse than the small full-absorption group. The 10-mint middle group is too small to interpret.
+
+The key issue is that 250ms buy-SOL absorption alone does not tell us whether price has formed a higher low or whether the buy flow is sustainable. A higher-low confirmation must be based on subsequent price observations after the 250ms window, not on the same trades used to compute the absorption ratio. In this single session, this feature does not rescue the sell-pressure idea. Keep it as a descriptive risk variable only; do not add it to the entry filter.
