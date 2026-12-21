@@ -41,6 +41,14 @@ node analysis/build-coin-windows.mjs data/<session-directory>
 
 This writes `coin_windows_10s.jsonl`. Each record contains the launch mint, launch signature, exact 10-second observation bounds, transaction count, and matching transaction details. Unresolved launches are written as `coin_window_unresolved` records rather than silently discarded.
 
+To decode the tracked Pump.fun bonding-curve and associated token-account snapshots, run:
+
+```bash
+node analysis/decode-account-updates.mjs data/<session-directory>
+```
+
+This writes `decoded_account_updates.jsonl`. It decodes the documented bonding-curve reserve fields and the common SPL token-account amount field while retaining the original base64 account bytes. Reserve values remain raw integer strings to avoid JavaScript precision loss. Unknown layouts and unmapped accounts are retained as undecoded records rather than guessed.
+
 For additional decoded instruction and transfer context, you can optionally run Helius Parsed Events after collection:
 
 ```bash
