@@ -51,6 +51,7 @@ jobs:
         run: |
           node --check collector/index.mjs
           node --check analysis/build-coin-windows.mjs
+          node --check analysis/enrich-parsed-events.mjs
 
       - name: Collect transactions
         run: node collector/index.mjs
