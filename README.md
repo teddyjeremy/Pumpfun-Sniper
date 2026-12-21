@@ -58,7 +58,8 @@ The workflow is manual-only. Artifacts are retained for 30 days.
 | File | Contents |
 |---|---|
 | `events.jsonl` | Collector lifecycle, subscription acknowledgements, disconnect/reconnect events, parsed transaction summaries and errors |
-| `raw_transactions.jsonl` | Full Parsed Streams notifications or full Standard RPC transaction payloads |
+| `raw_transactions.jsonl` | Full Parsed Streams notifications or full Standard RPC transaction payloads retained by the storage policy |
+| `trade_events.jsonl` | Compact decoded Pump.fun TradeEvents for every admitted launch's first 10 seconds, including launches rejected by the detailed-raw retention filter |
 | `launches.jsonl` | Detected Pump.fun create/create_v2 transactions, extracted mint and bonding-curve accounts, eligibility and slot |
 | `collector_status.json` | Session duration, notification counts, launch counts, failures, reconnects and final status |
 | `recovered_transactions.jsonl` | RPC transactions recovered after a Parsed Streams reconnect gap (when applicable) |
@@ -143,3 +144,12 @@ Interpretation cautions:
 - Pair observations overlap when several pairs appear in the same launch; they are not independent samples.
 - Returns are spot-path proxies, not $1 swap fills or realized P&L. Receipt time is not chain execution time, and latency, fees, failed sells, token taxes and actual swap impact are not fully modeled.
 - Do not use a wallet pair as an entry signal until it has been evaluated on later unseen collection sessions.
+
+
+### Compact TradeEvent retention
+
+Parsed mode writes one compact record for each decoded Pump.fun `TradeEvent` associated with an admitted launch during its first 10 seconds. This stream is independent of the detailed raw-transaction retention filter. It preserves the mint, signature, slot, local receipt time, instruction indexes, trader and creator, buy/sell direction, SOL/token amounts, virtual/real reserves, fee fields and Mayhem flag.
+
+The compact tape is merged by `analysis/replay-audit.mjs` into `coin_windows_10s.jsonl`, deduplicating events already present in retained raw transactions. This is the required evidence source for comparing early wallet activity and price movement across both accepted and rejected launches.
+
+Parsed Streams remains confirmed-only; the workflow does not pretend that setting a generic commitment variable makes it a processed or pre-confirmation feed. For lower-latency research, evaluate a separate preconfirmation/preprocessed feed and account for its different coverage, data format and billing before enabling it.
