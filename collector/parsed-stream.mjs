@@ -153,7 +153,7 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
-  if (Number.isFinite(Number(slot))) lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
+  if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {\n    lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));\n  }
   // Parsed Streams uses status="ok" for landed successes and status="error" plus
   // a structured error object for landed failures. Keep both: failed bot attempts
   // are valuable evidence, but report their causes separately from collector errors.
