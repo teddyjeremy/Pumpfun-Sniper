@@ -71,7 +71,8 @@ const SUBSCRIPTION_ACK_TIMEOUT_MS = 15000;
 const STABLE_CONNECTION_MS = 60000;
 
 function now() { return new Date().toISOString(); }
-function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
+function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "
+"); }
 function normalized(value) { return String(value ?? "").toLowerCase().replaceAll("_", "").replaceAll("-", ""); }
 
 function instructionAccounts(ix) {
@@ -153,7 +154,9 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
-  if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {\n    lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));\n  }
+  if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {
+    lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
+  }
   // Parsed Streams uses status="ok" for landed successes and status="error" plus
   // a structured error object for landed failures. Keep both: failed bot attempts
   // are valuable evidence, but report their causes separately from collector errors.
