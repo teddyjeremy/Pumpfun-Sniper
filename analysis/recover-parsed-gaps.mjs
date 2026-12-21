@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 
 const sessionDir = process.argv[2];
 const apiKey = process.env.HELIUS_API_KEY;
