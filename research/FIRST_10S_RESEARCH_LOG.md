@@ -285,3 +285,18 @@ Independent external SOL flow in the 2–5s cohort after the first group sell ha
 The 2–5s repeated-pair cohort often sells while its signal-relative price is still positive, and the next observed price path is materially weaker. This supports investigating **first-seller exits as a warning feature**, rather than treating the group buy as an entry vote. However, the group sell does not outperform ordinary first sells clearly enough in the unmatched comparison, and independent demand does not reliably absorb the selling.
 
 Next, perform an event-level matched comparison within each mint: for every group first sell, find ordinary external sells in the same launch and nearby time window, matched by SOL sell size where possible. Compare subsequent 250/500/1,000ms price changes and net independent flow. Then test a strictly causal exit rule using only information available at the sell notification, with realistic route delay and remaining time inside the first 10 seconds. Do not tune a live strategy from this sample.
+
+
+### Same-mint, nearby-time ordinary-sell comparison
+
+A follow-up matched group first-sells to independent external sells on the same mint. Controls had to occur within a chosen time window and have SOL sell size within a 2x ratio of the group sell. Each ordinary sell was used at most once per matching window. The closest sell-size match was selected first, then time proximity. Price response was measured from the last observed price at/before each sell to the first observed price at/after +250ms, +500ms and +1,000ms.
+
+For the strict ±250ms match:
+- 31 of 98 group first-sells found a control; usable price observations were 28 at +250ms, 25 at +500ms and 23 at +1,000ms.
+- Across all matched bands, group vs ordinary-control mean returns were -2.10% vs -1.77% at +250ms, -3.04% vs -3.10% at +500ms, and -2.88% vs -3.70% at +1,000ms. The paired median difference was 0.00% at all three horizons because many nearby events share the same sparse observed price marks.
+- In the 2–5s signal subgroup, only 10 group sells matched; usable observations were 8 at +250ms and 7 at +500ms/+1,000ms. Group vs control median returns were -3.28% vs -5.69% at +250ms, -5.37% vs -2.58% at +500ms, and -5.91% vs -3.82% at +1,000ms. The matched paired median difference was +3.68%, +3.74% and +3.74%, respectively, but the sample is extremely small and these medians are affected by repeated/sparse price marks.
+- Expanding the matching window to ±500ms gave 37 matches; ±1,000ms gave 46. Wider windows increase sample size but weaken temporal matching. The results do not show a stable, consistent group-sell disadvantage versus ordinary sells.
+
+Interpretation: the unconditioned group-sell cohort often has a falling price path after the first sell, but nearby ordinary sells on the same mint show broadly similar price deterioration. The matched 2–5s subset does not show group sells producing a worse decline than ordinary sells. This weakens the claim that a known pair's first sell is a uniquely predictive crash signal. It may still be a useful state/risk feature, but must be combined with broader market sell pressure and price structure.
+
+Limitations: the matched sample is selected, small, and not a causal impact estimate. Same-mint price path is shared by both sell types; sparse price observations make paired returns identical in many cases. Matching is based on SOL amount, not token amount, reserve impact, or exact transaction execution time. Same-slot ordering remains unknown. Do not use this as a live exit rule.
