@@ -11,6 +11,24 @@ The GitHub Actions collector subscribes to both mainnet programs:
 
 It uses Helius standard Solana \`logsSubscribe\` notifications at \`processed\` commitment and enriches each signature with \`getTransaction\`. It preserves transaction instructions, inner instructions, logs, account keys, token balance changes, SOL balance changes, fees, compute units, transaction errors, slot, block time, and local receive/fetch timestamps.
 
+## Collection-window and shutdown behaviour
+
+The requested duration is the **launch-cohort admission window**, not a hard process kill time.
+
+For a 30-minute run:
+
+1. From startup until the 30-minute deadline, the collector admits observed launches into the eligible session cohort.
+2. At the deadline, the cohort closes. The collector does not treat launches first observed afterward as eligible.
+3. It keeps the program-level WebSocket open for a **10-second completion tail**. This is intended to preserve the final seconds of activity for launches seen just before the deadline.
+4. At the end of the tail, it stops WebSocket intake and reconnects, then drains every already-queued signature. RPC retries continue during this drain; queued work is not silently skipped just because shutdown began.
+5. It writes final status, closes all JSONL streams, and lets GitHub Actions upload the artifact.
+
+The job can therefore finish later than 30 minutes. The extra time is deliberate. GitHub Actions has a 6-hour job timeout to leave room for queue drainage even for longer configured sessions.
+
+**Important current limitation:** subscriptions are program-level, not mint-specific. During the 10-second completion tail, the collector still records raw Pump.fun/PumpSwap program notifications for all coins. It marks transactions observed in that tail and marks launch records first observed in the tail as ineligible for the session cohort. It does not yet filter tail notifications down to only the mints launched before the deadline. A later decoder/tracker must extract each mint and its bonding-curve/pool accounts to make that tail strictly per-coin. Do not interpret the tail as a clean per-mint-only capture yet.
+
+The collector's current launch identification is based on transaction log patterns. It does not yet guarantee that every token creation is decoded or that the mint address is correctly extracted. The raw transaction data is preserved so the decoder can be implemented and validated against the program IDL.
+
 Each session produces:
 
 | File | Contents |
@@ -46,7 +64,7 @@ Artifacts are retained by GitHub for 30 days. The workflow is manual-only so a c
 - A 30-minute run captures activity from that session onward. It does not backfill launches that happened before the collector started.
 - The collector records local notification receipt time and transaction fetch time separately from Solana's \`blockTime\`. \`blockTime\` has only second-level precision; do not treat it as a millisecond execution timestamp.
 - Slots and notification receipt order are retained, but this RPC path does not provide a definitive transaction index within each slot. For sub-second replay, treat the available ordering as an approximation and preserve uncertainty.
-- The collector records failed transactions and transaction-fetch misses. A missing transaction is not a successful trade.
+- The collector records failed transactions and transaction-fetch misses. A missing transaction is not a successful trade. Transactions in the 10-second completion tail are tagged with `observed_in_completion_tail`.
 - \`logsSubscribe\` notifications are followed by \`getTransaction\` calls. High launch volume, RPC limits, temporary null responses, or disconnects can create gaps. Inspect \`collector_status.json\` and \`events.jsonl\` before using a session.
 - The \`launches.jsonl\` classification is log-pattern based. Use the raw transaction instructions and logs as the source of truth when building the decoder.
 - Pump.fun bonding-curve activity and PumpSwap activity are different venues. Keep the venue label when building replay state; do not treat their reserve mechanics as interchangeable.
