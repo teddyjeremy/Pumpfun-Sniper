@@ -29,3 +29,6 @@ jobs:
           node analysis/test-account-decoder.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
+          node --check analysis/replay-audit.mjs
+          node --check analysis/initial-strategy-profile.mjs
+          node --check analysis/price-movement-profile.mjs
