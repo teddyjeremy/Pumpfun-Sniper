@@ -59,6 +59,8 @@ const stats = {
   classifications: {}, slots_missing: 0, receipt_times_missing: 0,
   token_transfers: 0, native_transfers: 0, buys: 0, sells: 0,
   trade_events_with_amounts: 0, trade_events_without_amounts: 0,
+  compact_trade_events_read: 0, compact_trade_events_merged: 0,
+  compact_trade_events_deduplicated: 0, compact_trade_events_unmatched_mint: 0,
   windows_with_events: 0, windows_empty: 0
 };
 const tape = fs.createWriteStream(path.join(dir, "reconstructed_tape.jsonl"));
@@ -140,6 +142,99 @@ for await (const tx of jsonl(txPath)) {
     await writeLine(tape, { mint: launch.mint, launch_signature: launch.signature, ...ev });
   }
 }
+// Merge the compact first-10-second TradeEvent tape. This restores price-path
+// observations for launches whose full raw transactions were intentionally discarded.
+const launchesByMint = new Map(launches.map(launch => [launch.mint, launch]));
+const compactTradePath = path.join(dir, "trade_events.jsonl");
+if (fs.existsSync(compactTradePath)) {
+  const existingKeys = new Map();
+  for (const launch of launches) {
+    const keys = new Set();
+    for (const event of launch.events) {
+      for (const ix of (event.trade_instructions ?? [])) {
+        if (!/tradeevent/i.test(String(ix?.instructionName ?? ix?.name ?? ""))) continue;
+        keys.add([
+          event.signature ?? "",
+          ix.instructionIndex ?? "",
+          ix.innerInstructionIndex ?? "",
+          ix.decoded?.args?.user ?? "",
+          ix.decoded?.args?.sol_amount ?? "",
+          ix.decoded?.args?.token_amount ?? ""
+        ].join("|"));
+      }
+    }
+    existingKeys.set(launch.mint, keys);
+  }
+  for await (const record of jsonl(compactTradePath)) {
+    stats.compact_trade_events_read++;
+    const launch = launchesByMint.get(record.mint);
+    if (!launch) { stats.compact_trade_events_unmatched_mint++; continue; }
+    const key = [
+      record.signature ?? "",
+      record.instruction_index ?? "",
+      record.inner_instruction_index ?? "",
+      record.user ?? "",
+      record.sol_amount ?? "",
+      record.token_amount ?? ""
+    ].join("|");
+    const keys = existingKeys.get(record.mint);
+    if (keys.has(key)) { stats.compact_trade_events_deduplicated++; continue; }
+    keys.add(key);
+    const args = {
+      mint: record.mint,
+      user: record.user,
+      creator: record.creator,
+      is_buy: record.is_buy,
+      mayhem_mode: record.mayhem_mode,
+      sol_amount: record.sol_amount,
+      token_amount: record.token_amount,
+      quote_amount: record.quote_amount,
+      virtual_sol_reserves: record.virtual_sol_reserves,
+      virtual_token_reserves: record.virtual_token_reserves,
+      real_sol_reserves: record.real_sol_reserves,
+      real_token_reserves: record.real_token_reserves,
+      fee: record.fee,
+      fee_basis_points: record.fee_basis_points,
+      creator_fee: record.creator_fee,
+      creator_fee_basis_points: record.creator_fee_basis_points,
+      buyback_fee: record.buyback_fee,
+      buyback_fee_basis_points: record.buyback_fee_basis_points,
+      quote_transfer_fee: record.quote_transfer_fee,
+      timestamp: record.timestamp
+    };
+    launch.events.push({
+      signature: record.signature,
+      slot: record.slot ?? null,
+      received_at: record.received_at ?? null,
+      elapsed_ms: Number(record.elapsed_ms),
+      status: record.status ?? "successful",
+      classification: record.classification ?? [],
+      is_create_transaction: record.is_create_transaction === true,
+      trade_instructions: [{
+        programId: record.program_id ?? "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+        instructionName: record.instruction_name ?? "TradeEvent",
+        instructionIndex: record.instruction_index ?? null,
+        innerInstructionIndex: record.inner_instruction_index ?? null,
+        decoded: { args }
+      }],
+      parsed_events: [],
+      transaction_summary: null,
+      parsed_data: null,
+      token_transfers: [],
+      native_transfers: [],
+      matched_instructions: [{
+        program_id: record.program_id ?? "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+        program_name: "pump",
+        instruction_name: record.instruction_name ?? "TradeEvent",
+        instruction_index: record.instruction_index ?? null,
+        inner_instruction_index: record.inner_instruction_index ?? null
+      }],
+      timestamp_basis: record.timestamp_basis ?? "local_confirmed_notification_receipt",
+      source: "compact_trade_events"
+    });
+    stats.compact_trade_events_merged++;
+  }
+}
 const windows = fs.createWriteStream(path.join(dir, "coin_windows_10s.jsonl"));
 for (const l of launches) {
   l.events.sort((a,b) => (a.elapsed_ms ?? 0) - (b.elapsed_ms ?? 0));
@@ -158,7 +253,7 @@ await Promise.all([new Promise(r => tape.end(r)), new Promise(r => windows.end(r
 const report = {
   generated_at: new Date().toISOString(), session_directory: path.basename(dir),
   timing_limit: "Parsed Streams notifications are confirmed-only, blockTime is null, and transaction index is unavailable. Ordering is provisional receipt-time ordering.",
-  ...stats, output_files: ["reconstructed_tape.jsonl", "coin_windows_10s.jsonl"]
+  ...stats, output_files: ["reconstructed_tape.jsonl", "coin_windows_10s.jsonl", ...(fs.existsSync(compactTradePath) ? ["trade_events.jsonl"] : [])]
 };
 fs.writeFileSync(path.join(dir, "replay_audit.json"), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
