@@ -161,3 +161,15 @@ Launch metadata is still written to `launches.jsonl` so coverage and excluded-la
 The compact tape preserves the mint, signature, slot, local receipt time, instruction indexes, trader and creator, buy/sell direction, SOL/token amounts, virtual/real reserves and fee fields for confirmed normal-mode events. It is merged by `analysis/replay-audit.mjs` into `coin_windows_10s.jsonl`, deduplicating events already present in retained raw transactions.
 
 Parsed Streams remains confirmed-only; the workflow does not pretend that setting a generic commitment variable makes it a processed or pre-confirmation feed. For lower-latency research, evaluate a separate preconfirmation/preprocessed feed and account for its different coverage, data format and billing before enabling it.
+
+
+## Frozen first-10-second holdout workflow
+
+A separate, budgeted holdout workflow has been added so the existing research thresholds are not silently tuned on new data.
+
+1. Run .github/workflows/collect-frozen-holdout.yml manually. Defaults are 15 minutes and a hard cap of 25,000 delivered Parsed Stream events. It uses confirmed Pump.fun-only Parsed Streams, excludes Mayhem launches and unknown-mode events, disables automatic RPC recovery, and retains the 10-second completion tail.
+2. Record the collection run ID and exact raw artifact name.
+3. Run .github/workflows/replay-frozen-holdout.yml with the baseline Dec 21 replay artifact run ID/name and the new holdout collection run ID/name. This stage downloads artifacts only; it makes no Helius calls.
+4. Inspect the fixed-dollar curve replay artifact. The Strict Early Impulse v0.3 screen, atomic-batch context and broad external-buy diagnostic remain frozen. Do not tune thresholds after seeing the holdout.
+
+The full frozen rules, collection budget, execution assumptions and decision criteria are in research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md. The workflow does not submit trades, connect a wallet or sign transactions.
