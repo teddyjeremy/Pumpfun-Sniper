@@ -1,6 +1,5 @@
 {
-  "dataset": "replay artifact 17475553911",
-  "window_end_exclusive": "2026-12-21T17:09:50Z",
+  "dataset": "Dec 21 replay artifact 17475553911; repeated high-synchrony wallet cohort",
   "lookback_days": [
     1,
     3,
@@ -9,15 +8,57 @@
   "wallets": [
     {
       "address": "2cuDdUkdHDNmTbst3VU78URXhscwRpev5yLLQxXuQ7Yo",
-      "role": "high-synchrony trio member"
+      "role": "repeated high-synchrony cohort member"
     },
     {
       "address": "FaNaUysvKBbfoRAhu7P7R5wPfHe7PaCXs9xy5LgLj3gu",
-      "role": "high-synchrony trio member"
+      "role": "repeated high-synchrony cohort member"
     },
     {
       "address": "6aZvwB4irPdz5z8HiiS6FbYSKZdUzV3n37S2ijuhUcwa",
-      "role": "high-synchrony trio member"
+      "role": "repeated high-synchrony cohort member"
+    }
+  ],
+  "launches": [
+    {
+      "mint": "37Lb22WLf1VMAbAFovyx4C1pgzLGpzLf6MCmnqpjpump",
+      "launch_time": "2026-12-21T17:09:50.781Z"
+    },
+    {
+      "mint": "J8Zk7BD1L3sUErgRR9tVDBDaZocs8AWo61nx2X3Lpump",
+      "launch_time": "2026-12-21T17:14:26.401Z"
+    },
+    {
+      "mint": "Bc54gP5Q7689XAn2oESTcdRUGwk89agm8reJnR6jpump",
+      "launch_time": "2026-12-21T17:14:48.045Z"
+    },
+    {
+      "mint": "3FkVEAcRMSzhBsYQkbjneUYVNzaFhpzpAjErptJLpump",
+      "launch_time": "2026-12-21T17:15:38.696Z"
+    },
+    {
+      "mint": "3sVZn2XVJ8TC1zjMmfhfnmKfmFSc1npvR6fQcPompump",
+      "launch_time": "2026-12-21T17:16:28.227Z"
+    },
+    {
+      "mint": "8k9aQGJSuaWmJDd2yB2X4Qp8hGfrKayYuASRzMLBpump",
+      "launch_time": "2026-12-21T17:25:04.327Z"
+    },
+    {
+      "mint": "3rBeAJjLdJ3bVCKt3SQqcDFyU9wtj4Hh2hLTWJst83U6",
+      "launch_time": "2026-12-21T17:26:49.651Z"
+    },
+    {
+      "mint": "4hGcdwr1UQrJpqpzu7hXcuj3UqG4N87JPznfrrQipump",
+      "launch_time": "2026-12-21T17:28:15.217Z"
+    },
+    {
+      "mint": "BFKWWFrJX7tpc97YTnd2gxxRP8B9KxKArMaEPddZpump",
+      "launch_time": "2026-12-21T17:31:58.095Z"
+    },
+    {
+      "mint": "4ymfZsVjtEJPRuJwGRjE29LnJJ2amZK5oFSFFtjRpump",
+      "launch_time": "2026-12-21T17:38:42.405Z"
     }
   ]
 }
