@@ -113,6 +113,37 @@ events: the raw transaction artifact is only a partial first-10-second sample.
 The six should remain excluded from curve-price replay until their state
 semantics are independently established.
 
+## Wallet recurrence inside the 8 screen-pass mints
+
+Wallet recurrence gives us a useful research lead, but not a proven coordinated
+group or a profitable wallet signal:
+
+- Five external wallet identities appeared in more than one of the 8 candidate
+  mints. One of them made only approximately 0.00005 SOL buys and should be
+  treated as dust/noise.
+- Wallets `B4b21tLD…` and `EeHc5FLn…` both bought in the same two candidate
+  mints (`ACvwZPz5…` and `c89FvVS6…`). Each repeated exactly the same SOL
+  input in both mints: 1.307654320 SOL and 1.109530863 SOL respectively.
+  Their buys were separated by 378ms in the first mint and 197ms in the
+  second. This is a repeatable wallet-behavior fingerprint worth tracking;
+  it does not prove common ownership or coordination.
+- Wallet `ChvAKjam…` bought in two other candidates at 1,408ms and 1,436ms,
+  28ms apart, with different trade sizes.
+- Wallet `5yDibmKH…` made a particularly clean round-trip in two candidates.
+  It bought exactly 0.049382715 SOL worth and sold the exact same token amount
+  in both: after 579ms in `4hwtwnMn…`, and after 2,069ms in `c89FvVS6…`.
+  Raw transaction parsed amounts match the TradeEvent amounts for all four
+  transactions. The observed SOL cash-flow returns were approximately -21.4%
+  and +43.0% respectively, before any separate wallet/network accounting.
+  The same wallet therefore had sharply different outcomes across two
+  screen-pass mints; it is not a standalone buy signal.
+
+These are descriptive first-10-second observations. They are not used to
+change the frozen screen or to claim a wallet edge. The next independent
+dataset should test whether the same wallets recur, whether their buy timing
+and size patterns persist, and whether following them improves outcomes after
+the reserve tape is complete.
+
 ## Tolerance sensitivity
 
 A tolerance of one base unit adds 34 edges but also creates 10 branch nodes and
