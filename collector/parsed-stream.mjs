@@ -259,7 +259,21 @@ function recordNotification(message) {
     const args = ix?.decoded?.args ?? {};
     const state = launchStates.get(args.mint);
     if (!state) continue;
+    const eventMayhem = parseMayhemFlag(args.mayhem_mode);
+    if (eventMayhem === true && state.mayhemMode !== true) {
+      state.mayhemMode = true;
+      filterStats.mayhem_launches_excluded += 1;
+      stats.mayhem_launches_excluded = filterStats.mayhem_launches_excluded;
+      writeJsonl(streams.events, { type: "mayhem_launch_excluded", mint: state.mint, detected_at: receivedAt, signature: tx.signature, detection_source: "Pump.fun TradeEvent.decoded.args.mayhem_mode" });
+    } else if (eventMayhem === false && state.mayhemMode === null) {
+      state.mayhemMode = false;
+    }
     const elapsedMs = Date.parse(receivedAt) - state.startedAt;
+    if (state.mayhemMode === true) {
+      filterStats.mayhem_trade_events_skipped += 1;
+      stats.mayhem_trade_events_skipped = filterStats.mayhem_trade_events_skipped;
+      continue;
+    }
     if (elapsedMs < 0 || elapsedMs > 10000) {
       if (elapsedMs > 10000) stats.trade_events_outside_launch_window += 1;
       continue;
@@ -307,8 +321,9 @@ function recordNotification(message) {
 
   const tokenTransfers = value.tokenTransfers ?? tx.tokenTransfers ?? [];
   const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
-  let retainDetailed = Boolean(launch?.mint);
+  let retainDetailed = Boolean(launch?.mint) && !matchedStates.some(state => state.mayhemMode === true);
   for (const state of matchedStates) {
+    if (state.mayhemMode === true) continue;
     const elapsed = Date.parse(receivedAt) - state.startedAt;
     if (elapsed < 0) continue;
     if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
