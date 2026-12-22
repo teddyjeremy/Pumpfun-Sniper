@@ -533,3 +533,14 @@ A per-mint event study tested whether a qualifying external sell (at least 1% of
 
 
 The same first-sell cohort was also checked from the first observed +1,000ms mark out to +2,000ms, +3,000ms and +5,000ms. The 2+ buyer / positive-net group had median returns -0.62% (N=38), -1.74% (N=37) and -2.42% (N=34), respectively; only 11/34 were positive at the +5,000ms mark. The any-positive-flow group had median -0.12% (N=51), -1.96% (N=49) and -3.64% (N=43). This does not show a durable absorption edge; mean results were outlier-sensitive and observed marks were sparse. Full horizon table is in `research/SELL_ABSORPTION_RECOVERY_SEQUENCE_FIRST_10S.md`.
+
+## Matched sell-absorption controls and price-hold check — 2026-12-22
+
+An independent rerun from the existing replay artifact's `price_movement_profile.json` tested whether the multi-buyer positive-net-flow group held a price floor better than comparable sells with no follow-up buyers. The first qualifying sell per mint required at least 1% of pre-sell virtual SOL depth and at least a 1% reserve-implied decline. The independent extraction produced 170 qualifying sells and 148 mints with both later marks; this differs from the earlier sell-absorption report's 153 qualifying / 149 usable cases and group counts 38 / 51 / 77 / 21. This cohort discrepancy is unresolved, so the two analyses must not be combined as if they were exact replications.
+
+In the independent 148-mint cohort, 42 cases had at least two distinct buyers and positive net SOL flow in the first 500ms, while 77 had no follow-up buyers. The multi-buyer group held above its post-sell price mark through the observed +500ms-to-+1,000ms interval in 29/42 cases (69.0%), versus 13/77 (16.9%) for no-buyer cases. But the multi-buyer group also had a larger median sell shock (-8.81% versus -5.30%).
+
+A greedy one-to-one match controlled for launch age (±500ms), reserve-implied sell impact (±3pp) and pre-sell virtual SOL depth (±20%), yielding 26 pairs. Price hold occurred in 16/26 multi-buyer cases and 5/26 controls (14 multi-buyer-only versus 3 control-only). However, subsequent returns did not show a stable advantage: the matched median paired difference was +0.37pp from +500ms to +1,000ms, 0.00pp from +1,000ms to +2,000ms, +4.81pp to +3,000ms and +2.24pp to +5,000ms; paired means were highly outlier-sensitive and often negative. Match-sensitivity checks retained the price-hold association but did not establish consistent forward returns.
+
+Decision: multi-buyer positive flow may describe short-term defence of a sell shock, but it is not an entry trigger. Do not activate a sell-absorption strategy. First reconcile the 153/149 versus 170/148 extraction difference. Reproducible script: `analysis/sell-absorption-matched-audit.py`; full report: `research/SELL_ABSORPTION_MATCHED_CONTROLS_FIRST_10S.md`.
+
