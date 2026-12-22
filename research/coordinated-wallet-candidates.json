@@ -1,0 +1,23 @@
+{
+  "dataset": "replay artifact 17475553911",
+  "window_end_exclusive": "2026-12-21T17:09:50Z",
+  "lookback_days": [
+    1,
+    3,
+    7
+  ],
+  "wallets": [
+    {
+      "address": "2cuDdUkdHDNmTbst3VU78URXhscwRpev5yLLQxXuQ7Yo",
+      "role": "high-synchrony trio member"
+    },
+    {
+      "address": "FaNaUysvKBbfoRAhu7P7R5wPfHe7PaCXs9xy5LgLj3gu",
+      "role": "high-synchrony trio member"
+    },
+    {
+      "address": "6aZvwB4irPdz5z8HiiS6FbYSKZdUzV3n37S2ijuhUcwa",
+      "role": "high-synchrony trio member"
+    }
+  ]
+}
