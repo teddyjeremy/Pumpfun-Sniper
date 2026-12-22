@@ -165,6 +165,66 @@ def replay(rows, stake_usd, sol_usd, network_fee, delays, atomic_only=False):
                     exit_t=exit_t,exit=exit_type,net_pct=net_pct,exit_lamports=exit_value))
     return output
 
+def replay_strict_impulse(rows, stake_usd, sol_usd, network_fee, delays):
+    """Frozen Strict Early Impulse v0.3 screen; one first post-500ms external-buy trigger per mint."""
+    stake=round(stake_usd/sol_usd*LAMPORTS)
+    bymint=prepare(rows)
+    output=[]
+    diag={"screen_passes":0,"entry_eligible":0}
+    for mint,arr in bymint.items():
+        early=[e for e in arr if e["t"]<=500]
+        ext=[e for e in early if e["wallet"] and e["wallet"]!=e["creator"]]
+        buys=[e for e in ext if e["buy"]]
+        sells=[e for e in ext if not e["buy"]]
+        creator_buy=sum(e["sol"] for e in early if e["creator_trade"] and e["buy"])
+        wallet_volume={}
+        for e in buys:
+            wallet_volume[e["wallet"]]=wallet_volume.get(e["wallet"],0)+e["sol"]
+        total=sum(wallet_volume.values())
+        largest=max(wallet_volume.values(),default=0)
+        passed=(len({e.get("sig") for e in buys})>=5 and len(wallet_volume)>=4
+            and len(sells)==0 and total>=8 and largest>=4
+            and largest>=.40*total and creator_buy<=1)
+        if not passed:
+            continue
+        diag["screen_passes"]+=1
+        safe=safe_time_states(arr)
+        triggers=[e for t,e in safe.items() if t>=500 and e["buy"]
+            and e["wallet"] and e["wallet"]!=e["creator"]]
+        if not triggers:
+            continue
+        trigger=min(triggers,key=lambda e:e["t"])
+        diag["entry_eligible"]+=1
+        for delay in delays:
+            entries=[(t,e) for t,e in safe.items() if t>trigger["t"] and t>=trigger["t"]+delay]
+            if not entries:
+                continue
+            entry_t,entry=min(entries,key=lambda z:z[0])
+            tokens=buy_exact_sol_in(stake,entry["xpre_l"],entry["ypre_r"],entry["fbps"],entry["cbps"])
+            if not tokens:
+                continue
+            exit_value=None;exit_t=None;exit_type="time"
+            for t,e in sorted(safe.items()):
+                if t<=entry_t: continue
+                proceeds=sell_exact_tokens(tokens,e["xpost_l"],e["ypost_r"],e["fbps"],e["cbps"])
+                if proceeds is None: continue
+                ret=(proceeds/stake-1)*100
+                if ret>=8:
+                    exit_value,exit_t,exit_type=proceeds,t,"TP";break
+                if ret<=-5:
+                    exit_value,exit_t,exit_type=proceeds,t,"SL";break
+            if exit_value is None:
+                later=[(t,e) for t,e in safe.items() if t>entry_t]
+                if not later: continue
+                exit_t,e=later[-1]
+                exit_value=sell_exact_tokens(tokens,e["xpost_l"],e["ypost_r"],e["fbps"],e["cbps"])
+                if exit_value is None: continue
+            net_pct=((exit_value-2*network_fee)/stake-1)*100
+            output.append({"mint":mint,"signal_t":trigger["t"],"entry_t":entry_t,
+                "delay_ms":delay,"exit_t":exit_t,"exit":exit_type,"net_pct":net_pct,
+                "exit_lamports":exit_value})
+    return output,diag
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--dec21-profile",required=True)
@@ -184,7 +244,9 @@ def main():
     for name,rows in sessions.items():
         all_rows=replay(rows,args.stake_usd,args.sol_usd,args.network_fee_lamports,[0,100,250,500],False)
         atomic_rows=replay(rows,args.stake_usd,args.sol_usd,args.network_fee_lamports,[0,100,250,500,1000],True)
+        strict_rows,strict_diag=replay_strict_impulse(rows,args.stake_usd,args.sol_usd,args.network_fee_lamports,[0,100,250,500])
         result["sessions"][name]={
+            "strict_early_impulse_v03":{"screen_passes":strict_diag["screen_passes"],"entry_eligible":strict_diag["entry_eligible"],"results":{str(d):summarize([r for r in strict_rows if r["delay_ms"]==d]) for d in [0,100,250,500]}},
             "all_external_buy_signals":{str(d):summarize([r for r in all_rows if r["delay_ms"]==d]) for d in [0,100,250,500]},
             "first_atomic_batch_per_mint":{str(d):summarize([r for r in atomic_rows if r["delay_ms"]==d]) for d in [0,100,250,500,1000]}}
     with open(args.output,"w",encoding="utf-8") as f:
