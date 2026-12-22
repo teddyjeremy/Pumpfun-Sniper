@@ -768,3 +768,18 @@ Decision remains unchanged: tiny in-sample sample, failed independent holdout, a
 Added a dedicated manual collection workflow with a 15-minute default and 25,000 delivered-event hard cap, bounded input ranges, confirmed Pump.fun-only Parsed Streams, Mayhem and unknown-mode exclusion, and no automatic RPC gap recovery. Added a second workflow that downloads the baseline replay artifact and a new holdout artifact, reconstructs the first-10s window, and applies the existing fixed-$1 curve replay. This second stage makes no Helius calls.
 
 No collection was started. The existing rules remain frozen and the next session is reserved for independent validation. Full protocol: research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md.
+
+
+## 2026-12-22 — Repeated wallet cohort fingerprint and replay integrity correction
+
+Recovered the Dec21 replay and Dec22 raw-session artifacts. Verified that replay artifact 17532273141 is a duplicate Dec21 replay, not a Dec22 independent replay: its coin-window and reconstructed-tape hashes match artifact 17475553911.
+
+Audited the Dec21 reconstructed tape. It contains 613/20,283 decoded TradeEvent instructions (3.02%) whose decoded mint differs from the outer launch-window mint, because transactions can match multiple launch windows. Replayed analyses must filter on decoded `args.mint`. The replay builder was patched to attach only mint-matching TradeEvents and to record all matched launch mints. The recurring-wallet transfer audit was patched to avoid assigning transaction-wide native transfers to ambiguous multi-mint windows.
+
+A repeated three-wallet cohort completed synchronized buys on nine launches: same slot 9/9, receipt-time span <=10ms 9/9, median gap 2ms, no observed sells in the first 10 seconds. Four of five SOL-quoted launches had aggregate first-buy size ~4.88888889 SOL; the fifth was 2.933333331 SOL. The first strictly later reserve-price mark through 10 seconds was lower on all nine launches (mean -19.68%, median -14.88%). This is a selected in-sample spot-path result, not a strategy. The cohort usually arrived after another synchronized buyer group and had no appearances in the retained Dec22 normal-mode compact TradeEvent sample.
+
+The generic >=3-buyer same-slot/within-10ms cluster at or after 2s had 109 usable Dec21 paths (mean +1.62%, median -3.24%, 36.7% positive) and only four Dec22 paths (mean +5.91%, median +2.99%, 50% positive). This is not robust validation.
+
+Corrected the candidate wallet funding-history config: the old global end time preceded the first candidate launch and missed later candidate launch windows. The new script computes 1/3/7-day windows separately for each candidate launch, uses direct-address successful transactions only, defaults to two pages per wallet, and flags truncation. It has **not** been run; no Helius credits were spent.
+
+Full report: research/REPEATED_WALLET_COHORT_FINGERPRINT_AUDIT_FIRST_10S_2026-12-22.md. Status remains zero approved strategies.
