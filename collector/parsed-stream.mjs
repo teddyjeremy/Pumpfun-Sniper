@@ -8,8 +8,6 @@ if (!apiKey) {
 }
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
-const configuredEventCap = Number.parseInt(process.env.MAX_HELIUS_EVENTS ?? "100000", 10);
-const maxHeliusEvents = Number.isSafeInteger(configuredEventCap) && configuredEventCap > 0 ? Math.min(configuredEventCap, 100000) : 100000;
 const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
@@ -57,7 +55,6 @@ const stats = {
   notifications_received: 0,
   helius_delivered_events: 0,
   estimated_helius_credits: 0,
-  max_helius_events: maxHeliusEvents,
   unique_signatures: 0,
   duplicate_notifications: 0,
   launches_detected: 0,
@@ -480,10 +477,6 @@ function connect() {
       stats.helius_delivered_events++;
       stats.estimated_helius_credits = stats.helius_delivered_events;
       recordNotification(message);
-      if (stats.helius_delivered_events >= maxHeliusEvents && !stopping) {
-        writeJsonl(streams.events, { type: "helius_event_budget_reached", at: now(), delivered_events: stats.helius_delivered_events, estimated_credits: stats.estimated_helius_credits, cap: maxHeliusEvents });
-        void shutdown("helius_event_budget_reached");
-      }
     } else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
   });
 
@@ -584,7 +577,6 @@ statusTimer = setInterval(() => {
     notifications_received: stats.notifications_received,
     helius_delivered_events: stats.helius_delivered_events,
     estimated_helius_credits: stats.estimated_helius_credits,
-    max_helius_events: maxHeliusEvents,
     unique_signatures: stats.unique_signatures,
     launches_detected: stats.launches_detected,
     successful_transactions: stats.successful_transactions,
@@ -616,4 +608,4 @@ stopTimer = setTimeout(() => {
   }, 10000);
 }, durationMinutes * 60000);
 
-console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; hard cap " + maxHeliusEvents + " delivered events.");
+console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes, followed by a 10-second completion tail.");
