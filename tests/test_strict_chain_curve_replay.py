@@ -1,0 +1,75 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1] / "analysis" / "strict-chain-curve-replay.py"
+spec = importlib.util.spec_from_file_location("strict_chain_curve_replay", MODULE)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="Creator"):
+    xpost = xpre + sol if buy else xpre - sol
+    ypost = ypre - tok if buy else ypre + tok
+    return {
+        "mint":mint,"signature":sig,"user":wallet,"creator":creator,
+        "slot":slot,"elapsed_ms":ms,"status":"successful","mayhem_mode":False,
+        "is_buy":buy,"sol_amount":str(sol),"token_amount":str(tok),
+        "virtual_sol_reserves":str(xpost),"virtual_token_reserves":str(ypost),
+        "fee_basis_points":95,"creator_fee_basis_points":0
+    }, {"signature":sig,"slot":slot,"elapsed_ms":ms,"is_buy":buy,
+         "user":wallet,"creator":creator,"sol_amount":str(sol),"token_amount":str(tok),
+         "pre_state":[xpre,ypre],"post_state":[xpost,ypost]}
+
+class StrictChainReplayTests(unittest.TestCase):
+    def run_fixture(self, trades, chain_events):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw=Path(tmp)/"trade_events.jsonl"
+            chains=Path(tmp)/"reserve_chains.jsonl"
+            with raw.open("w",encoding="utf-8") as f:
+                for r in trades: f.write(json.dumps(r)+"\n")
+            # Chain input_line references physical source line numbers.
+            for e in chain_events:
+                e["input_line"] = next(i for i,r in enumerate(trades,1) if r["signature"]==e["signature"])
+            chains.write_text(json.dumps({"component_id":"M:1","status":"linear","events":chain_events})+"\n",encoding="utf-8")
+            return mod.replay(raw,chains,1.0,58.0,65000,95,100)
+
+    def fixture(self, include_exit=True):
+        mint="MintA"; x=30_000_000_000; y=1_000_000_000_000_000
+        trades=[]; chain=[]
+        specs=[
+            ("early-a","WalletA",10,500,True,400_000_000,10_000_000_000),
+            ("early-b","WalletB",11,1800,True,300_000_000,9_000_000_000),
+            ("entry","WalletC",13,2200,True,100_000_000,3_000_000_000),
+        ]
+        if include_exit:
+            specs.append(("later","WalletD",14,2400,True,4_000_000_000,110_000_000_000))
+        for sig,wallet,slot,ms,buy,sol,tok in specs:
+            r,e=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
+            trades.append(r); chain.append(e); x,y=e["post_state"]
+        return trades,chain
+
+    def test_continuous_later_slot_tp_resolves(self):
+        trades,chain=self.fixture(True)
+        result=self.run_fixture(trades,chain)
+        self.assertEqual(result["summary"]["screen_passes"],1)
+        self.assertEqual(result["summary"]["resolved_TP_SL"],1)
+        self.assertEqual(result["trades"][0]["exit"],"TP")
+
+    def test_no_later_continuous_exit_remains_unresolved(self):
+        trades,chain=self.fixture(False)
+        result=self.run_fixture(trades,chain)
+        self.assertEqual(result["summary"]["screen_passes"],1)
+        self.assertEqual(result["summary"]["resolved_TP_SL"],0)
+        self.assertEqual(result["trades"][0]["status"],"unresolved")
+
+    def test_entry_not_in_linear_chain_remains_unresolved(self):
+        trades,chain=self.fixture(True)
+        chain=chain[:2]
+        result=self.run_fixture(trades,chain)
+        self.assertEqual(result["summary"]["screen_passes"],1)
+        self.assertEqual(result["trades"][0]["reason"],"entry_not_in_linear_exact_reserve_chain")
+
+if __name__ == "__main__":
+    unittest.main()
