@@ -648,3 +648,14 @@ Decision: do not promote any sell-trigger exit yet. Keep 2% reserve-relative pre
 
 
 Benchmarking the same eight entries against fixed price stops showed -3%/-4%/-5%/-6% stops all exited at the same observed losing-launch mark: mean +18.40%, median +17.81%, worst -8.52%, 7/8 positive and +$1.472 fixed-$1 proxy P&L. The baseline -8% stop gave +17.96% mean and -12.07% worst; -10%/-12% gave +17.58% mean and -15.09% worst. The nominal -3% to -6% levels were crossed between sparse observed marks, so actual fills could be worse. The 2% reserve-relative sell exit had a better worst mark (-1.88%) but slightly lower mean/P&L than the tighter fixed stops. No exit policy is selected from this eight-launch sample. The comparison is included in `research/STRICT_IMPULSE_SELL_EXIT_OVERLAY_FIRST_10S.md`; the replay script now reports fixed-stop sensitivity too.
+
+
+## Independent session replication — 2026-12-22
+
+The credit-budgeted 30-minute Parsed Streams session completed with 35,025 delivered events (estimated 35,025 credits), 854 launches, 528 Mayhem exclusions, 323 explicit normal-mode launches, and 3 unknown-mode launches excluded. It retained 1,436 successful normal-mode compact TradeEvents; 245 normal launches had at least one retained event and 78 had no compact TradeEvent coverage. Six reconnects occurred; exact gap impact remains to be audited.
+
+The frozen Strict Early Impulse v0.3 screen (first 500ms; >=5 external buys, >=4 buyers, zero sells, >=8 SOL external volume, largest buyer >=4 SOL and >=40% of volume, creator buy <=1 SOL) passed 0/323 launches. Component counts: >=5 buys 10; >=4 buyers 17; zero sells 320; >=8 SOL external volume 3; largest buyer >=4 SOL 2; largest share >=40% 59; creator buy <=1 SOL 208. No strict entries were available. This is a failed independent replication of the previous 8-entry in-sample result; do not relax thresholds against this holdout.
+
+The collector's separate 2-second v0.2 shortlist passed 7 launches; 5 had an external-buy entry proxy at/after 2s. With +15%/-8% reserve-mark exits and a simplified 2.5pp cost proxy, 1/5 was positive, mean -1.01%, median -2.50%, positive rate 20%, fixed-$1 sum about -$0.05. Two had no entry. This shortlist is not Strict v0.3 and should not be promoted. Full audit: `research/INDEPENDENT_SESSION_AUDIT_2026-12-22_FIRST_10S.md`; reproducible script: `analysis/independent-session-audit.py`.
+
+Timing remains receipt-time provisional; transaction_index is null. Reserve-ratio marks are not executable $1 fills and the 2.5pp fee proxy is simplified. No live transactions or signing.
