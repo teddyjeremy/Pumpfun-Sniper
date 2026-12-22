@@ -1,0 +1,55 @@
+# First-10-second strategy module scorecard
+
+Date: 2026-12-22  
+Purpose: maintain separate, evidence-based modules before constructing a combined strategy. This is a research register, not a live-trading specification.
+
+## Promotion standard
+
+A module is not a winner because it has a high in-sample return. To qualify for combination it must:
+1. Use only information available before the simulated entry.
+2. Be tested on independent collection sessions or a chronological holdout not used to design it.
+3. Use a fixed $1 bonding-curve fill model with entry and exit impact, protocol/platform fees, priority fees, latency, failed transactions and sellability.
+4. Report unique launches, no-entry cases, all losses, median/mean, tail losses, and per-session performance.
+5. Add measurable improvement when layered on the frozen base strategy, not merely look good in isolation.
+6. Remain robust to modest parameter changes and delayed execution.
+
+## Current module register
+
+| Module | Evidence so far | Status | Current decision |
+|---|---|---|---|
+| Strict early impulse v0.3 | 8 entry-eligible launches; 7 TP / 1 SL under a simplified spot-mark +15% / -8% proxy; highly latency-sensitive | Promising hypothesis, tiny in-sample | Keep frozen for independent validation; not approved |
+| Broad first-500ms buyer activity | 67–68 candidates depending on reconstruction; proxy returns weak after fees | Not promoted | Do not use as a standalone entry |
+| Repeated wallet-pair / cluster co-arrival | General known-pair signal negative; repeated synchrony does not reliably predict next-launch returns | Rejected as standalone entry | Context only; no copy-trading |
+| Historical wallet win-rate score | Walk-forward scores did not produce positive net returns in the tested exit proxies | Rejected as standalone entry | Do not rank/copy wallets |
+| Wallet first-sell style | No-sell raw group looked better, but same-mint near-time comparison showed no separation; partial sells are a small cohort | Unvalidated context feature | Do not use as entry or veto yet |
+| Wallet realised P&L history | Prior realised profitability did not predict better next-launch spot outcomes | Rejected as standalone entry | Do not copy profitable wallets |
+| Reserve-relative sell pressure | Strong mechanical relationship with immediate curve-price impact; forward response is non-monotonic and confounded | Useful market-state feature candidate | Test as a risk/entry-quality filter |
+| Post-sell absorption | Small/unstable differences; contemporaneous flow is partly tautological | Unvalidated | No rule approved |
+| Pair/cluster sell lead-lag | Not consistently more predictive than matched ordinary sells | Rejected as standalone signal | No rule approved |
+
+## Combination plan
+
+Do not combine every feature into a large rule set. First validate modules independently, then run ablations:
+
+- Base: frozen strict early-impulse candidate.
+- Base + reserve-relative sell-pressure / depth filter.
+- Base + short-window net-flow confirmation.
+- Base + buyer breadth / arrival timing.
+- Base + wallet risk context, only if a wallet feature independently passes a holdout.
+- Best independently validated combination, followed by a final untouched holdout.
+
+For every layer, compare against the base on the same eligible launches and execution assumptions. Record whether the layer improves net expectancy, worst loss, drawdown, fill rate, and number of trades. A layer that only reduces trades without improving risk-adjusted net results should not be retained.
+
+## Data requirements before final strategy
+
+- At least several independent collection sessions across different market conditions.
+- Exact transaction index / reliable ordering.
+- Actual bonding-curve reserve state at simulated entry and exit.
+- Realistic $1 quote/impact, priority fees and latency.
+- Failed buy/sell and non-sellable token handling.
+- Creator/insider and Mayhem exclusion consistency.
+- Frozen training, validation and final holdout partitions.
+
+## Current conclusion
+
+The only candidate with a strong in-sample first-10s impulse result is the strict early-impulse screen, but it has only eight entry-eligible launches and is not validated. Wallet intelligence has not produced a standalone profitable entry rule. The next priority is to validate the base screen and test reserve-relative sell pressure and short-window net-flow overlays on independent data. Build the final combined strategy only after modules survive those tests.
