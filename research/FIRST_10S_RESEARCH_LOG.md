@@ -749,3 +749,6 @@ Every unambiguous external buy as a diagnostic signal was negative: next-state m
 Network cost scenario: 65,000 lamports per entry/exit transaction, based on the Dec22 single-external-user transaction median. A 915,000-lamport high-priority stress case makes the atomic next-state mean +3.52% / -1.02% (Dec21 / Dec22), and +100ms mean -12.80% / -17.48%.
 
 **Decision:** atomic batches remain context/alert metadata, not a copy or entry signal. The attractive next-state spot/curve returns disappear under +100ms delay. No strategy is approved; do not tune these thresholds on the same samples. Full report and reproducible script: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md and analysis/fixed-dollar-curve-replay.py.
+
+
+Receipt-gap check: at a configured +100ms minimum delay, the median actual signal-to-entry receipt gap was 392ms (Dec21) and 655ms (Dec22), with p90 1,195ms and 993ms. The next-state median gaps were 2ms and 11ms, but those are observed notification gaps—not proof a bot could execute at those times. The script now reports median and p90 signal-to-entry receipt gaps.
