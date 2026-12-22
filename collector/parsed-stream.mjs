@@ -15,7 +15,7 @@ const programs = {
 const programIds = new Set(Object.values(programs));
 const collectionFilter = JSON.parse(fs.readFileSync(path.resolve("strategy/collection-filter-v0.2.json"), "utf8"));
 const launchStates = new Map();
-const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
+const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, mayhem_launches_excluded: 0, mayhem_trade_events_skipped: 0, mayhem_unknown_events_skipped: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
 function evaluateLaunch(state) {
   if (state.decided) return;
   state.decided = true;
@@ -386,7 +386,7 @@ function recordNotification(message) {
       account_keys: accountKeys,
       account_keys_full: accountKeys,
       failed,
-      raw_parsed_transaction: tx
+      mayhem_mode: launchStates.get(launch.mint)?.mayhemMode ?? null
     });
   }
 }
