@@ -635,3 +635,13 @@ Audited 2,650 normal-mode sell events across 382 mints in the first 10 seconds o
 To avoid a same-window tautology, measured 250ms net flow after a sell and then evaluated only later marks. In the 0.1–2% pressure cohort, positive 250ms net SOL flow had 45.9% positive forward 250ms marks (283 marks; mean +3.418%, median -0.318%) versus 33.7% (368 marks; mean +0.519%, median -1.577%) for non-positive flow. At 500ms forward, the positive-flow group was 40.9% positive with median -1.083%; the non-positive group was 39.9% positive with median -1.423%. Adding at least two distinct buyers did not reliably improve this. Both medians remained negative; the mean differences are sensitive to outliers.
 
 Decision: reserve-relative sell size is retained as a mechanical depth descriptor, not a profitable entry filter. 250ms net flow is a weak hypothesis only; no absorption rule is promoted. This is one historical session, event receipt-time order is provisional, same-slot transaction order is unavailable, and outcomes are spot reserve marks rather than executable $1 fills. Full report: `research/SELL_PRESSURE_NET_FLOW_FIRST_10S.md`; script: `analysis/sell-pressure-netflow-first-10s.py`. Scorecard updated in `research/STRATEGY_MODULE_SCORECARD_FIRST_10S.md`.
+
+
+
+## Strict-impulse reserve-relative sell exit overlay — 2026-12-22
+
+Replayed the frozen strict early-impulse cohort (9 screen passes, 8 entry-eligible, 1 no-entry) with an exit overlay triggered by the first post-entry sell whose SOL amount reached a chosen percentage of reconstructed pre-sell virtual SOL reserve. The base +15%/-8% exit proxy and simplified 2.5pp round-trip fee haircut were unchanged.
+
+Baseline across 8 entries: 7 positive, mean +17.96%, median +17.81%, worst -12.07%, fixed-$1 proxy P&L +$1.4365. A 0.5% reserve sell trigger yielded mean +13.09%, 5 positive, worst -4.35%, P&L +$1.0472. A 1% trigger yielded mean +15.65%, 6 positive, worst -4.35%, P&L +$1.2522. A 2% trigger yielded mean +17.33%, 7 positive, worst -1.88%, P&L +$1.3867. A 5% trigger did not change the baseline. The 2% threshold avoided the baseline stop-loss in one launch but also exited one later winner early. This suggests a risk-control trade-off, not an improved expectancy or a validated exit.
+
+Decision: do not promote any sell-trigger exit yet. Keep 2% reserve-relative pressure as a hypothesis for independent-session testing with delayed execution and realistic $1 curve fills. Full report: `research/STRICT_IMPULSE_SELL_EXIT_OVERLAY_FIRST_10S.md`; script: `analysis/strict-impulse-sell-exit-audit.py`.
