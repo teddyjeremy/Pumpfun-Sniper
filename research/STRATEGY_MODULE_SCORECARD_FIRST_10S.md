@@ -129,3 +129,17 @@ The 2.5pp round-trip proxy is a reasonable first-order fee-only approximation fo
 Dec22 raw transaction subset: 412 matched external-trade transactions; 398 single-user transactions had median network fee 0.000065 SOL; 14 multi-user transactions had median 0.000915 SOL, and in all 14 the fee payer was one of the external buyers. Network fee is transaction-level and must be assigned to the actual fee payer, not charged to every participant. Platform fees for Pump web/mobile are separate and cannot be inferred from these on-chain records.
 
 **Decision:** use per-event protocol + creator fee fields and raw fee-payer network costs in future replay; keep all strategy modules unapproved. Full report and reproducible script: `research/FIRST_10S_ONCHAIN_FEE_RECONCILIATION_2026-12-22.md` and `analysis/fee-reconciliation-first-10s.py`.
+
+
+## Fixed-$1 bonding-curve quote replay — 2026-12-22
+
+The first fixed-dollar replay now uses Pump's documented buyExactSolIn quote, exact constant-product sell quotes, per-event protocol/creator fees, and a 65,000-lamport-per-transaction network-fee scenario. Reserve deltas matched all 7,065 Dec21 and 1,436 Dec22 first-10s events. Exact buyExactSolIn arithmetic matched 441/441 Dec21 and 158/158 Dec22 raw-matched events; sell quote arithmetic matched 2,637/2,637 Dec21 and 495/495 Dec22 sells.
+
+| Module | Dec21 next-state mean / +100ms | Dec22 next-state mean / +100ms | Status |
+|---|---:|---:|---|
+| First atomic multi-wallet buy batch, one signal per mint | +13.38% / -2.94% | +8.84% / -7.62% | Latency-sensitive; reject as entry |
+| Every external buy (diagnostic baseline) | -3.21% / -4.32% | -3.93% / -5.22% | Negative baseline; not a strategy |
+
+Atomic batch Dec22 next-state median was -2.20% and only 38.5% positive despite the +8.84% mean. At +100ms, no Dec22 atomic replay trade was positive. Network-fee stress at 915,000 lamports per transaction further weakens the next-state case.
+
+**Decision:** no promotion. Atomic batch detection remains wallet-intelligence / market-state context only. The previous spot-mark association is not a practical entry edge once the curve quote and even modest delay are modeled. Do not retune against these two sessions. Full report and script: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md and analysis/fixed-dollar-curve-replay.py.
