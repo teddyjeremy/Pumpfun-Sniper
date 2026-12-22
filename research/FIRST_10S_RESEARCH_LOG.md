@@ -670,3 +670,26 @@ Extended the creator-flow investigation from the seven collector-shortlist launc
 For the exploratory entry proxy (first external buy at/after 2s, then final available reserve-ratio mark within 10s), 62 launches had both an entry and a later mark: 11 with creator selling in the first 2s and 51 without. The creator-sell subgroup had median forward mark +12.49%, mean +12.09%, 63.6% positive; the no-creator-sell subgroup had median -0.80%, mean +2.18%, 47.1% positive. This is not evidence that creator selling is bullish: the groups are small, unmatched, selected on having a later entry/mark, and strongly exposed to activity/selection confounding. Coarse external-buy-volume strata were too small to resolve the effect (e.g. only 3 creator-sell and 3 no-creator-sell cases in the >=6 SOL band).
 
 Decision: reject a simple creator-sell veto as unsupported. Keep creator buys/sells as separate descriptive flow fields; do not interpret creator sells as a positive signal either. The strict v0.3 failure remains unchanged. Full audit and reproducible script: `research/CREATOR_FLOW_COHORT_AUDIT_FIRST_10S_2026-12-22.md` and `analysis/creator-flow-cohort-audit.py`.
+
+
+## Deep first-10s structure audit — 2026-12-22
+
+Investigated price-breakout, pullback/reclaim, sell-absorption, accelerating-flow, wallet repeat-buy, slot concentration, reserve-depth and creator-flow interactions across the Dec 21 and Dec 22 artifacts. The analysis remained strictly inside each launch's first 10 seconds and excluded Mayhem.
+
+A stricter breakout replay requires the entry buy to have a strictly later receipt timestamp than the signal. The prior exploratory breakout result that allowed same-timestamp events was not safe to interpret. Under the strict replay, the 1s-high breakout + 500ms external flow rule (>=2 buys, >=2 distinct buyers, net >=0.15 SOL) returned:
+- Dec 21: 69 trades, mean -1.36%, median +0.90%, 50.7% positive.
+- Dec 22: 19 trades, mean -0.94%, median -1.07%, 47.4% positive.
+
+A quiet-start / second-wave variant (first-2s return <=5%, breakout +0.5% above prior 1s high, >=2 external buys from >=2 wallets and >=0.50 SOL net external buying in the trailing 500ms) had a positive zero-additional-delay spot proxy:
+- Dec 21: 19 trades, mean +0.91%, median +5.75%, 68.4% positive, worst -36.14%.
+- Dec 22: 8 trades, mean +3.37%, median +5.37%, 62.5% positive, worst -9.43%.
+
+It is not a validated edge. At +100ms additional delay, Dec 21 mean fell to -4.78% while Dec 22 remained +3.37%; at +500ms the signs reversed (+2.74% / -1.45%). Eleven of 19 Dec 21 signal-to-entry pairs were in the same slot; transaction index is unavailable. The result is too small and too timing-sensitive to promote.
+
+A corrected reserve-band check rejected an earlier 40–47 SOL idea: its first calculation used post-entry reserves (look-ahead). Using signal-time reserves removes the apparent result. Do not use that band as a rule.
+
+Reserve-relative external sell size has a repeatable immediate mechanical effect in both sessions: median immediate price impact moves from about -0.01% for sells <0.1% of pre-sell virtual SOL reserve to about -5.9% / -5.25% for 2–5% reserve sells, and about -12.6% / -10.3% for sells >=5%. Keep this as a depth/risk descriptor, not a forward-return predictor.
+
+Wallet repeat-buy and slot concentration features were not stable standalone predictors. Shallow cross-session regression models had negative out-of-session R² in both directions; logistic classification AUC was 0.48 Dec21→Dec22 and 0.59 Dec22→Dec21. No stable predictive transfer was established.
+
+**Decision: no approved edge yet.** The quiet-start / second-wave pattern is retained only as a hypothesis for a future dataset with exact transaction index and lower-latency ordering. The next step is better chain ordering and realistic fixed-$1 curve execution, not another threshold tweak. Full audit: `research/DEEP_STRUCTURE_AUDIT_FIRST_10S_2026-12-22.md`.
