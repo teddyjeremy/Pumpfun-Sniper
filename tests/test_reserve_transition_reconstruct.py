@@ -1,0 +1,66 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1] / "analysis" / "reserve-transition-reconstruct.py"
+spec = importlib.util.spec_from_file_location("reserve_transition_reconstruct", MODULE)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+def row(sig, buy, pre_x, pre_y, sol, tok, slot=1, elapsed=0):
+    if buy:
+        post_x, post_y = pre_x + sol, pre_y - tok
+    else:
+        post_x, post_y = pre_x - sol, pre_y + tok
+    return {
+        "mint":"MintTest", "signature":sig, "slot":slot, "elapsed_ms":elapsed,
+        "status":"successful", "mayhem_mode":False, "is_buy":buy,
+        "sol_amount":str(sol), "token_amount":str(tok),
+        "virtual_sol_reserves":str(post_x), "virtual_token_reserves":str(post_y),
+        "instruction_index":1, "inner_instruction_index":1
+    }
+
+class ReserveTransitionTests(unittest.TestCase):
+    def load(self, rows):
+        f=tempfile.NamedTemporaryFile("w",encoding="utf-8",delete=False)
+        try:
+            for r in rows: f.write(json.dumps(r)+"\n")
+            f.close()
+            return mod.load_events(f.name)[0]
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+    def test_two_coordinate_exact_transition_links(self):
+        a=row("A",True,1000,10000,100,500,elapsed=20)
+        b=row("B",False,1100,9500,50,200,elapsed=10)
+        events=self.load([a,b])
+        _,edges,_,_=mod.reconstruct(events,0)
+        self.assertEqual(edges,[(0,1)])
+
+    def test_receipt_time_does_not_reverse_edge(self):
+        a=row("A",True,1000,10000,100,500,elapsed=100)
+        b=row("B",False,1100,9500,50,200,elapsed=1)
+        events=self.load([a,b])
+        _,edges,_,_=mod.reconstruct(events,0)
+        self.assertEqual(edges,[(0,1)])
+
+    def test_zero_sol_event_is_not_a_price_transition(self):
+        a=row("A",True,1000,10000,100,500)
+        b=row("B",False,1100,9500,0,200)
+        events=self.load([a,b])
+        _,edges,_,_=mod.reconstruct(events,0)
+        self.assertEqual(edges,[])
+
+    def test_one_base_unit_tolerance_is_not_exact_match(self):
+        a=row("A",True,1000,10000,100,500)
+        b=row("B",False,1100,9501,50,200)
+        events=self.load([a,b])
+        _,exact,_,_=mod.reconstruct(events,0)
+        _,loose,_,_=mod.reconstruct(events,1)
+        self.assertEqual(exact,[])
+        self.assertEqual(len(loose),1)
+
+if __name__ == "__main__":
+    unittest.main()
