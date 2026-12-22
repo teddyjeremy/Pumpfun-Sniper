@@ -54,7 +54,7 @@ for line in open(path, encoding="utf-8"):
             dst = transfer.get("toUserAccount")
             if src in buyers and dst in buyers and src != dst:
                 direct_buyer_transfers += 1
-            elif dst in buyers and src:
+            elif dst in buyers and src and float(transfer.get("amount", 0) or 0) / 1e9 > 0.00001:
                 source_to_buyers_by_mint[(mint, src)].add(dst)
 
     first = {}
