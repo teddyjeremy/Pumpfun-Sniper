@@ -91,3 +91,14 @@ A quiet-start / second-wave variant (first-2s return <=5%, breakout +0.5% over p
 Reserve-relative sell size reproduced its immediate mechanical price impact across both datasets. Keep as depth/risk context only. Same-slot concentration and repeat-wallet activity were not consistent enough for a standalone rule. A post-entry 40–47 SOL reserve band was rejected as look-ahead contaminated; use signal-time reserves only.
 
 Cross-session shallow models did not establish stable predictive transfer. Full findings: `research/DEEP_STRUCTURE_AUDIT_FIRST_10S_2026-12-22.md`.
+
+
+## Atomic multi-wallet transaction / wallet choreography — 2026-12-22
+
+| Module | Evidence so far | Status | Current decision |
+|---|---|---|---|
+| Atomic multi-wallet buy batch | First-500ms atomic batches: Dec21 n=15, median post-signal mark +23.42%; Dec22 n=14, median +10.53%. At +100ms delayed entry, mean net proxy -2.3% / -4.9%, with 40.0% / 7.7% positive | Strong descriptive wallet-intelligence lead; execution edge rejected | Keep as watchlist / market-state feature only. Do not copy or enter on batch detection |
+| Repeated exact wallet buy-size choreography | Dec22 three-wallet templates repeated on 3 launches (2.149633 SOL and 2.389242 SOL groups) and 6 launches (0.197531 SOL group); no observed sells in first 10s | Descriptive repeated-automation pattern; ownership unproven | Track transaction templates, but do not infer same owner or insider status |
+| Cross-session returning-wallet score | 71 wallets repeated across sessions; historical wallet activity did not improve direct entry simulation | Rejected as standalone entry | No copy-trading or historical win-rate rank |
+
+The atomic-batch association is measured from the post-batch mark and is not executable. Within-transaction instruction order is known, but cross-transaction receipt-time ordering is not. Fixed $1 curve quotes, priority fees, actual latency and sellability are still missing. Full report: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
