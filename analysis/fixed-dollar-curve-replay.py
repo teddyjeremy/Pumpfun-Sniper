@@ -232,9 +232,11 @@ def main():
     ap.add_argument("--stake-usd",type=float,default=1.0)
     ap.add_argument("--sol-usd",type=float,default=58.0)
     ap.add_argument("--network-fee-lamports",type=int,default=65000)
+    ap.add_argument("--baseline-label",default="baseline")
+    ap.add_argument("--holdout-label",default="holdout")
     ap.add_argument("--output",default="fixed-dollar-curve-replay.json")
     args=ap.parse_args()
-    sessions={"Dec21":load_dec21(args.dec21_profile),"Dec22":load_dec22(args.dec22_trade_events)}
+    sessions={args.baseline_label:load_dec21(args.dec21_profile),args.holdout_label:load_dec22(args.dec22_trade_events)}
     result={"assumptions":{"stake_usd":args.stake_usd,"sol_usd":args.sol_usd,
         "network_fee_lamports_per_transaction":args.network_fee_lamports,
         "exit_rules":"net curve quote +8% TP / -5% SL; otherwise last unambiguous state before 10s",
