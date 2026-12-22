@@ -143,3 +143,6 @@ The first fixed-dollar replay now uses Pump's documented buyExactSolIn quote, ex
 Atomic batch Dec22 next-state median was -2.20% and only 38.5% positive despite the +8.84% mean. At +100ms, no Dec22 atomic replay trade was positive. Network-fee stress at 915,000 lamports per transaction further weakens the next-state case.
 
 **Decision:** no promotion. Atomic batch detection remains wallet-intelligence / market-state context only. The previous spot-mark association is not a practical entry edge once the curve quote and even modest delay are modeled. Do not retune against these two sessions. Full report and script: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md and analysis/fixed-dollar-curve-replay.py.
+
+
+The configured +100ms threshold did not mean a fill at +100ms: the median observed signal-to-entry receipt gap was 392ms on Dec21 and 655ms on Dec22 (p90 1,195ms / 993ms). The next-state median receipt gap was 2ms / 11ms, but these are confirmed-notification observations, not guaranteed execution latency. This reinforces the decision not to promote the atomic signal.
