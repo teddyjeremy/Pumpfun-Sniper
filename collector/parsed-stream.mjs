@@ -92,6 +92,11 @@ const STABLE_CONNECTION_MS = 60000;
 function now() { return new Date().toISOString(); }
 function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
 function normalized(value) { return String(value ?? "").toLowerCase().replaceAll("_", "").replaceAll("-", ""); }
+function parseMayhemFlag(value) {
+  if (value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true") return true;
+  if (value === false || value === 0 || value === "0" || String(value).toLowerCase() === "false") return false;
+  return null;
+}
 
 function instructionAccounts(ix) {
   const decoded = ix?.decoded?.accounts;
@@ -242,7 +247,7 @@ function recordNotification(message) {
     raw_notification: message
   };
   if (launch?.mint) {
-    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false });
+    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode: null });
   }
   const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
 
