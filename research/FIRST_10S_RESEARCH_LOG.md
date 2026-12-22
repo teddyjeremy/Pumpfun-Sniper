@@ -723,3 +723,12 @@ These patterns establish repeatable transaction templates and co-participation, 
 Across sessions, 71 Dec 22 external wallets had appeared in Dec 21; their 206 Dec 22 appearances had later median first-buy time (2,455ms vs 896ms for new-to-sample wallets), higher first-10s sell incidence (34.0% vs 21.9%), and lower buy-to-last-mark results. Prior wallet performance did not become a better entry when directly simulated: first known-wallet buys gave 31 entries, mean -0.87%, median -2.36%, 48.4% positive; baseline first external buy strictly after 0ms gave 67 entries, mean -0.43%, median +2.22%, 50.7% positive.
 
 Decision: retain atomic multi-wallet transactions and repeated buy-size fingerprints as wallet-intelligence features for research/watchlist classification only. Do not copy the wallets or promote the feature as an entry. The apparent post-batch movement is consumed too quickly under even a 100ms delay. Funding ancestry remains unproven because pre-launch funding history is absent from the current 10-second windows. Full audit: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
+
+
+## 2026-12-22 — On-chain fee reconciliation
+
+Joined Mayhem-excluded first-10s TradeEvents with raw transaction records. External trades show 95-bps protocol + ~30-bps creator (~1.25% combined) and 195-bps protocol + 30-bps creator (2.25% combined). Dec21 decoded 195-bps events expose a 1% Block0 component inside the protocol fee. Dec22 compact events show 133 external 195-bps events, all in the launch slot, but do not expose a separate block0_fee field. Some same-slot external events still carry 95 bps, so fee fields—not slot inference—must drive replay costs. buyback_fee is ~50% of protocol fee and is a subset, not additive.
+
+Repriced the Dec21 Strict Early Impulse 8-entry in-sample replay using proportional observed fees: mean +17.48%, median +17.34%, 7/8 positive, compared with +17.96% under the flat 2.5pp proxy. All eight entry/exit events were 95+30 bps. This does not change the 0/323 independent Dec22 holdout result.
+
+Dec22 raw subset: 412 matched external-trade transactions; 398 single-user transactions median network fee 0.000065 SOL; 14 multi-user transactions median 0.000915 SOL, with the fee payer among external buyers in all 14. Network fees belong to the transaction fee payer; do not allocate to every buyer. No strategy module is promoted. See `FIRST_10S_ONCHAIN_FEE_RECONCILIATION_2026-12-22.md` and `analysis/fee-reconciliation-first-10s.py`.
