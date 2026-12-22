@@ -558,7 +558,6 @@ writeJsonl(streams.events, {
   collector_mode: "helius_parsed_stream",
   started_at: startedAt.toISOString(),
   duration_minutes: durationMinutes,
-  helius_event_budget: maxHeliusEvents,
   estimated_credit_per_delivered_event: 1,
   parsed_stream_filter: parsedStreamFilter,
   collection_deadline_at: collectionDeadline.toISOString(),
