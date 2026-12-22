@@ -85,7 +85,7 @@ jobs:
             trade_events_retained:s.trade_events_retained
           },null,2));
           if (s.collector_mode !== "helius_parsed_stream") process.exit(2);
-          if (Number(s.helium_delivered_events) > Number(s.max_helius_events)) process.exit(3);
+          if (Number(s.helius_delivered_events) > Number(s.max_helius_events)) process.exit(3);
           NODE
       - name: Upload holdout raw data
         if: always()
