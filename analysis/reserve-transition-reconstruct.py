@@ -79,10 +79,18 @@ def reconstruct(events, tolerance=0):
             cyclic=visited < len(comp)
             cid=f"{mint}:{comp_no}"
             for x in comp: node_chain[x]=cid
-            if len(comp)>1 or branch or cyclic:
-                component_details.append({"mint":mint,"component_id":cid,"event_count":len(comp),
-                    "edge_count":sum(len(out[x]) for x in comp),"branch":branch,"cycle":cyclic,
-                    "roots":len(roots),"sinks":sum(not out[x] for x in comp)})
+            ordered=[]
+            if not branch and not cyclic and len(roots)==1:
+                current=roots[0]; visited_path=set()
+                while current not in visited_path:
+                    visited_path.add(current); ordered.append(current)
+                    if len(out[current])!=1: break
+                    current=out[current][0]
+            status="linear" if not branch and not cyclic and len(ordered)==len(comp) else "ambiguous"
+            component_details.append({"mint":mint,"component_id":cid,"event_count":len(comp),
+                "edge_count":sum(len(out[x]) for x in comp),"branch":branch,"cycle":cyclic,
+                "status":status,"roots":len(roots),"sinks":sum(not out[x] for x in comp),
+                "ordered_indices":ordered if status=="linear" else [],"event_indices":sorted(comp)})
     return by_mint, all_edges, node_chain, component_details
 
 def main():
@@ -122,9 +130,26 @@ def main():
                         "from_slot":events[a].get("slot"),"to_slot":events[b].get("slot"),
                         "from_elapsed_ms":events[a].get("elapsed_ms"),"to_elapsed_ms":events[b].get("elapsed_ms"),
                         "state":list(events[a]["_post"])},separators=(",",":"))+"\n")
+            with open(args.out/"reserve_chains.jsonl","w",encoding="utf-8") as f:
+                for comp in components:
+                    chain_events=[]
+                    for idx in comp.get("ordered_indices",[]):
+                        e=events[idx]
+                        chain_events.append({"input_line":e["_line"],"signature":e.get("signature"),
+                            "slot":e.get("slot"),"elapsed_ms":e.get("elapsed_ms"),
+                            "instruction_index":e.get("instruction_index"),
+                            "inner_instruction_index":e.get("inner_instruction_index"),
+                            "is_buy":e.get("is_buy"),"user":e.get("user"),"creator":e.get("creator"),
+                            "sol_amount":e.get("sol_amount"),"token_amount":e.get("token_amount"),
+                            "pre_state":list(e["_pre"]),"post_state":list(e["_post"])})
+                    record={k:v for k,v in comp.items() if k not in ("ordered_indices","event_indices")}
+                    record["events"]=chain_events
+                    f.write(json.dumps(record,separators=(",",":"))+"\\n")
             with open(args.out/"ambiguous_components.jsonl","w",encoding="utf-8") as f:
-                for c in components:
-                    if c["branch"] or c["cycle"]: f.write(json.dumps(c,separators=(",",":"))+"\n")
+                for comp in components:
+                    if comp["status"]=="ambiguous":
+                        record={k:v for k,v in comp.items() if k not in ("ordered_indices","event_indices")}
+                        f.write(json.dumps(record,separators=(",",":"))+"\\n")
     summary={"input_events":len(events),"zero_quote_or_token_amount_events":sum(as_int(r.get("sol_amount")) == 0 or as_int(r.get("token_amount")) == 0 for r in events),
         "zero_or_nonpositive_reserve_events":sum(min(*r["_pre"],*r["_post"]) <= 0 for r in events),
         "duplicate_conflicts":len(dupes),"mints":len(set(r.get("mint") for r in events)),"tolerance_sensitivity":tolerance_rows,
