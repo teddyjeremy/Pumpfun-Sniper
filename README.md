@@ -13,7 +13,7 @@ Both modes subscribe to Pump.fun (`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`)
 
 ### Parsed mode data
 
-Parsed mode connects to `wss://beta.helius-rpc.com` and subscribes to all matching transactions for both programs. The filter intentionally does not restrict instruction names, so new or unfamiliar instruction variants are not discarded. Failed transactions and CPI instructions are included.
+Parsed mode connects to `wss://beta.helius-rpc.com`. The budgeted collection profile subscribes only to Pump.fun create/create_v2 and buy/sell instruction variants, with CPI matching enabled and failed transactions excluded. PumpSwap is not subscribed in this profile. This is narrower than the historical broad collector: it reduces delivered events and Helius credit use, but it will not capture PumpSwap migration/pool activity or unrelated Pump.fun instructions. Instruction names are based on Helius's current Pump.fun program catalog and should be reviewed when the IDL changes.
 
 Each notification is stored in `raw_transactions.jsonl` with:
 - Full transaction account keys, slot, fee payer, fee and status/error.
@@ -22,6 +22,8 @@ Each notification is stored in `raw_transactions.jsonl` with:
 - The original Parsed Streams notification, matched instruction indexes, classification labels and local receipt timestamp.
 
 After collection, the workflow runs a signature-based RPC recovery pass when reconnects were recorded. It overlaps the last delivered slot by 100 slots (to cover mid-slot disconnects), queries both program addresses through the current confirmed slot, fetches missing transaction payloads, and writes them separately to `recovered_transactions.jsonl` with a `recovery_status.json` coverage report. The separate file is intentional: recovered RPC transactions have chain `blockTime` (second resolution), while live Parsed Streams notifications use local receipt time. They must not be silently mixed into the provisional 10-second windows until launch and trade timestamps are normalized to a common chain-time basis. Recovery is best-effort and can still report unavailable transactions or RPC errors; inspect its status file.
+
+The Parsed Streams collector has a hard cap of 100,000 delivered events by default (approximately 100,000 credits at one credit per delivered event). The cap is enforced client-side and stops the stream immediately when reached; it is not a guaranteed 30-minute run. The workflow skips RPC gap recovery if this cap stops the collector, preventing unbudgeted follow-up calls. Delivered-event count and estimated credits are recorded separately from unique signatures.
 
 The stream currently supports **confirmed** commitment only. Its subscription filter requests both failed transactions and CPI instructions. Its documented notification schema returns `blockTime: null` and does not include RPC pre/post token-balance arrays. Therefore, local receipt time is not chain execution time. The current 10-second analysis builder uses receipt time as a provisional observation window; it must not be interpreted as an exact chain-time replay. Slot and instruction data are retained for later ordering and enrichment. This is an important limitation for a strategy whose entry and exit must both occur within the first 10 seconds.
 
