@@ -174,3 +174,12 @@ The collection was deliberately not triggered. Existing modules and thresholds r
 The fixed-$1 bonding-curve replay and independent-session checks do not support an approved strategy. The previous in-sample Strict Early Impulse result is not a validated edge: its frozen screen passed 0/323 normal-mode launches in the independent Dec 22 session. Atomic multi-wallet batch copying is negative at +100ms in both sessions. Broad external-buy entries are negative in both sessions. The tested breakout, second-wave, wallet-history, pullback/reclaim and large-sell-recovery approaches did not establish repeatable positive net expectancy.
 
 **Current status: zero validated profitable strategies.** Failed modules remain archived as findings and must not be silently retuned or recombined. A future candidate must begin with a distinct, pre-entry information source and be evaluated using frozen definitions, independent sessions, fixed-$1 curve quotes, realistic execution costs and adverse-tail reporting.
+
+
+## Repeated synchronized wallet cohort fingerprint — 2026-12-22
+
+A three-wallet cohort was reconstructed on nine completed launches. All three successful buys were in the same slot and within 10ms (median receipt span 2ms); the cohort had no observed sells in the first 10 seconds. Four of five SOL-quoted launches had an aggregate first-buy size of approximately 4.88888889 SOL, suggesting a repeated sizing template. The cohort usually arrived after an earlier synchronized buyer group.
+
+The first strictly later reserve-price mark through the end of the 10-second window was lower on all nine launches (mean -19.68%, median -14.88%). This is an in-sample spot-mark observation, not an executable fade result. The exact wallets had zero appearances in the retained Dec22 normal-mode TradeEvent sample. **Classification: diagnostic wallet fingerprint only; no entry, copy or fade rule approved.**
+
+Full report: research/REPEATED_WALLET_COHORT_FINGERPRINT_AUDIT_FIRST_10S_2026-12-22.md.
