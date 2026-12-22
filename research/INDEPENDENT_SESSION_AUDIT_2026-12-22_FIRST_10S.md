@@ -30,7 +30,7 @@ The collector's 2-second shortlist evaluated 178 launches, passing 7 and rejecti
 
 ### Timing and coverage caveats
 
-All `elapsed_ms` values use local confirmed-notification receipt time. They are not exact chain execution times. `transaction_index` is null, so same-slot transaction order cannot be recovered from this dataset. Six reconnects mean there may be unobserved intervals; no automatic RPC gap recovery was run because this was the credit-budgeted profile.
+All `elapsed_ms` values use local confirmed-notification receipt time. They are not exact chain execution times. `transaction_index` is null, so same-slot transaction order cannot be recovered from this dataset. Six reconnects occurred. Each disconnect-to-next-subscription-ack interval was 1.194–1.471 seconds, totaling about 7.98 seconds across the session. This is a small but real observation gap; no automatic RPC gap recovery was run because this was the credit-budgeted profile.
 
 The compact tape has events for 245 normal launches, while 78 normal launch records have no compact TradeEvent row. Treat these as no retained event coverage, not as proof that the coin had no on-chain activity. Three additional TradeEvent mint keys do not map into the explicitly normal launch cohort.
 
