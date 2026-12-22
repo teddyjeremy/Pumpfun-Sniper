@@ -41,7 +41,7 @@ I inspected `native_transfers` in the recorded launch-window transactions and ma
 
 - Direct native transfers from one observed external buyer to another observed external buyer: 0.
 - Observed source wallets that sent native SOL to two or more distinct external buyers in the same launch window: 0.
-- Distinct source-to-buyer relationships observed: 1,645.
+- Distinct source wallets observed: 1,645; distinct source-to-buyer wallet pairs: 1,945.
 
 This is a narrow negative result. The data only contains transactions admitted into the launch window. It does not contain the wallets' earlier funding histories, exchange withdrawals, off-window transfers, or complete wallet histories. It therefore cannot establish that the wallets are unrelated. The common-funder question remains unresolved until we retrieve pre-launch funding ancestry for the candidate wallets.
 
