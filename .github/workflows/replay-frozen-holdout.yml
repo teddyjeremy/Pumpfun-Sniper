@@ -87,6 +87,18 @@ jobs:
         run: node analysis/replay-audit.mjs "$HOLDOUT_DIR"
       - name: Build reserve-ordered price and trade profile
         run: node analysis/price-movement-profile.mjs "$HOLDOUT_DIR"
+      - name: Run strict $1 replay on exact reserve chains
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOLDOUT_DIR/strict-chain-replay"
+          for slippage in 50 100 200 300; do
+            python analysis/strict-chain-curve-replay.py \
+              --trade-events "$HOLDOUT_DIR/trade_events.jsonl" \
+              --reserve-chains "$HOLDOUT_DIR/reserve-transition/reserve_chains.jsonl" \
+              --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+              --fee-bps 95 --slippage-bps "$slippage" \
+              --output "$HOLDOUT_DIR/strict-chain-replay/slippage-${slippage}bps.json"
+          done
       - name: Run legacy fixed-$1 replay (receipt-time approximation; not chain-validated)
         run: |
           python analysis/fixed-dollar-curve-replay.py --dec21-profile "$BASELINE_PROFILE" --dec22-trade-events "$HOLDOUT_DIR/trade_events.jsonl" --baseline-label baseline --holdout-label untouched_holdout --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 --output "$HOLDOUT_DIR/fixed-dollar-curve-replay.json"
@@ -101,6 +113,7 @@ jobs:
             ${{ env.HOLDOUT_DIR }}/coin_windows_10s.jsonl
             ${{ env.HOLDOUT_DIR }}/trade_events.jsonl
             ${{ env.HOLDOUT_DIR }}/fixed-dollar-curve-replay.json
+            ${{ env.HOLDOUT_DIR }}/strict-chain-replay/*.json
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_transition_summary.json
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_edges.jsonl
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_chains.jsonl
