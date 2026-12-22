@@ -19,9 +19,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Check source syntax
         run: |
           node --check collector/index.mjs
+          python -m py_compile analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py
           node --check collector/parsed-stream.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/decode-account-updates.mjs
