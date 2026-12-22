@@ -7,11 +7,6 @@ on:
         required: true
         default: "15"
         type: string
-      max_helius_events:
-        description: "Hard cap on delivered Parsed Stream events (10,000–30,000)"
-        required: true
-        default: "10000"
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -28,7 +23,6 @@ jobs:
       COLLECTOR_MODE: parsed
       HELIUS_COMMITMENT: confirmed
       HELIUS_TX_COMMITMENT: confirmed
-      MAX_HELIUS_EVENTS: ${{ inputs.max_helius_events }}
     steps:
       - name: Check out frozen research code
         uses: actions/checkout@v4
@@ -48,11 +42,7 @@ jobs:
             echo "::error::duration_minutes must be between 10 and 30."
             exit 1
           fi
-          if ! [[ "$MAX_HELIUS_EVENTS" =~ ^[0-9]+$ ]] || [ "$MAX_HELIUS_EVENTS" -lt 10000 ] || [ "$MAX_HELIUS_EVENTS" -gt 30000 ]; then
-            echo "::error::max_helius_events must be between 10000 and 30000."
-            exit 1
-          fi
-          echo "Frozen holdout: $COLLECTION_MINUTES minutes; hard cap $MAX_HELIUS_EVENTS delivered events."
+          echo "Frozen holdout: $COLLECTION_MINUTES minutes; collection ends by time, with a 10-second completion tail."
       - name: Check collector and replay syntax
         run: |
           node --check collector/parsed-stream.mjs
@@ -78,14 +68,13 @@ jobs:
             session_id:s.session_id, ended_at:s.ended_at, stop_reason:s.stop_reason,
             helius_delivered_events:s.helius_delivered_events,
             estimated_helius_credits:s.estimated_helius_credits,
-            max_helius_events:s.max_helius_events, launches_detected:s.launches_detected,
+            launches_detected:s.launches_detected,
             mayhem_launches_excluded:s.mayhem_launches_excluded,
             mayhem_trade_events_skipped:s.mayhem_trade_events_skipped,
             mayhem_unknown_events_skipped:s.mayhem_unknown_events_skipped,
             trade_events_retained:s.trade_events_retained
           },null,2));
           if (s.collector_mode !== "helius_parsed_stream") process.exit(2);
-          if (Number(s.helius_delivered_events) > Number(s.max_helius_events)) process.exit(3);
           NODE
       - name: Upload holdout raw data
         if: always()
