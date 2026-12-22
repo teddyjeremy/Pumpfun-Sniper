@@ -60,3 +60,6 @@ The only candidate with a strong in-sample first-10s impulse result is the stric
 The frozen Strict Early Impulse v0.3 screen did not replicate in the new independent session: 0/323 normal-mode launches passed the full first-500ms conjunction. The previous eight-entry result remains an in-sample observation only; the module is **not independently replicated** and remains unapproved. Do not tune the frozen thresholds using this session.
 
 The separate collector v0.2 2-second shortlist passed 7 launches, with 5 entry proxies; only 1/5 was positive after the simplified 2.5pp cost proxy (mean -1.01%, median -2.50%). This activity-only shortlist is not promoted. The session is still a single 30-minute holdout with receipt-time ordering, incomplete compact-event coverage on 78 normal launches, and no executable fill model. See `research/INDEPENDENT_SESSION_AUDIT_2026-12-22_FIRST_10S.md`.
+
+
+| Creator first-2s sell presence | Exploratory 62 entry/mark cases: creator-sell group 11 (median +12.49%, 63.6% positive), no-sell group 51 (median -0.80%, 47.1% positive); coarse activity strata too small | Confounded descriptive feature only | Reject a creator-sell veto; do not treat creator sells as bullish; retain separate creator-flow measurements |
