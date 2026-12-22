@@ -499,3 +499,14 @@ A minimum-contribution sensitivity sweep was non-monotonic and highly sample-sen
 ## Fresh second-window buyer exit follow-through
 
 The transaction-level audit was extended to trace the qualifying 250–500ms buyer through the remainder of the first 10 seconds. Seven of the ten qualifying wallets later sold 100% of their reconstructed qualifying-buy token amount; median first-sell delay was 2,625ms. All six TP cases had a later full exit by that wallet. The seven post-sell price observations had median changes of -0.09%, -0.48% and -0.16% at +250ms, +500ms and +1,000ms. The buyer therefore should not be assumed to be a durable holder or an independent dump predictor. It may be a short-horizon momentum participant. See `research/BUYER_PERSISTENCE_TRANSACTION_AUDIT.md` for the complete audit and limitations.
+
+
+## Fresh-buyer exit vs ordinary sell matched audit
+
+A same-mint matched comparison was run on the seven exact-one-fresh-buyer launches where that wallet later sold within the first 10 seconds. Controls were ordinary external sells by other wallets on the same mint, with SOL sell size within 0.5x–2x, pre-sell virtual SOL reserve depth within 20%, and nearest event within a symmetric ±250ms, ±500ms or ±1,000ms window.
+
+The ±500ms window produced only three matched pairs; ±1,000ms produced five. At ±500ms, median paired forward-price differences (fresh-buyer sell minus ordinary control) were +4.21pp at +250ms, +2.08pp at +500ms, and -0.15pp at +1,000ms. The target sell was better in 3/3, 2/3 and 1/3 pairs respectively. At ±1,000ms, the median paired differences were +5.71pp, +2.08pp and +0.72pp, but the longer symmetric window is less temporally precise and can select a control before the target.
+
+Reserve-implied instantaneous curve impact was similar between target and control sells: at ±500ms, target median -1.19% versus control -1.51% (n=3); at ±1,000ms, the same medians (n=5). Across all seven target sells, median reserve-implied impact was -0.331%. One 2.3383 SOL target sell represented 4.95% of pre-sell virtual SOL reserves and implied -9.65% instantaneous curve impact, yet observed spot price rose 18.74% over the following 500ms. The wallet-specific exit is therefore not a reliable unique dump signal; sell size relative to curve depth is a more general descriptive variable.
+
+Only 2–5 matched pairs are available, the symmetric matching permits controls before target events, forward paths overlap, and price marks are sparse. Do not create a fresh-buyer-specific exit alarm or claim an execution edge. Full details: `research/FRESH_BUYER_EXIT_MATCHED_CONTROL.md`.
