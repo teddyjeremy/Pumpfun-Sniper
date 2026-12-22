@@ -3,6 +3,7 @@
 import json, math, statistics, sys
 
 path = sys.argv[1] if len(sys.argv) > 1 else "price_movement_profile.json"
+min_sell_age_ms = int(sys.argv[2]) if len(sys.argv) > 2 else 500
 profile = json.load(open(path, encoding="utf-8"))
 rows = []
 qualifying_first_sells = 0
@@ -29,6 +30,10 @@ for launch in profile["per_launch"]:
         impact = 100 * ((post_vs / post_vt) / (pre_vs / pre_vt) - 1)
         if pressure < 1 or impact > -1:
             continue
+        # Keep the earliest qualifying sell per mint. If it is too early,
+        # exclude that mint rather than substituting a later sell.
+        if float(sell["elapsed_ms"]) < min_sell_age_ms:
+            break
         qualifying_first_sells += 1
 
         future = [e for e in trades[i + 1:] if e["elapsed_ms"] > sell["elapsed_ms"]]
