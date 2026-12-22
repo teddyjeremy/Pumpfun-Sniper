@@ -157,3 +157,13 @@ The unchanged first-500ms v0.3 screen produced 8 Dec21 entry-eligible launches a
 - +500ms: n=8, mean -12.14%, median +3.59%, 50.0% positive; worst trade about -64%.
 
 The extreme delayed losses are stop overshoots: the replay can only quote a sell at the next observed reserve state after the stop threshold is crossed, not at the theoretical -5% level. The result is still a tiny in-sample set with 0/323 independent-session passes. **Status unchanged: unapproved, not a validated strategy.** Full execution model: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md; the replay script now includes the frozen v0.3 screen.
+
+
+## Frozen holdout infrastructure — 2026-12-22
+
+The independent next-session validation path is now prepared, but **not run**:
+- Collection workflow: .github/workflows/collect-frozen-holdout.yml — manual only, 15-minute default, 25,000 delivered-event hard cap, 10–30 minute and 10,000–30,000 event limits, confirmed Pump.fun Parsed Streams, Mayhem/unknown-mode exclusion, no automatic RPC recovery.
+- Replay workflow: .github/workflows/replay-frozen-holdout.yml — downloads the baseline replay artifact and new holdout artifact, reconstructs first-10s windows, then runs the frozen $1 curve replay without Helius calls.
+- Protocol: research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md.
+
+The collection was deliberately not triggered. Existing modules and thresholds remain frozen; no new strategy is promoted. The replay script's Strict Early Impulse volume calculation was corrected to use SOL amounts carried by the normalized event rows.
