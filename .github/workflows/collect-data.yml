@@ -74,20 +74,9 @@ jobs:
             node collector/index.mjs
           fi
 
-      - name: Recover transactions missed during Parsed Streams reconnects
+      - name: Skip automatic RPC recovery in credit-budgeted Parsed mode
         if: always() && inputs.collector_mode == 'parsed'
-        run: |
-          SESSION_DIR="$(find data -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          if [ -n "$SESSION_DIR" ] && [ -f "$SESSION_DIR/collector_status.json" ]; then
-            STOP_REASON="$(node -e "const s=require('./$SESSION_DIR/collector_status.json'); process.stdout.write(s.stop_reason || '')")"
-            if [ "$STOP_REASON" = "helius_event_budget_reached" ]; then
-              echo "Credit budget reached; skipping RPC gap recovery to avoid unbudgeted Helius calls."
-            else
-              node analysis/recover-parsed-gaps.mjs "$SESSION_DIR"
-            fi
-          else
-            echo "No completed Parsed Streams session directory found; recovery skipped."
-          fi
+        run: echo "Automatic RPC gap recovery is disabled for this budgeted run to avoid extra, unbounded Helius API usage. Reconnect gaps will be reported for later targeted recovery."
 
       - name: Upload raw collection
         if: always()
