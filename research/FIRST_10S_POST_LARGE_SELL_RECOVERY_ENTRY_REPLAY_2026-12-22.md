@@ -80,3 +80,21 @@ The signal generally arrives with time remaining, but timing alone does not crea
 
 ## Decision
 **Do not promote this module.** Keep it as a rejected/unvalidated research candidate. The immediate mechanical sell-impact relationship remains useful as a risk/depth descriptor, but the tested recovery-entry rule does not demonstrate repeatable positive expectancy. No live trading is justified by these results.
+
+
+## Diagnostic: does stronger post-recovery buying distinguish TP from SL?
+
+For the selected entries, measured external buy volume and distinct external buyers in the 500ms after the recovery mark. This window overlaps the subsequent TP/SL path, so it is descriptive and cannot be treated as an independent pre-entry predictor.
+
+| Session / outcome | n | Median external buy SOL in 500ms after recovery | Median distinct external buyers | Median first-entry-buy size (SOL) |
+|---|---:|---:|---:|---:|
+| Dec 21 TP | 35 | 0.848 | 2 | 0.655 |
+| Dec 21 SL | 27 | 0.049 | 1 | 0.621 |
+| Dec 21 time exit | 7 | 0.000 | 0 | 0.193 |
+| Dec 22 TP | 4 | 0.000 | 0 | 0.407 |
+| Dec 22 SL | 9 | 0.055 | 1 | 0.121 |
+| Dec 22 time exit | 2 | 0.102 | 1 | 0.102 |
+
+Dec 21 winners had more observed post-recovery external flow than stops, but Dec 22 reverses that pattern: its four TP cases had zero median external buy volume in the 500ms window, while the SL group had some. First-buy size also does not show a stable cross-session separator.
+
+**Decision:** do not add a post-recovery volume or buyer-count threshold. The sample is small, the window overlaps the outcome, and the apparent Dec 21 distinction fails replication in Dec 22.
