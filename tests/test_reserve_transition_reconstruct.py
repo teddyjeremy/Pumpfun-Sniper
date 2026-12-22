@@ -53,7 +53,13 @@ class ReserveTransitionTests(unittest.TestCase):
         _,edges,_,_=mod.reconstruct(events,0)
         self.assertEqual(edges,[])
 
-    def test_one_base_unit_tolerance_is_not_exact_match(self):
+
+    def test_zero_virtual_reserve_state_is_not_linked(self):
+        a=row("A",False,1000,10000,1000,500)
+        events=self.load([a])
+        self.assertEqual(len(events),1)
+        self.assertFalse(events[0]["_eligible_price_transition"])
+\n    def test_one_base_unit_tolerance_is_not_exact_match(self):
         a=row("A",True,1000,10000,100,500)
         b=row("B",False,1100,9501,50,200)
         events=self.load([a,b])
