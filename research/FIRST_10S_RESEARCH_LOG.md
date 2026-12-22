@@ -761,3 +761,10 @@ Replayed the unchanged v0.3 first-500ms screen using a $1 buyExactSolIn quote an
 Dec21 results: next state n=8, mean +15.31%, median +16.11%, 75.0% positive; +100ms mean +18.21%, median +15.73%, 87.5% positive; +250ms mean +1.82%, median +12.82%, 62.5% positive; +500ms mean -12.14%, median +3.59%, 50.0% positive. At 250–500ms, some delayed entries suffered stop overshoots of roughly -58% to -64%, because the model sells at the next observed curve state after crossing the theoretical -5% stop.
 
 Decision remains unchanged: tiny in-sample sample, failed independent holdout, and strong execution timing sensitivity. Do not promote or retune. The fixed-dollar replay script includes the frozen v0.3 module.
+
+
+## 2026-12-22 — Frozen holdout workflow prepared (not run)
+
+Added a dedicated manual collection workflow with a 15-minute default and 25,000 delivered-event hard cap, bounded input ranges, confirmed Pump.fun-only Parsed Streams, Mayhem and unknown-mode exclusion, and no automatic RPC gap recovery. Added a second workflow that downloads the baseline replay artifact and a new holdout artifact, reconstructs the first-10s window, and applies the existing fixed-$1 curve replay. This second stage makes no Helius calls.
+
+No collection was started. The existing rules remain frozen and the next session is reserved for independent validation. Full protocol: research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md.
