@@ -21,6 +21,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate Helius API key
+        env:
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::Add HELIUS_API_KEY in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Check script syntax
+        run: node --check analysis/trace-coordinated-wallet-funding.mjs
       - name: Query pre-launch wallet histories
         env:
           HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
