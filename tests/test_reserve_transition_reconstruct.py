@@ -60,6 +60,26 @@ class ReserveTransitionTests(unittest.TestCase):
         self.assertEqual(len(events),1)
         self.assertFalse(events[0]["_eligible_price_transition"])
 
+    def test_linear_component_exports_ordered_indices(self):
+        a=row("A",True,1000,10000,100,500,elapsed=100)
+        b=row("B",False,1100,9500,50,200,elapsed=1)
+        events=self.load([a,b])
+        _,_,_,components=mod.reconstruct(events,0)
+        self.assertEqual(len(components),1)
+        self.assertEqual(components[0]["status"],"linear")
+        self.assertEqual(components[0]["ordered_indices"],[0,1])
+
+    def test_branch_is_marked_ambiguous(self):
+        a=row("A",True,1000,10000,100,500)
+        b=row("B",True,1100,9500,10,50)
+        c=row("C",True,1100,9500,20,100)
+        events=self.load([a,b,c])
+        _,_,_,components=mod.reconstruct(events,0)
+        self.assertEqual(len(components),1)
+        self.assertEqual(components[0]["status"],"ambiguous")
+        self.assertTrue(components[0]["branch"])
+        self.assertEqual(components[0]["ordered_indices"],[])
+
     def test_one_base_unit_tolerance_is_not_exact_match(self):
         a=row("A",True,1000,10000,100,500)
         b=row("B",False,1100,9501,50,200)
