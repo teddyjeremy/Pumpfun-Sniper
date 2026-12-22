@@ -8,11 +8,16 @@ if (!apiKey) {
 }
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
-const programs = {
-  pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
-  pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
-};
+const configuredEventCap = Number.parseInt(process.env.MAX_HELIUS_EVENTS ?? "100000", 10);
+const maxHeliusEvents = Number.isSafeInteger(configuredEventCap) && configuredEventCap > 0 ? Math.min(configuredEventCap, 100000) : 100000;
+const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
+const parsedStreamFilter = {
+  programs: [programs.pumpfun],
+  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_v2", "buy_exact_quote_in_v2", "sell", "sell_v2"],
+  includeFailed: false,
+  includeCpi: true
+};
 const collectionFilter = JSON.parse(fs.readFileSync(path.resolve("strategy/collection-filter-v0.2.json"), "utf8"));
 const launchStates = new Map();
 const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, mayhem_launches_excluded: 0, mayhem_trade_events_skipped: 0, mayhem_unknown_events_skipped: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
@@ -50,6 +55,9 @@ const stats = {
   websocket_connections: 0,
   reconnects: 0,
   notifications_received: 0,
+  helius_delivered_events: 0,
+  estimated_helius_credits: 0,
+  max_helius_events: maxHeliusEvents,
   unique_signatures: 0,
   duplicate_notifications: 0,
   launches_detected: 0,
@@ -126,6 +134,7 @@ function extractLaunch(instructions) {
     bonding_curve: bondingCurve,
     associated_bonding_curve: associatedBondingCurve,
     creator: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
+    is_mayhem_mode: parseMayhemFlag(create?.decoded?.args?.is_mayhem_mode),
     create_user: find("user"),
     create_instruction_name: create.instructionName ?? null,
     create_instruction_accounts: accounts
@@ -247,7 +256,13 @@ function recordNotification(message) {
     raw_notification: message
   };
   if (launch?.mint) {
-    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode: null });
+    const mayhemMode = launch.is_mayhem_mode;
+    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode });
+    if (mayhemMode === true) {
+      filterStats.mayhem_launches_excluded++;
+      stats.mayhem_launches_excluded = filterStats.mayhem_launches_excluded;
+      writeJsonl(streams.events, { type: "mayhem_launch_excluded", mint: launch.mint, detected_at: receivedAt, signature: tx.signature, detection_source: "Pump.fun create_v2.decoded.args.is_mayhem_mode" });
+    }
   }
   const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
 
@@ -426,7 +441,7 @@ function connect() {
       id: requestId,
       method: "parsedTransactionSubscribe",
       params: [
-        { programs: Object.values(programs), includeFailed: true, includeCpi: true },
+        parsedStreamFilter,
         { commitment: "confirmed", details: "full" }
       ]
     }));
@@ -461,8 +476,15 @@ function connect() {
       }
       return;
     }
-    if (message.method === "parsedTransactionNotification") recordNotification(message);
-    else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
+    if (message.method === "parsedTransactionNotification") {
+      stats.helius_delivered_events++;
+      stats.estimated_helius_credits = stats.helius_delivered_events;
+      recordNotification(message);
+      if (stats.helius_delivered_events >= maxHeliusEvents && !stopping) {
+        writeJsonl(streams.events, { type: "helius_event_budget_reached", at: now(), delivered_events: stats.helius_delivered_events, estimated_credits: stats.estimated_helius_credits, cap: maxHeliusEvents });
+        void shutdown("helius_event_budget_reached");
+      }
+    } else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
   });
 
   current.addEventListener("error", () => {
@@ -543,6 +565,9 @@ writeJsonl(streams.events, {
   collector_mode: "helius_parsed_stream",
   started_at: startedAt.toISOString(),
   duration_minutes: durationMinutes,
+  helius_event_budget: maxHeliusEvents,
+  estimated_credit_per_delivered_event: 1,
+  parsed_stream_filter: parsedStreamFilter,
   collection_deadline_at: collectionDeadline.toISOString(),
   post_deadline_observation_tail_seconds: 10,
   endpoint: "wss://beta.helius-rpc.com",
@@ -557,6 +582,9 @@ statusTimer = setInterval(() => {
     phase,
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
     notifications_received: stats.notifications_received,
+    helius_delivered_events: stats.helius_delivered_events,
+    estimated_helius_credits: stats.estimated_helius_credits,
+    max_helius_events: maxHeliusEvents,
     unique_signatures: stats.unique_signatures,
     launches_detected: stats.launches_detected,
     successful_transactions: stats.successful_transactions,
@@ -588,4 +616,4 @@ stopTimer = setTimeout(() => {
   }, 10000);
 }, durationMinutes * 60000);
 
-console.log("Collecting Pump.fun and PumpSwap transactions through Helius Parsed Streams for " + durationMinutes + " minutes, followed by a 10-second completion tail.");
+console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; hard cap " + maxHeliusEvents + " delivered events.");
