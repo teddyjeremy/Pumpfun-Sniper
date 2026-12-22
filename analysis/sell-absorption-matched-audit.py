@@ -104,6 +104,7 @@ def stats(vals):
     }
 
 out = {
+    "minimum_sell_age_ms": min_sell_age_ms,
     "qualifying_first_sells": qualifying_first_sells,
     "qualifying_cohort_with_both_later_marks": len(rows),
     "flow_groups": {
