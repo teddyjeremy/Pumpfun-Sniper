@@ -26,7 +26,7 @@ def load_events(path):
             post=(x,y)
             if min(*pre,*post)<0: continue
             r["_line"]=line_no; r["_pre"]=pre; r["_post"]=post
-            r["_eligible_price_transition"] = sol > 0 and tok > 0
+            r["_eligible_price_transition"] = sol > 0 and tok > 0 and min(*pre,*post) > 0
             events.append(r)
     seen={}; unique=[]; duplicate_conflicts=[]
     for r in events:
@@ -125,10 +125,11 @@ def main():
             with open(args.out/"ambiguous_components.jsonl","w",encoding="utf-8") as f:
                 for c in components:
                     if c["branch"] or c["cycle"]: f.write(json.dumps(c,separators=(",",":"))+"\n")
-    summary={"input_events":len(events),"zero_quote_or_token_amount_events":sum(not r.get("_eligible_price_transition") for r in events),
+    summary={"input_events":len(events),"zero_quote_or_token_amount_events":sum(as_int(r.get("sol_amount")) == 0 or as_int(r.get("token_amount")) == 0 for r in events),
+        "zero_or_nonpositive_reserve_events":sum(min(*r["_pre"],*r["_post"]) <= 0 for r in events),
         "duplicate_conflicts":len(dupes),"mints":len(set(r.get("mint") for r in events)),"tolerance_sensitivity":tolerance_rows,
         "notes":["Edges require both virtual reserve coordinates to match; tolerance is applied independently to lamports and token base units.",
-        "Zero-SOL or zero-token events are preserved but excluded from price-transition linking.",
+        "Zero-SOL, zero-token, or nonpositive-reserve events are preserved but excluded from price-transition linking.",
         "Receipt timestamps do not determine execution order. They are diagnostic only.",
         "A linked component is not automatically a fully observed chain: missing intermediate events can leave disconnected components.",
         "Cycles and branches are explicitly retained as ambiguous; no greedy path is selected.",
