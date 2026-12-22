@@ -90,14 +90,33 @@ def main():
             overlays[str(threshold)] = ({"kind": "SELL_PRESSURE_EXIT", **trigger} if trigger
                                         else {"kind": base_exit["kind"], "net_pct": base_exit["net_pct"],
                                               "elapsed_ms": base_exit["elapsed_ms"]})
+        fixed_stops = {}
+        for stop in (3, 4, 5, 6, 8, 10, 12):
+            fixed_exit = None
+            for t in path:
+                move = (t["spot_price_sol"] / entry_price - 1) * 100
+                if move >= 15:
+                    fixed_exit = {"kind": "TP", "net_pct": move - 2.5, "elapsed_ms": t["elapsed_ms"]}
+                    break
+                if move <= -stop:
+                    fixed_exit = {"kind": "FIXED_STOP", "net_pct": move - 2.5, "elapsed_ms": t["elapsed_ms"]}
+                    break
+            if fixed_exit is None and path:
+                t = path[-1]
+                fixed_exit = {"kind": "TIME", "net_pct": (t["spot_price_sol"] / entry_price - 1) * 100 - 2.5,
+                              "elapsed_ms": t["elapsed_ms"]}
+            fixed_stops[str(stop)] = fixed_exit
         rows.append({"mint": launch["mint"], "screen": features, "entry_ms": entry_ms,
-                     "base_exit": base_exit, "overlays": overlays})
+                     "base_exit": base_exit, "overlays": overlays, "fixed_stops": fixed_stops})
     entry_rows = [r for r in rows if "base_exit" in r]
     result = {"screen_passes": len(rows), "entry_eligible": len(entry_rows),
               "no_entry": len(rows) - len(entry_rows),
               "baseline": summarize([r["base_exit"]["net_pct"] for r in entry_rows]),
               "overlays": {str(th): summarize([r["overlays"][str(th)]["net_pct"] for r in entry_rows])
                            for th in (0.5, 1, 2, 5)},
+              "fixed_stop_sensitivity": {str(stop): summarize([r["fixed_stops"][str(stop)]["net_pct"]
+                                                               for r in entry_rows if r.get("fixed_stops", {}).get(str(stop))])
+                                         for stop in (3, 4, 5, 6, 8, 10, 12)},
               "rows": rows,
               "limitations": ["single historical session and eight entry-eligible launches",
                               "reserve-derived spot marks, not executable $1 fills",
