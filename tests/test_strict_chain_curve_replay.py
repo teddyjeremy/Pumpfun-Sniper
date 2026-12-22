@@ -44,7 +44,7 @@ class StrictChainReplayTests(unittest.TestCase):
             ("entry","WalletC",13,2200,True,100_000_000,3_000_000_000),
         ]
         if include_exit:
-            specs.append(("later","WalletD",14,2400,True,4_000_000_000,110_000_000_000))
+            specs.append(("later","WalletD",14,2400,True,4_000_000_000,110_000_000_000_000))
         for sig,wallet,slot,ms,buy,sol,tok in specs:
             r,e=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
             trades.append(r); chain.append(e); x,y=e["post_state"]
