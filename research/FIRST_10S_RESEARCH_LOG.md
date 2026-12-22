@@ -693,3 +693,12 @@ Reserve-relative external sell size has a repeatable immediate mechanical effect
 Wallet repeat-buy and slot concentration features were not stable standalone predictors. Shallow cross-session regression models had negative out-of-session R² in both directions; logistic classification AUC was 0.48 Dec21→Dec22 and 0.59 Dec22→Dec21. No stable predictive transfer was established.
 
 **Decision: no approved edge yet.** The quiet-start / second-wave pattern is retained only as a hypothesis for a future dataset with exact transaction index and lower-latency ordering. The next step is better chain ordering and realistic fixed-$1 curve execution, not another threshold tweak. Full audit: `research/DEEP_STRUCTURE_AUDIT_FIRST_10S_2026-12-22.md`.
+
+
+## Post-large-sell recovery-entry replay — 2026-12-22
+
+Tested a causal post-shock entry rule on the existing Dec 21 and Dec 22 datasets. For each mint, selected its first sell >=1% of reconstructed pre-sell virtual SOL reserve by second 8, required a later event, waited for a strictly later price mark to recover to the pre-sell price within two seconds, then entered on the first strictly later external buy. Exits were +8% TP / -5% SL or the final mark by second 10; a simplified 2.5pp round-trip cost proxy was deducted.
+
+Dec 21: 199 eligible mints, 82 recovered, 70 entries after recovery; 35 TP, 27 SL, 7 time exits, and 1 same-receipt-time TP/SL ambiguity excluded. Non-ambiguous mean net proxy -0.43%, median +5.50%, 50.7% positive. Dec 22: 56 eligible, 17 recovered, 15 entries; 4 TP, 9 SL, 2 time exits; mean -3.27%, median -7.50%, 26.7% positive. Mean cost sensitivity: Dec 21 +0.57% at 1.5pp cost, -0.43% at 2.5pp, -1.93% at 4pp; Dec 22 -2.27%, -3.27%, -4.77%.
+
+Decision: reject as a strategy module. The Dec 21 result is near flat at the 2.5pp proxy and flips negative with higher costs; Dec 22 is negative at every tested cost. Reserve-ratio marks, receipt-time ordering, unavailable transaction indices and lack of actual $1 curve execution remain important limitations. Full report: `research/FIRST_10S_POST_LARGE_SELL_RECOVERY_ENTRY_REPLAY_2026-12-22.md`. Supporting sell-shock audits: `research/FIRST_10S_SELL_SHOCK_RECOVERY_AUDIT_2026-12-22.md` and `research/FIRST_10S_LARGE_SELL_PER_MINT_FOLLOWTHROUGH_2026-12-22.md`.
