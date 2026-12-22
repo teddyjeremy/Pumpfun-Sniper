@@ -31,7 +31,7 @@ The no-sell group looks materially better in the unadjusted comparison. This is 
 ## First-sell size
 
 Using estimated inventory immediately before the first sell:
-- First sell below 80% of estimated holdings: 232 observations; mean final mark +20.7%, median +7.9%, positive 60.8%.
+- First sell below 80% of estimated holdings: 232 observations; mean final mark +20.29%, median +3.90%, positive 58.2%.
 - First sell at least 80%: 1,550 observations; mean final mark -2.69%, median -8.34%, positive 32.1%.
 
 The smaller first-sell group is only 232 observations and may contain partial-profit-taking behaviour. It is not a validated signal. The final mark includes subsequent market movement and is not the wallet's realised return.
