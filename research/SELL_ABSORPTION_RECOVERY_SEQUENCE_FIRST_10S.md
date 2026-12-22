@@ -79,3 +79,20 @@ The immediate rebound comparison is also not an independent prediction test: the
 **Do not promote sell → multi-buyer absorption → recovery as an entry strategy.** Keep it as a descriptive market-state feature only. No threshold has been validated, and no $1 trade simulation is justified by these event-level results.
 
 The next valid test, if a later independent session is collected, should pre-register the event definition and compare candidates matched on sell impact, launch age and reserve depth. It should then evaluate a causal entry only after the flow window and a separate higher-low / price-hold confirmation, with explicit delay, 1.25% per-side fee proxy, $1 size impact, and the remaining time before the 10-second cutoff. No threshold should be tuned on this same sample and described as validated.
+
+
+## Longer-horizon hold check
+
+To see whether any immediate rebound survived beyond the first post-flow interval, the same first qualifying sell per mint and the same first-500ms flow classification were retained. Returns below are from the first observed mark at/after +1,000ms to the first observed mark at/after +2,000ms, +3,000ms or +5,000ms. Each horizon has fewer usable mints because the mark must occur before the 10-second cutoff.
+
+| Flow group | +1s to +2s N | Mean / median | Positive | +1s to +3s N | Mean / median | Positive | +1s to +5s N | Mean / median | Positive |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2+ buyers, positive net | 38 | +3.38% / -0.62% | 14/38 | 37 | +2.78% / -1.74% | 12/37 | 34 | -1.44% / -2.42% | 11/34 |
+| Any buyers, positive net | 51 | +0.90% / -0.12% | 14/51 | 49 | -0.26% / -1.96% | 14/49 | 43 | -2.15% / -3.64% | 13/43 |
+| No follow-up buyers | 71 | +1.79% / 0.00% | 22/71 | 65 | +1.43% / -0.65% | 22/65 | 52 | -0.79% / -4.42% | 22/52 |
+| Buyers, non-positive net | 20 | +1.90% / -0.23% | 6/20 | 20 | +5.11% / +0.42% | 10/20 | 20 | +7.77% / -0.82% | 8/20 |
+| All qualifying mints | 142 | +1.49% / 0.00% | 42/142 | 134 | +1.36% / -0.79% | 46/134 | 115 | +0.19% / -2.44% | 43/115 |
+
+The multi-buyer positive-flow group does not show a stable advantage as the horizon extends. Its median return from +1s deteriorates from -0.62% by +2s to -2.42% by +5s; only 11 of 34 usable cases are positive at the +5s mark. The any-positive-flow group is also negative by the +5s mark (median -3.64%). Mean values fluctuate because a small number of large outliers move them; medians and positive counts are more cautious summaries.
+
+These are still sparse observed-price marks, not exact-time quotes or executable returns. The comparison is not matched, and the first-500ms flow grouping remains observational. The longer-horizon check strengthens the decision not to use this sequence as a buy trigger.
