@@ -27,6 +27,16 @@ A module is not a winner because it has a high in-sample return. To qualify for 
 | Post-sell absorption | Small/unstable differences; contemporaneous flow is partly tautological | Unvalidated | No rule approved |
 | Pair/cluster sell lead-lag | Not consistently more predictive than matched ordinary sells | Rejected as standalone signal | No rule approved |
 
+
+
+## Post-large-sell recovery-entry replay — 2026-12-22
+
+| Module | Evidence so far | Status | Current decision |
+|---|---|---|---|
+| Large-sell recovery + external-buy confirmation | Dec 21: 70 entries, mean -0.43% / median +5.50% at 2.5pp cost; Dec 22: 15 entries, mean -3.27% / median -7.50%; negative mean across sessions at 2.5pp | Rejected / not replicated | Do not promote. Keep reserve-relative sell size as a mechanical depth descriptor only |
+
+The tested rule waits for a >=1%-of-depth sell, recovery to the pre-sell mark within 2s, then enters on the first strictly later external buy. TP +8% / SL -5%, last mark by 10s otherwise. Dec 21's one same-receipt-time TP/SL conflict was excluded. The 2.5pp cost proxy is simplified; actual $1 curve fills, transaction index, latency and sellability remain unmodelled. Full report: `research/FIRST_10S_POST_LARGE_SELL_RECOVERY_ENTRY_REPLAY_2026-12-22.md`.
+
 ## Combination plan
 
 Do not combine every feature into a large rule set. First validate modules independently, then run ablations:
