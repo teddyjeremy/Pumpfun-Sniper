@@ -210,7 +210,6 @@ def main():
         },
         "strict_v03": {
             "passes": sum(row["strict_v03_pass"] for row in early_rows),
-            "entry_eligible": 0,
             "component_counts": component_counts,
             "early_feature_distributions": feature_distributions,
         },
