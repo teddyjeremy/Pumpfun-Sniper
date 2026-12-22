@@ -26,10 +26,14 @@ provide a defensible SOL-denominated price transition under this reconstruction.
 
 ## Exact-match results
 
-- 2,895 input events; 163 zero-SOL events excluded from price-state linking
-  (96 buys, 67 sells; spread across 76 mints).
+- 2,895 input events; 163 events excluded from price-state linking because
+  SOL amount is zero and virtual SOL reserve is zero (96 buys, 67 sells;
+  spread across 76 mints). These include create-classified events as well as
+  later buys/sells; do not automatically label every one a migration.
 - 2,732 eligible events across 369 mints.
 - 0 duplicate identity conflicts.
+- All 163 excluded events also have a zero virtual SOL reserve; the exact
+  graph does not try to price them as bonding-curve states.
 - 1,231 exact two-coordinate reserve transitions.
 - 1,718 eligible events participate in at least one transition; 1,014 eligible
   events remain isolated.
@@ -81,6 +85,26 @@ not wins.
 This is the most important holdout conclusion so far: the exact reserve graph
 recovers same-slot ordering, but it does not yet give us enough post-entry
 continuity to validate the candidate strategy's exits.
+
+## Raw-transaction amount cross-check
+
+The artifact also contains raw transaction records. I matched Pump swap
+instructions to TradeEvent rows by signature, mint, and outer instruction
+index, then compared the raw parsed swap amounts with the event's SOL/token
+amounts.
+
+- 1,031 raw Pump swap instructions were observed within the first 10 seconds
+  for this launch cohort; all 1,031 matched a TradeEvent by those identifiers.
+- 1,025/1,031 (99.4%) had exact SOL and token amount agreement.
+- The six mismatches were sells where TradeEvent reported zero SOL amount,
+  while the raw parsed transaction reported a positive SOL output; token
+  amounts agreed. All six had zero virtual SOL reserve in the TradeEvent.
+
+This validates the amount fields for the raw-covered subset, but it does not
+supply missing virtual reserve states for those six or reconstruct the other
+events: the raw transaction artifact is only a partial first-10-second sample.
+The six should remain excluded from curve-price replay until their state
+semantics are independently established.
 
 ## Tolerance sensitivity
 
