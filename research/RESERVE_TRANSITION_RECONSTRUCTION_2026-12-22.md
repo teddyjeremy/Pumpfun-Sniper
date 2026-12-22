@@ -43,6 +43,10 @@ provide a defensible SOL-denominated price transition under this reconstruction.
 - 1,012 edges connect different signatures; 588 of those connect different
   signatures in the same slot.
 - 0 exact-link edges run against local receipt-time order in this collection.
+- All 219 same-signature links also agree with the recorded instruction and
+  inner-instruction ordering.
+- 79 mints have no exact links at all: 44 have only one eligible event, while
+  35 have multiple eligible events (92 events total) but no exact transition.
 
 The largest 92-event component belongs to mint
 `xiUrgpD8bGnUZt78cDpw2Bidy5E533pMdxU7JcJpump`; it spans slots
