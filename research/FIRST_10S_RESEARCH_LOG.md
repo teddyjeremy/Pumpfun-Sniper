@@ -702,3 +702,24 @@ Tested a causal post-shock entry rule on the existing Dec 21 and Dec 22 datasets
 Dec 21: 199 eligible mints, 82 recovered, 70 entries after recovery; 35 TP, 27 SL, 7 time exits, and 1 same-receipt-time TP/SL ambiguity excluded. Non-ambiguous mean net proxy -0.43%, median +5.50%, 50.7% positive. Dec 22: 56 eligible, 17 recovered, 15 entries; 4 TP, 9 SL, 2 time exits; mean -3.27%, median -7.50%, 26.7% positive. Mean cost sensitivity: Dec 21 +0.57% at 1.5pp cost, -0.43% at 2.5pp, -1.93% at 4pp; Dec 22 -2.27%, -3.27%, -4.77%.
 
 Decision: reject as a strategy module. The Dec 21 result is near flat at the 2.5pp proxy and flips negative with higher costs; Dec 22 is negative at every tested cost. Reserve-ratio marks, receipt-time ordering, unavailable transaction indices and lack of actual $1 curve execution remain important limitations. Full report: `research/FIRST_10S_POST_LARGE_SELL_RECOVERY_ENTRY_REPLAY_2026-12-22.md`. Supporting sell-shock audits: `research/FIRST_10S_SELL_SHOCK_RECOVERY_AUDIT_2026-12-22.md` and `research/FIRST_10S_LARGE_SELL_PER_MINT_FOLLOWTHROUGH_2026-12-22.md`.
+
+
+## Atomic multi-wallet transaction and wallet-choreography audit — 2026-12-22
+
+A transaction-level wallet audit found 23 signatures per session (Dec 21 and Dec 22) with at least two distinct external TradeEvent users trading the same mint inside one Solana transaction. In each session, 22/23 were all-buy groups. Within the first 500ms, 15 Dec 21 launches and 14 Dec 22 launches had an atomic multi-wallet buy signal. Dec 22 raw transactions verified six repeated three-wallet batch signatures: all three Pump buy instructions in each signature had distinct `user` accounts marked as signers.
+
+Post-signal reserve-mark returns looked stronger for atomic than dispersed early buying:
+- Dec 21 atomic n=15: median +23.42%, mean +37.98%, 73.3% positive; dispersed n=120: median +0.05%, mean +17.73%, 50.8% positive.
+- Dec 22 atomic n=14: median +10.53%, mean +19.87%, 92.9% positive; dispersed n=32: median +2.95%, mean +10.99%, 59.4% positive.
+
+This is descriptive and not volume-matched. A delayed-entry simulation using +8% TP / -5% SL and a 2.5pp round-trip cost proxy failed: at 100ms extra delay, Dec 21 mean net was -2.3% (40% positive) and Dec 22 -4.9% (7.7% positive). The next-observed-mark case is not an executable zero-latency fill. Do not promote batch-copying.
+
+Dec 22 showed repeated wallet choreography:
+- One three-wallet group repeated the same per-wallet buy sizes (0.782396, 0.782396, 0.584841 SOL; total 2.149633 SOL) on the same three launches.
+- A second three-wallet group repeated 0.963325, 0.682641, 0.743276 SOL (total 2.389242 SOL) on those same three launches, within 0–14ms.
+- A third three-wallet group repeated 0.079012, 0.059259, 0.059259 SOL (total 0.197531 SOL) on six launches.
+These patterns establish repeatable transaction templates and co-participation, not common ownership. The groups had no observed sells in the first 10 seconds of the listed launches.
+
+Across sessions, 71 Dec 22 external wallets had appeared in Dec 21; their 206 Dec 22 appearances had later median first-buy time (2,455ms vs 896ms for new-to-sample wallets), higher first-10s sell incidence (34.0% vs 21.9%), and lower buy-to-last-mark results. Prior wallet performance did not become a better entry when directly simulated: first known-wallet buys gave 31 entries, mean -0.87%, median -2.36%, 48.4% positive; baseline first external buy strictly after 0ms gave 67 entries, mean -0.43%, median +2.22%, 50.7% positive.
+
+Decision: retain atomic multi-wallet transactions and repeated buy-size fingerprints as wallet-intelligence features for research/watchlist classification only. Do not copy the wallets or promote the feature as an entry. The apparent post-batch movement is consumed too quickly under even a 100ms delay. Funding ancestry remains unproven because pre-launch funding history is absent from the current 10-second windows. Full audit: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
