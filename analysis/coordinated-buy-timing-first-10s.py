@@ -56,8 +56,9 @@ def main():
             for b in seq[i+1:]:
                 pair=tuple(sorted((a["wallet"],b["wallet"])))
                 pairs[pair].append(abs(a["t"]-b["t"]))
-        for wallet,arr in __import__("itertools").groupby(ts,key=lambda x:x["wallet"]):
-            arr=list(arr)
+        wallet_events=collections.defaultdict(list)
+        for x in ts: wallet_events[x["wallet"]].append(x)
+        for wallet,arr in wallet_events.items():
             if len(arr)>1:
                 repeated_wallet_mints+=1
                 repeat_delays.extend(x["t"]-arr[0]["t"] for x in arr[1:])
