@@ -19,8 +19,8 @@ A multi-wallet atomic transaction is defined here as:
 Counts across the first 10 seconds:
 | Session | Signatures with ≥2 distinct external users | All-buy transactions | Other direction mix |
 |---|---:|---:|---:|
-| Dec 21 | 23 | 22 | 1 |
-| Dec 22 | 23 | 22 | 1 |
+| Dec 21 | 23 | 22 | 1 all-sell |
+| Dec 22 | 23 | 22 | 1 all-sell |
 
 All 23 per session concern one mint per signature. The Dec 22 raw-transaction records verified six repeated three-wallet batch signatures: each of the three Pump `buy_exact_sol_in` instructions had a distinct `user` account marked `isSigner=true`. These transactions used ordinary Pump buy instructions; the six verified examples did not require a custom batch-router program.
 
@@ -112,7 +112,7 @@ The returning-wallet cohort entered later:
 | Median buy-to-last-mark return | +0.02% | +3.83% |
 | Positive buy-to-last-mark outcomes | 45.6% | 60.4% |
 
-The returning wallets were later and more likely to sell within the short window. Their lower post-buy return is partly explained by entry timing, so it is not proof that the wallets are bad actors. Still, prior participation or historical wallet P&L is not a reliable copy-trading signal in this sample.
+The returning wallets were later and more likely to sell within the short window. Across the atomic-batch participants themselves, 57 distinct wallets appeared in Dec 21 and 30 in Dec 22, with no address overlap between sessions. Their lower post-buy return is partly explained by entry timing, so it is not proof that the wallets are bad actors. Still, prior participation or historical wallet P&L is not a reliable copy-trading signal in this sample.
 
 A further check found 35 Dec 22 launches with at least one Dec 21-seen wallet buying within the first 500ms. At the launch level these mints looked stronger, but a direct entry proxy on the first such wallet buy produced only 31 entries: mean net proxy -0.87%, median -2.36%, and 48.4% positive. A baseline first external buy strictly after 0ms produced 67 entries: mean -0.43%, median +2.22%, and 50.7% positive. The apparent launch-level association did not translate into a better entry.
 
