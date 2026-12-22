@@ -105,3 +105,19 @@ The delay setting is a minimum wait, not a guaranteed fill exactly at that delay
 | 1,000ms | 1,195ms | 2,383ms | 1,618ms | 4,258ms |
 
 These are receipt-time gaps between observed chain notifications, not measured bot execution latency. They show why a nominal 100ms delay often becomes a much later observed entry in this sparse event tape. The next-state case is still not a guaranteed 1–11ms executable fill.
+
+
+## Frozen Strict Early Impulse v0.3 — fixed-$1 replay
+
+The existing v0.3 screen was applied without changing its thresholds: in the first 500ms, at least five successful external buy transactions, at least four external buyers, zero external sells, at least 8 SOL external buy volume, largest buyer at least 4 SOL and at least 40% of external volume, and creator buys no more than 1 SOL. Entry trigger is the first external buy at or after 500ms; the hypothetical $1 buy is placed at the first unambiguous later state. This adds one causal event after the trigger rather than pretending to fill on the trigger transaction.
+
+| Additional delay after trigger | Dec 21 n | Mean net | Median net | Positive | TP / SL | Median trigger-to-entry gap |
+|---:|---:|---:|---:|---:|---:|---:|
+| Next strictly later state | 8 | +15.31% | +16.11% | 75.0% | 6 / 2 | 203ms |
+| 100ms | 8 | +18.21% | +15.73% | 87.5% | 7 / 1 | 228ms |
+| 250ms | 8 | +1.82% | +12.82% | 62.5% | 5 / 3 | 420ms |
+| 500ms | 8 | -12.14% | +3.59% | 50.0% | 4 / 4 | 669ms |
+
+Dec 22 remained 0 screen passes / 0 entries. The Dec 21 sample is only eight in-sample entries. At 250ms and 500ms, a small number of delayed entries suffered severe stop overshoots (worst outcomes about -58% and -64%): the replay can only sell at the next observed reserve state after a threshold has been crossed, not at the theoretical -5% trigger. This is an important execution-risk warning, not a prediction that every stop will gap by that amount.
+
+**Decision:** the fixed-$1 curve replay does not rescue v0.3 as a validated strategy. It is still an unreplicated in-sample result with a failed independent holdout and strong sensitivity to the timing of the next executable state. Keep it unapproved; do not tune it on these sessions.
