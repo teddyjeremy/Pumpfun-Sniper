@@ -263,6 +263,9 @@ function recordNotification(message) {
       mint: args.mint,
       signature: tx.signature,
       slot,
+      // Parsed Streams may omit transactionIndex; preserve it when supplied so
+      // downstream replay can resolve same-slot ordering without guessing.
+      transaction_index: value.transactionIndex ?? tx.transactionIndex ?? null,
       received_at: receivedAt,
       elapsed_ms: elapsedMs,
       timestamp_basis: "local_confirmed_notification_receipt",
