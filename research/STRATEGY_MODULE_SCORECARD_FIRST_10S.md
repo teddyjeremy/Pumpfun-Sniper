@@ -146,3 +146,14 @@ Atomic batch Dec22 next-state median was -2.20% and only 38.5% positive despite 
 
 
 The configured +100ms threshold did not mean a fill at +100ms: the median observed signal-to-entry receipt gap was 392ms on Dec21 and 655ms on Dec22 (p90 1,195ms / 993ms). The next-state median receipt gap was 2ms / 11ms, but these are confirmed-notification observations, not guaranteed execution latency. This reinforces the decision not to promote the atomic signal.
+
+
+### Frozen Strict Early Impulse v0.3 — fixed-$1 curve replay
+
+The unchanged first-500ms v0.3 screen produced 8 Dec21 entry-eligible launches and 0 Dec22 holdout passes. The hypothetical $1 curve replay entered at the first unambiguous state after the first external buy at/after 500ms:
+- Dec21 next state: n=8, mean +15.31%, median +16.11%, 75.0% positive.
+- +100ms: n=8, mean +18.21%, median +15.73%, 87.5% positive.
+- +250ms: n=8, mean +1.82%, median +12.82%, 62.5% positive; worst trade about -58%.
+- +500ms: n=8, mean -12.14%, median +3.59%, 50.0% positive; worst trade about -64%.
+
+The extreme delayed losses are stop overshoots: the replay can only quote a sell at the next observed reserve state after the stop threshold is crossed, not at the theoretical -5% level. The result is still a tiny in-sample set with 0/323 independent-session passes. **Status unchanged: unapproved, not a validated strategy.** Full execution model: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md; the replay script now includes the frozen v0.3 screen.
