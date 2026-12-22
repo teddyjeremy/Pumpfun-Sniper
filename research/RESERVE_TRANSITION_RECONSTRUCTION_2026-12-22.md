@@ -46,6 +46,42 @@ The largest 92-event component belongs to mint
 a strong example of reserve-state continuity recovering a dense same-slot
 sequence, but it is not by itself evidence of profitable execution.
 
+## Frozen 2-second candidate screen on this holdout
+
+I re-applied the previously explored 2-second screen without changing its
+thresholds. Features use successful, nonzero-amount events received by 2,000ms;
+creator trades are excluded from external-flow features. The initial virtual
+SOL reserve denominator is 30 SOL.
+
+- At least 2 distinct external buyers.
+- External net buys / 30 SOL at least 2%.
+- External sells / 30 SOL at most 2%.
+- Largest external buyer share at most 90%.
+- Net external flow in the final 500ms / 30 SOL at least 0.5%.
+
+Result: **8 of 368 mints with eligible first-2-second events passed**. This is
+a screen count, not a profitability result and not an independent proof of
+the rule (the thresholds were previously explored on other sessions).
+
+Using the maximum observed slot by 2,000ms as the trigger slot, then requiring
+an external buy at least two slots later:
+- 7 of the 8 had an identifiable post-trigger external-buy entry event.
+- 1 had no qualifying post-trigger entry event.
+- Of the 7 entries, 5 had no exact reserve-transition successor.
+- The remaining 2 had successors, but every successor was still in the entry
+  slot; neither had a linked state in a later slot.
+
+Therefore **0 of the 7 entries currently has a continuous, later-slot exit
+path** under the conservative rule that an entry is not assumed to fill
+against an event's pre-state and that same-slot subsequent trades are not
+treated as a guaranteed post-entry exit opportunity. No TP/SL/time-exit
+returns are reported. These candidates remain unresolved, not losses and
+not wins.
+
+This is the most important holdout conclusion so far: the exact reserve graph
+recovers same-slot ordering, but it does not yet give us enough post-entry
+continuity to validate the candidate strategy's exits.
+
 ## Tolerance sensitivity
 
 A tolerance of one base unit adds 34 edges but also creates 10 branch nodes and
@@ -82,8 +118,8 @@ can split a true chain into multiple components.
 
 Use only unambiguous exact-transition chains to rebuild per-mint first-10-second
 tapes. Preserve isolated events and all branch/cycle cases as unresolved.
-Then re-run the previously frozen candidate rule without changing its
-thresholds, report how many candidate entries have a continuous exit path,
-and simulate only those with clearly stated execution assumptions. Any
+Then audit why 1,014 eligible events are isolated, test whether raw transaction
+records recover missing links without new Helius queries, and re-run the
+candidate rule only on entries with a later-slot continuous exit path. Any
 candidate with a missing transition between entry and exit remains unresolved,
 not marked at a stale price.
