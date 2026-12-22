@@ -136,10 +136,17 @@ for await (const tx of jsonl(txPath)) {
     const ev = {
       signature: tx.signature, slot: tx.slot ?? null, received_at: tx.notification_received_at,
       elapsed_ms: t - launch.t, status: failed ? "failed" : "successful",
+      // The source transaction may be matched to multiple launch windows. These
+      // are transaction-wide facts; retain the match set so downstream analyses
+      // can reject ambiguous transfer attribution.
+      matched_launch_mints: matched.map(x => x.mint),
       classification: labels, fee_lamports: tx.facts?.fee_lamports ?? parsed.fee ?? null,
       launch_bonding_curve: launch.bonding_curve ?? null,
       launch_associated_bonding_curve: launch.associated_bonding_curve ?? null,
-      trade_instructions: tradeInstructions,
+      // TradeEvents are mint-specific. Never copy a different mint's TradeEvent
+      // into this launch window just because the transaction also referenced
+      // this launch's bonding-curve accounts.
+      trade_instructions: tradeInstructions.filter(ix => ix?.decoded?.args?.mint === launch.mint),
       parsed_events: parsed.events ?? parsed.parsedEvents ?? parsed.parsed_events ?? [],
       transaction_summary: parsed.summary ?? null,
       parsed_data: parsed.parsedData ?? parsed.parsed_data ?? null,
