@@ -91,3 +91,18 @@ The price-hold difference survives these matching sensitivities. The forward-ret
 **Do not activate a sell-absorption entry rule.** Keep multi-buyer positive flow plus short-term price-hold as a research feature only. The 153-candidate count is explained by the 500ms first-sell age cutoff, but the previous 149-mark count remains unreconciled with the strict 133-mark reconstruction. Keep this discrepancy visible in future analyses.
 
 The dataset remains one collection session, with provisional receipt-time ordering, sparse price marks and correlated market conditions. No strategy profitability is established.
+
+## Follow-up audit: correction to the previous cohort explanation
+
+A further rerun shows that the previous statement that the 153/149 discrepancy was "explained" by the 500ms age cutoff was too strong. The age cutoff explains only the **candidate count**: the current profile has 170 first qualifying sells at any age, of which 153 occur at or after 500ms. But it also changes the usable two-mark cohort from 148 at any age to 133 at/after 500ms, because 15 of the pre-500ms first-sell launches have both later marks.
+
+| Current profile extraction | First qualifying sells | Both +500ms and +1,000ms marks |
+|---|---:|---:|
+| All launch ages | 170 | 148 |
+| First qualifying sell at/after 500ms | 153 | 133 |
+| Pre-500ms first qualifying sell | 17 | 15 |
+
+The earlier report's 153 candidates / 149 usable observations therefore cannot be reconciled by the age cutoff alone. Its group counts (38 multi-buyer positive-net, 77 no-buyer, 21 buyer/non-positive-net, and 13 single-buyer positive-net) also differ from the current all-age profile extraction (42, 77, 18 and 11 respectively; N=148). The exact no-buyer count matches, but the remaining categories differ. This points to an additional difference in event inclusion, wallet classification, or cohort/mark handling. We do not yet have the original analysis script that produced the earlier 149 table, so its exact cohort cannot be reconstructed.
+
+**Correction:** do not say that the 153/149 discrepancy is resolved. The 153 candidate count is reproducible under an age cutoff; the 149 usable count and earlier flow-group partition remain unreconciled. The latest age-restricted matched analysis (N=133) remains a separate, explicitly defined extraction and must not be presented as a direct replication of the earlier N=149 report.
+
