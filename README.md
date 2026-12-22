@@ -146,10 +146,16 @@ Interpretation cautions:
 - Do not use a wallet pair as an entry signal until it has been evaluated on later unseen collection sessions.
 
 
-### Compact TradeEvent retention
+### Mayhem exclusion and compact TradeEvent retention
 
-Parsed mode writes one compact record for each decoded Pump.fun `TradeEvent` associated with an admitted launch during its first 10 seconds. This stream is independent of the detailed raw-transaction retention filter. It preserves the mint, signature, slot, local receipt time, instruction indexes, trader and creator, buy/sell direction, SOL/token amounts, virtual/real reserves, fee fields and Mayhem flag.
+Parsed mode is configured to collect **normal-mode launches only**. The collector reads the decoded Pump.fun `TradeEvent` `mayhem_mode` flag and applies a fail-closed policy:
 
-The compact tape is merged by `analysis/replay-audit.mjs` into `coin_windows_10s.jsonl`, deduplicating events already present in retained raw transactions. This is the required evidence source for comparing early wallet activity and price movement across both accepted and rejected launches.
+- `mayhem_mode=true`: mark the mint as excluded and skip its current and subsequent compact TradeEvents and detailed transaction payloads.
+- `mayhem_mode=false`: mark the mint as normal mode and retain eligible first-10-second TradeEvents.
+- Missing or undecodable flag: skip the event and do not retain detailed transactions for that mint until a decoded false flag confirms normal mode.
+
+Launch metadata is still written to `launches.jsonl` so coverage and excluded-launch counts can be audited. Full create-transaction payloads are not retained. The collector records Mayhem exclusions and unknown-flag skips in `events.jsonl` and `collector_status.json`.
+
+The compact tape preserves the mint, signature, slot, local receipt time, instruction indexes, trader and creator, buy/sell direction, SOL/token amounts, virtual/real reserves and fee fields for confirmed normal-mode events. It is merged by `analysis/replay-audit.mjs` into `coin_windows_10s.jsonl`, deduplicating events already present in retained raw transactions.
 
 Parsed Streams remains confirmed-only; the workflow does not pretend that setting a generic commitment variable makes it a processed or pre-confirmation feed. For lower-latency research, evaluate a separate preconfirmation/preprocessed feed and account for its different coverage, data format and billing before enabling it.
