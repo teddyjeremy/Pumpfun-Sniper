@@ -13,12 +13,12 @@ const maxDays = Math.max(...lookbacks);
 const start = Math.min(...launchRows.map(x=>x.launchSec)) - maxDays * 86400;
 const end = Math.max(...launchRows.map(x=>x.launchSec)) + 1;
 
-// Conservative default: at most two 1,000-transaction pages per wallet.
-// Raise MAX_PAGES_PER_WALLET only after inspecting whether the result is truncated.
-const configuredMaxPages = Number.parseInt(process.env.MAX_PAGES_PER_WALLET ?? "2", 10);
+// Conservative default: one 1,000-transaction page per wallet.
+// Raise MAX_PAGES_PER_WALLET only after inspecting truncation and approving more credits.
+const configuredMaxPages = Number.parseInt(process.env.MAX_PAGES_PER_WALLET ?? "1", 10);
 const maxPagesPerWallet = Number.isSafeInteger(configuredMaxPages) && configuredMaxPages > 0
   ? Math.min(configuredMaxPages, 10)
-  : 2;
+  : 1;
 const endpoint = `https://mainnet.helius-rpc.com/?api-key=${API_KEY}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
