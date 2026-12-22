@@ -10,7 +10,7 @@ on:
       max_helius_events:
         description: "Hard cap on delivered Parsed Stream events (10,000–30,000)"
         required: true
-        default: "25000"
+        default: "10000"
         type: string
 permissions:
   contents: read
@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }
-      COLLECTION_MINUTES: ${{ inputs.duration_minutes }
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+      COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
       COLLECTOR_MODE: parsed
       HELIUS_COMMITMENT: confirmed
       HELIUS_TX_COMMITMENT: confirmed
-      MAX_HELIUS_EVENTS: ${{ inputs.max_helius_events }
+      MAX_HELIUS_EVENTS: ${{ inputs.max_helius_events }}
     steps:
       - name: Check out frozen research code
         uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pumpfun-holdout-raw-${{ github.run_id }-${{ github.run_attempt }
+          name: pumpfun-holdout-raw-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/
           if-no-files-found: warn
           retention-days: 30
