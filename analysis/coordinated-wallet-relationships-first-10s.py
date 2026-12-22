@@ -9,6 +9,8 @@ import collections, json, statistics, sys
 path = sys.argv[1] if len(sys.argv) > 1 else "coin_windows_10s.jsonl"
 pair_launch = collections.defaultdict(list)
 source_to_buyers_by_mint = collections.defaultdict(set)
+source_wallets = set()
+source_buyer_pairs = set()
 direct_buyer_transfers = 0
 wallet_mint_buys = collections.defaultdict(list)
 
@@ -56,6 +58,8 @@ for line in open(path, encoding="utf-8"):
                 direct_buyer_transfers += 1
             elif dst in buyers and src and float(transfer.get("amount", 0) or 0) / 1e9 > 0.00001:
                 source_to_buyers_by_mint[(mint, src)].add(dst)
+                source_wallets.add(src)
+                source_buyer_pairs.add((src, dst))
 
     first = {}
     for wallet, arr in buys.items():
@@ -79,6 +83,8 @@ repeat = [(pair, observations) for pair, observations in pair_launch.items() if 
 print("recurring pairs >=3 launches:", len(repeat))
 print("pair-launch observations:", sum(len(v) for _, v in repeat))
 print("direct observed buyer-to-buyer native transfers:", direct_buyer_transfers)
+print("distinct source wallets:", len(source_wallets))
+print("distinct source-to-buyer wallet pairs:", len(source_buyer_pairs))
 print("source-wallet/mint edges:", len(source_to_buyers_by_mint))
 print("sources funding >=2 buyers in same mint window:",
       sum(len(v) >= 2 for v in source_to_buyers_by_mint.values()))
