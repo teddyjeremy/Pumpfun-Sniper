@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       baseline_replay_run_id:
-        description: "Run ID that contains the baseline replay-audit artifact"
+        description: "Run ID containing the baseline price_movement_profile.json artifact"
         required: true
         type: string
       baseline_artifact_name:
-        description: "Exact baseline replay artifact name"
+        description: "Exact baseline artifact name"
         required: true
         type: string
       holdout_collection_run_id:
@@ -26,21 +26,25 @@ concurrency:
   cancel-in-progress: false
 jobs:
   replay:
-    name: Reconstruct and run frozen fixed-$1 replay
+    name: Reconstruct and run frozen $1 replay
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - name: Check out frozen research code
         uses: actions/checkout@v4
-      - name: Set up Node.js and Python
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Download baseline replay artifact (no Helius calls)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download baseline artifact (no Helius calls)
         env:
-          GH_TOKEN: ${{ github.token }
-          BASELINE_RUN_ID: ${{ inputs.baseline_replay_run_id }
-          BASELINE_ARTIFACT: ${{ inputs.baseline_artifact_name }
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_RUN_ID: ${{ inputs.baseline_replay_run_id }}
+          BASELINE_ARTIFACT: ${{ inputs.baseline_artifact_name }}
         run: |
           set -euo pipefail
           mkdir -p imported/baseline
@@ -48,15 +52,15 @@ jobs:
           BASELINE_PROFILE="$(find imported/baseline -type f -name price_movement_profile.json -print -quit)"
           if [ -z "$BASELINE_PROFILE" ]; then
             echo "::error::Baseline artifact must contain price_movement_profile.json"
-            find imported/baseline -maxdepth 4 -type f -printf '%p %s bytes\n'
+            find imported/baseline -maxdepth 5 -type f -printf '%p %s bytes\\n'
             exit 1
           fi
           echo "BASELINE_PROFILE=$BASELINE_PROFILE" >> "$GITHUB_ENV"
-      - name: Download new holdout raw artifact (no Helius calls)
+      - name: Download holdout raw artifact (no Helius calls)
         env:
-          GH_TOKEN: ${{ github.token }
-          HOLDOUT_RUN_ID: ${{ inputs.holdout_collection_run_id }
-          HOLDOUT_ARTIFACT: ${{ inputs.holdout_artifact_name }
+          GH_TOKEN: ${{ github.token }}
+          HOLDOUT_RUN_ID: ${{ inputs.holdout_collection_run_id }}
+          HOLDOUT_ARTIFACT: ${{ inputs.holdout_artifact_name }}
         run: |
           set -euo pipefail
           mkdir -p imported/holdout
@@ -64,37 +68,43 @@ jobs:
           RAW_FILE="$(find imported/holdout -type f -name raw_transactions.jsonl -print -quit)"
           if [ -z "$RAW_FILE" ]; then
             echo "::error::Holdout artifact is missing raw_transactions.jsonl"
-            find imported/holdout -maxdepth 4 -type f -printf '%p %s bytes\n'
+            find imported/holdout -maxdepth 5 -type f -printf '%p %s bytes\\n'
             exit 1
           fi
           HOLDOUT_DIR="$(dirname "$RAW_FILE")"
           echo "HOLDOUT_DIR=$HOLDOUT_DIR" >> "$GITHUB_ENV"
+      - name: Validate inputs and required files
+        run: |
+          set -euo pipefail
+          test -s "$BASELINE_PROFILE"
+          test -s "$HOLDOUT_DIR/raw_transactions.jsonl"
+          test -s "$HOLDOUT_DIR/launches.jsonl"
       - name: Reconstruct first-10-second windows
         run: node analysis/replay-audit.mjs "$HOLDOUT_DIR"
       - name: Build reserve-ordered price and trade profile
         run: node analysis/price-movement-profile.mjs "$HOLDOUT_DIR"
-      - name: Run frozen $1 curve replay
+      - name: Run frozen fixed-$1 curve replay
         run: |
-          python analysis/fixed-dollar-curve-replay.py \
-            --dec21-profile "$BASELINE_PROFILE" \
-            --dec22-trade-events "$HOLDOUT_DIR/trade_events.jsonl" \
-            --baseline-label baseline \
-            --holdout-label untouched_holdout \
-            --stake-usd 1 \
-            --sol-usd 58 \
-            --network-fee-lamports 65000 \
+          python analysis/fixed-dollar-curve-replay.py \\
+            --dec21-profile "$BASELINE_PROFILE" \\
+            --dec22-trade-events "$HOLDOUT_DIR/trade_events.jsonl" \\
+            --baseline-label baseline \\
+            --holdout-label untouched_holdout \\
+            --stake-usd 1 \\
+            --sol-usd 58 \\
+            --network-fee-lamports 65000 \\
             --output "$HOLDOUT_DIR/fixed-dollar-curve-replay.json"
       - name: Upload holdout reconstruction and replay results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pumpfun-holdout-replay-${{ inputs.holdout_collection_run_id }
+          name: pumpfun-holdout-replay-${{ inputs.holdout_collection_run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ env.HOLDOUT_DIR }/replay_audit.json
-            ${{ env.HOLDOUT_DIR }/price_movement_profile.json
-            ${{ env.HOLDOUT_DIR }/coin_windows_10s.jsonl
-            ${{ env.HOLDOUT_DIR }/trade_events.jsonl
-            ${{ env.HOLDOUT_DIR }/fixed-dollar-curve-replay.json
+            ${{ env.HOLDOUT_DIR }}/replay_audit.json
+            ${{ env.HOLDOUT_DIR }}/price_movement_profile.json
+            ${{ env.HOLDOUT_DIR }}/coin_windows_10s.jsonl
+            ${{ env.HOLDOUT_DIR }}/trade_events.jsonl
+            ${{ env.HOLDOUT_DIR }}/fixed-dollar-curve-replay.json
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
