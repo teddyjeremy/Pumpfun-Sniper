@@ -2,6 +2,9 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import sys
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / "analysis" / "reserve-transition-reconstruct.py"
@@ -79,6 +82,22 @@ class ReserveTransitionTests(unittest.TestCase):
         self.assertEqual(components[0]["status"],"ambiguous")
         self.assertTrue(components[0]["branch"])
         self.assertEqual(components[0]["ordered_indices"],[])
+
+    def test_cli_writes_ordered_chain_jsonl(self):
+        a=row("A",True,1000,10000,100,500,elapsed=20)
+        b=row("B",False,1100,9500,50,200,elapsed=10)
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/"events.jsonl"
+            out=Path(tmp)/"out"
+            source.write_text(json.dumps(a)+"\n"+json.dumps(b)+"\n",encoding="utf-8")
+            argv=["reserve-transition-reconstruct.py",str(source),"--out",str(out),"--tolerances","0"]
+            with unittest.mock.patch.object(sys,"argv",argv), redirect_stdout(StringIO()):
+                mod.main()
+            chain_file=out/"reserve_chains.jsonl"
+            self.assertTrue(chain_file.exists())
+            record=json.loads(chain_file.read_text(encoding="utf-8").splitlines()[0])
+            self.assertEqual(record["status"],"linear")
+            self.assertEqual([e["signature"] for e in record["events"]],["A","B"])
 
     def test_one_base_unit_tolerance_is_not_exact_match(self):
         a=row("A",True,1000,10000,100,500)
