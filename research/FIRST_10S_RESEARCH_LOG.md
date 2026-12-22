@@ -752,3 +752,12 @@ Network cost scenario: 65,000 lamports per entry/exit transaction, based on the 
 
 
 Receipt-gap check: at a configured +100ms minimum delay, the median actual signal-to-entry receipt gap was 392ms (Dec21) and 655ms (Dec22), with p90 1,195ms and 993ms. The next-state median gaps were 2ms and 11ms, but those are observed notification gaps—not proof a bot could execute at those times. The script now reports median and p90 signal-to-entry receipt gaps.
+
+
+## 2026-12-22 — Frozen Strict Early Impulse v0.3 fixed-$1 replay
+
+Replayed the unchanged v0.3 first-500ms screen using a $1 buyExactSolIn quote and exact curve sell quote. The Dec21 screen produced 8 entry-eligible launches; Dec22 still produced 0/323 passes. Entry was modeled at the first unambiguous state strictly after the first external buy at/after 500ms.
+
+Dec21 results: next state n=8, mean +15.31%, median +16.11%, 75.0% positive; +100ms mean +18.21%, median +15.73%, 87.5% positive; +250ms mean +1.82%, median +12.82%, 62.5% positive; +500ms mean -12.14%, median +3.59%, 50.0% positive. At 250–500ms, some delayed entries suffered stop overshoots of roughly -58% to -64%, because the model sells at the next observed curve state after crossing the theoretical -5% stop.
+
+Decision remains unchanged: tiny in-sample sample, failed independent holdout, and strong execution timing sensitivity. Do not promote or retune. The fixed-dollar replay script includes the frozen v0.3 module.
