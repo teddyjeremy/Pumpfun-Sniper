@@ -560,3 +560,9 @@ The previous log entry overstated the reconciliation. The 500ms first-sell age c
 
 The earlier flow-group partition (38 multi-buyer positive-net, 77 no-buyer, 21 buyer/non-positive-net, 13 single-buyer positive-net; N=149) differs from the current all-age profile extraction (42, 77, 18 and 11; N=148). The no-buyer count matches but the remaining groups do not. The original script that produced the earlier table is not present in the repository, so the difference in event inclusion / wallet classification / mark handling is unresolved. Do not call the earlier 149 cohort reproduced. The age-restricted matched analysis (N=133) is a separately defined sample. Corrected report: `research/SELL_ABSORPTION_MATCHED_CONTROLS_FIRST_10S.md`.
 
+### Sell-absorption price-mark coverage — 2026-12-22
+
+The current profile's exact coverage stages are now recorded in the reproducible script. All-age first qualifying sells: 170 candidates, 162 with any later trade, 152 with a first mark at/after +500ms, 148 with a first mark at/after +1,000ms. With the first qualifying sell restricted to ≥500ms: 153 candidates, 145 with any later trade, 136 with a +500ms mark and 133 with a +1,000ms mark. For the 153 age-eligible candidates, 8 have no later trade, 9 have a later trade but none at/after +500ms, and 3 have a +500ms mark but no +1,000ms mark before the 10s cutoff. In the 133 usable cases, median observed mark delays are 812ms and 1,285ms after the sell, respectively. The +500ms / +1,000ms labels are threshold-crossing marks, not exact-time quotes.
+
+The prior report's N=149 cannot be explained by the age cutoff alone. The old flow partition (38/77/21/13) also differs from current all-age profile extraction (42/77/18/11, N=148). The exact source remains unresolved because the original script is unavailable. The report and script now explicitly show these coverage stages and caveats.
+
