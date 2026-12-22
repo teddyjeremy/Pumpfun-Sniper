@@ -64,3 +64,23 @@ This is a useful risk/return trade-off to investigate, not evidence of an optima
 `python analysis/strict-impulse-sell-exit-audit.py price_movement_profile.json`
 
 The script emits trade-level baseline and overlay outcomes plus cohort summaries.
+
+
+
+## Benchmark: fixed price stops on the same eight entries
+
+I also tested tighter fixed price stops with the same +15% target, same entry points, same first-crossing convention and same fee proxy. These are not additional data; they are alternative exit policies on the same eight launches.
+
+| Fixed stop | Positive | Mean net | Median net | Worst net | Fixed-$1 proxy P&L |
+|---|---:|---:|---:|---:|---:|
+| -3% | 7/8 | +18.40% | +17.81% | -8.52% | +$1.472 |
+| -4% | 7/8 | +18.40% | +17.81% | -8.52% | +$1.472 |
+| -5% | 7/8 | +18.40% | +17.81% | -8.52% | +$1.472 |
+| -6% | 7/8 | +18.40% | +17.81% | -8.52% | +$1.472 |
+| -8% (baseline) | 7/8 | +17.96% | +17.81% | -12.07% | +$1.436 |
+| -10% | 7/8 | +17.58% | +17.81% | -15.09% | +$1.406 |
+| -12% | 7/8 | +17.58% | +17.81% | -15.09% | +$1.406 |
+
+The -3% through -6% stops all hit the same observed selloff mark in the sole losing launch, so the observed net exit is -8.52% after the 2.5pp fee proxy. This is a discrete-event mark, not a guaranteed stop fill: the price jumped through the nominal stop level between observed trades.
+
+Compared with these fixed stops, the 2% reserve-relative sell trigger had a less severe worst observed loss (-1.88%) but slightly lower mean and aggregate proxy P&L than the tighter fixed-stop policies. It may therefore be a more targeted risk-control signal, but the sample is far too small to select it over a fixed stop. All policies remain unvalidated.
