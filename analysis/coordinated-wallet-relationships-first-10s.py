@@ -51,6 +51,16 @@ for line in open(path, encoding="utf-8"):
                 buyers.add(wallet)
 
     for event in events:
+        # Native transfers are transaction-wide, not mint-scoped. A transaction
+        # can be matched to multiple launch windows, so only attribute its
+        # transfers when its decoded TradeEvents belong exclusively to this mint.
+        trade_mints = {
+            ix.get("decoded", {}).get("args", {}).get("mint")
+            for ix in event.get("trade_instructions", [])
+            if ix.get("decoded", {}).get("args", {}).get("mint")
+        }
+        if trade_mints != {mint}:
+            continue
         for transfer in event.get("native_transfers", []):
             src = transfer.get("fromUserAccount")
             dst = transfer.get("toUserAccount")
