@@ -274,6 +274,11 @@ function recordNotification(message) {
       stats.mayhem_trade_events_skipped = filterStats.mayhem_trade_events_skipped;
       continue;
     }
+    if (state.mayhemMode !== false) {
+      filterStats.mayhem_unknown_events_skipped += 1;
+      stats.mayhem_unknown_events_skipped = filterStats.mayhem_unknown_events_skipped;
+      continue;
+    }
     if (elapsedMs < 0 || elapsedMs > 10000) {
       if (elapsedMs > 10000) stats.trade_events_outside_launch_window += 1;
       continue;
@@ -323,7 +328,7 @@ function recordNotification(message) {
   const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
   let retainDetailed = false;
   for (const state of matchedStates) {
-    if (state.mayhemMode === true) continue;
+    if (state.mayhemMode !== false) continue;
     const elapsed = Date.parse(receivedAt) - state.startedAt;
     if (elapsed < 0) continue;
     if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
