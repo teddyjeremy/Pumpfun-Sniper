@@ -5,6 +5,7 @@ import json, math, statistics, sys
 path = sys.argv[1] if len(sys.argv) > 1 else "price_movement_profile.json"
 profile = json.load(open(path, encoding="utf-8"))
 rows = []
+qualifying_first_sells = 0
 
 for launch in profile["per_launch"]:
     trades = [
@@ -28,6 +29,7 @@ for launch in profile["per_launch"]:
         impact = 100 * ((post_vs / post_vt) / (pre_vs / pre_vt) - 1)
         if pressure < 1 or impact > -1:
             continue
+        qualifying_first_sells += 1
 
         future = [e for e in trades[i + 1:] if e["elapsed_ms"] > sell["elapsed_ms"]]
         flow = [e for e in future if e["elapsed_ms"] <= sell["elapsed_ms"] + 500]
@@ -53,6 +55,7 @@ for launch in profile["per_launch"]:
             "mint": launch["mint"], "age": float(sell["elapsed_ms"]),
             "impact": impact, "depth": pre_vs, "buyers": len(buyers),
             "net": buy_sol - sell_sol, "hold": hold,
+            "rebound": 100 * (p500 / p_sell - 1),
             "lag": 100 * (p1000 / p500 - 1),
         }
         for h in (2000, 3000, 5000):
@@ -96,7 +99,8 @@ def stats(vals):
     }
 
 out = {
-    "qualifying_cohort": len(rows),
+    "qualifying_first_sells": qualifying_first_sells,
+    "qualifying_cohort_with_both_later_marks": len(rows),
     "flow_groups": {
         "multi_buyer_positive_net": len(high),
         "no_followup_buyers": len(controls),
@@ -116,7 +120,7 @@ for name, group in groups.items():
         "median_impact_pct": statistics.median(r["impact"] for r in group),
         "price_hold_count": sum(r["hold"] for r in group),
         "price_hold_pct": 100 * sum(r["hold"] for r in group) / len(group),
-        "sell_to_500ms": stats([]),  # the post-sell-to-500ms rebound is not used as predictive evidence
+        "sell_to_500ms": stats([r["rebound"] for r in group]),
         "500_to_1000ms": stats([r["lag"] for r in group]),
         "1000_to_2000ms": stats([r["r2000"] for r in group]),
         "1000_to_3000ms": stats([r["r3000"] for r in group]),
