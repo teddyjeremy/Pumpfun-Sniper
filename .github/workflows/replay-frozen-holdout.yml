@@ -85,15 +85,7 @@ jobs:
         run: node analysis/price-movement-profile.mjs "$HOLDOUT_DIR"
       - name: Run frozen fixed-$1 curve replay
         run: |
-          python analysis/fixed-dollar-curve-replay.py \\
-            --dec21-profile "$BASELINE_PROFILE" \\
-            --dec22-trade-events "$HOLDOUT_DIR/trade_events.jsonl" \\
-            --baseline-label baseline \\
-            --holdout-label untouched_holdout \\
-            --stake-usd 1 \\
-            --sol-usd 58 \\
-            --network-fee-lamports 65000 \\
-            --output "$HOLDOUT_DIR/fixed-dollar-curve-replay.json"
+          python analysis/fixed-dollar-curve-replay.py --dec21-profile "$BASELINE_PROFILE" --dec22-trade-events "$HOLDOUT_DIR/trade_events.jsonl" --baseline-label baseline --holdout-label untouched_holdout --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 --output "$HOLDOUT_DIR/fixed-dollar-curve-replay.json"
       - name: Upload holdout reconstruction and replay results
         if: always()
         uses: actions/upload-artifact@v4
