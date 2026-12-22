@@ -90,3 +90,18 @@ This confirms that entry selection matters; the general stream of external buys 
 - The $58/SOL conversion is approximate and only affects the translation of the $1 stake.
 - No account-creation rent, token-account rent, failed transactions, dynamic priority-fee bidding, wallet-specific fee payer attribution, or platform fee is included.
 - This is a per-trade research replay, not a bankroll, concurrency, or portfolio simulation.
+
+
+## Observed signal-to-entry receipt gaps
+
+The delay setting is a minimum wait, not a guaranteed fill exactly at that delay. The replay enters at the first unambiguous observed trade state at or after the threshold. Actual signal-to-entry receipt gaps were:
+
+| Configured additional delay | Dec 21 median gap | Dec 21 p90 | Dec 22 median gap | Dec 22 p90 |
+|---:|---:|---:|---:|---:|
+| Next strictly later state | 2ms | 30ms | 11ms | 684ms |
+| 100ms | 392ms | 1,195ms | 655ms | 993ms |
+| 250ms | 658ms | 2,383ms | 665ms | 993ms |
+| 500ms | 799ms | 2,383ms | 684ms | 993ms |
+| 1,000ms | 1,195ms | 2,383ms | 1,618ms | 4,258ms |
+
+These are receipt-time gaps between observed chain notifications, not measured bot execution latency. They show why a nominal 100ms delay often becomes a much later observed entry in this sparse event tape. The next-state case is still not a guaranteed 1–11ms executable fill.
