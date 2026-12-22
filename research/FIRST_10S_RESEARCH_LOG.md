@@ -780,6 +780,6 @@ A repeated three-wallet cohort completed synchronized buys on nine launches: sam
 
 The generic >=3-buyer same-slot/within-10ms cluster at or after 2s had 109 usable Dec21 paths (mean +1.62%, median -3.24%, 36.7% positive) and only four Dec22 paths (mean +5.91%, median +2.99%, 50% positive). This is not robust validation.
 
-Corrected the candidate wallet funding-history config: the old global end time preceded the first candidate launch and missed later candidate launch windows. The new script computes 1/3/7-day windows separately for each candidate launch, uses direct-address successful transactions only, defaults to two pages per wallet, and flags truncation. It has **not** been run; no Helius credits were spent.
+Corrected the candidate wallet funding-history config: the old global end time preceded the first candidate launch and missed later candidate launch windows. The new script computes 1/3/7-day windows separately for each candidate launch, uses direct-address successful transactions only, defaults to one page per wallet (maximum 3,000 full transactions / approximately 300 Helius credits), and flags truncation. It has **not** been run; no Helius credits were spent.
 
 Full report: research/REPEATED_WALLET_COHORT_FINGERPRINT_AUDIT_FIRST_10S_2026-12-22.md. Status remains zero approved strategies.
