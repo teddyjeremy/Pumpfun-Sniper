@@ -17,7 +17,7 @@ A module is not a winner because it has a high in-sample return. To qualify for 
 
 | Module | Evidence so far | Status | Current decision |
 |---|---|---|---|
-| Strict early impulse v0.3 | 8 entry-eligible launches; 7 TP / 1 SL under a simplified spot-mark +15% / -8% proxy; highly latency-sensitive | Promising hypothesis, tiny in-sample | Keep frozen for independent validation; not approved |
+| Strict early impulse v0.3 | 8 in-sample entries; 0/323 normal-mode launches passed in the independent Dec 22 session; fixed-$1 replay did not establish an independently replicated edge | Failed independent replication | Rejected as a strategy; retain historical result only, do not retune on these sessions |
 | Broad first-500ms buyer activity | 67–68 candidates depending on reconstruction; proxy returns weak after fees | Not promoted | Do not use as a standalone entry |
 | Repeated wallet-pair / cluster co-arrival | General known-pair signal negative; repeated synchrony does not reliably predict next-launch returns | Rejected as standalone entry | Context only; no copy-trading |
 | Historical wallet win-rate score | Walk-forward scores did not produce positive net returns in the tested exit proxies | Rejected as standalone entry | Do not rank/copy wallets |
@@ -167,3 +167,10 @@ The independent next-session validation path is now prepared, but **not run**:
 - Protocol: research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md.
 
 The collection was deliberately not triggered. Existing modules and thresholds remain frozen; no new strategy is promoted. The replay script's Strict Early Impulse volume calculation was corrected to use SOL amounts carried by the normalized event rows.
+
+
+## Final failure classification — 2026-12-22
+
+The fixed-$1 bonding-curve replay and independent-session checks do not support an approved strategy. The previous in-sample Strict Early Impulse result is not a validated edge: its frozen screen passed 0/323 normal-mode launches in the independent Dec 22 session. Atomic multi-wallet batch copying is negative at +100ms in both sessions. Broad external-buy entries are negative in both sessions. The tested breakout, second-wave, wallet-history, pullback/reclaim and large-sell-recovery approaches did not establish repeatable positive net expectancy.
+
+**Current status: zero validated profitable strategies.** Failed modules remain archived as findings and must not be silently retuned or recombined. A future candidate must begin with a distinct, pre-entry information source and be evaluated using frozen definitions, independent sessions, fixed-$1 curve quotes, realistic execution costs and adverse-tail reporting.
