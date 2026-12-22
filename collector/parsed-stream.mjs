@@ -321,14 +321,14 @@ function recordNotification(message) {
 
   const tokenTransfers = value.tokenTransfers ?? tx.tokenTransfers ?? [];
   const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
-  let retainDetailed = Boolean(launch?.mint) && !matchedStates.some(state => state.mayhemMode === true);
+  let retainDetailed = false;
   for (const state of matchedStates) {
     if (state.mayhemMode === true) continue;
     const elapsed = Date.parse(receivedAt) - state.startedAt;
     if (elapsed < 0) continue;
     if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
-      retainDetailed = true;
       if (state.decided || failed || labels.includes("create")) continue;
+      retainDetailed = true;
       const mintTransfers = tokenTransfers.filter(item => item.mint === state.mint);
       if (labels.includes("buy") && !labels.includes("sell")) {
         const recipients = new Set(mintTransfers.map(item => item.toUserAccount).filter(Boolean));
