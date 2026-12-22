@@ -63,3 +63,10 @@ The separate collector v0.2 2-second shortlist passed 7 launches, with 5 entry p
 
 
 | Creator first-2s sell presence | Exploratory 62 entry/mark cases: creator-sell group 11 (median +12.49%, 63.6% positive), no-sell group 51 (median -0.80%, 47.1% positive); coarse activity strata too small | Confounded descriptive feature only | Reject a creator-sell veto; do not treat creator sells as bullish; retain separate creator-flow measurements |
+
+
+## Cross-dataset audit — 2026-12-22
+
+The first two independent sessions were tested with common first-10s entry and exit rules. No tested rule produced positive mean net results on both datasets. The rolling 500ms external-flow confirmation (>=2 external buyers, >=2 buys, >=0.20 SOL net buy, TP +8% / SL -5%) returned -1.38% mean on Dec 21 (91 trades) and +0.59% on Dec 22 (26 trades); it is not replicated. The first-2s breadth/net-flow screen with TP +25% / SL -12% was -1.96% mean on Dec 21 and +4.32% on Dec 22, with negative median in both sessions. The frozen strict impulse screen also failed the Dec 22 independent session at 0/323.
+
+**Cross-session decision: no winning or approved base strategy.** Do not combine these filters or retune them to fit these two samples. The next priority is normalizing the two datasets and validating a fixed $1 curve execution model, then using a third untouched session as final holdout. Full details and reproducible script: `research/CROSS_DATASET_STRATEGY_AUDIT_2026-12-22.md` and `analysis/cross-dataset-strategy-audit.py`.
