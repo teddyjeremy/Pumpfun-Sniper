@@ -23,10 +23,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check source syntax
+      - name: Check source syntax and reconstruction tests
         run: |
           node --check collector/index.mjs
-          python -m py_compile analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py
+          python -m py_compile analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py
+          python -m unittest discover -s tests -v
           node --check collector/parsed-stream.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/decode-account-updates.mjs
