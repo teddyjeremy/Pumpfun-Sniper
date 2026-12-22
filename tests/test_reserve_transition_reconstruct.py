@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 import sys
+from unittest.mock import patch
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -91,7 +92,7 @@ class ReserveTransitionTests(unittest.TestCase):
             out=Path(tmp)/"out"
             source.write_text(json.dumps(a)+"\n"+json.dumps(b)+"\n",encoding="utf-8")
             argv=["reserve-transition-reconstruct.py",str(source),"--out",str(out),"--tolerances","0"]
-            with unittest.mock.patch.object(sys,"argv",argv), redirect_stdout(StringIO()):
+            with patch.object(sys,"argv",argv), redirect_stdout(StringIO()):
                 mod.main()
             chain_file=out/"reserve_chains.jsonl"
             self.assertTrue(chain_file.exists())
