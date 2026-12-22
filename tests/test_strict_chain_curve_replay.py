@@ -54,7 +54,7 @@ class StrictChainReplayTests(unittest.TestCase):
         trades,chain=self.fixture(True)
         result=self.run_fixture(trades,chain)
         self.assertEqual(result["summary"]["screen_passes"],1)
-        self.assertEqual(result["summary"]["resolved_TP_SL"],1)
+        self.assertEqual(result["summary"]["resolved_TP_SL"],1, result["trades"])
         self.assertEqual(result["trades"][0]["exit"],"TP")
 
     def test_no_later_continuous_exit_remains_unresolved(self):
