@@ -118,3 +118,14 @@ Rule tested: first atomic buy batch within 500ms with >=2 distinct external user
 ### Raw fee-payer fingerprint follow-up — 2026-12-22
 
 Two repeated three-wallet groups had six raw transaction records available. Within each group, the same participating wallet paid the network fee in all three repeated batch transactions; each buyer also funded its own trade, with per-wallet amounts repeated across launches. This supports a repeatable transaction-template / possible submitter-role description, not common ownership or creator linkage. Keep as descriptive wallet-intelligence metadata only. The six-launch small-size group lacked corresponding raw records for this check. Details: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
+
+
+## On-chain fee reconciliation — 2026-12-22
+
+The two sessions' TradeEvent fee fields reconcile to 95 bps protocol + 30 bps creator (~1.25% total) and 195 bps protocol + 30 bps creator (2.25% total). In Dec21 decoded events, the 195-bps group has an explicit 1% `block0_fee` component; Dec22 compact events show the same 195-bps group, all in the launch slot, but do not export the separate component. The `buyback_fee` is approximately 50% of the protocol `fee` field and is a subset, not an additional cost. Some same-slot events still show 95 bps, so use actual fee fields rather than slot equality to price a trade.
+
+The 2.5pp round-trip proxy is a reasonable first-order fee-only approximation for a 95-bps entry and exit. A 195-bps Block0 entry followed by a normal exit has approximately 3.5pp fee-only burden; if both sides are Block0-priced, approximately 4.5pp. The Dec21 Strict Early Impulse 8-entry in-sample replay repriced with observed per-event fees: mean +17.48%, median +17.34%, 7/8 positive, versus the old flat-proxy mean +17.96%. All eight entry/exit events were 95-bps protocol + 30-bps creator. This correction does not change the independent holdout failure (0/323 passes on Dec22).
+
+Dec22 raw transaction subset: 412 matched external-trade transactions; 398 single-user transactions had median network fee 0.000065 SOL; 14 multi-user transactions had median 0.000915 SOL, and in all 14 the fee payer was one of the external buyers. Network fee is transaction-level and must be assigned to the actual fee payer, not charged to every participant. Platform fees for Pump web/mobile are separate and cannot be inferred from these on-chain records.
+
+**Decision:** use per-event protocol + creator fee fields and raw fee-payer network costs in future replay; keep all strategy modules unapproved. Full report and reproducible script: `research/FIRST_10S_ONCHAIN_FEE_RECONCILIATION_2026-12-22.md` and `analysis/fee-reconciliation-first-10s.py`.
