@@ -62,6 +62,25 @@ These spot changes are descriptive reserve-ratio marks only. They are **not** ex
 
 All seven entries had zero later-slot continuous states in their entry component. Therefore there are **zero resolved trades**, and mean return, median return, and win rate are undefined. The seven are unresolved—not seven losses and not seven wins. Since no exit state was reached, slippage sensitivity cannot change the outcome.
 
+
+### Entry-to-next-observation reserve gaps
+
+For each entry, I inferred the first later-slot event's pre-state from its reported post-state and swap amounts, then compared that inferred pre-state with the entry event's post-state. The first later observation arrived 205–1,233ms after entry. The reserve gaps were:
+
+| Mint | First later event | Virtual SOL pre-state gap | Virtual token pre-state gap |
+|---|---:|---:|---:|
+| `6fQzaoHU…` | 3,015ms | +2.581% | -2.516% |
+| `ACvwZPz5…` | 2,586ms | -0.518% | +0.521% |
+| `xiUrgpD8…` | 2,967ms | +0.614% | -0.610% |
+| `2NZhTcs1…` | 3,015ms | +2.279% | -2.229% |
+| `7iN7AQDL…` | 3,215ms | +1.248% | -1.232% |
+| `4hwtwnMn…` | 3,726ms | -5.222% | +5.509% |
+| `c89FvVS6…` | 2,678ms | +3.242% | -3.140% |
+
+The signs are consistent with a curve moving between the two observed states, but the gap is not itself a reconstructed trade. It may represent one or more omitted swaps, a non-TradeEvent reserve mutation, or a field/amount semantic difference. We cannot select among those explanations from the reserve graph alone.
+
+Two entries have same-slot exact successors after the entry event (one successor for `6fQzaoHU…`, two for `4hwtwnMn…`); the other five have no successor in their entry component. **None has a later-slot exact successor.** This isolates the immediate engineering target: explain the first post-entry state discontinuity, rather than changing entry thresholds or exit levels.
+
 ## What this tells us
 
 1. **The frozen screen is selective but not validated.** It selected 7 of 369 priceable mints in this holdout. A small selected set is not evidence of positive expectancy.
