@@ -144,12 +144,12 @@ def main():
                             "pre_state":list(e["_pre"]),"post_state":list(e["_post"])})
                     record={k:v for k,v in comp.items() if k not in ("ordered_indices","event_indices")}
                     record["events"]=chain_events
-                    f.write(json.dumps(record,separators=(",",":"))+"\\n")
+                    f.write(json.dumps(record,separators=(",",":"))+"\n")
             with open(args.out/"ambiguous_components.jsonl","w",encoding="utf-8") as f:
                 for comp in components:
                     if comp["status"]=="ambiguous":
                         record={k:v for k,v in comp.items() if k not in ("ordered_indices","event_indices")}
-                        f.write(json.dumps(record,separators=(",",":"))+"\\n")
+                        f.write(json.dumps(record,separators=(",",":"))+"\n")
     summary={"input_events":len(events),"zero_quote_or_token_amount_events":sum(as_int(r.get("sol_amount")) == 0 or as_int(r.get("token_amount")) == 0 for r in events),
         "zero_or_nonpositive_reserve_events":sum(min(*r["_pre"],*r["_post"]) <= 0 for r in events),
         "duplicate_conflicts":len(dupes),"mints":len(set(r.get("mint") for r in events)),"tolerance_sensitivity":tolerance_rows,
