@@ -23,7 +23,15 @@ function readJsonl(file) {
 }
 
 const transactions = readJsonl(transactionFile);
-const launches = readJsonl(launchFile);
+const eventsFile = path.join(sessionDir, "events.jsonl");
+const excludedMayhemMints = new Set(
+  fs.existsSync(eventsFile)
+    ? readJsonl(eventsFile).filter(event => event.type === "mayhem_launch_excluded").map(event => event.mint).filter(Boolean)
+    : []
+);
+const allLaunches = readJsonl(launchFile);
+const launches = allLaunches.filter(launch => !excludedMayhemMints.has(launch.mint));
+const mayhemLaunchesExcluded = allLaunches.length - launches.length;
 const accountUpdatesFile = path.join(sessionDir, "account_updates.jsonl");
 const decodedAccountUpdatesFile = path.join(sessionDir, "decoded_account_updates.jsonl");
 const accountUpdates = fs.existsSync(decodedAccountUpdatesFile)
@@ -112,7 +120,9 @@ for (const launch of launches) {
 stream.end(() => {
   console.log(JSON.stringify({
     output,
-    launches_seen: launches.length,
+    launches_seen: allLaunches.length,
+    mayhem_launches_excluded: mayhemLaunchesExcluded,
+    launches_after_mayhem_filter: launches.length,
     windows_written: windows,
     windows_unresolved: windowsWithoutMint,
     raw_transactions_available: transactions.length,
