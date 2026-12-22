@@ -1,0 +1,98 @@
+name: Collect frozen first-10s holdout
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: "Holdout collection duration (10–30 minutes)"
+        required: true
+        default: "15"
+        type: string
+      max_helius_events:
+        description: "Hard cap on delivered Parsed Stream events (10,000–30,000)"
+        required: true
+        default: "25000"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pumpfun-frozen-holdout-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    name: Collect unseen normal-mode launches
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }
+      COLLECTION_MINUTES: ${{ inputs.duration_minutes }
+      COLLECTOR_MODE: parsed
+      HELIUS_COMMITMENT: confirmed
+      HELIUS_TX_COMMITMENT: confirmed
+      MAX_HELIUS_EVENTS: ${{ inputs.max_helius_events }
+    steps:
+      - name: Check out frozen research code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate holdout budget
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::Add HELIUS_API_KEY in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 10 ] || [ "$COLLECTION_MINUTES" -gt 30 ]; then
+            echo "::error::duration_minutes must be between 10 and 30."
+            exit 1
+          fi
+          if ! [[ "$MAX_HELIUS_EVENTS" =~ ^[0-9]+$ ]] || [ "$MAX_HELIUS_EVENTS" -lt 10000 ] || [ "$MAX_HELIUS_EVENTS" -gt 30000 ]; then
+            echo "::error::max_helius_events must be between 10000 and 30000."
+            exit 1
+          fi
+          echo "Frozen holdout: $COLLECTION_MINUTES minutes; hard cap $MAX_HELIUS_EVENTS delivered events."
+      - name: Check collector and replay syntax
+        run: |
+          node --check collector/parsed-stream.mjs
+          node --check analysis/replay-audit.mjs
+          node --check analysis/price-movement-profile.mjs
+          python -m py_compile analysis/fixed-dollar-curve-replay.py
+      - name: Collect confirmed Pump.fun Parsed Streams
+        run: node collector/parsed-stream.mjs
+      - name: Verify collection status and Mayhem exclusion
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATUS="$(find data -type f -name collector_status.json -print -quit)"
+          if [ -z "$STATUS" ]; then
+            echo "::error::collector_status.json missing"
+            exit 1
+          fi
+          node - "$STATUS" <<'NODE'
+          const fs = require("node:fs");
+          const p = process.argv[2];
+          const s = JSON.parse(fs.readFileSync(p, "utf8"));
+          console.log(JSON.stringify({
+            session_id:s.session_id, ended_at:s.ended_at, stop_reason:s.stop_reason,
+            helius_delivered_events:s.helius_delivered_events,
+            estimated_helius_credits:s.estimated_helius_credits,
+            max_helius_events:s.max_helius_events, launches_detected:s.launches_detected,
+            mayhem_launches_excluded:s.mayhem_launches_excluded,
+            mayhem_trade_events_skipped:s.mayhem_trade_events_skipped,
+            mayhem_unknown_events_skipped:s.mayhem_unknown_events_skipped,
+            trade_events_retained:s.trade_events_retained
+          },null,2));
+          if (s.collector_mode !== "helius_parsed_stream") process.exit(2);
+          if (Number(s.helium_delivered_events) > Number(s.max_helius_events)) process.exit(3);
+          NODE
+      - name: Upload holdout raw data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-holdout-raw-${{ github.run_id }-${{ github.run_attempt }
+          path: data/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
