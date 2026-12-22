@@ -70,3 +70,14 @@ The separate collector v0.2 2-second shortlist passed 7 launches, with 5 entry p
 The first two independent sessions were tested with common first-10s entry and exit rules. No tested rule produced positive mean net results on both datasets. The rolling 500ms external-flow confirmation (>=2 external buyers, >=2 buys, >=0.20 SOL net buy, TP +8% / SL -5%) returned -1.38% mean on Dec 21 (91 trades) and +0.59% on Dec 22 (26 trades); it is not replicated. The first-2s breadth/net-flow screen with TP +25% / SL -12% was -1.96% mean on Dec 21 and +4.32% on Dec 22, with negative median in both sessions. The frozen strict impulse screen also failed the Dec 22 independent session at 0/323.
 
 **Cross-session decision: no winning or approved base strategy.** Do not combine these filters or retune them to fit these two samples. The next priority is normalizing the two datasets and validating a fixed $1 curve execution model, then using a third untouched session as final holdout. Full details and reproducible script: `research/CROSS_DATASET_STRATEGY_AUDIT_2026-12-22.md` and `analysis/cross-dataset-strategy-audit.py`.
+
+
+## Deep structure audit — 2026-12-22
+
+A stricter receipt-time replay corrected an earlier breakout calculation that accepted same-timestamp signal/entry events. With entry strictly after the signal timestamp, the 1s-high breakout + 500ms external-flow rule was negative on both sessions: Dec 21 n=69, mean -1.36%, median +0.90%; Dec 22 n=19, mean -0.94%, median -1.07%.
+
+A quiet-start / second-wave variant (first-2s return <=5%, breakout +0.5% over prior 1s high, >=2 external buys from >=2 wallets, trailing 500ms net external buy >=0.50 SOL) showed positive zero-delay spot proxies on both sessions (Dec 21 n=19, mean +0.91%, median +5.75%; Dec 22 n=8, mean +3.37%, median +5.37%). It failed a common latency test: at +100ms, Dec 21 mean -4.78% while Dec 22 remained +3.37%; at +500ms the signs reversed (+2.74% / -1.45%). Dec 21 also had 11/19 signal-to-entry pairs in the same slot, with no transaction index to establish order. **Status: research lead only, not an edge and not approved.**
+
+Reserve-relative sell size reproduced its immediate mechanical price impact across both datasets. Keep as depth/risk context only. Same-slot concentration and repeat-wallet activity were not consistent enough for a standalone rule. A post-entry 40–47 SOL reserve band was rejected as look-ahead contaminated; use signal-time reserves only.
+
+Cross-session shallow models did not establish stable predictive transfer. Full findings: `research/DEEP_STRUCTURE_AUDIT_FIRST_10S_2026-12-22.md`.
