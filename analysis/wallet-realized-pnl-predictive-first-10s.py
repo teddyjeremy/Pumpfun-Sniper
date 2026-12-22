@@ -37,7 +37,7 @@ for (mint,w),events in positions.items():
             profit+=proceeds-basis; sold_cost+=basis; qty-=sold; cost-=basis
     if first_buy and sold_cost>0 and (mint,w) in market:
         realized.append({"mint":mint,"wallet":w,"launch":launch.get(mint,""),
-          "t":first_buy["t"],"realized_pct":100*profit/sold_cost,"next_spot_pct":market[(mint,w)]})
+          "t":first_buy["t"],"realized_pct":100*profit/sold_cost,"realized_sol":profit,"next_spot_pct":market[(mint,w)]})
 realized.sort(key=lambda x:(x["launch"],x["t"]))
 print("realised_sell_positions",len(realized),"wallets",len({x["wallet"] for x in realized}),"mints",len({x["mint"] for x in realized}))
 positive=[x for x in realized if x["realized_pct"]>0]; nonpositive=[x for x in realized if x["realized_pct"]<=0]
