@@ -26,7 +26,7 @@ jobs:
       - name: Check source syntax and reconstruction tests
         run: |
           node --check collector/index.mjs
-          python -m py_compile analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py
+          python -m py_compile analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/strict-chain-curve-replay.py
           python -m unittest discover -s tests -v
           node --check collector/parsed-stream.mjs
           node --check analysis/build-coin-windows.mjs
