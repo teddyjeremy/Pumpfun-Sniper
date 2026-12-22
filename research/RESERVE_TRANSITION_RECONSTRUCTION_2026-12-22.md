@@ -75,9 +75,12 @@ Using the maximum observed slot by 2,000ms as the trigger slot, then requiring
 an external buy at least two slots later:
 - 7 of the 8 had an identifiable post-trigger external-buy entry event.
 - 1 had no qualifying post-trigger entry event.
-- Of the 7 entries, 5 had no exact reserve-transition successor.
-- The remaining 2 had successors, but every successor was still in the entry
-  slot; neither had a linked state in a later slot.
+- All 7 entry mints had additional trade events later in the first 10 seconds
+  (17, 43, 122, 35, 31, 7, and 18 later events respectively), but those later
+  observations were disconnected from the entry component.
+- Two entries had exact successors, but only within the entry slot (one had
+  one successor and one had two); neither had a linked state in a later slot.
+- The other 5 entries had no exact reserve-transition successor at all.
 
 Therefore **0 of the 7 entries currently has a continuous, later-slot exit
 path** under the conservative rule that an entry is not assumed to fill
