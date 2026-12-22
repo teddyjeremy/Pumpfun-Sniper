@@ -141,3 +141,19 @@ The next useful test is not to copy the first batch. It is to test whether a lat
 - Reserve-ratio prices are spot marks, not guaranteed fills.
 - The fixed 2.5pp round-trip cost is only a proxy. Exact curve quotes, fees, priority fees, landing latency, failed transactions, and sellability are not modelled.
 - Small samples and session-regime differences make all positive findings provisional.
+
+
+## 4A. Raw transaction fee-payer fingerprint check
+
+A follow-up inspected the raw transaction records available for six signatures belonging to two of the repeated three-wallet groups (three launches per group).
+
+- In all six inspected transactions, the same wallet within each trio was the transaction fee payer.
+- The fee payer was one of the three participating buyer wallets in each transaction.
+- The recorded network transaction fee was 915,000 lamports in all six.
+- Each of the three buyer wallets also had its own outgoing native transfer in each transaction, with the same per-wallet buy funding amounts repeated across the three launches within that group.
+- The fee payer identity differed between the two trios.
+- The repeated six-launch small-size trio could not be checked for fee-payer identity because corresponding raw transaction records were not present in this raw-transaction subset.
+
+This strengthens the description of the two observed trios as repeatable multi-signer transaction templates with a consistent fee-paying participant. It does **not** establish a common owner: one participant may simply be the batch submitter or coordinator, while each buyer wallet separately funds its own trade. It also does not establish a creator relationship. No in-window buyer-to-buyer funding transfer was identified in these transaction records.
+
+**Potential feature to retain for later research:** repeated atomic group + stable fee payer + repeated per-wallet buy amounts. Treat this as an execution-template fingerprint, not an ownership label or an entry signal. The pullback/reclaim follow-up report found no profitable entry edge from the tested second-wave condition.
