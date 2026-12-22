@@ -102,3 +102,14 @@ Cross-session shallow models did not establish stable predictive transfer. Full 
 | Cross-session returning-wallet score | 71 wallets repeated across sessions; historical wallet activity did not improve direct entry simulation | Rejected as standalone entry | No copy-trading or historical win-rate rank |
 
 The atomic-batch association is measured from the post-batch mark and is not executable. Within-transaction instruction order is known, but cross-transaction receipt-time ordering is not. Fixed $1 curve quotes, priority fees, actual latency and sellability are still missing. Full report: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
+
+
+## Atomic-batch pullback/reclaim follow-up — 2026-12-22
+
+| Module | Evidence so far | Status | Current decision |
+|---|---|---|---|
+| Atomic batch → pullback/reclaim + independent second-wave buying | Dec21 n=10, mean -2.30% / median -7.50%, 40.0% positive; Dec22 n=1, -7.50%. At +100ms mean -2.05% / -5.94% respectively | Failed exploratory test; Dec22 sample too small for replication | Do not promote. Keep atomic batches as alert/context only; do not tune the pullback or flow thresholds on these two sessions |
+
+Rule tested: first atomic buy batch within 500ms with >=2 distinct external users; subsequent 2–20% pullback from post-batch high; reclaim >=0.5% above prior 500ms high; >=2 non-batch external buyers and >=0.25 SOL net external buying in trailing 500ms; entry on next strictly later non-batch external buy. TP +8% / SL -5%, 2.5pp round-trip cost proxy. Full details: `research/FIRST_10S_ATOMIC_BATCH_PULLBACK_RECLAIM_AUDIT_2026-12-22.md`.
+
+**Decision:** this follow-up does not change the scorecard. No approved or validated profitable base strategy exists yet.
