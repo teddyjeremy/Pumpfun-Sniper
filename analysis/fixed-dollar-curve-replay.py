@@ -101,7 +101,10 @@ def summarize(rows):
     if not rows:
         return {"n":0}
     vals=[r["net_pct"] for r in rows]
+    gaps=sorted(r["entry_t"]-r["signal_t"] for r in rows)
     return {"n":len(rows),"mean_pct":statistics.mean(vals),"median_pct":statistics.median(vals),
+        "median_signal_to_entry_receipt_gap_ms":statistics.median(gaps),
+        "p90_signal_to_entry_receipt_gap_ms":gaps[int(.9*(len(gaps)-1))],
         "positive_pct":100*sum(v>0 for v in vals)/len(vals),
         "tp":sum(r["exit"]=="TP" for r in rows),"sl":sum(r["exit"]=="SL" for r in rows),
         "time_exit":sum(r["exit"]=="time" for r in rows)}
