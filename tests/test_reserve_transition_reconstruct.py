@@ -59,7 +59,8 @@ class ReserveTransitionTests(unittest.TestCase):
         events=self.load([a])
         self.assertEqual(len(events),1)
         self.assertFalse(events[0]["_eligible_price_transition"])
-\n    def test_one_base_unit_tolerance_is_not_exact_match(self):
+
+    def test_one_base_unit_tolerance_is_not_exact_match(self):
         a=row("A",True,1000,10000,100,500)
         b=row("B",False,1100,9501,50,200)
         events=self.load([a,b])
