@@ -36,6 +36,7 @@ jobs:
       HELIUS_COMMITMENT: ${{ inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
       COLLECTOR_MODE: ${{ inputs.collector_mode }}
+      MAX_HELIUS_EVENTS: "100000"
 
     steps:
       - name: Check out repository
@@ -78,7 +79,12 @@ jobs:
         run: |
           SESSION_DIR="$(find data -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           if [ -n "$SESSION_DIR" ] && [ -f "$SESSION_DIR/collector_status.json" ]; then
-            node analysis/recover-parsed-gaps.mjs "$SESSION_DIR"
+            STOP_REASON="$(node -e "const s=require('./$SESSION_DIR/collector_status.json'); process.stdout.write(s.stop_reason || '')")"
+            if [ "$STOP_REASON" = "helius_event_budget_reached" ]; then
+              echo "Credit budget reached; skipping RPC gap recovery to avoid unbudgeted Helius calls."
+            else
+              node analysis/recover-parsed-gaps.mjs "$SESSION_DIR"
+            fi
           else
             echo "No completed Parsed Streams session directory found; recovery skipped."
           fi
