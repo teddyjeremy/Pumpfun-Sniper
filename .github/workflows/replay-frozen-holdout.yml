@@ -79,6 +79,10 @@ jobs:
           test -s "$BASELINE_PROFILE"
           test -s "$HOLDOUT_DIR/raw_transactions.jsonl"
           test -s "$HOLDOUT_DIR/launches.jsonl"
+          test -s "$HOLDOUT_DIR/trade_events.jsonl"
+      - name: Reconstruct exact reserve-transition chains
+        run: |
+          python analysis/reserve-transition-reconstruct.py "$HOLDOUT_DIR/trade_events.jsonl" --out "$HOLDOUT_DIR/reserve-transition"
       - name: Reconstruct first-10-second windows
         run: node analysis/replay-audit.mjs "$HOLDOUT_DIR"
       - name: Build reserve-ordered price and trade profile
@@ -97,6 +101,11 @@ jobs:
             ${{ env.HOLDOUT_DIR }}/coin_windows_10s.jsonl
             ${{ env.HOLDOUT_DIR }}/trade_events.jsonl
             ${{ env.HOLDOUT_DIR }}/fixed-dollar-curve-replay.json
+            ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_transition_summary.json
+            ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_edges.jsonl
+            ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_chains.jsonl
+            ${{ env.HOLDOUT_DIR }}/reserve-transition/ambiguous_components.jsonl
+            ${{ env.HOLDOUT_DIR }}/reserve-transition/duplicate_conflicts.json
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
