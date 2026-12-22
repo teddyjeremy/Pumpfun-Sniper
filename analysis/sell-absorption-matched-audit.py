@@ -6,6 +6,8 @@ path = sys.argv[1] if len(sys.argv) > 1 else "price_movement_profile.json"
 min_sell_age_ms = int(sys.argv[2]) if len(sys.argv) > 2 else 500
 profile = json.load(open(path, encoding="utf-8"))
 rows = []
+all_age_first_sells = 0
+pre_cutoff_first_sells = 0
 qualifying_first_sells = 0
 
 for launch in profile["per_launch"]:
@@ -30,9 +32,11 @@ for launch in profile["per_launch"]:
         impact = 100 * ((post_vs / post_vt) / (pre_vs / pre_vt) - 1)
         if pressure < 1 or impact > -1:
             continue
+        all_age_first_sells += 1
         # Keep the earliest qualifying sell per mint. If it is too early,
         # exclude that mint rather than substituting a later sell.
         if float(sell["elapsed_ms"]) < min_sell_age_ms:
+            pre_cutoff_first_sells += 1
             break
         qualifying_first_sells += 1
 
@@ -105,7 +109,9 @@ def stats(vals):
 
 out = {
     "minimum_sell_age_ms": min_sell_age_ms,
-    "qualifying_first_sells": qualifying_first_sells,
+    "all_age_first_qualifying_sells": all_age_first_sells,
+    "pre_cutoff_first_sells_excluded": pre_cutoff_first_sells,
+    "age_eligible_first_qualifying_sells": qualifying_first_sells,
     "qualifying_cohort_with_both_later_marks": len(rows),
     "flow_groups": {
         "multi_buyer_positive_net": len(high),
