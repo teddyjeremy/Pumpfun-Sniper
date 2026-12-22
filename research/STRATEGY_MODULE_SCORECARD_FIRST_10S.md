@@ -113,3 +113,8 @@ The atomic-batch association is measured from the post-batch mark and is not exe
 Rule tested: first atomic buy batch within 500ms with >=2 distinct external users; subsequent 2–20% pullback from post-batch high; reclaim >=0.5% above prior 500ms high; >=2 non-batch external buyers and >=0.25 SOL net external buying in trailing 500ms; entry on next strictly later non-batch external buy. TP +8% / SL -5%, 2.5pp round-trip cost proxy. Full details: `research/FIRST_10S_ATOMIC_BATCH_PULLBACK_RECLAIM_AUDIT_2026-12-22.md`.
 
 **Decision:** this follow-up does not change the scorecard. No approved or validated profitable base strategy exists yet.
+
+
+### Raw fee-payer fingerprint follow-up — 2026-12-22
+
+Two repeated three-wallet groups had six raw transaction records available. Within each group, the same participating wallet paid the network fee in all three repeated batch transactions; each buyer also funded its own trade, with per-wallet amounts repeated across launches. This supports a repeatable transaction-template / possible submitter-role description, not common ownership or creator linkage. Keep as descriptive wallet-intelligence metadata only. The six-launch small-size group lacked corresponding raw records for this check. Details: `research/FIRST_10S_ATOMIC_MULTI_WALLET_CHOREOGRAPHY_AUDIT_2026-12-22.md`.
