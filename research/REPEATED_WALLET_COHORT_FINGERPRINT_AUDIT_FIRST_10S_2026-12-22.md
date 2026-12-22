@@ -118,13 +118,13 @@ The Dec 22 sample is far too small for validation. The generic synchronized-trip
 
 The previous candidate config used `window_end_exclusive = 2026-12-21T17:09:50Z`, which is before the first candidate launch at `17:09:50.781Z` and far before the final candidate launch at `17:38:42.405Z`. Its funding query would miss transfers immediately before later candidate launches. It also fetched a seven-day maximum window without actually producing separate 1-, 3- and 7-day per-launch summaries.
 
-The candidate config and trace script have been corrected:
+The candidate config and trace script have been corrected. The launch timestamps are local notification-receipt times, not exact chain execution times:
 
 - All 10 candidate launch timestamps are now recorded.
 - The requested history range starts seven days before the first candidate launch and ends after the last.
 - Each candidate launch gets separate 1-, 3- and 7-day pre-launch transfer summaries.
 - The query uses successful direct-address transactions with `tokenAccounts: "none"`, avoiding unrelated associated-token-account activity for this native-SOL funding question.
-- Default pagination is capped at two 1,000-transaction pages per wallet (maximum 6,000 transactions across the three wallets); truncation is explicitly reported. A truncated result cannot support a claim that no common funder exists.
+- Default pagination is capped at one 1,000-transaction page per wallet (maximum 3,000 transactions across the three wallets); truncation is explicitly reported. At Helius's published full-transaction rate, this is at most approximately 300 credits total (10 credits per 100 returned transactions, rounded up; 10-credit minimum per request). A truncated result cannot support a claim that no common funder exists.
 - Same-second transfers are excluded from pre-launch attribution because block-time resolution cannot order them against the launch.
 
 The workflow has **not** been run. It will require an explicit decision to spend Helius credits.
