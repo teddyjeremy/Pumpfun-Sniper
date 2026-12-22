@@ -24,7 +24,7 @@ def load_dec21(path):
                 continue
             xp, yp = float(t["virtual_sol_reserves_sol"]), float(t["virtual_token_reserves"])
             sol, tok, buy = float(t["sol_amount"]), float(t["token_amount"]), bool(t["is_buy"])
-            rows.append(dict(mint=launch["mint"], t=ms, buy=buy,
+            rows.append(dict(mint=launch["mint"], t=ms, buy=buy, sol=sol,
                 xpre=xp-sol if buy else xp+sol, ypre=yp+tok if buy else yp-tok,
                 xpost=xp, ypost=yp, fbps=int(t.get("fee_bps") or 0),
                 cbps=int(t.get("creator_fee_bps") or 0), wallet=t.get("trader_wallet"),
@@ -42,7 +42,7 @@ def load_dec22(path):
             continue
         xp, yp = int(t["virtual_sol_reserves"])/LAMPORTS, int(t["virtual_token_reserves"])/TOKEN_SCALE
         sol, tok, buy = int(t["sol_amount"])/LAMPORTS, int(t["token_amount"])/TOKEN_SCALE, bool(t["is_buy"])
-        rows.append(dict(mint=t["mint"], t=ms, buy=buy,
+        rows.append(dict(mint=t["mint"], t=ms, buy=buy, sol=sol,
             xpre=xp-sol if buy else xp+sol, ypre=yp+tok if buy else yp-tok,
             xpost=xp, ypost=yp, fbps=int(t.get("fee_basis_points") or 0),
             cbps=int(t.get("creator_fee_basis_points") or 0), wallet=t.get("user"),
