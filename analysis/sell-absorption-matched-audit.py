@@ -9,6 +9,9 @@ rows = []
 all_age_first_sells = 0
 pre_cutoff_first_sells = 0
 qualifying_first_sells = 0
+with_any_future_trade = 0
+with_500ms_mark = 0
+with_1000ms_mark = 0
 
 for launch in profile["per_launch"]:
     trades = [
@@ -41,9 +44,15 @@ for launch in profile["per_launch"]:
         qualifying_first_sells += 1
 
         future = [e for e in trades[i + 1:] if e["elapsed_ms"] > sell["elapsed_ms"]]
+        if future:
+            with_any_future_trade += 1
         flow = [e for e in future if e["elapsed_ms"] <= sell["elapsed_ms"] + 500]
         m500 = next((e for e in future if e["elapsed_ms"] >= sell["elapsed_ms"] + 500), None)
         m1000 = next((e for e in future if e["elapsed_ms"] >= sell["elapsed_ms"] + 1000), None)
+        if m500 is not None:
+            with_500ms_mark += 1
+        if m1000 is not None and m1000["elapsed_ms"] <= 10_000:
+            with_1000ms_mark += 1
         if m500 is None or m1000 is None or m1000["elapsed_ms"] > 10_000:
             break
 
@@ -112,7 +121,10 @@ out = {
     "all_age_first_qualifying_sells": all_age_first_sells,
     "pre_cutoff_first_sells_excluded": pre_cutoff_first_sells,
     "age_eligible_first_qualifying_sells": qualifying_first_sells,
-    "qualifying_cohort_with_both_later_marks": len(rows),
+    "with_any_future_trade": with_any_future_trade,
+    "with_500ms_mark": with_500ms_mark,
+    "with_1000ms_mark": with_1000ms_mark,
+    "with_both_later_marks": len(rows),
     "flow_groups": {
         "multi_buyer_positive_net": len(high),
         "no_followup_buyers": len(controls),
