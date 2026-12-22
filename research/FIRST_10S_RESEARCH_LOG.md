@@ -566,3 +566,14 @@ The current profile's exact coverage stages are now recorded in the reproducible
 
 The prior report's N=149 cannot be explained by the age cutoff alone. The old flow partition (38/77/21/13) also differs from current all-age profile extraction (42/77/18/11, N=148). The exact source remains unresolved because the original script is unavailable. The report and script now explicitly show these coverage stages and caveats.
 
+
+
+## Strict early-impulse price-path audit — 2026-12-22
+
+Completed the pending first-10-second price-path investigation using existing replay artifact `17475553911`; no new collection. Independent reconstruction of the strict first-500ms screen found 9 screen passes, but one had no subsequent external buy in the retained 10-second tape, leaving 8 entry-eligible launches. Under the first-subsequent-external-buy entry proxy and +15% / -8% first-crossing exits, 7/8 hit TP first and 1/8 hit SL first. With a 2.5 percentage-point round-trip fee proxy, mean net return was +17.96%, median +17.81%, and aggregate fixed-$1 proxy P&L +$1.437. This closely reproduces the earlier 8-trade result (+17.90% mean / +$1.432 aggregate); it is not an independent sample.
+
+Seven of eight entry-eligible launches had an observed 8% post-entry drawdown before the 10s window ended; only 3 of those 7 reclaimed the prior high. Several winners hit the +15% target before later sharp reversals. This supports retaining a fast exit as a diagnostic, not adding a general pullback/recovery entry rule.
+
+Delay sensitivity, moving entry to the first external buy at/after 500ms plus the stated delay: 0ms N8, 7 TP/1 SL, mean +17.96%; 100ms N8, 7/1, +15.95%; 250ms N8, 6/2, +2.65%; 500ms N7, 6/1, +12.22%. The 250ms result includes one delayed-entry collapse of approximately -56.58% net. The 500ms sample excludes one launch without a later buy, so the rows are not a smooth latency curve. On the same seven launches available at all four delays, mean net proxy returns were +17.99%, +15.69%, +11.11%, +12.22%. These are reserve-derived spot-price diagnostics, not executable $1 fills; receipt-time order is provisional, price marks are sparse, and the session is not an independent holdout.
+
+Decision: keep the strict early-impulse screen frozen; do not add pullback/recovery or wallet-cluster rules from this sample; retain +15%/-8% only as the existing diagnostic exit pair, not as an established optimum. Record no-entry when a screen pass has no subsequent buy. The decisive next test is an unchanged independent collection session plus realistic $1 curve fills, latency, costs, failed transactions and sellability. Full report: `research/STRICT_EARLY_IMPULSE_PRICE_PATH_FIRST_10S.md`; reproducible script: `analysis/strict-impulse-price-path-audit.py`.
