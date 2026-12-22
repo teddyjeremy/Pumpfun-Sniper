@@ -1,3 +1,5 @@
+> **Superseded for strategy decisions by** `research/DEEP_STRUCTURE_AUDIT_FIRST_10S_2026-12-22.md`. The earlier exploratory replay used a different event-entry convention. The deeper audit requires strictly later receipt timestamps, rejects post-entry reserve features, and reports same-slot ambiguity and latency sensitivity. Use the newer report's results when evaluating candidate edges.
+
 # Cross-dataset first-10-second strategy audit — 2026-12-22
 
 ## Question
