@@ -106,3 +106,21 @@ The earlier report's 153 candidates / 149 usable observations therefore cannot b
 
 **Correction:** do not say that the 153/149 discrepancy is resolved. The 153 candidate count is reproducible under an age cutoff; the 149 usable count and earlier flow-group partition remain unreconciled. The latest age-restricted matched analysis (N=133) remains a separate, explicitly defined extraction and must not be presented as a direct replication of the earlier N=149 report.
 
+## Price-mark coverage audit
+
+The updated script now reports each coverage stage rather than only the final usable count. Under the current profile extraction:
+
+| First qualifying sell cohort | Candidate sells | Any later trade | Mark at/after +500ms | Mark at/after +1,000ms |
+|---|---:|---:|---:|---:|
+| All ages | 170 | 162 | 152 | 148 |
+| First sell at/after 500ms | 153 | 145 | 136 | 133 |
+
+For the 153 age-eligible candidates, the 20 exclusions from the strict two-mark cohort break down as:
+- 8 have no later trade at all within the retained 10-second tape;
+- 9 have a later trade, but none reaches sell time +500ms;
+- 3 have a +500ms mark but no +1,000ms mark before the 10-second cutoff.
+
+For the 133 usable age-eligible cases, the median observed mark delays are 812ms for the nominal +500ms mark and 1,285ms for the nominal +1,000ms mark. The marks are therefore materially later than their nominal boundaries, and this must be considered when interpreting the flow window and "hold" test.
+
+The 500ms flow window still uses local receipt-time events. Because the +500ms mark is often delayed, the observed price-hold interval is not a fixed 500ms quote-to-quote interval; it is the interval between two delayed first-observed marks. This is a further reason not to interpret the association as an executable trigger.
+
