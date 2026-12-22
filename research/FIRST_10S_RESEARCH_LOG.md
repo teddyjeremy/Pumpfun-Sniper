@@ -732,3 +732,20 @@ Joined Mayhem-excluded first-10s TradeEvents with raw transaction records. Exter
 Repriced the Dec21 Strict Early Impulse 8-entry in-sample replay using proportional observed fees: mean +17.48%, median +17.34%, 7/8 positive, compared with +17.96% under the flat 2.5pp proxy. All eight entry/exit events were 95+30 bps. This does not change the 0/323 independent Dec22 holdout result.
 
 Dec22 raw subset: 412 matched external-trade transactions; 398 single-user transactions median network fee 0.000065 SOL; 14 multi-user transactions median 0.000915 SOL, with the fee payer among external buyers in all 14. Network fees belong to the transaction fee payer; do not allocate to every buyer. No strategy module is promoted. See `FIRST_10S_ONCHAIN_FEE_RECONCILIATION_2026-12-22.md` and `analysis/fee-reconciliation-first-10s.py`.
+
+
+## 2026-12-22 — Fixed-$1 curve quote replay
+
+Replaced spot-return-only proxies with a fixed-$1 hypothetical Pump buyExactSolIn quote and exact token sell quotes. Mayhem excluded; first 10 seconds only. The official Pump IDL buy quote formula matched all 441 Dec21 and 158 Dec22 matched buyExactSolIn records exactly. The constant-product sell formula matched all 2,637 Dec21 and 495 Dec22 sell records exactly. Reserve deltas matched all 7,065 Dec21 and 1,436 Dec22 first-10s events.
+
+One first atomic multi-wallet buy batch per mint:
+- Next strictly later unambiguous state: Dec21 n=15, mean +13.38%, median +10.06%, 80.0% positive; Dec22 n=13, mean +8.84%, median -2.20%, 38.5% positive.
+- At +100ms: Dec21 mean -2.94%, median -7.06%, 33.3% positive; Dec22 mean -7.62%, median -8.19%, 0% positive.
+- At +250ms: Dec21 mean -4.76%; Dec22 mean -7.64%.
+- At +500ms: Dec21 mean -4.14%; Dec22 mean -6.43%.
+
+Every unambiguous external buy as a diagnostic signal was negative: next-state mean -3.21% (Dec21, n=2,594) and -3.93% (Dec22, n=476); at +100ms, -4.32% and -5.22%. These are overlapping per-signal trials, not portfolio results.
+
+Network cost scenario: 65,000 lamports per entry/exit transaction, based on the Dec22 single-external-user transaction median. A 915,000-lamport high-priority stress case makes the atomic next-state mean +3.52% / -1.02% (Dec21 / Dec22), and +100ms mean -12.80% / -17.48%.
+
+**Decision:** atomic batches remain context/alert metadata, not a copy or entry signal. The attractive next-state spot/curve returns disappear under +100ms delay. No strategy is approved; do not tune these thresholds on the same samples. Full report and reproducible script: research/FIRST_10S_FIXED_DOLLAR_CURVE_REPLAY_2026-12-22.md and analysis/fixed-dollar-curve-replay.py.
