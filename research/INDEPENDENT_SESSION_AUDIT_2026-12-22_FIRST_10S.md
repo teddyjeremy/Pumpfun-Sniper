@@ -102,3 +102,33 @@ The single +16.99% proxy winner had one external sell in the first 2 seconds, so
 4. Only after replication, build a fixed-$1 bonding-curve execution model with realistic entry/exit impact, fees, priority fees, latency, and failed-transaction/sellability handling.
 
 No live transactions or signing were performed.
+
+
+## Transaction-level inspection of the seven v0.2 passes
+
+The compact tape reveals why buyer count alone was misleading. Creator activity is material and must be reported separately from external flow:
+
+| Mint | Creator buys in first 2s | Creator sells in first 2s | External buys in first 2s | What happened next |
+|---|---:|---:|---:|---|
+| `99BbXehk…` | 12.346 SOL | 0 | 2.100 SOL | After the 2s screen, only two tiny external buys were observed; price barely moved. |
+| `BaNf4sX8…` | 1.086 SOL | 0 | 2.008 SOL | Entry at 2.326s; the same wallet later sold 0.679 SOL at 8.434s; net proxy -8.96%. |
+| `Efz3iXRS…` | 3.951 SOL | 1.473 SOL | 0.973 SOL | Creator continued selling (about 6.395 SOL total in the first 10s); later external buying burst around 3.7–5.4s drove the only +15% target exit. Net proxy +16.99%. |
+| `AUphgTj1…` | 0.247 SOL | 0 | 7.390 SOL | A fast multi-wallet buy burst, but no external buy after 2s; later sells appeared. No entry. |
+| `6K7smR7H…` | 2.963 SOL | 0 | 4.244 SOL | External sells began around 3.27s; only a small buy at 7.988s remained as a possible entry, with no later mark. |
+| `Vj1zQu7D…` | 1.916 SOL | 0 | 0.614 SOL | No external buy after 2s; two external sells appeared around 4.25–4.46s. No entry. |
+| `PiTChwxM…` | 0.988 SOL | 0 | 2.765 SOL | Entry at 3.128s; a 0.961 SOL external sell appeared at 6.4s; net proxy -8.17%. |
+
+Two important observations:
+
+1. The v0.2 screen's external-buyer breadth did not describe total flow pressure. One pass (`99BbXehk…`) had a 12.346 SOL creator buy versus 2.100 SOL external buys. Another (`Efz3iXRS…`) had creator selling during the early window. Creator buys and sells need their own features; they must not be silently merged into external-wallet counts.
+2. A large early external-buy burst was not enough. `AUphgTj1…` accumulated 7.390 SOL of external buys in the first 2 seconds across many wallets, yet there was no post-2s external-buy entry. The early burst did not provide a usable continuation entry under this rule.
+
+Repeated wallets across these seven shortlisted launches:
+
+- `nya666pQkP3PzWxi7JngU3rRMHuc7zbLK8c8wxQ4qpT` bought `AUphgTj1…` and `PiTChwxM…`, then sold in the latter.
+- `6fAV85kfyqXexp7uJVqByxDehU61WGVq8YD3CSWrYwQ8` bought and sold `AUphgTj1…` and `Vj1zQu7D…`.
+- `E2x1ewwXUwxABtFcssgxQLY6PrcRQuhLJRWPCR3WyeJb` bought `BaNf4sX8…` and `PiTChwxM…`.
+
+This is repeated participation in a tiny shortlist, not evidence of common ownership or a coordinated cluster. No funding relationship is inferred.
+
+Research implication: add creator buy/sell flow and post-screen external follow-through as separate diagnostic dimensions in future holdouts. Do not introduce a creator-sell veto or tune thresholds from these seven examples; the sole profitable proxy also had substantial creator selling before the later buying wave.
