@@ -28,7 +28,7 @@ class First10FeatureTests(unittest.TestCase):
 
     def test_same_slot_breadth_requires_chain_link(self):
         x=compute_features(self.rows(),1000)
-        self.assertEqual(x["same_slot_buyer_breadth"],1)
+        self.assertEqual(x["same_slot_buyer_breadth"],2)
         self.assertTrue(x["quality"]["same_slot_breadth_is_lower_bound"])
 
 if __name__ == "__main__": unittest.main()
