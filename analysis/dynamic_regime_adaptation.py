@@ -95,14 +95,17 @@ def mixture_utility(regime_probabilities, expert_estimates, uncertainty_penalty=
     expert_estimates[k] = {"mean": expected net utility, "sd": uncertainty}
     """
     mean = 0.0
+    for regime, prob in regime_probabilities.items():
+        est = expert_estimates.get(regime)
+        if est is not None:
+            mean += float(prob) * float(est["mean"])
     variance = 0.0
     for regime, prob in regime_probabilities.items():
         est = expert_estimates.get(regime)
         if est is None:
-            variance += float(prob)  # missing expert => uncertainty, not optimism
+            variance += float(prob) * (1.0 + mean*mean)
             continue
         mu = float(est["mean"]); sd = max(0.0, float(est["sd"]))
-        mean += float(prob) * mu
         variance += float(prob) * (sd*sd + (mu-mean)*(mu-mean))
     uncertainty = variance ** 0.5
     return {"mean": mean, "uncertainty": uncertainty,
