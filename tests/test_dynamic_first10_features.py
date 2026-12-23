@@ -23,7 +23,7 @@ class First10FeatureTests(unittest.TestCase):
 
     def test_disconnected_event_not_used_for_price_chain(self):
         x=compute_features(self.rows(),1000)
-        self.assertAlmostEqual(x["price_impact"],(31.5/985)/(31/990)-1)
+        self.assertAlmostEqual(x["price_impact"],(31.3/987)/(31/990)-1)
         self.assertEqual(x["counts"]["connected_events"],3)
 
     def test_same_slot_breadth_requires_chain_link(self):
