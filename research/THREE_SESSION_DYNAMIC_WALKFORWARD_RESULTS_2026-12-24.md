@@ -244,3 +244,13 @@ Validation after these changes: [workflow run 51622049674](https://github.com/te
 ### Decision
 
 Do not tune the entry experts against the current labels. The next valid experiment is a new collection only when explicitly approved, using full-session compact reserve-event capture, then replaying first-10s entries against complete later-slot reserve paths. This is the smallest change that directly addresses the observed failure mode without increasing Helius credit usage.
+
+
+### Full-horizon workflow sanity check on the archived sessions
+
+The updated walk-forward workflow was run against the same three archived artifacts with `--exit-horizon-ms 0`:
+
+- Workflow run: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51622049567
+- Artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51622049567/artifacts/17782173851
+
+It completed successfully with 19,070 snapshots and zero paper candidates at all four slippage settings. The replay counts are unchanged from the original first-10s results, as expected: these archived `trade_events.jsonl` files still contain only the first-10s reserve tape, plus the small selected-launch subset available in raw transaction files. This run validates the new replay/workflow path; it does not substitute for collecting a full-session reserve tape.
