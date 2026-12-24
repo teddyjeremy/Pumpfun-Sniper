@@ -138,3 +138,8 @@ The reserve graph recovers meaningful same-slot order, but many events remain is
 Do not loosen the screen or tune weights against these same three sessions. The next step is to improve missing-event and reserve-transition recovery, then freeze the model and evaluate on a genuinely later untouched session. In parallel, compare fixed, session-adaptive, coin-regime and hierarchical policies on identical entry/exit labels. Keep the first-10-second boundary, exact reserve-chain exit requirement, fees, slippage sensitivity, and abstention rule intact.
 
 No live trading or additional Helius collection is warranted from these results.
+
+
+## Follow-on model correction after this run
+
+The archived walk-forward above used the v0.5 expert utility, which kept unresolved outcomes separate but did not yet subtract an explicit unresolved-path risk cost. A follow-on code revision adds a Beta-smoothed unresolved/time-path probability and an explicit gap-risk penalty to expert utility. It does not relabel unresolved paths as losses. That correction was added after run 51617638163, so the numerical results above do not include it; a new walk-forward is required before comparing its effect.
