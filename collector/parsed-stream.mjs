@@ -8,6 +8,13 @@ if (!apiKey) {
 }
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
+const rawTradeEventCaptureSeconds = Number.parseInt(process.env.TRADE_EVENT_CAPTURE_SECONDS ?? "10", 10);
+const tradeEventCaptureSeconds = Number.isFinite(rawTradeEventCaptureSeconds)
+  ? (rawTradeEventCaptureSeconds === 0 ? 0 : Math.max(10, Math.min(1800, rawTradeEventCaptureSeconds)))
+  : 10;
+const tradeEventCaptureMs = tradeEventCaptureSeconds === 0
+  ? Number.POSITIVE_INFINITY
+  : tradeEventCaptureSeconds * 1000;
 const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
@@ -60,6 +67,8 @@ const stats = {
   launches_detected: 0,
   trade_events_retained: 0,
   trade_events_outside_launch_window: 0,
+  trade_events_skipped_outside_capture_window: 0,
+  trade_event_capture_seconds: tradeEventCaptureSeconds,
   successful_transactions: 0,
   failed_transactions: 0,
   failure_by_error: {},
@@ -291,8 +300,9 @@ function recordNotification(message) {
       stats.mayhem_unknown_events_skipped = filterStats.mayhem_unknown_events_skipped;
       continue;
     }
-    if (elapsedMs < 0 || elapsedMs > 10000) {
-      if (elapsedMs > 10000) stats.trade_events_outside_launch_window += 1;
+    if (elapsedMs > 10000) stats.trade_events_outside_launch_window += 1;
+    if (elapsedMs < 0 || elapsedMs > tradeEventCaptureMs) {
+      if (elapsedMs > tradeEventCaptureMs) stats.trade_events_skipped_outside_capture_window += 1;
       continue;
     }
     writeJsonl(streams.tradeEvents, {
@@ -562,6 +572,8 @@ writeJsonl(streams.events, {
   parsed_stream_filter: parsedStreamFilter,
   collection_deadline_at: collectionDeadline.toISOString(),
   post_deadline_observation_tail_seconds: 10,
+  trade_event_capture_seconds: tradeEventCaptureSeconds,
+  trade_event_capture_policy: tradeEventCaptureSeconds === 0 ? "until_collection_end_and_tail" : "per_launch_window",
   endpoint: "wss://beta.helius-rpc.com",
   commitment: "confirmed",
   programs
@@ -607,4 +619,4 @@ stopTimer = setTimeout(() => {
   }, 10000);
 }, durationMinutes * 60000);
 
-console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes, followed by a 10-second completion tail.");
+console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; compact reserve-event capture is " + (tradeEventCaptureSeconds === 0 ? "unbounded until session end" : tradeEventCaptureSeconds + " seconds per launch") + ", followed by a 10-second completion tail.");
