@@ -74,16 +74,17 @@ jobs:
             var="${s^^}_DIR"
             dir="${!var}"
             mkdir -p "$dir/strict-chain-replay"
-            for slip in 50 100 200 300; do
-              python analysis/strict-chain-curve-replay.py \
-                --trade-events "$dir/trade_events.jsonl" \
-                --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
-                --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
-                --fee-bps 95 --slippage-bps "$slip" \
-                --output "$dir/strict-chain-replay/slippage-${slip}bps.json"
+            for mode in frozen all; do
+              for slip in 50 100 200 300; do
+                python analysis/strict-chain-curve-replay.py \
+                  --trade-events "$dir/trade_events.jsonl" \
+                  --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+                  --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+                  --fee-bps 95 --slippage-bps "$slip" --screen-mode "$mode" \
+                  --output "$dir/strict-chain-replay/${mode}-slippage-${slip}bps.json"
+              done
             done
           done
-
       - name: Run chronological walk-forward for each slippage assumption
         run: |
           set -euo pipefail
