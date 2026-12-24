@@ -16,6 +16,11 @@ on:
         options:
           - parsed
           - standard
+      trade_event_capture_seconds:
+        description: "0 = retain compact reserve events until session end; otherwise 10–1800 seconds per launch. No extra Helius requests."
+        required: true
+        default: "0"
+        type: string
 
 permissions:
   contents: read
@@ -32,6 +37,7 @@ jobs:
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
+      TRADE_EVENT_CAPTURE_SECONDS: ${{ inputs.trade_event_capture_seconds }}
       # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
       HELIUS_COMMITMENT: ${{ inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
@@ -55,6 +61,14 @@ jobs:
           fi
           if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 1 ] || [ "$COLLECTION_MINUTES" -gt 180 ]; then
             echo "::error::duration_minutes must be between 1 and 180."
+            exit 1
+          fi
+          if ! [[ "$TRADE_EVENT_CAPTURE_SECONDS" =~ ^[0-9]+$ ]]; then
+            echo "::error::trade_event_capture_seconds must be 0 or an integer from 10 to 1800."
+            exit 1
+          fi
+          if [ "$TRADE_EVENT_CAPTURE_SECONDS" -ne 0 ] && { [ "$TRADE_EVENT_CAPTURE_SECONDS" -lt 10 ] || [ "$TRADE_EVENT_CAPTURE_SECONDS" -gt 1800 ]; }; then
+            echo "::error::trade_event_capture_seconds must be 0 or an integer from 10 to 1800."
             exit 1
           fi
 
