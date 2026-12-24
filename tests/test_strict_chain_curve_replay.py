@@ -23,7 +23,7 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
          "pre_state":[xpre,ypre],"post_state":[xpost,ypost]}
 
 class StrictChainReplayTests(unittest.TestCase):
-    def run_fixture(self, trades, chain_events):
+    def run_fixture(self, trades, chain_events, screen_mode="frozen"):
         with tempfile.TemporaryDirectory() as tmp:
             raw=Path(tmp)/"trade_events.jsonl"
             chains=Path(tmp)/"reserve_chains.jsonl"
@@ -33,7 +33,7 @@ class StrictChainReplayTests(unittest.TestCase):
             for e in chain_events:
                 e["input_line"] = next(i for i,r in enumerate(trades,1) if r["signature"]==e["signature"])
             chains.write_text(json.dumps({"component_id":"M:1","status":"linear","events":chain_events})+"\n",encoding="utf-8")
-            return mod.replay(raw,chains,1.0,58.0,65000,95,100)
+            return mod.replay(raw,chains,1.0,58.0,65000,95,100,screen_mode)
 
     def fixture(self, include_exit=True):
         mint="MintA"; x=30_000_000_000; y=1_000_000_000_000_000
@@ -49,6 +49,13 @@ class StrictChainReplayTests(unittest.TestCase):
             r,e=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
             trades.append(r); chain.append(e); x,y=e["post_state"]
         return trades,chain
+
+    def test_all_mode_labels_mint_without_early_flow_screen(self):
+        trades,chain=self.fixture(True)
+        result=self.run_fixture(trades,chain,"all")
+        self.assertEqual(result["summary"]["screen_mode"],"all")
+        self.assertEqual(result["summary"]["entry_attempts"],1)
+        self.assertEqual(result["trades"][0]["exit"],"TP")
 
     def test_continuous_later_slot_tp_resolves(self):
         trades,chain=self.fixture(True)
