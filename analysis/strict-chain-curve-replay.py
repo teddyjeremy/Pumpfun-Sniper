@@ -175,7 +175,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "mean_resolved_net_pct":statistics.mean(vals) if vals else None,
         "median_resolved_net_pct":statistics.median(vals) if vals else None,
         "win_rate_resolved_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None}
-    return {"assumptions":{"stake_usd":stake_usd,"sol_usd":sol_usd,
+    return {"assumptions":{"screen_mode":screen_mode,"stake_usd":stake_usd,"sol_usd":sol_usd,
         "network_fee_lamports_per_side":network_fee,"fee_bps_modelled_once_each_side":fee_bps,
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
