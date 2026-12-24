@@ -23,6 +23,16 @@ class DynamicExpertTests(unittest.TestCase):
         self.assertEqual(after["unresolved"], 1)
         self.assertFalse(after["calibrated"])
 
+    def test_unresolved_path_penalty_reduces_expected_utility(self):
+        ledger = RegimeOutcomeLedger(min_resolved=1)
+        for _ in range(20): ledger.record("organic_expansion", "tp")
+        clean = ledger.estimate("organic_expansion", .08, .05)
+        for _ in range(40): ledger.record("organic_expansion", "unresolved")
+        gappy = ledger.estimate("organic_expansion", .08, .05)
+        self.assertGreater(gappy["p_unresolved_path"], 0.5)
+        self.assertLess(gappy["mean"], clean["mean"])
+        self.assertEqual(gappy["p_tp"], clean["p_tp"])
+
     def test_time_exit_is_not_relabelled_as_tp_or_sl(self):
         ledger = RegimeOutcomeLedger(min_resolved=1)
         ledger.record("second_wave", "time")
