@@ -23,7 +23,7 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
          "pre_state":[xpre,ypre],"post_state":[xpost,ypost]}
 
 class StrictChainReplayTests(unittest.TestCase):
-    def run_fixture(self, trades, chain_events, screen_mode="frozen"):
+    def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000):
         with tempfile.TemporaryDirectory() as tmp:
             raw=Path(tmp)/"trade_events.jsonl"
             chains=Path(tmp)/"reserve_chains.jsonl"
@@ -33,7 +33,7 @@ class StrictChainReplayTests(unittest.TestCase):
             for e in chain_events:
                 e["input_line"] = next(i for i,r in enumerate(trades,1) if r["signature"]==e["signature"])
             chains.write_text(json.dumps({"component_id":"M:1","status":"linear","events":chain_events})+"\n",encoding="utf-8")
-            return mod.replay(raw,chains,1.0,58.0,65000,95,100,screen_mode)
+            return mod.replay(raw,chains,1.0,58.0,65000,95,100,screen_mode,exit_horizon_ms)
 
     def fixture(self, include_exit=True):
         mint="MintA"; x=30_000_000_000; y=1_000_000_000_000_000
@@ -57,6 +57,43 @@ class StrictChainReplayTests(unittest.TestCase):
         self.assertEqual(result["summary"]["entry_attempts"],1)
         self.assertEqual(result["trades"][0]["exit"],"TP")
 
+
+
+    def test_exit_can_resolve_after_entry_window_when_horizon_is_unbounded(self):
+        mint="MintLateExit"; x=30_000_000_000; y=1_000_000_000_000_000
+        trades=[]; chain=[]
+        specs=[
+            ("early-a","WalletA",10,500,True,400_000_000,10_000_000_000),
+            ("early-b","WalletB",11,1800,True,300_000_000,9_000_000_000),
+            ("entry","WalletC",13,2200,True,100_000_000,3_000_000_000),
+            ("late-exit","WalletD",20,12000,True,4_000_000_000,110_000_000_000_000),
+        ]
+        for sig,wallet,slot,ms,buy,sol,tok in specs:
+            row,event=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
+            trades.append(row); chain.append(event); x,y=event["post_state"]
+        bounded=self.run_fixture(trades,chain,"all",10_000)
+        unbounded=self.run_fixture(trades,chain,"all",0)
+        self.assertEqual(bounded["summary"]["entry_attempts"],1)
+        self.assertEqual(bounded["summary"]["resolved_TP_SL"],0)
+        self.assertEqual(unbounded["summary"]["entry_attempts"],1)
+        self.assertEqual(unbounded["summary"]["resolved_TP_SL"],1)
+        self.assertEqual(unbounded["trades"][0]["entry_ms"],2200)
+        self.assertEqual(unbounded["trades"][0]["exit_ms"],12000)
+
+    def test_entry_after_10s_is_not_selected_even_with_unbounded_exit_horizon(self):
+        mint="MintLateEntry"; x=30_000_000_000; y=1_000_000_000_000_000
+        trades=[]; chain=[]
+        specs=[
+            ("early-a","WalletA",10,500,True,400_000_000,10_000_000_000),
+            ("early-b","WalletB",11,1800,True,300_000_000,9_000_000_000),
+            ("late-buy","WalletC",20,12000,True,100_000_000,3_000_000_000),
+        ]
+        for sig,wallet,slot,ms,buy,sol,tok in specs:
+            row,event=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
+            trades.append(row); chain.append(event); x,y=event["post_state"]
+        result=self.run_fixture(trades,chain,"all",0)
+        self.assertEqual(result["summary"]["entry_attempts"],1)
+        self.assertEqual(result["trades"][0]["reason"],"no_external_buy_after_two_slot_wait")
 
     def test_all_mode_bypasses_frozen_early_flow_screen(self):
         mint="MintCreatorOnly"
