@@ -167,35 +167,85 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--trade-events", required=True)
     ap.add_argument("--reserve-chains", required=True)
+    ap.add_argument("--launches", help="collector launches.jsonl; required to enable chronological wallet recurrence")
     ap.add_argument("--output", required=True)
     ap.add_argument("--initial-depth-sol", type=float, default=30.0)
     ap.add_argument("--snapshot-ms", type=int, default=500)
     args = ap.parse_args()
     chain_map = load_chains(args.reserve_chains)
     mints = load_trades(args.trade_events, chain_map)
-    # Recurrence is strictly prior-mint within this file's stable launch order.
-    # If launch chronology metadata is absent, recurrence is deliberately disabled.
+
+    launch_meta = {}
+    if args.launches:
+        ordered_launches = []
+        for line_no, row in read_jsonl(args.launches):
+            mint = row.get("mint")
+            stamp = row.get("notification_received_at")
+            if (not mint or not stamp or
+                    row.get("eligible_for_session_cohort") is False or
+                    row.get("mayhem_mode") is True):
+                continue
+            if mint in launch_meta:
+                raise ValueError(f"duplicate launch record for {mint}")
+            launch_meta[mint] = {"timestamp": stamp, "line": line_no}
+            ordered_launches.append((stamp, line_no, mint))
+        ordered_launches.sort()
+        mint_order = [mint for _, _, mint in ordered_launches if mint in mints]
+        missing = sorted(set(mints) - set(launch_meta))
+        if missing:
+            print(json.dumps({"warning": "trade mints missing eligible launch chronology",
+                              "missing_mint_count": len(missing)}))
+    else:
+        # Never infer cross-mint chronology from trade_events file insertion order.
+        mint_order = sorted(mints)
+
     prior_wallets = set()
     snapshots = 0
     with open(args.output, "w", encoding="utf-8") as out:
-        for mint, rows in mints.items():
+        for launch_index, mint in enumerate(mint_order):
+            rows = mints[mint]
             for t in range(args.snapshot_ms, 10_001, args.snapshot_ms):
-                features = compute_features(rows, t, args.initial_depth_sol, prior_wallets)
+                features = compute_features(
+                    rows, t, args.initial_depth_sol,
+                    prior_wallets if args.launches else None,
+                )
                 if features is None:
                     continue
-                record = {"mint": mint, "snapshot_ms": t, "feature_basis": "receipt_time_causal",
-                          "features": {k:v for k,v in features.items() if k not in {"counts","quality"}},
-                          "counts": features["counts"], "quality": features["quality"],
-                          "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only."}
+                record = {
+                    "mint": mint,
+                    "snapshot_ms": t,
+                    "feature_basis": "receipt_time_causal",
+                    "features": {k:v for k,v in features.items() if k not in {"counts","quality"}},
+                    "counts": features["counts"],
+                    "quality": features["quality"],
+                    "launch_order": launch_index if args.launches else None,
+                    "launch_received_at": launch_meta.get(mint, {}).get("timestamp"),
+                    "wallet_recurrence_basis": (
+                        "prior_eligible_launches_only" if args.launches
+                        else "disabled_no_verified_launch_chronology"
+                    ),
+                    "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only.",
+                }
                 out.write(json.dumps(record, separators=(",", ":")) + "\n")
                 snapshots += 1
-            # This update is safe only if mints are processed in launch order.
-            # Input compact events are not guaranteed to preserve that ordering,
-            # so do not populate recurrence from this pass.
-    print(json.dumps({"mints": len(mints), "snapshots": snapshots,
-                      "chain_linked_input_events": len(chain_map),
-                      "wallet_recurrence": "disabled_until_launch_chronology_is_verified",
-                      "output": args.output}, indent=2))
+            # Wallet history is updated only after the current mint's complete
+            # 10s feature window has been emitted. No current-launch wallet can
+            # leak into its own recurrence feature.
+            if args.launches:
+                for row in rows:
+                    if row["buy"] and row["wallet"] and not row["is_creator"]:
+                        prior_wallets.add(row["wallet"])
+
+    print(json.dumps({
+        "mints": len(mint_order),
+        "snapshots": snapshots,
+        "chain_linked_input_events": len(chain_map),
+        "wallet_recurrence": (
+            "prior_eligible_launches_only" if args.launches
+            else "disabled_until_launch_chronology_is_verified"
+        ),
+        "output": args.output,
+    }, indent=2))
 
 if __name__ == "__main__":
     main()
