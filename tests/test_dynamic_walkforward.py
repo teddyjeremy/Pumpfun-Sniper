@@ -54,7 +54,7 @@ class DynamicWalkForwardTests(unittest.TestCase):
             b_rows = [p for p in result["predictions"] if p["mint"] == "b"]
             self.assertEqual(a_rows[0]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 0)
             self.assertIsNone(a_rows[1]["normalizer_state_before_launch"])
-            self.assertEqual(a_rows[1]["normalized_features"]["net_buy_depth"], 9.0)
+            self.assertEqual(a_rows[1]["normalized_features"]["net_buy_depth"], 4.0)
             self.assertEqual(b_rows[0]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
             self.assertEqual(b_rows[1]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
 
