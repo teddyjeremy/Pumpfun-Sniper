@@ -8,6 +8,7 @@ on:
       - "research/RUN_DYNAMIC_WALKFORWARD.txt"
       - ".github/workflows/dynamic-walkforward.yml"
       - "analysis/dynamic_walkforward.py"
+      - "analysis/dynamic_regime_experts.py"
       - "analysis/dynamic_first10_features.py"
 
 permissions:
@@ -116,13 +117,25 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+          session_dirs = {
+            "2026-12-22_1435": Path("imported/s1"),
+            "2026-12-22_1619": Path("imported/s2"),
+            "2026-12-22_1719": Path("imported/s3"),
+          }
           result = {}
           for slip in (50, 100, 200, 300):
-            path = Path(f"dynamic-walkforward-{slip}bps.json")
-            data = json.loads(path.read_text())
+            data = json.loads(Path(f"dynamic-walkforward-{slip}bps.json").read_text())
+            strict = {}
+            for sid, base in session_dirs.items():
+              directory = next(base.glob("*/strict-chain-replay"))
+              strict[sid] = {}
+              for mode in ("frozen", "all"):
+                replay = json.loads((directory / f"{mode}-slippage-{slip}bps.json").read_text())
+                strict[sid][mode] = replay["summary"]
             result[f"{slip}bps"] = {
               "session_order": data["session_order"],
               "sessions": data["sessions"],
+              "strict_replay_summaries": strict,
               "expert_ledger": data["expert_ledger"],
               "limitations": data["limitations"],
               "prediction_count": len(data["predictions"]),
@@ -132,7 +145,6 @@ jobs:
           Path("dynamic-walkforward-summary.json").write_text(json.dumps(result, indent=2))
           print(json.dumps(result, indent=2))
           PY
-
       - name: Upload dynamic walk-forward research artifact
         if: always()
         uses: actions/upload-artifact@v4
