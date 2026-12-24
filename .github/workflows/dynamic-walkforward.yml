@@ -1,0 +1,150 @@
+name: Dynamic regime walk-forward across archived sessions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/RUN_DYNAMIC_WALKFORWARD.txt"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: pumpfun-dynamic-walkforward
+  cancel-in-progress: false
+
+jobs:
+  walkforward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download three archived sessions (no Helius calls)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p imported/s1 imported/s2 imported/s3
+          gh run download 51083999841 --repo "$GITHUB_REPOSITORY" --name "pumpfun-raw-51083999841-1" --dir imported/s1
+          gh run download 51107721959 --repo "$GITHUB_REPOSITORY" --name "pumpfun-holdout-raw-51107721959-1" --dir imported/s2
+          gh run download 51121288970 --repo "$GITHUB_REPOSITORY" --name "pumpfun-holdout-raw-51121288970-1" --dir imported/s3
+          for s in s1 s2 s3; do
+            trade_file="$(find "imported/$s" -type f -name trade_events.jsonl -print -quit)"
+            launch_file="$(find "imported/$s" -type f -name launches.jsonl -print -quit)"
+            if [ -z "$trade_file" ] || [ -z "$launch_file" ]; then
+              echo "::error::Session $s is missing trade_events.jsonl or launches.jsonl"
+              find "imported/$s" -maxdepth 5 -type f -printf '%p %s bytes\\n'
+              exit 1
+            fi
+            echo "${s^^}_DIR=$(dirname "$trade_file")" >> "$GITHUB_ENV"
+          done
+
+      - name: Reconstruct reserve transitions and causal features
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            python analysis/reserve-transition-reconstruct.py "$dir/trade_events.jsonl" --out "$dir/reserve-transition"
+            python analysis/dynamic_first10_features.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+              --launches "$dir/launches.jsonl" \
+              --output "$dir/dynamic_features.jsonl"
+          done
+
+      - name: Build strict replay labels at four slippage levels
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            mkdir -p "$dir/strict-chain-replay"
+            for slip in 50 100 200 300; do
+              python analysis/strict-chain-curve-replay.py \
+                --trade-events "$dir/trade_events.jsonl" \
+                --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+                --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+                --fee-bps 95 --slippage-bps "$slip" \
+                --output "$dir/strict-chain-replay/slippage-${slip}bps.json"
+            done
+          done
+
+      - name: Run chronological walk-forward for each slippage assumption
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          sessions = [
+            ("2026-12-22_1435", os.environ["S1_DIR"]),
+            ("2026-12-22_1619", os.environ["S2_DIR"]),
+            ("2026-12-22_1719", os.environ["S3_DIR"]),
+          ]
+          for slip in (50, 100, 200, 300):
+            manifest = [{
+              "session_id": name,
+              "launches": str(Path(directory) / "launches.jsonl"),
+              "features": str(Path(directory) / "dynamic_features.jsonl"),
+              "outcomes": str(Path(directory) / "strict-chain-replay" / f"slippage-{slip}bps.json"),
+            } for name, directory in sessions]
+            Path(f"sessions-{slip}bps.json").write_text(json.dumps(manifest, indent=2))
+          PY
+          for slip in 50 100 200 300; do
+            python analysis/dynamic_walkforward.py \
+              --manifest "sessions-${slip}bps.json" \
+              --output "dynamic-walkforward-${slip}bps.json"
+          done
+
+      - name: Produce compact walk-forward summary
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = {}
+          for slip in (50, 100, 200, 300):
+            path = Path(f"dynamic-walkforward-{slip}bps.json")
+            data = json.loads(path.read_text())
+            result[f"{slip}bps"] = {
+              "session_order": data["session_order"],
+              "sessions": data["sessions"],
+              "expert_ledger": data["expert_ledger"],
+              "limitations": data["limitations"],
+              "prediction_count": len(data["predictions"]),
+              "paper_candidate_count": sum(x["paper_candidates"] for x in data["sessions"]),
+              "abstention_count": sum(x["abstentions"] for x in data["sessions"]),
+            }
+          Path("dynamic-walkforward-summary.json").write_text(json.dumps(result, indent=2))
+          print(json.dumps(result, indent=2))
+          PY
+
+      - name: Upload dynamic walk-forward research artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-dynamic-walkforward-2026-12-22
+          path: |
+            dynamic-walkforward-*.json
+            dynamic-walkforward-summary.json
+            sessions-*.json
+            imported/s1/**/dynamic_features.jsonl
+            imported/s2/**/dynamic_features.jsonl
+            imported/s3/**/dynamic_features.jsonl
+            imported/s1/**/strict-chain-replay/*.json
+            imported/s2/**/strict-chain-replay/*.json
+            imported/s3/**/strict-chain-replay/*.json
+            imported/s1/**/reserve-transition/reserve_transition_summary.json
+            imported/s2/**/reserve-transition/reserve_transition_summary.json
+            imported/s3/**/reserve-transition/reserve_transition_summary.json
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
