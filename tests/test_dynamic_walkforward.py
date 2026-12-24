@@ -57,6 +57,36 @@ class DynamicWalkForwardTests(unittest.TestCase):
             self.assertEqual(b_rows[0]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
             self.assertEqual(b_rows[1]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
 
+
+    def test_wallet_recurrence_carries_across_sessions_without_self_leakage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = []
+            for sid, mint, stamp, fingerprints in [
+                ("older", "a", "2026-12-24T10:00:01Z", ["wallet-A"]),
+                ("newer", "b", "2026-12-24T11:00:01Z", ["wallet-A", "wallet-B"]),
+            ]:
+                launches = root / f"{sid}-launches.jsonl"
+                features = root / f"{sid}-features.jsonl"
+                self.write_jsonl(launches, [{
+                    "mint": mint, "notification_received_at": stamp,
+                    "eligible_for_session_cohort": True, "mayhem_mode": False,
+                }])
+                self.write_jsonl(features, [{
+                    "mint": mint, "snapshot_ms": 2000,
+                    "features": {"wallet_recurrence": 0.0, "net_buy_depth": 0.1},
+                    "wallet_fingerprints": fingerprints,
+                }])
+                sessions.append({
+                    "session_id": sid, "launches": str(launches),
+                    "features": str(features),
+                })
+            result = run_walkforward(sessions, min_local=3)
+            older = next(p for p in result["predictions"] if p["mint"] == "a")
+            newer = next(p for p in result["predictions"] if p["mint"] == "b")
+            self.assertEqual(older["normalized_features"]["wallet_recurrence"], 0.0)
+            self.assertEqual(newer["normalized_features"]["wallet_recurrence"], 1.0)
+
     def test_ineligible_and_mayhem_launches_are_excluded(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
