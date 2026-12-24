@@ -8,6 +8,7 @@ on:
       - "research/RUN_DYNAMIC_WALKFORWARD.txt"
       - ".github/workflows/dynamic-walkforward.yml"
       - "analysis/dynamic_walkforward.py"
+      - "analysis/dynamic_first10_features.py"
 
 permissions:
   actions: read
