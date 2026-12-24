@@ -26,6 +26,11 @@ class First10FeatureTests(unittest.TestCase):
         self.assertAlmostEqual(x["price_impact"],(31.3/987)/(31/990)-1)
         self.assertEqual(x["counts"]["connected_events"],3)
 
+    def test_buyer_fingerprints_are_stable_hashes(self):
+        x=compute_features(self.rows(),1000)
+        self.assertEqual(len(x["wallet_fingerprints"]),2)
+        self.assertTrue(all(len(v)==64 for v in x["wallet_fingerprints"]))
+
     def test_wallet_recurrence_counts_only_prior_launch_wallets(self):
         x=compute_features(self.rows(),1000,recurrence={"a","prior-wallet"})
         self.assertEqual(x["wallet_recurrence"],1)
