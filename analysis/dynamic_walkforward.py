@@ -60,13 +60,29 @@ def load_session(session):
     outcomes = {}
     outcome_path = session.get("outcomes")
     if outcome_path:
-        for _, row in read_jsonl(outcome_path):
-            mint = row.get("mint")
-            outcome = row.get("outcome")
-            if mint and outcome:
-                if outcome not in {"tp", "sl", "time", "unresolved"}:
-                    raise ValueError(f"invalid outcome {outcome!r} for {mint}")
-                outcomes[mint] = outcome
+        if str(outcome_path).lower().endswith(".json"):
+            payload = json.loads(Path(outcome_path).read_text(encoding="utf-8"))
+            rows = payload.get("trades", []) if isinstance(payload, dict) else payload
+            for row in rows:
+                mint = row.get("mint")
+                status = row.get("status")
+                exit_kind = row.get("exit")
+                if not mint:
+                    continue
+                if status == "resolved" and exit_kind == "TP":
+                    outcomes[mint] = "tp"
+                elif status == "resolved" and exit_kind == "SL":
+                    outcomes[mint] = "sl"
+                elif status == "unresolved":
+                    outcomes[mint] = "unresolved"
+        else:
+            for _, row in read_jsonl(outcome_path):
+                mint = row.get("mint")
+                outcome = row.get("outcome")
+                if mint and outcome:
+                    if outcome not in {"tp", "sl", "time", "unresolved"}:
+                        raise ValueError(f"invalid outcome {outcome!r} for {mint}")
+                    outcomes[mint] = outcome
     return launches, snapshots, outcomes
 
 
