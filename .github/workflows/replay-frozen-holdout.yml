@@ -83,6 +83,13 @@ jobs:
       - name: Reconstruct exact reserve-transition chains
         run: |
           python analysis/reserve-transition-reconstruct.py "$HOLDOUT_DIR/trade_events.jsonl" --out "$HOLDOUT_DIR/reserve-transition"
+      - name: Build causal first-10-second dynamic features
+        run: |
+          python analysis/dynamic_first10_features.py \\
+            --trade-events "$HOLDOUT_DIR/trade_events.jsonl" \\
+            --reserve-chains "$HOLDOUT_DIR/reserve-transition/reserve_chains.jsonl" \\
+            --launches "$HOLDOUT_DIR/launches.jsonl" \\
+            --output "$HOLDOUT_DIR/dynamic_features.jsonl"
       - name: Reconstruct first-10-second windows
         run: node analysis/replay-audit.mjs "$HOLDOUT_DIR"
       - name: Build reserve-ordered price and trade profile
@@ -114,6 +121,7 @@ jobs:
             ${{ env.HOLDOUT_DIR }}/trade_events.jsonl
             ${{ env.HOLDOUT_DIR }}/fixed-dollar-curve-replay.json
             ${{ env.HOLDOUT_DIR }}/strict-chain-replay/*.json
+            ${{ env.HOLDOUT_DIR }}/dynamic_features.jsonl
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_transition_summary.json
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_edges.jsonl
             ${{ env.HOLDOUT_DIR }}/reserve-transition/reserve_chains.jsonl
