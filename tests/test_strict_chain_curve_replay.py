@@ -57,6 +57,25 @@ class StrictChainReplayTests(unittest.TestCase):
         self.assertEqual(result["summary"]["entry_attempts"],1)
         self.assertEqual(result["trades"][0]["exit"],"TP")
 
+
+    def test_all_mode_bypasses_frozen_early_flow_screen(self):
+        mint="MintCreatorOnly"
+        x=30_000_000_000; y=1_000_000_000_000_000
+        trades=[]; chain=[]
+        specs=[
+            ("creator-early","Creator",10,500,True,400_000_000,10_000_000_000),
+            ("external-entry","WalletC",13,2200,True,100_000_000,3_000_000_000),
+            ("external-later","WalletD",14,2400,True,4_000_000_000,110_000_000_000_000),
+        ]
+        for sig,wallet,slot,ms,buy,sol,tok in specs:
+            row,event=make_trade(mint,sig,wallet,slot,ms,buy,x,y,sol,tok)
+            trades.append(row); chain.append(event); x,y=event["post_state"]
+        frozen=self.run_fixture(trades,chain,"frozen")
+        all_mode=self.run_fixture(trades,chain,"all")
+        self.assertEqual(frozen["summary"]["screen_passes"],0)
+        self.assertEqual(all_mode["summary"]["screen_passes"],1)
+        self.assertEqual(all_mode["summary"]["entry_attempts"],1)
+
     def test_continuous_later_slot_tp_resolves(self):
         trades,chain=self.fixture(True)
         result=self.run_fixture(trades,chain)
