@@ -82,6 +82,7 @@ jobs:
                   --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
                   --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
                   --fee-bps 95 --slippage-bps "$slip" --screen-mode "$mode" \
+                  --exit-horizon-ms 0 \
                   --output "$dir/strict-chain-replay/${mode}-slippage-${slip}bps.json"
               done
             done
