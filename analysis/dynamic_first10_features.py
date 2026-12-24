@@ -6,7 +6,7 @@ Output: JSONL snapshots at 500ms intervals. Each snapshot uses only events whose
 local receipt elapsed_ms is <= snapshot time. Same-slot breadth is emitted only
 when a wallet's event belongs to a known linear reserve chain. No P&L labels.
 """
-import argparse, json, math
+import argparse, hashlib, json, math
 from collections import defaultdict, deque
 from pathlib import Path
 from analysis.dynamic_regime_adaptation import CausalRobustNormalizer
@@ -153,6 +153,7 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
         "price_reclaim": price_reclaim,
         "same_slot_buyer_breadth": float(same_slot_breadth),
         "wallet_recurrence": float(recurrence_count),
+        "wallet_fingerprints": sorted(hashlib.sha256(w.encode("utf-8")).hexdigest() for w in wallet_buy),
         "counts": {"events": len(seen), "external_buys": len(buys),
                    "external_sells": len(sells), "unique_buyers": len(wallet_buy),
                    "creator_buys": sum(1 for r in seen if r["is_creator"] and r["buy"]),
@@ -215,7 +216,8 @@ def main():
                     "mint": mint,
                     "snapshot_ms": t,
                     "feature_basis": "receipt_time_causal",
-                    "features": {k:v for k,v in features.items() if k not in {"counts","quality"}},
+                    "features": {k:v for k,v in features.items() if k not in {"counts","quality","wallet_fingerprints"}},
+                    "wallet_fingerprints": features["wallet_fingerprints"],
                     "counts": features["counts"],
                     "quality": features["quality"],
                     "launch_order": launch_index if args.launches else None,
