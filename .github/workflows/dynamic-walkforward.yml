@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "research/RUN_DYNAMIC_WALKFORWARD.txt"
+      - ".github/workflows/dynamic-walkforward.yml"
 
 permissions:
   actions: read
@@ -19,6 +20,8 @@ jobs:
   walkforward:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - name: Check out research code
         uses: actions/checkout@v4
