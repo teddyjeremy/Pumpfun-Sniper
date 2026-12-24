@@ -93,6 +93,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
         window=window, min_local=min_local, shrink_n=shrink_n
     )
     ledger = RegimeOutcomeLedger(min_resolved=20)
+    prior_wallet_fingerprints = set()
     predictions = []
     session_summaries = []
 
@@ -126,7 +127,10 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
             baseline_state = normalizer.snapshot()
 
             for row_index, row in enumerate(rows):
-                raw = row.get("features") or {}
+                raw = dict(row.get("features") or {})
+                current_wallets = set(row.get("wallet_fingerprints") or [])
+                if "wallet_fingerprints" in row:
+                    raw["wallet_recurrence"] = float(len(current_wallets & prior_wallet_fingerprints))
                 z = {}
                 for name in FEATURE_NAMES:
                     if name not in raw or raw[name] is None:
@@ -154,6 +158,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                     "uncertainty": decision["uncertainty"],
                     "lower_confidence_utility": decision["lower_confidence_utility"],
                     "expert_estimates": decision["expert_estimates"],
+                    "normalized_features": z,
                     "normalizer_state_before_launch": baseline_state if row_index == 0 else None,
                     "feature_quality": row.get("quality", {}),
                     "warning": "Receipt-time chronology; structural expert weights are untrained hypotheses. No executable P&L implied.",
@@ -170,7 +175,9 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
 
             # Only after every prediction for this launch is frozen may the
             # launch's terminal feature vector update the session normalizer.
-            terminal = rows[-1].get("features") or {}
+            terminal_row = rows[-1]
+            terminal = terminal_row.get("features") or {}
+            prior_wallet_fingerprints.update(terminal_row.get("wallet_fingerprints") or [])
             for name in FEATURE_NAMES:
                 if name in terminal and terminal[name] is not None:
                     normalizer.update(name, terminal[name])
