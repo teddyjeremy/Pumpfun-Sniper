@@ -72,7 +72,7 @@ def load_chains(path):
             by_line[int(e["input_line"])]=(comp["component_id"],pos,events)
     return by_line
 
-def screen_mints(rows):
+def screen_mints(rows, mode="frozen"):
     bymint=defaultdict(list)
     for r in rows: bymint[r["mint"]].append(r)
     passed={}
@@ -101,16 +101,24 @@ def screen_mints(rows):
             "sell_sol":sum(r["_sol"] for r in sells)/LAMPORTS,
             "net_sol":net/LAMPORTS,"late_net_sol":late_net/LAMPORTS,
             "top_buyer_share":top/total if total else None}
-        if all(checks.values()): passed[mint]=arr
+        if mode == "all":
+            if any(r["_ms"] <= 2000 for r in arr): passed[mint]=arr
+        elif all(checks.values()):
+            passed[mint]=arr
     return passed,metrics
 
-def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps):
+def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen"):
+    if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
     rows=load_raw(raw_path); chain_by_line=load_chains(chain_path)
-    passed,metrics=screen_mints(rows)
+    passed,metrics=screen_mints(rows,screen_mode)
     stake=round(stake_usd/sol_usd*LAMPORTS)
     trades=[]
     for mint,arr in passed.items():
-        screen_slot=max(r["_slot"] for r in arr if r["_ms"]<=2000)
+        early_rows=[r for r in arr if r["_ms"]<=2000]
+        if not early_rows:
+            trades.append({"mint":mint,"status":"unresolved","reason":"no_first2s_observation"})
+            continue
+        screen_slot=max(r["_slot"] for r in early_rows)
         candidates=[r for r in arr if r["_external"] and r.get("is_buy")
             and r["_ms"]>2000 and r["_slot"]>=screen_slot+2]
         if not candidates:
@@ -160,7 +168,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
                 "last_continuous_mark_net_pct":later_slot_events[-1]["net_pct"] if later_slot_events else None})
     resolved=[t for t in trades if t["status"]=="resolved"]
     vals=[t["exit_net_pct"] for t in resolved]
-    summary={"screen_passes":len(passed),"entry_attempts":len(trades),
+    summary={"screen_mode":screen_mode,"screen_passes":len(passed),"entry_attempts":len(trades),
         "resolved_TP_SL":len(resolved),"unresolved":len(trades)-len(resolved),
         "TP":sum(t.get("exit")=="TP" for t in resolved),
         "SL":sum(t.get("exit")=="SL" for t in resolved),
@@ -187,10 +195,11 @@ def main():
     ap.add_argument("--network-fee-lamports",type=int,default=65000)
     ap.add_argument("--fee-bps",type=int,default=95)
     ap.add_argument("--slippage-bps",type=int,default=100)
+    ap.add_argument("--screen-mode",choices=["frozen","all"],default="frozen",help="frozen applies the early-flow screen; all labels every mint with a first-2s observation")
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
     result=replay(args.trade_events,args.reserve_chains,args.stake_usd,args.sol_usd,
-        args.network_fee_lamports,args.fee_bps,args.slippage_bps)
+        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode)
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["summary"],indent=2))
 
