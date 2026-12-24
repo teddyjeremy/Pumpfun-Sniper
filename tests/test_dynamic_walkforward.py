@@ -56,7 +56,8 @@ class DynamicWalkForwardTests(unittest.TestCase):
             self.assertIsNone(a_rows[1]["normalizer_state_before_launch"])
             self.assertEqual(a_rows[1]["normalized_features"]["net_buy_depth"], 4.0)
             self.assertEqual(b_rows[0]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
-            self.assertEqual(b_rows[1]["normalizer_state_before_launch"]["net_buy_depth"]["local_n"], 1)
+            self.assertIsNone(b_rows[1]["normalizer_state_before_launch"])
+            self.assertEqual(b_rows[1]["normalized_features"]["net_buy_depth"], 3.0)
 
 
     def test_wallet_recurrence_carries_across_sessions_without_self_leakage(self):
