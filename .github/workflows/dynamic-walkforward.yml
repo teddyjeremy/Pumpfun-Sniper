@@ -101,7 +101,7 @@ jobs:
               "session_id": name,
               "launches": str(Path(directory) / "launches.jsonl"),
               "features": str(Path(directory) / "dynamic_features.jsonl"),
-              "outcomes": str(Path(directory) / "strict-chain-replay" / f"slippage-{slip}bps.json"),
+              "outcomes": str(Path(directory) / "strict-chain-replay" / f"all-slippage-{slip}bps.json"),
             } for name, directory in sessions]
             Path(f"sessions-{slip}bps.json").write_text(json.dumps(manifest, indent=2))
           PY
