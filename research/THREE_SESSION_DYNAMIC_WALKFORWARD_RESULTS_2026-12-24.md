@@ -168,3 +168,79 @@ At 2.0% slippage, the Beta-smoothed unresolved-path estimates after all labels w
 These are small-sample, model-based uncertainty estimates, not calibrated real-world execution probabilities. They reinforce the central point: reserve-chain exit evidence is too sparse to support positive conservative utility.
 
 Validation after the gap-risk implementation: [run 51618279232](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51618279232), 35 unit tests passed.
+
+
+## Archived post-entry reserve recovery audit — 2026-12-24
+
+This audit used only the three existing GitHub collection artifacts. No new Helius request or collection run was made. The three raw ZIPs were downloaded and inspected locally (about 622 MB extracted).
+
+### What the raw artifacts can and cannot recover
+
+The detailed raw transaction files contain decoded Pump.fun `TradeEvent` instructions, including virtual reserve values. However, they are not a complete transaction tape:
+
+| Session | `raw_transactions` rows | Raw reserve events after launch age 10s | Distinct launches with raw post-10s events |
+|---|---:|---:|---:|
+| 14:35 | 2,118 | 2,065 | 23 |
+| 16:19 | 2,955 | 3,631 | 15 |
+| 17:19 | 3,394 | 2,796 | 17 |
+
+The post-10s detailed rows are concentrated in the collector's 2-second filter-passing launches. They do not provide broad exit coverage for the all-mint diagnostic cohort.
+
+As a completeness cross-check, the lightweight `events.jsonl` summaries were mapped to non-Mayhem launches using the mint account key. For successful buy/sell transaction summaries within the first 10 seconds, the unique signatures were 2,302, 1,812 and 2,650 across the three sessions. Every one of those signatures also appeared in `trade_events.jsonl`. This supports the conclusion that the missing first-10s reserve transitions are not recoverable by simply merging the summary stream: the first-10s transaction signatures are already represented in the compact tape. The summaries themselves do not contain reserve values.
+
+### Strict extended-exit replay
+
+I reconstructed exact reserve chains using the original first-10s tape plus only the detailed raw `TradeEvent` records observed after 10 seconds. Entry selection remained unchanged and restricted to the first 10 seconds; exits were allowed to use any later-slot state in the same exact linear reserve chain.
+
+Across the 303 all-mint diagnostic entry attempts (110, 72, 121 by session), only three entry chains had any later raw post-10s continuation: zero in the first session, one in the second and two in the third. Only one continuation crossed a TP/SL threshold:
+
+- Session 17:19, mint `9sZqecfJUT2gDhYogXEJmJACLQunv6RRcHW5mT5zpump`.
+- Hypothetical entry: 2.630s after launch, slot 484682019.
+- First qualifying later-slot reserve state: 12.414s, slot 484682066.
+- Net result: -6.59% at 200bp adverse slippage per side and -8.50% at 300bp per side.
+- It was an additional stop-loss, not a take-profit.
+
+| Slippage per side | TP | SL | Unresolved |
+|---:|---:|---:|---:|
+| 0.5% | 1 | 23 | 936 |
+| 1.0% | 1 | 24 | 935 |
+| 2.0% | 0 | 62 | 898 |
+| 3.0% | 0 | 63 | 897 |
+
+Relative to the previous replay, only the 2% and 3% rows changed, each by one additional SL. No positive edge appeared. The detailed raw artifacts therefore do not solve the exit-label bottleneck for the broad cohort.
+
+### A separate sell-arrival observation
+
+The all-transaction summaries do permit a limited, non-price diagnostic. For each of the 303 hypothetical entries, I looked for the first successful Pump.fun sell transaction for the same mint in a strictly later slot. This is transaction-count/timing evidence only; it does not contain sell size, trader identity, reserve impact or realized P&L.
+
+| Session | Entries | Entries with a later-slot sell | First later-slot sell within 5s | Within 10s | Median delay |
+|---|---:|---:|---:|---:|---:|
+| 14:35 | 110 | 106 | 73 | 85 | 2.24s |
+| 16:19 | 72 | 66 | 50 | 56 | 2.24s |
+| 17:19 | 121 | 120 | 80 | 94 | 2.56s |
+| **Total** | **303** | **292** | **203** | **235** | — |
+
+This is not evidence that the first sell is a profitable exit trigger: sell transactions are common very soon after entry. A useful exit overlay would need to distinguish harmless small sells absorbed by continuing demand from growing sell depth, multiple sellers, falling buy replenishment and failed price recovery. The summary stream alone cannot make that distinction.
+
+### Collector and replay correction
+
+The collector source confirmed the cause: it already receives the parsed transactions, but writes compact reserve-bearing `TradeEvent` rows only through 10 seconds. After that it writes a summary without reserves, except for launches passing the separate 2-second collector filter.
+
+I changed the collector so the compact reserve-event capture window is configurable:
+
+- `TRADE_EVENT_CAPTURE_SECONDS=10` preserves the old behavior.
+- `TRADE_EVENT_CAPTURE_SECONDS=0` records compact reserve events through the end of the collection and its completion tail for all observed non-Mayhem launches.
+- This is local extraction from the same Parsed Streams notifications already being received. It does not add Helius requests or delivered-event credits; it increases local artifact size.
+
+The collection workflow now exposes this setting and defaults it to `0`. No collection was started.
+
+The strict replay now separates the two clocks:
+- Entry remains strictly within the first 10 seconds.
+- Exit observation can use the full available reserve tape with `--exit-horizon-ms 0`.
+- The dynamic walk-forward workflow uses the unbounded observed exit horizon. If the archive contains only first-10s events, the result remains unchanged; future full-session tapes can produce later-slot exits without changing the entry cohort.
+
+Validation after these changes: [workflow run 51622049674](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51622049674) completed successfully; all 37 Python tests passed, including tests that prove post-10s exits are allowed while post-10s entries remain forbidden.
+
+### Decision
+
+Do not tune the entry experts against the current labels. The next valid experiment is a new collection only when explicitly approved, using full-session compact reserve-event capture, then replaying first-10s entries against complete later-slot reserve paths. This is the smallest change that directly addresses the observed failure mode without increasing Helius credit usage.
