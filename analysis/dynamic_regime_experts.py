@@ -91,7 +91,8 @@ class RegimeOutcomeLedger:
             raise ValueError("outcome must be tp, sl, time, or unresolved")
         self._row(regime)[outcome] += 1
 
-    def estimate(self, regime, tp_gain, sl_loss, round_trip_cost=0.0):
+    def estimate(self, regime, tp_gain, sl_loss, round_trip_cost=0.0,
+                 gap_risk_penalty=None):
         row = self._row(regime)
         resolved = row["tp"] + row["sl"]
         a = self.prior_tp + row["tp"]
@@ -99,26 +100,41 @@ class RegimeOutcomeLedger:
         p_tp = a / (a + b)
         p_sl = b / (a + b)
         calibrated = resolved >= self.min_resolved
-        # Conservative uncertainty shrinks toward no-trade until evidence grows.
+
+        # Unresolved/time paths are execution uncertainty, not realised losses.
+        nonbinary = row["unresolved"] + row["time"]
+        observed = resolved + nonbinary
+        gap_a = 1.0 + nonbinary
+        gap_b = 1.0 + resolved
+        p_gap = gap_a / (gap_a + gap_b)
+        sd_gap = sqrt(gap_a * gap_b / (((gap_a + gap_b) ** 2) * (gap_a + gap_b + 1)))
+
+        gap_penalty = float(sl_loss if gap_risk_penalty is None else gap_risk_penalty)
+        conditional_mean = p_tp * float(tp_gain) - p_sl * float(sl_loss)
+        mean = (1.0 - p_gap) * conditional_mean - p_gap * gap_penalty - float(round_trip_cost)
         sd_p = sqrt(a*b / (((a+b)**2) * (a+b+1)))
-        mean = p_tp * float(tp_gain) - p_sl * float(sl_loss) - float(round_trip_cost)
-        uncertainty = sd_p * (abs(float(tp_gain)) + abs(float(sl_loss)))
+        uncertainty = (
+            (1.0 - p_gap) * sd_p * (abs(float(tp_gain)) + abs(float(sl_loss)))
+            + sd_gap * (abs(conditional_mean) + gap_penalty)
+        )
         if not calibrated:
             mean = min(0.0, mean)
             uncertainty = max(uncertainty, abs(float(tp_gain)) + abs(float(sl_loss)) * 0.5)
         return {
             "mean": mean, "sd": uncertainty, "p_tp": p_tp, "p_sl": p_sl,
+            "p_unresolved_path": p_gap, "gap_risk_penalty": gap_penalty,
             "resolved": resolved, "time_exits": row["time"],
-            "unresolved": row["unresolved"], "calibrated": calibrated,
+            "unresolved": row["unresolved"], "observed_outcomes": observed,
+            "calibrated": calibrated,
         }
 
 def policy_decision(regime_result, ledger, tp_gain, sl_loss,
                     round_trip_cost=0.0, uncertainty_penalty=1.5,
-                    minimum_utility=0.0):
+                    minimum_utility=0.0, gap_risk_penalty=None):
     """Combine regime probabilities and learned expert outcomes into abstention."""
     probs = regime_result.get("probabilities", {})
     estimates = {
-        regime: ledger.estimate(regime, tp_gain, sl_loss, round_trip_cost)
+        regime: ledger.estimate(regime, tp_gain, sl_loss, round_trip_cost, gap_risk_penalty)
         for regime in probs
     }
     mix = mixture_utility(probs, estimates, uncertainty_penalty)
