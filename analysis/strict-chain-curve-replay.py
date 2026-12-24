@@ -40,7 +40,8 @@ def sell_lamports(tokens,x,y,fee_bps,slippage_bps):
     net=net*(10_000-slippage_bps)//10_000
     return max(0,net)
 
-def load_raw(path):
+def load_raw(path, exit_horizon_ms=10_000):
+    if exit_horizon_ms < 0: raise ValueError("exit_horizon_ms must be >= 0; use 0 for no time cap")
     rows=[]
     for line_no,r in read_jsonl(path):
         if r.get("status")!="successful" or r.get("mayhem_mode") is not False:
@@ -51,7 +52,8 @@ def load_raw(path):
             x=int(r["virtual_sol_reserves"]); y=int(r["virtual_token_reserves"])
         except (KeyError,TypeError,ValueError):
             continue
-        if not (0<=ms<10_000) or sol<=0 or tok<=0 or min(x,y)<=0:
+        within_horizon = exit_horizon_ms == 0 or ms < exit_horizon_ms
+        if not (0<=ms) or not within_horizon or sol<=0 or tok<=0 or min(x,y)<=0:
             continue
         buy=bool(r.get("is_buy"))
         pre=(x-sol,y+tok) if buy else (x+sol,y-tok)
@@ -107,9 +109,9 @@ def screen_mints(rows, mode="frozen"):
             passed[mint]=arr
     return passed,metrics
 
-def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen"):
+def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000):
     if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
-    rows=load_raw(raw_path); chain_by_line=load_chains(chain_path)
+    rows=load_raw(raw_path,exit_horizon_ms); chain_by_line=load_chains(chain_path)
     passed,metrics=screen_mints(rows,screen_mode)
     stake=round(stake_usd/sol_usd*LAMPORTS)
     trades=[]
@@ -120,7 +122,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             continue
         screen_slot=max(r["_slot"] for r in early_rows)
         candidates=[r for r in arr if r["_external"] and r.get("is_buy")
-            and r["_ms"]>2000 and r["_slot"]>=screen_slot+2]
+            and 2000<r["_ms"]<10_000 and r["_slot"]>=screen_slot+2]
         if not candidates:
             trades.append({"mint":mint,"status":"unresolved","reason":"no_external_buy_after_two_slot_wait"})
             continue
@@ -142,6 +144,8 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         exit_record=None
         later_slot_events=[]
         for e in chain[pos+1:]:
+            event_ms=e.get("elapsed_ms")
+            if exit_horizon_ms and event_ms is not None and int(event_ms)>=exit_horizon_ms: continue
             eslot=int(e["slot"])
             if eslot<=entry["_slot"]: continue
             x,y=map(int,e["post_state"])
@@ -168,14 +172,14 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
                 "last_continuous_mark_net_pct":later_slot_events[-1]["net_pct"] if later_slot_events else None})
     resolved=[t for t in trades if t["status"]=="resolved"]
     vals=[t["exit_net_pct"] for t in resolved]
-    summary={"screen_mode":screen_mode,"screen_passes":len(passed),"entry_attempts":len(trades),
+    summary={"screen_mode":screen_mode,"exit_horizon_ms":exit_horizon_ms,"screen_passes":len(passed),"entry_attempts":len(trades),
         "resolved_TP_SL":len(resolved),"unresolved":len(trades)-len(resolved),
         "TP":sum(t.get("exit")=="TP" for t in resolved),
         "SL":sum(t.get("exit")=="SL" for t in resolved),
         "mean_resolved_net_pct":statistics.mean(vals) if vals else None,
         "median_resolved_net_pct":statistics.median(vals) if vals else None,
         "win_rate_resolved_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None}
-    return {"assumptions":{"screen_mode":screen_mode,"stake_usd":stake_usd,"sol_usd":sol_usd,
+    return {"assumptions":{"screen_mode":screen_mode,"entry_window_ms":10_000,"exit_horizon_ms":exit_horizon_ms or "unbounded_within_observed_dataset","stake_usd":stake_usd,"sol_usd":sol_usd,
         "network_fee_lamports_per_side":network_fee,"fee_bps_modelled_once_each_side":fee_bps,
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
@@ -196,10 +200,11 @@ def main():
     ap.add_argument("--fee-bps",type=int,default=95)
     ap.add_argument("--slippage-bps",type=int,default=100)
     ap.add_argument("--screen-mode",choices=["frozen","all"],default="frozen",help="frozen applies the early-flow screen; all labels every mint with a first-2s observation")
+    ap.add_argument("--exit-horizon-ms",type=int,default=10_000,help="exit observation horizon from launch; 0 uses all available events. Entry remains restricted to first 10 seconds.")
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
     result=replay(args.trade_events,args.reserve_chains,args.stake_usd,args.sol_usd,
-        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode)
+        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms)
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["summary"],indent=2))
 
