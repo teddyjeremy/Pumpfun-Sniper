@@ -26,6 +26,10 @@ class First10FeatureTests(unittest.TestCase):
         self.assertAlmostEqual(x["price_impact"],(31.3/987)/(31/990)-1)
         self.assertEqual(x["counts"]["connected_events"],3)
 
+    def test_wallet_recurrence_counts_only_prior_launch_wallets(self):
+        x=compute_features(self.rows(),1000,recurrence={"a","prior-wallet"})
+        self.assertEqual(x["wallet_recurrence"],1)
+
     def test_same_slot_breadth_requires_chain_link(self):
         x=compute_features(self.rows(),1000)
         self.assertEqual(x["same_slot_buyer_breadth"],2)
