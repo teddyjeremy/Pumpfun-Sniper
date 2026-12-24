@@ -73,7 +73,8 @@ def load_session(session):
 def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                     tp_gain=0.08, sl_loss=0.05, round_trip_cost=0.0):
     normalizer = CausalRobustNormalizer(
-        priors={}, window=window, min_local=min_local, shrink_n=shrink_n
+        priors={name: {"median": 0.0, "scale": 1.0} for name in FEATURE_NAMES},
+        window=window, min_local=min_local, shrink_n=shrink_n
     )
     ledger = RegimeOutcomeLedger(min_resolved=20)
     predictions = []
