@@ -6,9 +6,9 @@ Status: implementation and unit tests; no profitability result claimed. Research
 
 - analysis/dynamic_first10_features.py can join the compact trade tape to launches.jsonl, sort launches by the collector's notification_received_at, and calculate wallet recurrence from earlier eligible launches only.
 - It never uses the compact trade-event file's insertion order as launch chronology.
-- Each launch's wallet identities are added to history only after its own complete first-10-second feature window has been emitted.
+- Buyer identities are exported as deterministic SHA-256 fingerprints. The walk-forward evaluator recomputes wallet recurrence against the global history of all earlier launches, including earlier sessions. Current-launch wallets are added only after its predictions are frozen.
 - analysis/dynamic_walkforward.py processes an explicit ordered session manifest. Within each session it sorts launches by notification_received_at.
-- For a launch, all snapshots are normalized against prior launches only. The current launch does not update its own normalizer.
+- For a launch, all snapshots are normalized against prior launches only. The current launch does not update its own normalizer. The frozen median/MAD baseline is calculated once per launch, then reused across its snapshots.
 - After the launch's predictions are frozen, its terminal feature vector updates the causal session normalizer.
 - Outcome labels are joined only after predictions for that launch have been emitted. TP and SL update the Beta-binomial expert ledger; time and unresolved outcomes remain separate.
 - The evaluator can read either normalized JSONL outcomes (mint, outcome) or the strict-chain replay JSON output (trades array with status and exit).
@@ -70,6 +70,7 @@ Run one consistent slippage assumption across all sessions. Do not mix 50bp outc
 
 - notification_received_at is local confirmed-notification receipt time, not exact chain execution time.
 - Feature expert weights are still interpretable structural hypotheses, not coefficients learned from a large labelled sample.
+- Wallet fingerprints are stable pseudonymous identifiers, not anonymization; they remain linkable across sessions by design.
 - Neutral feature priors are median 0 / scale 1. Local median/MAD estimates do not activate until the configured minimum number of earlier launches is reached, and shrinkage is applied.
 - The strict replay labels are based on a constant-product approximation and exact reserve-chain continuity; they are not live SDK fills.
 - Current strict holdout has zero later-slot continuous exits for the seven frozen candidate entries. Those entries remain unresolved. This evaluator must preserve that fact and abstain rather than invent P&L.
@@ -80,6 +81,6 @@ Run one consistent slippage assumption across all sessions. Do not mix 50bp outc
 ## Verification
 
 - Validation workflow run 51616175215 passed on commit 614d33bceb8d7554329f60c705e5df64c70d1703: 30 unit tests passed.
-- Subsequent changes add direct strict-replay outcome loading and replay-workflow feature export; their validation runs must also pass before treating the full current head as verified.
+- Subsequent changes add direct strict-replay outcome loading, replay-workflow feature export, cross-session wallet fingerprints, and cached per-launch normalization. The current-head validation run must pass before treating the full implementation as verified.
 
 No new Helius collection is required for this stage.
