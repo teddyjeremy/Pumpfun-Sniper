@@ -121,16 +121,19 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
             summary["launches_with_features"] += 1
             attribution_state = "unknown"
             attribution_snapshot = None
+            # Compute the baseline once per launch. It remains frozen across all
+            # snapshots, avoiding repeated rolling median/MAD sorts per feature.
+            baseline_state = normalizer.snapshot()
 
-            # Freeze the cross-launch baseline for this entire mint. All
-            # snapshots for the mint are transformed against prior launches.
-            for row in rows:
+            for row_index, row in enumerate(rows):
                 raw = row.get("features") or {}
-                z = {
-                    name: normalizer.transform(name, raw[name])
-                    for name in FEATURE_NAMES
-                    if name in raw and raw[name] is not None
-                }
+                z = {}
+                for name in FEATURE_NAMES:
+                    if name not in raw or raw[name] is None:
+                        continue
+                    baseline = baseline_state.get(name, {"median": 0.0, "scale": 1.0})
+                    value = (float(raw[name]) - baseline["median"]) / baseline["scale"]
+                    z[name] = max(-4.0, min(4.0, value))
                 regime = infer_regimes(z)
                 decision = policy_decision(
                     regime, ledger, tp_gain, sl_loss,
@@ -151,7 +154,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                     "uncertainty": decision["uncertainty"],
                     "lower_confidence_utility": decision["lower_confidence_utility"],
                     "expert_estimates": decision["expert_estimates"],
-                    "normalizer_state_before_launch": normalizer.snapshot(),
+                    "normalizer_state_before_launch": baseline_state if row_index == 0 else None,
                     "feature_quality": row.get("quality", {}),
                     "warning": "Receipt-time chronology; structural expert weights are untrained hypotheses. No executable P&L implied.",
                 }
