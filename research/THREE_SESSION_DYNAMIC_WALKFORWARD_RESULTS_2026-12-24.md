@@ -143,3 +143,28 @@ No live trading or additional Helius collection is warranted from these results.
 ## Follow-on model correction after this run
 
 The archived walk-forward above used the v0.5 expert utility, which kept unresolved outcomes separate but did not yet subtract an explicit unresolved-path risk cost. A follow-on code revision adds a Beta-smoothed unresolved/time-path probability and an explicit gap-risk penalty to expert utility. It does not relabel unresolved paths as losses. That correction was added after run 51617638163, so the numerical results above do not include it; a new walk-forward is required before comparing its effect.
+
+
+## Gap-risk-aware utility rerun
+
+A second run used the updated expert utility, which now estimates the probability of an unresolved/time path with a Beta-smoothed prior and subtracts an explicit gap-risk penalty (default equal to the nominal SL amount). Unresolved outcomes remain a separate state; they are not relabelled as losses.
+
+- Workflow run: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51618279231
+- Artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51618279231/artifacts/17781636157
+- Artifact ID: 17781636157
+- Evaluator commit: 000f91b8dd83926f59f57de4174e0977b062b241
+- Workflow summary commit: 7e55435ecc7bd526f9c2a93eb75319bea3410268
+
+The rerun produced the same 19,070 snapshots and zero paper candidates at all four slippage levels. This is expected: the earlier utility was already non-positive or uncalibrated, and the explicit gap penalty can only make the unresolved-path treatment more conservative.
+
+At 2.0% slippage, the Beta-smoothed unresolved-path estimates after all labels were observed were approximately:
+- Organic expansion: 88.2% unresolved/time path probability (260 unresolved, 34 SL).
+- Exhaustion: 86.0% (97 unresolved, 15 SL).
+- Whale impulse: 98.5% (191 unresolved, 2 SL).
+- Coordinated accumulation: 93.5% (28 unresolved, 1 SL).
+- Distribution: 95.3% (40 unresolved, 1 SL).
+- Second wave: 80.0% (7 unresolved, 1 SL).
+
+These are small-sample, model-based uncertainty estimates, not calibrated real-world execution probabilities. They reinforce the central point: reserve-chain exit evidence is too sparse to support positive conservative utility.
+
+Validation after the gap-risk implementation: [run 51618279232](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51618279232), 35 unit tests passed.
