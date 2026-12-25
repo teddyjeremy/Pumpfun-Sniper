@@ -292,3 +292,77 @@ The four-session workflow now includes this session after the three December 22 
 - Validation: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792323
 
 Do not interpret the first attempt's partial replay as the final four-session result. Wait for the corrected run before reporting dynamic-model performance.
+
+
+### Four-session chronological walk-forward — completed 2026-12-25
+
+Corrected workflow run: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214  
+Artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214/artifacts/17837081691  
+Validation: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792323
+
+The corrected run successfully reconstructed reserve transitions, generated first-10-second causal features, replayed all four sessions with full observed exit horizons, and completed the chronological expert walk-forward. It used existing GitHub artifacts only; no Helius requests were made.
+
+#### New session reserve graph quality
+
+At exact zero tolerance, the December 25 reserve graph contains:
+
+| Measure | Result |
+|---|---:|
+| Input TradeEvent rows | 6,220 |
+| Exact reserve-transition edges | 3,023 |
+| Events in linked components | 4,146 (66.7%) |
+| Isolated events | 2,023 (32.5%) |
+| Multi-event components | 1,123 |
+| Largest component | 135 events |
+| Same-slot cross-signature edges | 1,411 |
+| Branch nodes / cycle components | 0 / 0 |
+| Invalid zero-amount or nonpositive-reserve events | 51 |
+
+The full-session tape materially improves the amount of observed post-entry reserve evidence, but one-third of valid events remain isolated. A linked component is not automatically a complete chain; missing intermediate swaps still prevent a valid exit path.
+
+#### Fourth-session strict replay
+
+Entry remained restricted to the first 10 seconds. Exits used every available later-slot event in the same exact linear reserve chain.
+
+| Slippage per side | Attempts | TP | SL | Unresolved |
+|---:|---:|---:|---:|---:|
+| 0.5% | 246 | 0 | 9 | 237 |
+| 1.0% | 246 | 0 | 10 | 236 |
+| 2.0% | 246 | 0 | 24 | 222 |
+| 3.0% | 246 | 0 | 24 | 222 |
+
+At 1% slippage, the 246 attempts split into:
+- 173 with no qualifying external buy after the two-slot wait;
+- 63 with an entry but no continuous later-slot reserve state crossing TP/SL;
+- 10 continuous-chain stop-losses;
+- zero take-profits.
+
+Among the 63 post-entry unresolved cases, only 14 had any continuous later-slot marks; their last observed modeled net marks ranged from about -4.72% to -1.70% (median -4.47%). The other 49 had no later continuous state at all. At 2–3% slippage, 14 of those near-stop paths cross the modeled -5% threshold and become stop-losses. This is a useful distinction: the remaining gap is not only lack of collection duration; it is also reserve-chain fragmentation.
+
+The frozen five-condition screen passed only one of the 306 eligible launches in this session, and that attempt remained unresolved. This is not a reason to loosen the screen on the same data.
+
+#### Four-session aggregate all-mint diagnostic
+
+The four-session all-mint diagnostic now contains 1,206 attempts. Aggregated strict replay:
+
+| Slippage per side | Attempts | TP | SL | Unresolved |
+|---:|---:|---:|---:|---:|
+| 0.5% | 1,206 | 1 | 32 | 1,173 |
+| 1.0% | 1,206 | 1 | 34 | 1,171 |
+| 2.0% | 1,206 | 0 | 85 | 1,121 |
+| 3.0% | 1,206 | 0 | 86 | 1,120 |
+
+The new full-session dataset adds no TP at any slippage setting. At 1% it adds ten SLs and 236 unresolved cases. At 2–3% it adds 24 SLs per setting. The one 0.5–1% TP remains the single earlier December 22 observation; it does not recur in the new session and disappears at higher slippage.
+
+#### Four-session dynamic policy
+
+The four-session evaluator emitted 24,002 snapshots and still produced zero paper candidates at every slippage setting (50, 100, 200 and 300 bps per side). All 24,002 decisions were abstentions. The December 25 session contributed 4,932 snapshots across 247 feature-bearing launches (306 eligible launches; 59 without first-10-second features).
+
+The adaptive model still does not have a validated positive edge. The new session is especially important because it supplies much longer exit observation, yet its resolved outcomes are all stop-losses. The full-session tape improved label availability, but it did not reverse the performance conclusion.
+
+#### Decision after the fourth session
+
+1. Do not relax the first-10s entry screen or lower the evidence threshold to force trades.
+2. Do not claim the strategy is profitable from resolved-only statistics; most entries remain unresolved and selection into resolved paths is non-random.
+3. Prioritize the next data-quality problem: missing intermediate reserve transitions and isolated events. The collector already retains the full-session compact tape, so further work should focus on decoding completeness, same-slot ordering evidence and transaction-level event coverage—not simply extending duration again.
+4. Keep the expert weights labelled as structural priors, not learned or calibrated coefficients. The model's zero-candidate result is the correct conservative outcome for this evidence.
