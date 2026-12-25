@@ -29,7 +29,7 @@ def main():
     args = ap.parse_args()
 
     events = [json.loads(line) for line in args.trade_events.read_text().splitlines() if line.strip()]
-    valid, invalid = [], 0
+    valid, invalid, unsupported_quote = [], 0, []
     by_mint = defaultdict(list)
     by_signature = Counter()
     all_by_signature = Counter()
@@ -39,6 +39,11 @@ def main():
             row.get("virtual_sol_reserves"), row.get("virtual_token_reserves"),
             row.get("sol_amount"), row.get("token_amount")
         ))
+        quote = integer(row.get("quote_amount"))
+        virtual_quote = integer(row.get("virtual_quote_reserves"))
+        if sol == 0 and (quote or 0) > 0 and x == 0 and (virtual_quote or 0) > 0:
+            unsupported_quote.append(row)
+            continue
         if None in (x, y, sol, token):
             invalid += 1
             continue
@@ -136,7 +141,10 @@ def main():
     result = {
         "input_rows": len(events),
         "valid_price_transitions": len(valid),
-        "invalid_or_nonpositive": invalid,
+        "invalid_or_nonpositive_sol_quote_transitions": invalid,
+        "unsupported_non_sol_quote_events": len(unsupported_quote),
+        "unsupported_non_sol_quote_mints": len({r.get("mint") for r in unsupported_quote}),
+        "unsupported_non_sol_quote_signatures": len({r.get("signature") for r in unsupported_quote}),
         "mints_with_valid_events": len(by_mint),
         "exact_edges": len(edges),
         "events_in_exact_edges": len(linked),
