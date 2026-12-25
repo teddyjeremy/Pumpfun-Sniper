@@ -19,7 +19,7 @@ const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
   programs: [programs.pumpfun],
-  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_v2", "buy_exact_quote_in_v2", "sell", "sell_v2"],
+  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2"],
   includeFailed: false,
   includeCpi: true
 };
