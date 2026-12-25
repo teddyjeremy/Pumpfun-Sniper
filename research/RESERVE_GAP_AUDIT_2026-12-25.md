@@ -60,6 +60,19 @@ The same raw subset exposes a second metadata omission: the Pump `TradeEvent` sc
 
 This lets future diagnostics separate instruction variants and quote assets instead of treating all events as one generic SOL curve. The old artifact cannot be retroactively enriched beyond the 1,650 decoded TradeEvent instructions present in its selected raw transaction subset.
 
+## Instruction-variant sample check
+
+The retained raw subset exposes `TradeEvent.ix_name` for 1,647 valid rows. Among these rows, the following counts describe whether the event's inferred pre-state exactly matches the preceding chronological event's post-state:
+
+| TradeEvent `ix_name` | Sample rows | Exact continuity | Discontinuity |
+|---|---:|---:|---:|
+| `sell` | 900 | 673 | 227 |
+| `buy_exact_quote_in` | 347 | 196 | 151 |
+| `buy_exact_sol_in` | 252 | 167 | 82 |
+| `buy` | 148 | 69 | 75 |
+
+This is a selected raw-transaction subset, not a random sample of the full tape, and it cannot explain the full 2,895 discontinuities. It does show that the issue is not isolated to one obvious buy/sell variant. The full tape must retain `ix_name` before we can make reliable whole-session comparisons.
+
 ## Additional ordering observation
 
 Of the 2,895 chronological discontinuities, 167 are within the same slot and 2,728 are across different slots. Among the cross-slot discontinuities, 462 (15.96%) are only one slot apart and 712 (24.59%) are at most two slots apart. This makes same-slot ordering ambiguity and brief WebSocket reconnects insufficient as a complete explanation. It does not identify the missing cause; instruction variant, quote denomination, event decoding, and state-transition semantics must be separated before assigning causality.
