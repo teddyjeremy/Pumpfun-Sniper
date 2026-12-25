@@ -4,7 +4,7 @@
 
 ## Findings
 
-The artifact contains 6,220 decoded Pump.fun `TradeEvent` rows across 6,001 signatures. After excluding 51 rows that cannot be interpreted as SOL-quoted transitions, 6,169 valid SOL-reserve transitions remain across 251 mints. The 51 rows are not necessarily malformed: all have zero `sol_amount`, positive `quote_amount`, and zero `virtual_sol_reserves`. They span 27 mints. In the retained raw transaction subset, all three such rows that could be inspected have a non-SOL `quote_mint` and positive `virtual_quote_reserves`. The remaining 48 lack full raw transaction payloads, so their quote denomination cannot be confirmed from the old compact tape.
+The artifact contains 6,220 decoded Pump.fun `TradeEvent` rows across 6,001 signatures. After excluding 51 rows that cannot be interpreted as SOL-quoted transitions, 6,169 valid SOL-reserve transitions remain across 251 mints. The 51 rows are not necessarily malformed: all have zero `sol_amount`, positive `quote_amount`, and zero `virtual_sol_reserves`. They span 27 mints, and all 27 have no positive-SOL reserve event anywhere in the captured tape. Of those, 26 were eligible for the 30-minute session cohort and one was observed only in the completion tail. In the retained raw transaction subset, all three such rows that could be inspected have a non-SOL `quote_mint` and positive `virtual_quote_reserves`. The remaining 48 lack full raw transaction payloads, so their quote denomination cannot be confirmed from the old compact tape.
 
 | Diagnostic | Result |
 |---|---:|
@@ -45,6 +45,8 @@ Parsed Streams did not supply a usable transaction index in this artifact. The 1
 
 The collector made seven WebSocket connections, rotating after roughly five minutes each time, with six reconnect gaps of about one second. Around those disconnect timestamps, the audit finds 10 discontinuous pairs within one second and 930 within 60 seconds (with 832 exact pairs also in those 60-second windows). This is descriptive only: reconnect proximity may contribute, but does not establish that reconnects caused the broader fragmentation.
 
+
+The 26 eligible quote-only mints account for 26 of the 60 eligible launches that did not enter the December 25 all-mint strict replay. The other 34 had no valid SOL-reserve event in the first two seconds. Thus the 246 replay attempts were not all 306 eligible launches; this exclusion is structural and should be shown explicitly in future cohort accounting. The strategy/replay remains SOL-quoted only until a separate quote-asset implementation is validated.
 
 ## Follow-up: quote denomination and instruction metadata
 
