@@ -33,6 +33,17 @@ def buy_tokens(spend,x,y,fee_bps,slippage_bps):
     tokens=tokens*(10_000-slippage_bps)//10_000
     return tokens if tokens>0 else None
 
+def event_fee_bps(row):
+    """Protocol + creator fee schedule recorded on this TradeEvent, if available."""
+    protocol = row.get("fee_basis_points")
+    creator = row.get("creator_fee_basis_points")
+    if protocol is None or creator is None:
+        return None
+    try:
+        return int(protocol) + int(creator)
+    except (TypeError, ValueError):
+        return None
+
 def sell_lamports(tokens,x,y,fee_bps,slippage_bps):
     if tokens<=0 or x<=0 or y<=0: return None
     gross=tokens*x//(y+tokens)
@@ -109,7 +120,8 @@ def screen_mints(rows, mode="frozen"):
             passed[mint]=arr
     return passed,metrics
 
-def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000):
+def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed"):
+    if fee_mode not in {"fixed", "event"}: raise ValueError("fee_mode must be fixed or event")
     if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
     rows=load_raw(raw_path,exit_horizon_ms); chain_by_line=load_chains(chain_path)
     passed,metrics=screen_mints(rows,screen_mode)
@@ -137,7 +149,11 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         # Enter after the observed trigger event, using its post-state. This avoids
         # pretending the hypothetical order filled before the trigger trade.
         x_entry,y_entry=map(int,entry["_post"])
-        tokens=buy_tokens(stake,x_entry,y_entry,fee_bps,slippage_bps)
+        entry_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(entry)
+        if entry_fee_bps is None:
+            trades.append({"mint":mint,"status":"unresolved","reason":"entry_fee_schedule_missing"})
+            continue
+        tokens=buy_tokens(stake,x_entry,y_entry,entry_fee_bps,slippage_bps)
         if not tokens:
             trades.append({"mint":mint,"status":"unresolved","reason":"entry_quote_failed"})
             continue
@@ -149,10 +165,14 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             eslot=int(e["slot"])
             if eslot<=entry["_slot"]: continue
             x,y=map(int,e["post_state"])
-            proceeds=sell_lamports(tokens,x,y,fee_bps,slippage_bps)
+            exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(e)
+            if exit_fee_bps is None:
+                continue
+            proceeds=sell_lamports(tokens,x,y,exit_fee_bps,slippage_bps)
             if proceeds is None: continue
             net_pct=((proceeds-2*network_fee)/stake-1)*100
-            later_slot_events.append({"slot":eslot,"elapsed_ms":e.get("elapsed_ms"),"net_pct":net_pct})
+            later_slot_events.append({"slot":eslot,"elapsed_ms":e.get("elapsed_ms"),"net_pct":net_pct,
+                "exit_fee_bps":exit_fee_bps})
             if net_pct>=8:
                 exit_record={"exit":"TP","exit_slot":eslot,"exit_ms":e.get("elapsed_ms"),
                     "exit_net_pct":net_pct,"exit_lamports":proceeds}; break
@@ -163,7 +183,8 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             trades.append({"mint":mint,"status":"resolved", "chain_id":chain_id,
                 "entry_slot":entry["_slot"],"entry_ms":entry["_ms"],"entry_line":entry["_line"],
                 "entry_wallet":entry["_wallet"],"entry_tokens":tokens,
-                "fee_bps_modelled_once":fee_bps,"slippage_bps_each_side":slippage_bps,
+                "fee_mode":fee_mode,"entry_fee_bps":entry_fee_bps,
+                "exit_fee_bps":exit_fee_bps,"slippage_bps_each_side":slippage_bps,
                 **exit_record})
         else:
             trades.append({"mint":mint,"status":"unresolved","reason":"no_continuous_later_slot_TP_or_SL",
@@ -172,7 +193,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
                 "last_continuous_mark_net_pct":later_slot_events[-1]["net_pct"] if later_slot_events else None})
     resolved=[t for t in trades if t["status"]=="resolved"]
     vals=[t["exit_net_pct"] for t in resolved]
-    summary={"screen_mode":screen_mode,"exit_horizon_ms":exit_horizon_ms,"screen_passes":len(passed),"entry_attempts":len(trades),
+    summary={"screen_mode":screen_mode,"fee_mode":fee_mode,"exit_horizon_ms":exit_horizon_ms,"screen_passes":len(passed),"entry_attempts":len(trades),
         "resolved_TP_SL":len(resolved),"unresolved":len(trades)-len(resolved),
         "TP":sum(t.get("exit")=="TP" for t in resolved),
         "SL":sum(t.get("exit")=="SL" for t in resolved),
@@ -180,13 +201,16 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "median_resolved_net_pct":statistics.median(vals) if vals else None,
         "win_rate_resolved_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None}
     return {"assumptions":{"screen_mode":screen_mode,"entry_window_ms":10_000,"exit_horizon_ms":exit_horizon_ms or "unbounded_within_observed_dataset","stake_usd":stake_usd,"sol_usd":sol_usd,
-        "network_fee_lamports_per_side":network_fee,"fee_bps_modelled_once_each_side":fee_bps,
+        "network_fee_lamports_per_side":network_fee,"fee_mode":fee_mode,
+        "fixed_fee_bps_each_side":fee_bps if fee_mode == "fixed" else None,
+        "event_fee_mode":"protocol + creator bps from each corresponding TradeEvent" if fee_mode == "event" else None,
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
         "exit":"only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain",
         "no_time_exit":"no stale mark or disconnected state is used as an exit; trades without continuous TP/SL remain unresolved",
         "limitations":["constant-product curve approximation, not SDK quote","fixed network fee, no priority-fee variability",
-        "no ATA/rent costs","no execution inclusion or latency model","fee fields treated as one 95bp-style fee, not additive creator allocation",
+        "no ATA/rent costs","no execution inclusion or latency model","fixed mode retains the historical flat fee assumption; event mode uses protocol + creator bps from each corresponding TradeEvent",
+        "event mode does not yet add buyback, cashback, block-zero, or quote-transfer fees; these require instruction-specific accounting",
         "slippage is an adverse haircut on both sides","entry and exit are hypothetical paper fills"]},
         "summary":summary,"screen_metrics":metrics,"trades":trades}
 
@@ -198,13 +222,14 @@ def main():
     ap.add_argument("--sol-usd",type=float,default=58.0)
     ap.add_argument("--network-fee-lamports",type=int,default=65000)
     ap.add_argument("--fee-bps",type=int,default=95)
+    ap.add_argument("--fee-mode",choices=["fixed","event"],default="fixed",help="fixed preserves historical assumption; event uses recorded protocol + creator fee bps")
     ap.add_argument("--slippage-bps",type=int,default=100)
     ap.add_argument("--screen-mode",choices=["frozen","all"],default="frozen",help="frozen applies the early-flow screen; all labels every mint with a first-2s observation")
     ap.add_argument("--exit-horizon-ms",type=int,default=10_000,help="exit observation horizon from launch; 0 uses all available events. Entry remains restricted to first 10 seconds.")
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
     result=replay(args.trade_events,args.reserve_chains,args.stake_usd,args.sol_usd,
-        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms)
+        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms,args.fee_mode)
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["summary"],indent=2))
 
