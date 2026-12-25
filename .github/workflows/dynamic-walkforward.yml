@@ -39,11 +39,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p imported/s1 imported/s2 imported/s3
+          mkdir -p imported/s1 imported/s2 imported/s3 imported/s4
           gh run download 51083999841 --repo "$GITHUB_REPOSITORY" --name "pumpfun-raw-51083999841-1" --dir imported/s1
           gh run download 51107721959 --repo "$GITHUB_REPOSITORY" --name "pumpfun-holdout-raw-51107721959-1" --dir imported/s2
           gh run download 51121288970 --repo "$GITHUB_REPOSITORY" --name "pumpfun-holdout-raw-51121288970-1" --dir imported/s3
-          for s in s1 s2 s3; do
+          gh run download 51750382583 --repo "$GITHUB_REPOSITORY" --name "pumpfun-raw-51750382583-1" --dir imported/s4
+          for s in s1 s2 s3 s4; do
             trade_file="$(find "imported/$s" -type f -name trade_events.jsonl -print -quit)"
             launch_file="$(find "imported/$s" -type f -name launches.jsonl -print -quit)"
             if [ -z "$trade_file" ] || [ -z "$launch_file" ]; then
@@ -97,6 +98,7 @@ jobs:
             ("2026-12-22_1435", os.environ["S1_DIR"]),
             ("2026-12-22_1619", os.environ["S2_DIR"]),
             ("2026-12-22_1719", os.environ["S3_DIR"]),
+            ("2026-12-25_0751_full_exit_tape", os.environ["S4_DIR"]),
           ]
           for slip in (50, 100, 200, 300):
             manifest = [{
@@ -122,6 +124,7 @@ jobs:
             "2026-12-22_1435": Path("imported/s1"),
             "2026-12-22_1619": Path("imported/s2"),
             "2026-12-22_1719": Path("imported/s3"),
+            "2026-12-25_0751_full_exit_tape": Path("imported/s4"),
           }
           result = {}
           for slip in (50, 100, 200, 300):
@@ -158,12 +161,15 @@ jobs:
             imported/s1/**/dynamic_features.jsonl
             imported/s2/**/dynamic_features.jsonl
             imported/s3/**/dynamic_features.jsonl
+            imported/s4/**/dynamic_features.jsonl
             imported/s1/**/strict-chain-replay/*.json
             imported/s2/**/strict-chain-replay/*.json
             imported/s3/**/strict-chain-replay/*.json
+            imported/s4/**/strict-chain-replay/*.json
             imported/s1/**/reserve-transition/reserve_transition_summary.json
             imported/s2/**/reserve-transition/reserve_transition_summary.json
             imported/s3/**/reserve-transition/reserve_transition_summary.json
+            imported/s4/**/reserve-transition/reserve_transition_summary.json
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
