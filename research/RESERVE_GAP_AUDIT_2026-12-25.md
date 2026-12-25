@@ -4,13 +4,14 @@
 
 ## Findings
 
-The artifact contains 6,220 decoded Pump.fun `TradeEvent` rows across 6,001 signatures. After excluding 51 events with zero amounts or nonpositive inferred reserve states, 6,169 valid price transitions remain across 251 mints.
+The artifact contains 6,220 decoded Pump.fun `TradeEvent` rows across 6,001 signatures. After excluding 51 rows that cannot be interpreted as SOL-quoted transitions, 6,169 valid SOL-reserve transitions remain across 251 mints. The 51 rows are not necessarily malformed: all have zero `sol_amount`, positive `quote_amount`, and zero `virtual_sol_reserves`. They span 27 mints. In the retained raw transaction subset, all three such rows that could be inspected have a non-SOL `quote_mint` and positive `virtual_quote_reserves`. The remaining 48 lack full raw transaction payloads, so their quote denomination cannot be confirmed from the old compact tape.
 
 | Diagnostic | Result |
 |---|---:|
 | Exact reserve-transition edges | 3,023 |
 | Valid events participating in an exact edge | 4,146 / 6,169 (67.2%) |
-| Isolated valid events | 2,023 |
+| Isolated valid SOL-quote events | 2,023 |
+| Non-SOL quote candidate rows excluded from SOL reconstruction | 51 across 27 mints |
 | Mints with only one valid event | 88 / 251 |
 | Chronological adjacent event pairs | 5,918 |
 | Adjacent pairs with exact continuity | 3,023 (51.1%) |
@@ -43,6 +44,23 @@ There are 76 signatures with multiple `TradeEvent` rows; the maximum is seven ev
 Parsed Streams did not supply a usable transaction index in this artifact. The 167 same-slot discontinuities therefore cannot be given authoritative intra-slot ordering from the saved metadata. The 2,728 discontinuities across different slots show that same-slot ambiguity is not the whole problem.
 
 The collector made seven WebSocket connections, rotating after roughly five minutes each time, with six reconnect gaps of about one second. Around those disconnect timestamps, the audit finds 10 discontinuous pairs within one second and 930 within 60 seconds (with 832 exact pairs also in those 60-second windows). This is descriptive only: reconnect proximity may contribute, but does not establish that reconnects caused the broader fragmentation.
+
+
+## Follow-up: quote denomination and instruction metadata
+
+A further inspection of the December 25 rows found that the 51 rows previously counted as zero-amount/nonpositive-reserve exclusions all have `sol_amount=0`, `quote_amount>0`, and `virtual_sol_reserves=0`. In the retained raw transaction subset, the three inspectable examples use non-SOL quote mints and have positive `virtual_quote_reserves`. The other 48 rows were not retained with full transaction payloads, so they remain **non-SOL quote candidates**, not confirmed cases. These rows should not be labelled malformed or included in a SOL-denominated reserve replay. The current replay does not support those quote assets; they need a separate quote-reserve price path or explicit exclusion accounting.
+
+The same raw subset exposes a second metadata omission: the Pump `TradeEvent` schema includes `ix_name`, `quote_mint`, and `virtual_quote_reserves`, but the compact collector previously discarded them. The collector now preserves:
+
+- `trade_instruction_name` from `TradeEvent.ix_name`
+- `quote_mint`, `virtual_quote_reserves`, and `real_quote_reserves`
+- cashback, holder-reward, and block-zero fee fields
+
+This lets future diagnostics separate instruction variants and quote assets instead of treating all events as one generic SOL curve. The old artifact cannot be retroactively enriched beyond the 1,650 decoded TradeEvent instructions present in its selected raw transaction subset.
+
+## Additional ordering observation
+
+Of the 2,895 chronological discontinuities, 167 are within the same slot and 2,728 are across different slots. Among the cross-slot discontinuities, 462 (15.96%) are only one slot apart and 712 (24.59%) are at most two slots apart. This makes same-slot ordering ambiguity and brief WebSocket reconnects insufficient as a complete explanation. It does not identify the missing cause; instruction variant, quote denomination, event decoding, and state-transition semantics must be separated before assigning causality.
 
 ## Collector coverage defect found and fixed
 
