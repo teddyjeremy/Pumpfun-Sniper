@@ -254,3 +254,41 @@ The updated walk-forward workflow was run against the same three archived artifa
 - Artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51622049567/artifacts/17782173851
 
 It completed successfully with 19,070 snapshots and zero paper candidates at all four slippage settings. The replay counts are unchanged from the original first-10s results, as expected: the dynamic workflow consumes the archived `trade_events.jsonl` files, which still contain only the first-10s reserve tape. It does not merge the selected-launch `raw_transactions.jsonl` files; the separate raw-transaction extension audit above found only three entry chains with later continuations and one additional SL. This run validates the new replay/workflow path; it does not substitute for collecting a full-session reserve tape.
+
+
+## Fourth collection — 2026-12-25 full-session reserve tape
+
+Collection run: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51750382583  
+Raw artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51750382583/artifacts/17836143698
+
+The 30-minute Parsed Streams run plus its 10-second completion tail completed successfully with `TRADE_EVENT_CAPTURE_SECONDS=0`. It retained compact Pump.fun reserve-bearing TradeEvents through the end of the session for non-Mayhem launches. No additional Helius requests were made.
+
+| Metric | Result |
+|---|---:|
+| Delivered notifications / estimated credits | 59,764 |
+| Unique signatures / duplicate notifications | 59,764 / 0 |
+| Detected launches | 992 |
+| Mayhem launches excluded | 685 |
+| Non-Mayhem launches | 307 |
+| Launches with retained reserve events | 278 |
+| Compact reserve events / unique signatures | 6,220 / 6,001 |
+| Events at launch age <=10s | 1,415 |
+| Events after launch age 10s | 4,805 |
+| Mints with post-10s reserve events | 158 |
+| Maximum observed launch age | 1,671.407 seconds |
+| 2s collection-filter decisions | 165 (19 pass, 146 reject) |
+| Failed transactions / subscription errors | 0 / 0 |
+| WebSocket connections / reconnects | 7 / 6 |
+
+All retained reserve events map to detected non-Mayhem launches; 6,219 are associated with launches eligible for the main session cohort, with one completion-tail launch excluded. Of the 307 non-Mayhem launches, 29 had no retained Pump.fun reserve event.
+
+The new tape contains 4,805 events after the first 10 seconds, with activity observed as late as 27.9 minutes after launch. Entry features and entries remain limited to the first 10 seconds; later events are available only for post-entry reconstruction and exit research.
+
+### Four-session walk-forward integration
+
+The four-session workflow now includes this session after the three December 22 sessions. The first integration attempt completed reserve reconstruction and strict replay but failed because two processing loops still omitted session four. The workflow has been corrected and relaunched:
+
+- Corrected run: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214
+- Validation: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792323
+
+Do not interpret the first attempt's partial replay as the final four-session result. Wait for the corrected run before reporting dynamic-model performance.
