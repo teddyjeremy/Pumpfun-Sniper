@@ -366,3 +366,50 @@ The adaptive model still does not have a validated positive edge. The new sessio
 2. Do not claim the strategy is profitable from resolved-only statistics; most entries remain unresolved and selection into resolved paths is non-random.
 3. Prioritize the next data-quality problem: missing intermediate reserve transitions and isolated events. The collector already retains the full-session compact tape, so further work should focus on decoding completeness, same-slot ordering evidence and transaction-level event coverage—not simply extending duration again.
 4. Keep the expert weights labelled as structural priors, not learned or calibrated coefficients. The model's zero-candidate result is the correct conservative outcome for this evidence.
+
+
+### Four-session results — full-session exit tape (2026-12-25)
+
+The corrected four-session workflow completed successfully:
+- Workflow: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214
+- Artifact: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214/artifacts/17837081691
+- Validation: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792323
+
+#### Four-session all-mint replay
+
+Across 1,206 attempts (352, 240, 368 and 246 by session), the aggregate strict-chain outcomes were:
+
+| Slippage per side | Attempts | TP | SL | Unresolved |
+|---:|---:|---:|---:|---:|
+| 0.5% | 1,206 | 1 | 32 | 1,173 |
+| 1.0% | 1,206 | 1 | 34 | 1,171 |
+| 2.0% | 1,206 | 0 | 85 | 1,121 |
+| 3.0% | 1,206 | 0 | 86 | 1,120 |
+
+The new December 25 session added no take-profit at any slippage setting. At 1% it added 10 stop-losses and 236 unresolved attempts. At 2–3% it added 24 stop-losses at each setting. The single low-slippage TP remains from the December 22 data and does not recur in the new session.
+
+For the December 25 cohort alone, 246 attempts break down at 1% slippage into 173 with no qualifying external entry buy after the two-slot wait, 63 entered but lacking a continuous later-slot TP/SL state, and 10 stop-losses. The 63 post-entry unresolved cases are particularly informative: 14 had at least one later continuous reserve mark, all ending between -4.72% and -1.70% net (median -4.47%); the other 49 had no later continuous reserve state. At 2–3% slippage, those 14 near-stop paths cross the modeled -5% threshold and resolve as additional SLs. This shows why full capture duration alone cannot eliminate unresolved outcomes: reserve-chain fragmentation remains.
+
+#### December 25 regime attribution
+
+At the first available attribution snapshot at or after 1.5 seconds, the 247 feature-bearing launches were classified as:
+
+| Structural regime | Launches | 1% slippage outcomes |
+|---|---:|---|
+| Unknown | 99 | 1 SL; 98 unresolved |
+| Organic expansion | 81 | 3 SL; 78 unresolved |
+| Whale impulse | 48 | 4 SL; 44 unresolved |
+| Exhaustion | 9 | 2 SL; 6 unresolved; 1 no-entry |
+| Distribution | 6 | All unresolved |
+| Second wave | 3 | All unresolved |
+| Coordinated accumulation | 1 | No entry |
+
+No regime produced a TP. These are small-sample classifications under hand-authored structural expert weights; they are descriptive, not calibrated probabilities. The single coordinated-accumulation example is not evidence for or against that regime.
+
+#### Four-session adaptive model
+
+The walk-forward emitted 24,002 snapshots across four chronological sessions. At all four slippage settings (50/100/200/300 bps per side), the policy produced zero paper candidates and abstained on all 24,002 snapshots. The December 25 session contributed 4,932 snapshots across 247 feature-bearing launches (306 eligible launches, 59 without first-10s feature rows).
+
+This is a stronger negative result than the earlier three-session test: the new dataset contains actual post-entry reserve events extending through the collection, yet the additional continuous paths are losses rather than take-profits. It does not prove no profitable strategy exists, because unresolved paths remain highly selected and incomplete, but it provides no evidence supporting a positive strategy under the current entry and exit protocol.
+
+**Research decision:** do not loosen the frozen screen, tune expert weights, or force trades from this same sample. The next bottleneck is exact transaction/reserve-event coverage and missing intermediate transitions—not collection duration. Preserve the current abstention behavior.
