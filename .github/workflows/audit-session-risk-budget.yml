@@ -39,6 +39,6 @@ jobs:
       - name: Produce risk budget audit
         run: |
           python analysis/risk_budget_sizing_audit.py \
-            --session4-zip session4.zip \
-            --session5-zip session5.zip \
+            --session4-zip session4 \
+            --session5-zip session5 \
             --output risk-budget-audit.json
