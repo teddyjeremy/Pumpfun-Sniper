@@ -26,9 +26,9 @@ class SelectionAbstentionAuditTests(unittest.TestCase):
 
     def test_early_checks_are_point_in_time(self):
         rows = [
-            {"status":"successful","mayhem_mode":False,"elapsed_ms":1000,"sol_amount":"1000000000","mint":"m","user":"w1","creator":"c","is_buy":True},
-            {"status":"successful","mayhem_mode":False,"elapsed_ms":1800,"sol_amount":"1000000000","mint":"m","user":"w2","creator":"c","is_buy":True},
-            {"status":"successful","mayhem_mode":False,"elapsed_ms":2500,"sol_amount":"99999999999","mint":"m","user":"w3","creator":"c","is_buy":False},
+            {"status":"successful","mayhem_mode":False,"elapsed_ms":1000,"sol_amount":"1000000000","token_amount":"1000000","virtual_sol_reserves":"30000000000","virtual_token_reserves":"1000000000000","slot":1,"mint":"m","user":"w1","creator":"c","is_buy":True},
+            {"status":"successful","mayhem_mode":False,"elapsed_ms":1800,"sol_amount":"1000000000","token_amount":"1000000","virtual_sol_reserves":"30000000000","virtual_token_reserves":"1000000000000","slot":2,"mint":"m","user":"w2","creator":"c","is_buy":True},
+            {"status":"successful","mayhem_mode":False,"elapsed_ms":2500,"sol_amount":"99999999999","token_amount":"1000000","virtual_sol_reserves":"30000000000","virtual_token_reserves":"1000000000000","slot":3,"mint":"m","user":"w3","creator":"c","is_buy":False},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "events.jsonl"
