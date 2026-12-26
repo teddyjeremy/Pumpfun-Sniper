@@ -950,7 +950,7 @@ def run(args):
                         }
                         continue
                     sized_batch.append((entry_index, sized))
-                if sizing_failed or not sized_batch:
+                if sizing_failed:
                     for entry_index in batch:
                         results[entry_index] = {
                             "status": "abstained",
@@ -959,6 +959,8 @@ def run(args):
                             "session_realized_loss_used_usd_at_entry": realized_loss_used_usd,
                             "session_available_risk_usd_at_entry": available_risk_usd,
                         }
+                    continue
+                if not sized_batch:
                     continue
                 batch_reserved = sum(
                     (sized[0] / BASE.LAMPORTS * args.sol_usd) * args.stress_loss_pct / 100.0
