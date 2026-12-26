@@ -75,7 +75,7 @@ The pure trailing and pure flow policies did not trigger on this session at any 
 | Pure flow exhaustion (no hard cap) | 27 | 27 | +14.01% | +9.56% | -3.23% | -5.75% |
 | Trailing + hard cap | 50 | 4 | -8.79% | -10.28% | -25.85% | -52.58% |
 | Flow exhaustion + hard cap | 50 | 4 | -5.47% | -10.28% | -25.85% | -52.58% |
-| Legacy combined (cap + trailing + flow) | 50 | 4 | -7.70% | -9.56% | -25.85% | -52.58% |
+| Legacy combined (cap + trailing + flow) | 50 | 4 | -7.70% | -10.28% | -25.85% | -52.58% |
 | Integrated combined (cap + volatility + trailing + flow + thesis) | 50 | 4 | -4.33% | -5.41% | -16.86% | -52.58% |
 
 The positive pure trailing and flow averages are conditional on 27 resolved entries each; the other 27 entries never triggered an exit. They are not evidence of positive full-cohort expectancy. Session 4's zero triggers show that these rules are highly session-dependent.
