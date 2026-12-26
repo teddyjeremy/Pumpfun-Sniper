@@ -201,3 +201,8 @@ The profile builder exports retrospective descriptive tables and a receipt-time-
 ### Dynamic rule validation
 
 - [Five-session dynamic rule walk-forward and fee sensitivity](research/FIVE_SESSION_DYNAMIC_RULE_WALKFORWARD_AND_FEE_SENSITIVITY_2026-12-26.md) — 26,212 causal snapshots, five chronological sessions, event-specific fee replay, and the next full-lifecycle dynamic exit experiments.
+
+
+## Dynamic exit research
+
+See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_TAKE_PROFIT_STOP_LOSS_RESEARCH_SPEC_2026-12-26.md) for the planned state-dependent exit framework and matched replay tests.
