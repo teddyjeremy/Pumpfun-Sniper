@@ -40,7 +40,8 @@ def build_slot_intervals(observations):
     current = None
     for i, slot in enumerate(slots):
         batch = grouped[slot]
-        updates = [r for r in batch if r["source"] == "creator_update_instruction"]
+        updates = [r for r in batch if r["source"] == "creator_update_instruction"
+                   and r.get("transaction_status") == "successful"]
         trade_values = sorted({r["creator_value"] for r in batch
                                if r["source"] == "trade_event_creator" and r.get("creator_value")})
         if updates:
@@ -98,6 +99,8 @@ def build_asof_features(trades, updates, declared_by_mint):
         if r.get("received_at") and r.get("mint"):
             timeline[(r.get("session", ""), r["mint"], r["received_at"])].append(("trade", r))
     for r in updates:
+        if r.get("transaction_status") != "successful":
+            continue
         ts = r.get("notification_received_at") or r.get("received_at")
         if ts and r.get("mint"):
             timeline[(r.get("session", ""), r["mint"], ts)].append(("update", r))
