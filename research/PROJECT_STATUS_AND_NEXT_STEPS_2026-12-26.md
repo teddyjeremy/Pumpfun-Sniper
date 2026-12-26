@@ -369,3 +369,21 @@ The -8% hard-cap prototype had a mean resolved outcome of -14.17% at 100 bps bec
 Full methods, per-session results, slippage sensitivity and limitations: [PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md](PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md).
 
 **Next:** improve matched cohort coverage accounting; implement volatility/depth-aware stops, thesis invalidation, dynamic trailing/flow exits with a hard risk budget; add portfolio drawdown and overlapping-position simulation. Keep the next later full-tape session untouched for confirmation. The first three shorter sessions are not equivalent full-lifecycle exit datasets.
+
+
+## Reproducible matched dynamic-exit replay implementation — 2026-12-26
+
+- Added `analysis/dynamic-exit-replay.py`, which reuses the frozen entry-screen and exact linear-chain input from `analysis/strict-chain-curve-replay.py` and compares seven exit policies on the same matched entry cohort: fixed +8/-5 baseline, hard loss cap, volatility-tightened stop, flow/thesis invalidation, trailing protection, flow exhaustion, and combined dynamic exits.
+- Trigger/fill separation is explicit: an exit trigger is observed on one chain event, while the simulated fill requires a later-slot eligible state. Same-slot fills are not assumed because transaction indexes are unavailable.
+- Added coverage counts for screen passes, missing entry-chain paths, missing entry fee schedules, quote failures and matched entries. Every policy reports resolved/unresolved counts, unresolved reasons, lower-tail resolved return, worst resolved return, exit reasons, and trigger-to-fill gap.
+- Added unit tests for external-flow attribution, unresolved accounting, and next-later-slot execution. CI validation passed in run [51951650039](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51951650039); Python syntax compilation and the complete test suite succeeded.
+- Added the new script to the validation workflow's Python compilation list.
+- **Not yet run against the archived session files in this turn:** those local artifacts are not mounted in the current workspace. The earlier 78-entry preliminary results remain exploratory and are not being represented as a rerun of this committed implementation.
+- Limitations remain explicit: constant-product quote approximation, fixed network-fee assumption, missing priority/rent and some instruction-specific costs, creator-field mismatch affecting external-flow classification, no portfolio sizing/drawdown simulation, and no calibration/promotion of any policy.
+
+### Immediate next tasks
+1. Run this committed evaluator on the two archived full-lifecycle sessions and reconcile its outputs against the earlier 78-entry notebook prototype; investigate any differences before trusting the new results.
+2. Add explicit per-mint coverage accounting from launch universe through entry selection and chain reconstruction, including ambiguous/disconnected components.
+3. Add position-level depth/impact estimates and test stop boundaries against actual executable sell quotes for the position size.
+4. Add portfolio-level overlapping-position, capital, and drawdown replay; only then evaluate adaptive sizing.
+5. Resolve creator identity semantics before relying on creator-filtered flow or creator intelligence.
