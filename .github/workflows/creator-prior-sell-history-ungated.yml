@@ -1,0 +1,80 @@
+name: Creator prior-sell history on ungated entry cohorts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/creator-prior-sell-history-ungated.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  creator-prior-history-ungated:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download session-4 launch metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51750382583-1
+          run-id: 51750382583
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download final recovered session-4 trade events
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51993533764
+          run-id: 51993533764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download session-5 launch and trade events
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download ungated session-4 replay
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-v3-v4-precise-depth-51993901922
+          run-id: 51993901922
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download ungated session-5 replay
+        uses: actions/download-artifact@v4
+        with:
+          name: session5-adaptive-v3-latency-51993533726
+          run-id: 51993533726
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate immutable inputs
+        shell: bash
+        run: |
+          test -s 2026-12-25T07-51-30-069Z/launches.jsonl
+          test -s 2026-12-26T11-13-48-438Z/launches.jsonl
+          test -s 2026-12-26T11-13-48-438Z/trade_events.jsonl
+          test -s backfill-twentytwo/combined_trade_events.jsonl
+          test -s session4-v3-v4-precise-depth-delay0.json
+          test -s session5-adaptive-v3-delay-0.json
+          mkdir -p audit-output
+      - name: Run prior creator history on all entry attempts
+        run: |
+          python analysis/creator_prior_sell_history_audit.py \
+            --session4-launches 2026-12-25T07-51-30-069Z/launches.jsonl \
+            --session4-events backfill-twentytwo/combined_trade_events.jsonl \
+            --session5-launches 2026-12-26T11-13-48-438Z/launches.jsonl \
+            --session5-events 2026-12-26T11-13-48-438Z/trade_events.jsonl \
+            --session4-gated-replay session4-v3-v4-precise-depth-delay0.json \
+            --session5-gated-replay session5-adaptive-v3-delay-0.json \
+            --output audit-output/creator-prior-sell-history-ungated.json
+      - name: Upload ungated creator history results
+        uses: actions/upload-artifact@v4
+        with:
+          name: creator-prior-sell-history-ungated-${{ github.run_id }}
+          path: audit-output/
+          if-no-files-found: error
+          retention-days: 30
