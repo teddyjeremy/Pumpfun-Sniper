@@ -59,9 +59,10 @@ In Parsed mode, eligibility is based on when the confirmed launch notification r
 2. Open **Actions → Collect Pump.fun data → Run workflow**.
 3. Set `duration_minutes` (default 30; allowed range 1–180).
 4. Leave `collector_mode` as **parsed** for the recommended run. Choose **standard** only to compare against the old RPC-fetch path.
-5. Download the `pumpfun-raw-...` artifact after the workflow completes.
+5. Set `max_helius_events` to a budget you are comfortable with (default 100,000; use a lower cap such as 5,000 for a small metadata-validation run). The collector stops when this delivered-event cap is reached.
+6. Download the `pumpfun-raw-...` artifact after the workflow completes.
 
-The workflow is manual-only. Artifacts are retained for 30 days.
+The workflow is manual-only. Artifacts are retained for 30 days. The Parsed Streams event cap is configurable per run and is enforced by the collector.
 
 ## Output files
 
