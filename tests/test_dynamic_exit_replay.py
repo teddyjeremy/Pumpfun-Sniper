@@ -30,7 +30,7 @@ class DynamicExitReplayTests(unittest.TestCase):
         values = iter([1_000_000, 910_000, 870_000])
         mod.BASE.sell_lamports = lambda *args: next(values)
         try:
-            entry = {"_slot": 1, "_ms": 1000}
+            entry = {"_slot": 1, "_ms": 1000, "_post": (30_000_000_000, 1_000_000_000_000_000)}
             chain = [
                 {"slot": 1, "elapsed_ms": 1000, "post_state":[1,1]},
                 {"slot": 2, "elapsed_ms": 2000, "post_state":[1,1],
