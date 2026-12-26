@@ -41,21 +41,27 @@ class RiskBudgetSizingTests(unittest.TestCase):
 
     def test_unresolved_position_keeps_portfolio_slot_reserved(self):
         active = [{"exit_slot": None}, {"exit_slot": 100}]
-        remaining, available = MODULE.reserve_portfolio_slot(active, 101, 1)
+        remaining, available = MODULE.reserve_portfolio_batch(active, 101, 1, 1)
         self.assertEqual(len(remaining), 1)
         self.assertFalse(available)
 
     def test_exit_in_same_slot_does_not_release_position(self):
         active = [{"exit_slot": 100}]
-        remaining, available = MODULE.reserve_portfolio_slot(active, 100, 1)
+        remaining, available = MODULE.reserve_portfolio_batch(active, 100, 1, 1)
         self.assertEqual(len(remaining), 1)
         self.assertFalse(available)
 
     def test_exit_before_entry_slot_releases_position(self):
         active = [{"exit_slot": 99}]
-        remaining, available = MODULE.reserve_portfolio_slot(active, 100, 1)
+        remaining, available = MODULE.reserve_portfolio_batch(active, 100, 1, 1)
         self.assertEqual(remaining, [])
         self.assertTrue(available)
+
+    def test_same_slot_batch_is_abstained_atomically_when_capacity_insufficient(self):
+        active = [{"exit_slot": None}]
+        remaining, available = MODULE.reserve_portfolio_batch(active, 101, 2, 2)
+        self.assertEqual(len(remaining), 1)
+        self.assertFalse(available)
 
     def test_invalid_risk_parameters_rejected(self):
         cap = int(5 / 58 * MODULE.BASE.LAMPORTS)
