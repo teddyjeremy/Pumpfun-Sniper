@@ -223,6 +223,8 @@ def main():
                 mint = transfer.get("mint")
                 if not sender or not recipient:
                     continue
+                if (session, sender) not in wallet_first_trade and (session, recipient) not in wallet_first_trade:
+                    continue
                 token_transfer_rows.append({
                     "session": session, "sender": sender, "recipient": recipient,
                     "mint": mint, "slot": slot, "signature": signature,
