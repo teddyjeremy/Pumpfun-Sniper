@@ -1143,3 +1143,8 @@ The new exact-chain audit uses the existing session-4 final recovered chains / s
 - Report: `research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md`; script: `analysis/creator_sell_threshold_audit.py`; tests: `tests/test_creator_sell_threshold_audit.py`.
 
 Session 6 remains untouched. No live signing or real-money execution.
+
+
+## 2026-12-27 correction: creator-sell exit threshold
+
+The prior creator-sell threshold report is superseded. It used entry pre-state reserves for the hypothetical buy, inconsistent with the dynamic replay's post-entry execution state. Corrected replay on sessions 4–5 found no improvement: 0.5%/1% thresholds reduced combined realized PnL by about $0.00149; 2% was neutral. No losses were avoided, one small part of a profitable trade was sacrificed, and no additional entries were admitted through capacity reallocation. Do not promote creator-sell thresholds. See `research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md`. Session 6 remains untouched.
