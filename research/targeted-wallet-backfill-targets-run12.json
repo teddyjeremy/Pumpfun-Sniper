@@ -1,0 +1,101 @@
+{
+  "source_session": "2026-12-26T11-13-48-438Z",
+  "source_collection_run_id": 51939600353,
+  "method": "getTransactionsForAddress",
+  "transaction_details": "full",
+  "sort_order": "asc",
+  "status": "succeeded",
+  "token_accounts": "all",
+  "page_limit": 1000,
+  "max_pages_per_wallet": 3,
+  "targets": [
+    {
+      "address": "7JCe3GHwkEr3feHgtLXnmuJ1yB3A7coSeyynxTBgd8k",
+      "role": "token_handoff_sender",
+      "first_observed_slot": 486177368,
+      "last_observed_slot": 486180128,
+      "slot_gte": 486167368,
+      "slot_lte": 486181128
+    },
+    {
+      "address": "8zkNFuz1BQGvJcbvrGYdmnHE9EmsDq7cSpAq8DrUi4wF",
+      "role": "token_handoff_recipient",
+      "first_observed_slot": 486180039,
+      "last_observed_slot": 486180128,
+      "slot_gte": 486170039,
+      "slot_lte": 486181128
+    },
+    {
+      "address": "9RegTxEQZfAVgpUR26DvUb6brDpy2xF5kgcPgnDE2RcM",
+      "role": "repeated_fee_payer",
+      "first_observed_slot": 486176462,
+      "last_observed_slot": 486180481,
+      "slot_gte": 486166462,
+      "slot_lte": 486181481
+    },
+    {
+      "address": "GcxTEcoVmEkNn3CEQYyFETcwWAexYsc6pvk2imvBi6EX",
+      "role": "repeated_fee_payer_trader",
+      "first_observed_slot": 486176462,
+      "last_observed_slot": 486180481,
+      "slot_gte": 486166462,
+      "slot_lte": 486181481
+    },
+    {
+      "address": "5HnPQ27CvkeZ7M2PbZAVk5tSaQykQfwpWFPC6ghsKvy6",
+      "role": "repeated_fee_payer",
+      "first_observed_slot": 486176462,
+      "last_observed_slot": 486180350,
+      "slot_gte": 486166462,
+      "slot_lte": 486181350
+    },
+    {
+      "address": "HaiRCDQzRYPF6RdrthVZbkaT3oVHzgdT8sfEqVTLU81j",
+      "role": "multi_payer_trader",
+      "first_observed_slot": 486176462,
+      "last_observed_slot": 486180350,
+      "slot_gte": 486166462,
+      "slot_lte": 486181350
+    },
+    {
+      "address": "AKsZjK21WkTooPBwQTvDGnNexv5fZhhxmo1rAKGK7TJ9",
+      "role": "repeated_fee_payer",
+      "first_observed_slot": 486176462,
+      "last_observed_slot": 486180349,
+      "slot_gte": 486166462,
+      "slot_lte": 486181349
+    },
+    {
+      "address": "FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT",
+      "role": "multi_trader_fee_payer",
+      "first_observed_slot": 486177284,
+      "last_observed_slot": 486180275,
+      "slot_gte": 486167284,
+      "slot_lte": 486181275
+    },
+    {
+      "address": "GgfJY44H2ZnsrKEWVVoEm4EJUxgNKq5NNZqtPNBfjmxe",
+      "role": "multi_trader_fee_payer_trader",
+      "first_observed_slot": 486177341,
+      "last_observed_slot": 486177797,
+      "slot_gte": 486167341,
+      "slot_lte": 486178797
+    },
+    {
+      "address": "AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51",
+      "role": "multi_trader_fee_payer",
+      "first_observed_slot": 486177615,
+      "last_observed_slot": 486180106,
+      "slot_gte": 486167615,
+      "slot_lte": 486181106
+    },
+    {
+      "address": "DedCS3bCyYd71HJxETJwvhX6M8ZQyQ5NpbZEJp4DHbQa",
+      "role": "multi_trader_fee_payer_trader",
+      "first_observed_slot": 486177852,
+      "last_observed_slot": 486178835,
+      "slot_gte": 486167852,
+      "slot_lte": 486179835
+    }
+  ]
+}
