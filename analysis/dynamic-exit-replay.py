@@ -24,6 +24,26 @@ def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
     return fallback if value is None else value
 
+def estimate_exit_impact_bps(tokens, token_reserve):
+    if tokens <= 0 or token_reserve <= 0:
+        return None
+    return BASE.ceildiv(tokens * 10_000, token_reserve + tokens)
+
+def depth_capped_entry(max_spend, x, y, fee, slippage_bps, max_impact_bps):
+    """Largest affordable stake whose immediate curve liquidation impact is within cap."""
+    low, high = 1, max_spend
+    best = None
+    while low <= high:
+        spend = (low + high) // 2
+        tokens = BASE.buy_tokens(spend, x, y, fee, slippage_bps)
+        impact = estimate_exit_impact_bps(tokens, y) if tokens else None
+        if tokens and impact is not None and impact <= max_impact_bps:
+            best = (spend, tokens, impact)
+            low = spend + 1
+        else:
+            high = spend - 1
+    return best
+
 def external_flow(events):
     net, sells = 0, 0
     for event in events:
@@ -42,7 +62,8 @@ def external_flow(events):
     return net, sells
 
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
-                  slippage_bps, screen_mode, fee_mode):
+                  slippage_bps, screen_mode, fee_mode, sizing_mode,
+                  max_exit_impact_bps):
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
@@ -55,6 +76,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         "entry_not_in_linear_chain": 0,
         "entry_fee_missing": 0,
         "entry_quote_failed": 0,
+        "depth_cap_rejected": 0,
+        "depth_cap_applied": 0,
         "matched_entries": 0,
     }
     for mint, arr in passed.items():
@@ -79,7 +102,20 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if entry_fee is None:
             coverage["entry_fee_missing"] += 1
             continue
-        tokens = BASE.buy_tokens(stake, *entry["_post"], entry_fee, slippage_bps)
+        x_entry, y_entry = entry["_post"]
+        if sizing_mode == "depth_cap":
+            sized = depth_capped_entry(stake, x_entry, y_entry, entry_fee,
+                                       slippage_bps, max_exit_impact_bps)
+            if sized is None:
+                coverage["depth_cap_rejected"] += 1
+                continue
+            actual_stake, tokens, entry_impact_bps = sized
+            if actual_stake < stake:
+                coverage["depth_cap_applied"] += 1
+        else:
+            actual_stake = stake
+            tokens = BASE.buy_tokens(actual_stake, x_entry, y_entry, entry_fee, slippage_bps)
+            entry_impact_bps = estimate_exit_impact_bps(tokens, y_entry) if tokens else None
         if not tokens:
             coverage["entry_quote_failed"] += 1
             continue
@@ -91,13 +127,24 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         entries.append({
             "mint": mint, "chain_id": chain_id, "entry": entry,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
-            "stake": stake, "entry_fee_bps": entry_fee,
+            "stake": actual_stake, "entry_fee_bps": entry_fee,
+            "entry_exit_impact_bps": entry_impact_bps,
             "screen_metrics": screen_metrics.get(mint, {}),
             "post_entry_chain_states": len(post_events),
             "post_entry_later_slot_states": post_later_slot,
             "post_entry_fee_states": post_fee_events,
         })
     coverage["matched_entries"] = len(entries)
+    coverage["actual_stake_lamports"] = {
+        "min": min((e["stake"] for e in entries), default=0),
+        "median": statistics.median([e["stake"] for e in entries]) if entries else 0,
+        "max": max((e["stake"] for e in entries), default=0),
+    }
+    coverage["entry_exit_impact_bps"] = {
+        "min": min((e["entry_exit_impact_bps"] for e in entries if e["entry_exit_impact_bps"] is not None), default=0),
+        "median": statistics.median([e["entry_exit_impact_bps"] for e in entries if e["entry_exit_impact_bps"] is not None]) if entries else 0,
+        "max": max((e["entry_exit_impact_bps"] for e in entries if e["entry_exit_impact_bps"] is not None), default=0),
+    }
     return entries, coverage
 
 def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
@@ -276,7 +323,8 @@ def summarize(results):
 def run(args):
     entries, coverage = build_entries(
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
-        args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode)
+        args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
+        args.sizing_mode, args.max_exit_impact_bps)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -293,6 +341,9 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "sizing_mode": args.sizing_mode,
+            "max_stake_usd": args.stake_usd,
+            "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode == "depth_cap" else None,
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
@@ -325,7 +376,9 @@ def run(args):
                         "entry_ms": entry["entry"]["_ms"],
                         "entry_source_line": entry["entry"]["_line"],
                         "entry_wallet": entry["entry"].get("_wallet"),
-                        "entry_fee_bps": entry["entry_fee_bps"] if "entry_fee_bps" in entry else None,
+                        "entry_fee_bps": entry["entry_fee_bps"],
+                        "stake_lamports": entry["stake"],
+                        "entry_exit_impact_bps": entry["entry_exit_impact_bps"],
                         "post_entry_chain_states": entry["post_entry_chain_states"],
                         "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
                         "post_entry_fee_states": entry["post_entry_fee_states"],
@@ -339,7 +392,11 @@ def main():
     parser.add_argument("--trade-events", required=True)
     parser.add_argument("--reserve-chains", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--stake-usd", type=float, default=1.0)
+    parser.add_argument("--stake-usd", type=float, default=1.0,
+                        help="Fixed stake, or maximum stake when --sizing-mode depth_cap")
+    parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap"), default="fixed")
+    parser.add_argument("--max-exit-impact-bps", type=int, default=20,
+                        help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--network-fee-lamports", type=int, default=65000)
     parser.add_argument("--fee-bps", type=int, default=95)
@@ -352,6 +409,8 @@ def main():
     args = parser.parse_args()
     if args.exit_horizon_ms < 0 or args.hard_loss_cap_pct <= 0:
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
+    if args.max_exit_impact_bps <= 0:
+        parser.error("max exit impact bps must be > 0")
     result = run(args)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"coverage": result["coverage"],
