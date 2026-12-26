@@ -839,3 +839,12 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Concurrent-risk replay now has 17 resolved, 3 unresolved/open and 53 abstentions; mean resolved -18.67%; 14 hard-loss exits and 3 adaptive-trailing exits.
 - Cumulative session-risk replay has 17 resolved, 3 unresolved/open and 53 abstentions; mean resolved -14.72%; all 17 exits hard-loss; realized net PnL about -$0.46 and about $0.44 unresolved stake unpriced.
 - Remaining concurrent-risk unresolved positions: `3fnzcEs3...`, `EdgeViyr...`, `6jp9eHta...`. Next backfill targets `3fnzcEs3...`. [Run 51981123648](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981123648). No live trading.
+
+
+### Seventeenth session-4 portfolio position recovered
+
+- Backfill targeted `3fnzcEs3...`, recovered 39 new unique TradeEvents (40 Helius credits; complete slot window), expanding its path from zero to 54 continuous post-entry states.
+- It resolved via hard-loss cap at -15.99% net under concurrent-risk sizing and -28.06% under cumulative session-risk sizing.
+- Concurrent-risk replay now has 18 resolved, 3 unresolved/open and 52 abstentions; mean resolved -18.52%; 15 hard-loss exits and 3 adaptive-trailing exits.
+- Cumulative session-risk replay has 18 resolved, 3 unresolved/open and 52 abstentions; mean resolved -15.46%; all 18 exits hard-loss; realized net PnL about -$0.47 and about $0.43 unresolved stake unpriced.
+- Remaining concurrent-risk unresolved positions: `EdgeViyr...`, `6jp9eHta...`, `8vp9eH...`. Next backfill targets `EdgeViyr...`. [Run 51981447285](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981447285). No live trading.
