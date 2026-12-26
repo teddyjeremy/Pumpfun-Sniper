@@ -186,3 +186,13 @@ The frozen rules, execution assumptions and decision criteria are in research/FR
 ## Participant intelligence research
 
 Wallet intelligence, creator/deployer intelligence and time-aware participant relationship analysis are core project objectives, not just auxiliary trading signals. The research programme covers longitudinal wallet behaviour and performance, creator launch histories and associated-wallet activity, direct funding/transfer evidence, cohort behaviour, launch quality and out-of-sample intelligence lift. See `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md` for the full mandate and `research/PARTICIPANT_INTELLIGENCE_COVERAGE_AUDIT_RUN12_2026-12-26.md` for the latest collection's measured field coverage and blockers.
+
+
+## Participant intelligence (wallets, creators and relationships)
+
+The current research programme profiles recurring wallets and declared creators across archived sessions, while keeping create transaction payers, declared creator arguments and time-varying TradeEvent creator values separate. See:
+- [Creator identity semantics and collector correction](research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md)
+- [Five-session wallet and creator participant profiles](research/FIVE_SESSION_WALLET_AND_CREATOR_PARTICIPANT_PROFILES_2026-12-26.md)
+- Reproducible profile builder: [analysis/build-participant-profiles.py](analysis/build-participant-profiles.py)
+
+The profile builder exports retrospective descriptive tables and a receipt-time-as-of wallet feature table. Its warnings about receipt-time ordering, missing transaction indices, selective raw-transaction coverage and non-PnL gross amounts are part of the research contract.
