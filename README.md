@@ -6,7 +6,7 @@ The four-session chronological walk-forward is complete, but **no validated prof
 
 The December 25 full-session reserve audit found 2,023 isolated valid SOL-reserve events and 2,895 discontinuous adjacent event pairs. The collector's known Pump instruction allowlist gap has been corrected for future sessions; old artifacts are not retroactively repaired. Non-SOL quote candidates remain excluded from the SOL strategy replay.
 
-The next experiment compares fixed 95-bps fees with per-event protocol + creator fees on the same four archived sessions. It requires no new Helius collection. See [the current project status and next-step register](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md) for results, limitations and the ordered research queue.
+The four-session fixed-versus-event fee comparison is now complete: event fees (95-bps protocol + 30-bps creator on resolved samples) produced 33 additional stop-losses at 1% per-side slippage and no additional take-profit. The adaptive policy still abstained on all 24,002 snapshots. See [the fee comparison report](research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md) and [the current project status and next-step register](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md).
 
 A data-collection and replay-research project for studying Pump.fun launches and their first 10 seconds. This repository is research-only: it does not connect a wallet or submit trades.
 
