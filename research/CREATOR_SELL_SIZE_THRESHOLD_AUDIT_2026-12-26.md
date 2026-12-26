@@ -1,3 +1,5 @@
+ > **SUPERSEDED — DO NOT USE THE RETURN-IMPROVEMENT FIGURES BELOW.** The audit priced the hypothetical entry using the event pre-state rather than the actual replay post-state. This overstates the creator-aware exit return. The corrected post-state portfolio replay withdraws the reported +1.92 pp pooled improvement and finds no portfolio edge. See [corrected report](CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md) and [corrected implementation](../analysis/corrected_creator_sell_portfolio_audit.py).
+
 # Creator sell size-threshold audit — exact-chain matched exits (2026-12-26)
 
 ## Executive result
