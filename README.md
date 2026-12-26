@@ -554,3 +554,6 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - The [creator prior-sell report](research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md) now includes all ungated entry attempts.
 - Session 5: 12 entries from prior-seller creators all had a current creator sell; v3 resolved 1 win / 11 losses (mean -12.42%). First-time creator entries resolved 6 wins / 35 losses plus one unresolved (mean -9.89%).
 - The prior-seller group also underperformed the fixed baseline (2 wins / 10 losses, mean -6.90%). Treat prior creator selling as a continuous risk prior, not a hard veto; both groups remain negative.
+
+
+**Qualification:** creator prior-sell history strongly predicts repeat creator selling in the observed captures, but session-5 entry-return differences versus first-time creators were not statistically clear (v3 one-sided Mann–Whitney p=0.232; fixed p=0.147). This is a sell-propensity feature, not yet a proven PnL edge.
