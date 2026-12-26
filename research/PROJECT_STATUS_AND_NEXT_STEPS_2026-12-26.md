@@ -1094,3 +1094,19 @@ Creator-level recurrence check:
 
 
 Important qualification: session-5 entry-return distributions for prior-seller versus first-time creators did not show a statistically clear separation in this small cohort (one-sided Mann–Whitney p=0.232 for v3 and p=0.147 for fixed). The strong result is creator sell propensity, not proven PnL edge. Test whether the creator sale occurs early enough and with enough remaining inventory to be adverse before exit.
+
+
+## Creator risk-score and pre-entry selling audit — 2026-12-26
+
+The existing ungated creator-history output (artifact 17931775348, run 51998047473) was joined by mint/session to the creator inventory and sell-pressure output (artifact 17931218034, run 51998169098). No new chain data was collected; session 6 was not accessed.
+
+- Coverage: session 4 had 73 entry attempts (32 resolved, 3 unresolved, 38 capacity abstentions); session 5 had 54 (53 resolved, 1 unresolved).
+- Tested an unweighted diagnostic composite of Beta(1,1)-smoothed prior creator sell propensity, current pre-entry creator sell-SOL share, and a clipped observed remaining-token-inventory proxy. Missing components were omitted, not zero-filled. The inventory feature is not a wallet balance.
+- Composite Spearman rho against resolved adaptive-v3 returns: session 4 -0.035 (n=32, p=0.850); session 5 +0.137 (n=53, p=0.327). No stable association.
+- Current pre-entry creator sell-share rho reversed from -0.271 (session 4, n=30) to +0.138 (session 5, n=53). Remaining-inventory proxy rho reversed from +0.233 (session 4, n=27) to -0.126 (session 5, n=52).
+- Pre-entry creator-sell groups: session 4 1W/5L across 6 resolved, mean -8.95%; no pre-entry sell 1W/25L across 26 resolved, mean -8.47%. Session 5 pre-entry sell 4W/13L, mean -6.98%; no pre-entry sell 3W/33L, mean -12.11%. Neither session establishes a stable veto; both groups remain negative.
+- Decision: no composite score, hard veto or creator-driven sizing adjustment is promoted. Prior creator sell history remains a sell-propensity prior, not a PnL probability.
+- Next experiment is post-entry creator-sell-aware executable exit on identical exact-chain entries, comparing later-slot net proceeds with fixed and adaptive-v3 exits and accounting for trigger-to-fill gaps, winners sacrificed, losses avoided, unresolved positions and portfolio capacity.
+- Full report: `research/CREATOR_RISK_SCORE_AND_PRE_ENTRY_SELLING_AUDIT_2026-12-26.md`.
+
+Session 6 remains untouched. No live signing or real-money execution.
