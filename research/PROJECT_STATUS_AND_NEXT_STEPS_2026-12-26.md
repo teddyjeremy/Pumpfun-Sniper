@@ -1,0 +1,125 @@
+# Pumpfun-Sniper project status — 2026-12-26
+
+## Executive status
+
+The repository is an on-chain data collection and offline replay research project. It is not a live trading bot: the README explicitly states that it does not connect a wallet or submit trades. Keep signing and real-money execution disabled.
+
+**Current conclusion: no validated profitable strategy has been established.** The four-session chronological walk-forward is complete, but its evidence does not justify trading. The adaptive policy emitted 24,002 snapshots and abstained on all 24,002 at 50, 100, 200 and 300 bps adverse slippage per side.
+
+This status note separates completed evidence from the next experiment. It does not promote any candidate or alter frozen entry rules.
+
+## Repository and latest verified activity
+
+- Repository: https://github.com/teddyjeremy/Pumpfun-Sniper
+- Default branch: `main`
+- Latest source commit at the start of this status update: `a068f41` (event-fee test fixture metadata correction).
+- Latest successful validation before the current fee-mode work: run [51766578327](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51766578327), validation #447.
+- December 25 collection: [run 51750382583](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51750382583), successful; raw artifact `pumpfun-raw-51750382583-1`.
+- Existing-dataset replay: [run 51760053555](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51760053555), successful.
+- Four-session walk-forward: [run 51756792214](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214), successful; artifact [17837081691](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51756792214/artifacts/17837081691).
+- No open pull requests or issues were present at inspection. Only `main` was listed as a branch.
+
+The four-session walk-forward and December 25 reserve-gap audit are recorded in `research/THREE_SESSION_DYNAMIC_WALKFORWARD_RESULTS_2026-12-24.md` and `research/RESERVE_GAP_AUDIT_2026-12-25.md`. The former filename is historical; it now contains the four-session addendum.
+
+## What the four-session experiment established
+
+The chronological sessions were December 22 14:35 UTC, 16:19 UTC, 17:19 UTC, and December 25 07:51 UTC. The workflow reused archived GitHub artifacts and made no new Helius requests.
+
+### All-mint strict-chain replay
+
+There were 1,206 diagnostic attempts across the four sessions. Entry selection remained within the first 10 seconds; exits required a later-slot event in the same exact linear reserve chain.
+
+| Adverse slippage per side | Attempts | TP | SL | Unresolved |
+|---:|---:|---:|---:|---:|
+| 0.5% | 1,206 | 1 | 32 | 1,173 |
+| 1.0% | 1,206 | 1 | 34 | 1,171 |
+| 2.0% | 1,206 | 0 | 85 | 1,121 |
+| 3.0% | 1,206 | 0 | 86 | 1,120 |
+
+The single low-slippage TP is an earlier December 22 observation; it did not recur in the December 25 session and disappears at 2–3% slippage. Resolved-only statistics are highly selected because most attempts remain unresolved. Do not turn unresolved paths into wins, losses, or flat exits.
+
+### Adaptive policy
+
+- 24,002 causal snapshots across four sessions.
+- Zero paper candidates at each of 50/100/200/300 bps per-side slippage.
+- All 24,002 decisions were abstentions.
+- The regime weights remain structural hypotheses, not learned or calibrated probabilities.
+
+The abstention is the correct result for the current evidence. Do not loosen the screen, tune weights on these same sessions, or force trades to increase sample size.
+
+## December 25 data-quality findings
+
+The full-session tape contained 6,220 decoded Pump TradeEvent rows. Of these, 6,169 were valid SOL-reserve transitions; 51 rows across 27 mints were non-SOL quote candidates and must not be treated as malformed SOL events.
+
+At exact zero tolerance:
+
+- 3,023 exact reserve-transition edges.
+- 4,146 of 6,169 valid events participated in an edge (67.2%).
+- 2,023 valid events remained isolated.
+- 2,895 chronological adjacent pairs had reserve discontinuities (48.9%).
+- Median absolute implied movement across discontinuities was 172.05 bps; p90 was 979.30 bps.
+- 59.69% of discontinuities exceeded 1%; 23.21% exceeded 5%.
+
+These are gaps between observed reserve states, not executable prices. Interpolation or carrying forward stale prices would distort TP/SL labels. Continue to mark paths without a continuous exact chain unresolved.
+
+The audit also found the Parsed Streams instruction allowlist lagged the current Pump IDL. The collector was updated to include `buy_v3`, `buy_exact_quote_in_v3`, `sell_v3`, `multi_hop_curve_swap`, `migrate`, and `migrate_v2`. The compact tape now retains instruction name, quote mint, quote reserves and additional fee fields. This improves future collection; it does not retroactively repair the December 25 tape.
+
+The 51 non-SOL candidate rows include only three raw transactions available for direct inspection; those three use non-SOL quote mints. The other 48 remain candidates rather than confirmed quote-asset classifications. Keep the current strategy replay SOL-quoted only until a separate quote-reserve implementation is validated.
+
+## Current engineering change: fee-model comparison
+
+The latest four-session workflow used the historical fixed 95-bps fee assumption. The replay engine now also has an `event` fee mode that reads protocol and creator fee basis points from the corresponding TradeEvent. That mode is an approximation and does not yet add buyback, cashback, Block0, quote-transfer, priority-fee or variable network-cost accounting.
+
+A follow-up workflow change now compares both `fixed` and `event` fee modes at 50/100/200/300 bps slippage, for both frozen-screen and all-mint diagnostic cohorts, on the same four archived sessions. It does not collect new data or alter the first-10-second entry boundary.
+
+- Walk-forward comparison run: [51933795662](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51933795662) — in progress when this note was written.
+- The first CI attempt exposed a test-fixture omission: the reconstructed-chain fixture lacked fee fields even though the raw TradeEvent rows had them. The fixture was corrected in commit `a068f41`; the follow-up validation was queued at inspection. This was a test-data issue, not evidence that the replay algorithm or dataset had failed. Verify the new validation and comparison run before recording results.
+
+## Research decisions to preserve
+
+1. Keep the first-10-second entry horizon frozen.
+2. Keep exact reserve-chain exits; never interpolate gaps or invent a time exit.
+3. Keep Mayhem and unknown-mode launches excluded under the existing fail-closed policy.
+4. Keep frozen-screen results separate from all-mint diagnostic labels.
+5. Keep SOL-quoted and non-SOL-quoted mints in separate accounting.
+6. Treat wallet clusters, atomic batches, repeated sizing and creator flow as descriptive intelligence unless an independently executable edge is demonstrated.
+7. Do not infer common ownership from wallet co-occurrence.
+8. Do not enable live signing or real-money execution.
+
+## Next work queue
+
+### 1. Finish the fee-mode comparison
+
+- Confirm validation #450 passes after the fixture correction.
+- Confirm walk-forward run #12 completes successfully.
+- Compare fixed versus event-fee outcomes by session, slippage and cohort.
+- Report missing event-fee schedules explicitly; do not silently drop or impute them.
+- Keep network fees and other fee components labelled as assumptions until independently measured.
+
+### 2. Explain reserve-chain fragmentation
+
+Use the existing four-session artifacts; do not immediately spend credits on another long collection.
+
+- Measure continuity and isolation by `TradeEvent.ix_name`, buy/sell direction, quote mint, slot distance and session.
+- Inspect whether missing edges cluster around newer instruction variants or quote-asset transitions.
+- Separate same-slot ordering ambiguity from missing cross-slot intermediate events.
+- Determine whether a second source of transaction ordering or reserve-state evidence is needed.
+
+### 3. Handle non-SOL quote assets separately
+
+- Confirm all 51 candidate rows with a future raw sample.
+- Implement and test quote-reserve price reconstruction independently of the SOL path.
+- Keep unsupported quote assets excluded from SOL strategy labels and disclose their cohort counts.
+
+### 4. Independent validation before any strategy promotion
+
+Only after data-quality and fee accounting are improved should a genuinely later untouched session be used to test frozen hypotheses. Do not tune on the existing four sessions. A strategy remains unapproved until its executable fixed-dollar entry/exit, fee schedule, latency, sellability and unresolved-tail behaviour are supported by independent evidence.
+
+## Documentation map
+
+- `README.md`: project scope, collector modes, output files and operational limitations.
+- `research/FIRST_10S_RESEARCH_LOG.md`: chronological experiment history.
+- `research/STRATEGY_MODULE_SCORECARD_FIRST_10S.md`: module-by-module promotion/rejection status.
+- `research/THREE_SESSION_DYNAMIC_WALKFORWARD_RESULTS_2026-12-24.md`: three-session and four-session walk-forward results.
+- `research/RESERVE_GAP_AUDIT_2026-12-25.md`: December 25 reserve-chain and collector coverage audit.
+- This file: current status and ordered next steps as of December 26, 2026.
