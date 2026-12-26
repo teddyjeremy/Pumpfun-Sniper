@@ -163,3 +163,12 @@ The prior-seller feature is more promising than a generic "creator sold" flag:
 - The current sell's timing and the creator's remaining inventory matter. Do not treat all creator sells as equivalent.
 
 This is an incremental risk hypothesis, not proof of positive strategy expectancy. Both cohorts still lost on average, and session 6 remains untouched.
+
+
+### Direct exit-return comparison is not statistically established
+
+Although the session-5 prior-seller entry group had worse means than the first-time group, the resolved-return distributions did not show a statistically clear separation in this small sample:
+- V3 prior-seller versus first-time returns: one-sided Mann–Whitney (p=0.232).
+- Fixed-baseline prior-seller versus first-time returns: one-sided Mann–Whitney (p=0.147).
+
+Therefore the strong sell-propensity association must not be presented as a proven PnL edge. It predicts that a creator is more likely to sell again; further evidence is needed to establish whether that selling is adverse before the bot can exit.
