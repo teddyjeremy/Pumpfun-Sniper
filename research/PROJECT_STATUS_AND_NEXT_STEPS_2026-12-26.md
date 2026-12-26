@@ -727,3 +727,13 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - It resolved via the hard-loss path: previous observed mark -4.85%, trigger -22.82% (a -17.97 pp gap), next eligible exit -33.84% (another -11.02 pp trigger-to-fill deterioration).
 - Portfolio status after this recovery: 5 resolved, 3 unresolved/open, 65 abstained. Mean resolved return -21.60%; worst -69.44%.
 - The remaining unresolved candidates are `3mQ4gdbN...`, `5suWwwJp...`, and `HSvYMW6S...`. The next workflow reuses the prior broad-gap backfill for 5suW and targets the earliest unresolved position, without repeating that scan.
+
+
+### Sixth session-4 backfill pass
+
+- Backfill targeted `3mQ4gdbN...`, recovered 42 new unique TradeEvents for 21 Helius credits, and completed the requested slot window.
+- The recovered position exited via hard-loss cap at -11.04% net.
+- The earlier broad-gap technical backfill for `5suWwwJp...` was merged into the same tape; its portfolio-sized replay resolved near breakeven at -0.06% (the separate $1 fixed-stake technical pilot had a different +53.70% result due to stake-dependent fees/impact and must not be conflated).
+- Session-4 portfolio now has 7 resolved, 3 unresolved/open, and 63 abstentions. Resolved mean is -17.01%; five hard-loss exits and two adaptive-trailing exits.
+- Remaining open positions: `8MVJ7JMV...` (trigger observed but no successor fill), `3hoWyNoP...` (no post-entry state), and `HSvYMW6S...` (no exit trigger observed). The next bounded recovery targets 8MVJ.
+- A scan charged 21 credits at the 10,000-transaction budget despite the previous 20-credit request reserve. The per-request reserve is now 25 credits; total run caps remain 120.
