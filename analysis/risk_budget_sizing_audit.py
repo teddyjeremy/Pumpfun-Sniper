@@ -7,8 +7,10 @@ import zipfile
 from pathlib import Path
 
 
-def audit_document(document, sol_usd=58.0):
-    block = document["policies"]["adaptive_trailing_stop_v2"]
+def audit_document(document, sol_usd=58.0, policy_name="adaptive_trailing_stop_v2"):
+    if policy_name not in document.get("policies", {}):
+        raise ValueError(f"policy not found in replay: {policy_name}")
+    block = document["policies"][policy_name]
     trades = block["trades"]
     resolved = [t for t in trades if t.get("status") == "resolved"]
     unresolved = [t for t in trades if t.get("status") not in ("resolved", "abstained")]
@@ -54,6 +56,7 @@ def audit_document(document, sol_usd=58.0):
         budget_usd = float(metadata["account_equity_usd"]) * float(metadata["portfolio_risk_budget_pct"]) / 100.0
     realized_plus_open = exposure.get("realized_loss_plus_terminal_reserved_risk_usd")
     return {
+        "policy": policy_name,
         "entries": len(trades),
         "resolved": len(resolved),
         "resolved_mean_net_pct": statistics.mean(resolved_returns) if resolved_returns else None,
@@ -109,7 +112,7 @@ def audit_document(document, sol_usd=58.0):
     }
 
 
-def read_scenarios(source_path, sol_usd=58.0):
+def read_scenarios(source_path, sol_usd=58.0, policy_name="adaptive_trailing_stop_v2"):
     scenarios = {}
     source = Path(source_path)
     if source.is_dir():
@@ -119,7 +122,7 @@ def read_scenarios(source_path, sol_usd=58.0):
                                 "dynamic-exit-risk_budget-", "dynamic-exit-session_risk_budget-")) \
                     and name.endswith("-100bps.json"):
                 document = json.loads(file_path.read_text(encoding="utf-8"))
-                scenarios[name] = audit_document(document, sol_usd)
+                scenarios[name] = audit_document(document, sol_usd, policy_name)
     else:
         with zipfile.ZipFile(source_path) as archive:
             for name in sorted(n for n in archive.namelist()
@@ -138,15 +141,17 @@ def main():
     parser.add_argument("--session5-zip", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--sol-usd", type=float, default=58.0)
+    parser.add_argument("--policy", default="adaptive_trailing_stop_v2")
     args = parser.parse_args()
     result = {
         "sol_usd": args.sol_usd,
+        "policy": args.policy,
         "risk_budget_scope": {
             "risk_budget": "maximum concurrent open stress budget divided across max_open_positions; realized losses do not reduce future allocations",
             "session_risk_budget": "cumulative session loss budget; realized losses and active open reserves reduce remaining capacity; realized profits do not replenish it",
         },
-        "session4": read_scenarios(args.session4_zip, args.sol_usd),
-        "session5": read_scenarios(args.session5_zip, args.sol_usd),
+        "session4": read_scenarios(args.session4_zip, args.sol_usd, args.policy),
+        "session5": read_scenarios(args.session5_zip, args.sol_usd, args.policy),
         "interpretation_limits": [
             "resolved losses are executable successor-state outcomes; unresolved last marks are not fills",
             "unresolved positions without a post-entry mark are unpriced, not zero-loss",
