@@ -43,6 +43,7 @@ jobs:
       - name: Build causal prior-only gate maps
         shell: bash
         run: |
+          mkdir -p gate-output replay-output session5-replay-output
           python analysis/pre_entry_context_volatility_audit.py \
             --session4-features imported/s4/2026-12-25T07-51-30-069Z/dynamic_features.jsonl \
             --session4-replay final-replay/session-risk-budget.json \
