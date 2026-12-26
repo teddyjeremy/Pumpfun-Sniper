@@ -54,6 +54,7 @@ def main():
     parser.add_argument("--stake-usd", type=float, default=5.0)
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--fee-bps", type=int, default=95)
+    parser.add_argument("--fee-mode", default="event")
     parser.add_argument("--slippage-bps", type=int, default=100)
     parser.add_argument("--screen-mode", default="all")
     parser.add_argument("--max-exit-impact-bps", type=int, default=20)
@@ -97,7 +98,7 @@ def main():
         "missing_feature_or_insufficient_history": "abstain",
         "applied_before_entry_construction_and_portfolio_capacity": True,
         "portfolio_slots_reallocated_to_later_passing_entries": True,
-        "thresholds_frozen_before replay": True,
+        "thresholds_frozen_before_replay": True,
     }
     for policy in result["policies"].values():
         for trade in policy.get("trades", []):
