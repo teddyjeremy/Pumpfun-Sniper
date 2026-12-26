@@ -534,3 +534,27 @@ The earlier statement that no pre-first-trade native funding was visible applied
 2. Add point-in-time pretrade funding, funder diversity, fee-payer reuse, transfer-to-first-buy lag and token-handoff features.
 3. Test incremental lift against market-only and flow-only baselines. Do not promote from one session.
 4. Keep the sixth session untouched for final confirmation. These are historical backfills, not a sixth-session collection.
+
+
+## Prior-session wallet sell-behaviour experiment — 2026-12-26
+
+A chronological participant-behaviour test is now reproducible:
+
+- Prior wallet profiles: Dec 25 session 4 first-10-second behaviour.
+- Current launch features: Dec 26 session 5 first-10-second activity.
+- Workflow [51962057363](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51962057363) completed successfully; artifact [17917351638](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51962057363/artifacts/17917351638).
+- 187 prior-session wallets received a sell-behaviour profile; 86 current mints had a later mark; 46 mints included at least one historically profiled wallet.
+- The SOL-volume-weighted historical sell fraction of early current wallets had Spearman correlation -0.468 with the later receipt-time reserve-mark return (46 mints). Controlling for current first-10-second net SOL flow, the partial Spearman correlation was -0.336.
+- Fifteen mints had at least one early participant whose prior sell fraction was >=50%; their later mark-return median was -38.80%, versus -6.35% for the other 71 mints.
+
+This is an adverse association worth testing, not a proven edge. The future mark is a receipt-time virtual-reserve mark, not an exact continuous-chain quote or executable exit. The sample has only two sessions, 46 known-wallet mints, overlapping wallet observations and no significance test. Do not promote the 50% threshold or use this as a live veto.
+
+Full method and caveats: \`research/PRIOR_SESSION_WALLET_SELL_BEHAVIOUR_2026-12-26.md\`.
+
+### Next research
+
+1. Expand prior-wallet profiles to all four pre-holdout sessions, with strict chronological/as-of updates; never use later session activity to score an earlier signal.
+2. Add time-to-first-sell, partial/near-full token distribution, re-buy after sell, and repeated cross-mint behaviour as separate features.
+3. Re-test on the same exact-chain executable cohort as the market/flow baseline; report coverage, unresolved exits and downside-tail changes.
+4. Add creator-history and creator-state features separately; do not merge declared creator, create payer and TradeEvent creator into one identity.
+5. Freeze the candidate feature definitions before the sixth untouched confirmation session.
