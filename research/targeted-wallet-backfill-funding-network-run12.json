@@ -1,0 +1,45 @@
+{
+  "source_session": "2026-12-26T11-13-48-438Z",
+  "source_collection_run_id": 51939600353,
+  "method": "getTransactionsForAddress",
+  "transaction_details": "full",
+  "sort_order": "desc",
+  "status": "succeeded",
+  "token_accounts": "all",
+  "page_limit": 1000,
+  "max_pages_per_wallet": 1,
+  "targets": [
+    {
+      "address": "EjaQw8JtxEUNHHLNLwZzuMJWMQ79VZNZmruybCXjEjGw",
+      "role": "largest_pretrade_funder_to_ARu4",
+      "first_observed_slot": 486176268,
+      "last_observed_slot": 486176519,
+      "slot_gte": 486166268,
+      "slot_lte": 486176267
+    },
+    {
+      "address": "E25R3SaoagZ8o5h4XmVNTCDNYBdUhRsCxua1D5sKB9ZW",
+      "role": "second_largest_pretrade_funder_to_ARu4",
+      "first_observed_slot": 486174574,
+      "last_observed_slot": 486174574,
+      "slot_gte": 486164574,
+      "slot_lte": 486174573
+    },
+    {
+      "address": "8EYs6LSEogNEyGCK21t7JjJt7UZSdUAYBv2Bh92FL5bE",
+      "role": "large_pretrade_funding_recipient",
+      "first_observed_slot": 486176920,
+      "last_observed_slot": 486180196,
+      "slot_gte": 486166920,
+      "slot_lte": 486176919
+    },
+    {
+      "address": "6o29JZZEaHjC1VCmBPiXkcKVTdXLHWqVDvSJa2QzQa5G",
+      "role": "pretrade_funding_recipient",
+      "first_observed_slot": 486179465,
+      "last_observed_slot": 486180106,
+      "slot_gte": 486169465,
+      "slot_lte": 486179464
+    }
+  ]
+}
