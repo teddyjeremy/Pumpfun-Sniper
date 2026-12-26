@@ -419,3 +419,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Concurrent-risk replay: 15 resolved, 3 unresolved/open, 55 abstentions; mean resolved -19.19%; 12 hard-loss and 3 adaptive-trailing exits.
 - Cumulative session-risk replay: 15 resolved, 3 unresolved/open, 55 abstentions; mean resolved -14.11%; all hard-loss; realized net PnL about -$0.44 and about $0.44 unresolved stake unpriced.
 - Remaining open positions: `HavEyyvK...`, `AU35oSA...`, `3fnzcEs3...`. Next target `HavEyyvK...`. [Run 51980329089](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51980329089). No live trading.
+
+
+### Fifteenth session-4 position recovered
+
+- `HavEyyvK...` recovered 52 unique TradeEvents (15 Helius credits), extending from zero to 54 continuous post-entry states. It exited via hard-loss cap at -15.71% under concurrent-risk sizing and -20.75% under cumulative session-risk sizing.
+- Concurrent-risk replay: 16 resolved, 3 unresolved/open, 54 abstentions; mean resolved -18.97%; 13 hard-loss and 3 adaptive-trailing exits.
+- Cumulative session-risk replay: 16 resolved, 3 unresolved/open, 54 abstentions; mean resolved -14.52%; all hard-loss; realized net PnL about -$0.45 and about $0.44 unresolved stake unpriced.
+- Remaining open positions: `AU35oSA...`, `3fnzcEs3...`, `EdgeViyr...`. Next target `AU35oSA...`. [Run 51980810253](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51980810253). No live trading.
