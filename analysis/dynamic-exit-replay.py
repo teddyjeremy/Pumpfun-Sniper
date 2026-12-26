@@ -155,6 +155,12 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     history, marks = [], []
     peak, skipped_missing_fee, observations, trigger = None, 0, 0, None
     last_observed_slot, last_observed_ms, last_mark_net_pct = None, None, None
+    mark_history = []
+    entry_fee = position["entry_fee_bps"]
+    entry_proceeds = BASE.sell_lamports(tokens, *entry["_post"], entry_fee, slippage_bps)
+    if entry_proceeds is not None:
+        entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
+        mark_history.append({"slot": entry["_slot"], "net_pct": entry_mark, "kind": "entry_mark"})
 
     for idx in range(position["entry_pos"] + 1, len(chain)):
         event = chain[idx]
@@ -183,6 +189,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
         observations += 1
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
+        mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "post_entry_mark"})
         marks.append(net_pct)
         if len(marks) > 6:
             marks.pop(0)
@@ -257,7 +264,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "peak_net_pct": peak,
                 "last_observed_slot": last_observed_slot,
                 "last_observed_ms": last_observed_ms,
-                "last_mark_net_pct": last_mark_net_pct}
+                "last_mark_net_pct": last_mark_net_pct,
+                "mark_history": mark_history}
 
     # Trigger event is not the fill. Execute only at its next successor in the
     # uniquely reconstructed reserve chain; do not use receipt-time ordering.
@@ -287,6 +295,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             continue
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
+        mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "exit_fill"})
         return {
             "status": "resolved", "reason": trigger["reason"],
             "trigger": trigger, "exit_slot": slot, "exit_ms": event_ms,
@@ -297,6 +306,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "last_observed_slot": last_observed_slot,
             "last_observed_ms": last_observed_ms,
             "last_mark_net_pct": last_mark_net_pct,
+            "mark_history": mark_history,
         }
     return {"status": "unresolved", "reason": "trigger_without_later_executable_state",
             "trigger": trigger, "peak_net_pct": peak,
@@ -304,68 +314,100 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "missing_fee_states_skipped": skipped_missing_fee,
             "last_observed_slot": last_observed_slot,
             "last_observed_ms": last_observed_ms,
-            "last_mark_net_pct": last_mark_net_pct}
+            "last_mark_net_pct": last_mark_net_pct,
+            "mark_history": mark_history}
 
-def portfolio_exposure_summary(entries, results, sol_usd):
-    """Exposure and realized PnL audit; not a full mark-to-market equity curve."""
+def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
+    """Conservative slot-bucket exposure and last-mark equity diagnostic."""
     events = {}
     resolved = []
-    unresolved_stake = 0
-    unpriced_stake = 0
-    unresolved_mark_pnl = 0.0
-    for entry, result in zip(entries, results):
+    for index, (entry, result) in enumerate(zip(entries, results)):
         stake_usd = entry["stake"] / BASE.LAMPORTS * sol_usd
         entry_slot = entry["entry"]["_slot"]
-        bucket = events.setdefault(entry_slot, {"entries": [], "exits": []})
-        bucket["entries"].append(stake_usd)
+        events.setdefault(entry_slot, {"entries": [], "marks": [], "exits": []})["entries"].append(
+            (index, stake_usd))
+        for mark in result.get("mark_history", []):
+            slot = int(mark["slot"])
+            events.setdefault(slot, {"entries": [], "marks": [], "exits": []})["marks"].append(
+                (index, mark["net_pct"], mark["kind"]))
         if result["status"] == "resolved":
             exit_slot = result["exit_slot"]
-            events.setdefault(exit_slot, {"entries": [], "exits": []})["exits"].append(stake_usd)
-            resolved.append((exit_slot, stake_usd * result["exit_net_pct"] / 100))
-        else:
-            unresolved_stake += stake_usd
-            if result.get("last_mark_net_pct") is None:
-                unpriced_stake += stake_usd
-            else:
-                unresolved_mark_pnl += stake_usd * result["last_mark_net_pct"] / 100
+            pnl = stake_usd * result["exit_net_pct"] / 100
+            events.setdefault(exit_slot, {"entries": [], "marks": [], "exits": []})["exits"].append(
+                (index, stake_usd, pnl))
+            resolved.append((exit_slot, pnl))
 
-    open_stake = 0.0
-    open_positions = 0
+    open_positions = {}
+    realized_pnl = 0.0
     peak_open_stake = 0.0
     peak_open_positions = 0
+    max_mark_to_market_drawdown = 0.0
+    high_water = 0.0
+    curve_points = 0
+
     for slot in sorted(events):
         bucket = events[slot]
-        # Conservative same-slot convention: new entries are committed before exits.
-        open_stake += sum(bucket["entries"])
-        open_positions += len(bucket["entries"])
-        peak_open_stake = max(peak_open_stake, open_stake)
-        peak_open_positions = max(peak_open_positions, open_positions)
-        open_stake -= sum(bucket["exits"])
-        open_positions -= len(bucket["exits"])
+        # Conservative same-slot ordering: commit new stakes, apply all available
+        # marks, then process exits. Cross-mint order within a slot is not guessed.
+        for index, stake_usd in bucket["entries"]:
+            open_positions[index] = {
+                "stake_usd": stake_usd, "mark_pnl_usd": None,
+                "last_mark_slot": None, "post_entry_mark_count": 0,
+            }
+        for index, net_pct, kind in bucket["marks"]:
+            position = open_positions.get(index)
+            if position is None:
+                continue
+            position["mark_pnl_usd"] = position["stake_usd"] * net_pct / 100
+            position["last_mark_slot"] = slot
+            if kind == "post_entry_mark":
+                position["post_entry_mark_count"] += 1
+        for index, stake_usd, pnl in bucket["exits"]:
+            realized_pnl += pnl
+            open_positions.pop(index, None)
 
+        open_stake = sum(p["stake_usd"] for p in open_positions.values())
+        peak_open_stake = max(peak_open_stake, open_stake)
+        peak_open_positions = max(peak_open_positions, len(open_positions))
+        unrealized = sum(p["mark_pnl_usd"] or 0.0 for p in open_positions.values())
+        known_pnl = realized_pnl + unrealized
+        high_water = max(high_water, known_pnl)
+        max_mark_to_market_drawdown = max(max_mark_to_market_drawdown, high_water - known_pnl)
+        curve_points += 1
+
+    terminal_unresolved_stake = sum(p["stake_usd"] for p in open_positions.values())
+    terminal_unpriced_stake = sum(p["stake_usd"] for p in open_positions.values()
+                                  if p["post_entry_mark_count"] == 0)
+    terminal_unresolved_mark_pnl = sum(p["mark_pnl_usd"] or 0.0 for p in open_positions.values())
+    mark_ages = [max(0, session_end_slot - p["last_mark_slot"])
+                 for p in open_positions.values() if p["last_mark_slot"] is not None]
     realized_by_slot = {}
     for slot, pnl in resolved:
         realized_by_slot[slot] = realized_by_slot.get(slot, 0.0) + pnl
     cumulative = 0.0
-    high_water = 0.0
-    max_realized_pnl_drawdown = 0.0
+    realized_high_water = 0.0
+    realized_only_drawdown = 0.0
     for slot in sorted(realized_by_slot):
         cumulative += realized_by_slot[slot]
-        high_water = max(high_water, cumulative)
-        max_realized_pnl_drawdown = max(max_realized_pnl_drawdown, high_water - cumulative)
+        realized_high_water = max(realized_high_water, cumulative)
+        realized_only_drawdown = max(realized_only_drawdown, realized_high_water - cumulative)
 
-    realized_pnl = sum(pnl for _, pnl in resolved)
     return {
         "peak_concurrent_positions": peak_open_positions,
         "peak_committed_stake_usd": peak_open_stake,
-        "terminal_unresolved_positions": len(entries) - len(resolved),
-        "terminal_unresolved_stake_usd": unresolved_stake,
-        "unpriced_unresolved_stake_usd": unpriced_stake,
-        "unresolved_last_mark_pnl_estimate_usd": unresolved_mark_pnl,
+        "terminal_unresolved_positions": len(open_positions),
+        "terminal_unresolved_stake_usd": terminal_unresolved_stake,
+        "unpriced_unresolved_stake_usd": terminal_unpriced_stake,
+        "unresolved_last_mark_pnl_estimate_usd": terminal_unresolved_mark_pnl,
         "realized_net_pnl_usd": realized_pnl,
-        "realized_only_pnl_drawdown_usd": max_realized_pnl_drawdown,
-        "drawdown_warning": "realized-only path excludes open-position mark-to-market and is selection-biased; not portfolio max drawdown",
-        "same_slot_convention": "entries are added before exits within a slot to conservatively estimate peak committed capital",
+        "terminal_realized_plus_unresolved_mark_pnl_estimate_usd": realized_pnl + terminal_unresolved_mark_pnl,
+        "max_mark_to_market_drawdown_estimate_usd": max_mark_to_market_drawdown,
+        "realized_only_pnl_drawdown_usd": realized_only_drawdown,
+        "unresolved_mark_age_median_slots": statistics.median(mark_ages) if mark_ages else None,
+        "unresolved_mark_age_max_slots": max(mark_ages) if mark_ages else None,
+        "mark_curve_slot_points": curve_points,
+        "drawdown_warning": "mark-to-market curve carries each position's last observed quote; stale marks and unpriced positions make this an estimate, not an executable account equity curve",
+        "same_slot_convention": "entries are added, marks updated, then exits processed; cross-mint transaction order within a slot is not guessed",
     }
 
 def summarize(results):
@@ -448,7 +490,7 @@ def run(args):
                 args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
         output["policies"][policy] = {
             "summary": summarize(results),
-            "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd),
+            "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd, session_end_slot),
             "trades": [{"mint": entry["mint"], "chain_id": entry["chain_id"],
                         "entry_slot": entry["entry"]["_slot"],
                         "entry_ms": entry["entry"]["_ms"],
@@ -460,7 +502,7 @@ def run(args):
                         "post_entry_chain_states": entry["post_entry_chain_states"],
                         "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
                         "post_entry_fee_states": entry["post_entry_fee_states"],
-                        **result}
+                        **{k: v for k, v in result.items() if k != "mark_history"}}
                        for entry, result in zip(entries, results)],
         }
     return output
