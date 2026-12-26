@@ -925,6 +925,8 @@ def run(args):
                 per_slot_risk_usd = available_risk_usd / args.max_open_positions
                 sized_batch = []
                 sizing_failed = False
+                fee_floor = fixed_fee_floor_lamports(
+                    args.network_fee_lamports, args.max_fixed_fee_share_pct)
                 for entry_index in batch:
                     entry = entries[entry_index]
                     max_stake = entry.get("max_stake_lamports", entry["stake"])
@@ -936,8 +938,20 @@ def run(args):
                     if sized is None:
                         sizing_failed = True
                         break
+                    if sized[0] < fee_floor:
+                        coverage["fixed_fee_share_rejected"] += 1
+                        results[entry_index] = {
+                            "status": "abstained",
+                            "reason": "fixed_fee_share_limit",
+                            "stake_lamports": sized[0],
+                            "round_trip_fixed_fee_share_pct": (
+                                2 * args.network_fee_lamports / sized[0] * 100
+                                if sized[0] > 0 else None),
+                            "observed_later_states": 0,
+                        }
+                        continue
                     sized_batch.append((entry_index, sized))
-                if sizing_failed or len(sized_batch) != len(batch):
+                if sizing_failed or not sized_batch:
                     for entry_index in batch:
                         results[entry_index] = {
                             "status": "abstained",
