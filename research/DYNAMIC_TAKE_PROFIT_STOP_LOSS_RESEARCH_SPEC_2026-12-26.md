@@ -230,3 +230,14 @@ The cumulative session-risk configuration at smaller stake sizes had 14 resolved
 A new latency sensitivity skips 0–3 additional eligible exact-reserve successor states after a trigger. Session 4's 14 paired resolved trades improved by +0.71 to +4.20 pp on average as later states were used; session 5's paired resolved trades worsened by -2.39 to -4.67 pp. The sign reversal means no universal wait rule is justified. Delays also retain portfolio slots and increase abstentions. These are successor-count stress tests, not wall-clock latency estimates. Keep next eligible successor as the baseline until actual submission/confirmation latency is measured.
 
 Full results: `research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md`. Implementation: `--exit-delay-states` in `analysis/dynamic-exit-replay.py`; tests verify delayed fills, unresolved states and latest-mark preservation. The sixth session remains untouched.
+
+
+## Addendum — fourteenth recovery and refreshed stop-latency results
+
+The fourteenth recovery resolved `61CF7MHU...` after four new unique TradeEvents extended its reserve path to six post-entry states. It exited via the hard-loss cap at -9.84% under concurrent-risk sizing and -18.44% under cumulative session-risk sizing. The two percentages differ because stake size changes modeled fees and price impact.
+
+The latest concurrent-risk portfolio now has 15 resolved, 3 unresolved and 55 abstentions; mean resolved net return -19.19%, with 12 hard-loss and 3 adaptive-trailing exits. The cumulative session-risk configuration has 15 resolved, 3 unresolved and 55 abstentions; mean resolved return -14.11%, all 15 exits hard-loss, realized net PnL about -$0.44, and about $0.44 unresolved stake still unpriced.
+
+The session-4 latency report was refreshed on the fourteenth-recovery tape. On 15 paired resolved trades, skipping 1, 2 or 3 additional successor states changed mean net return by +0.62, +3.26 and +3.80 percentage points versus next-successor execution; the corresponding counts of better/worse delayed outcomes were 8/7, 9/6 and 8/7. Session 5 showed the opposite sign (-2.51, -2.39 and -4.67 pp). Do not promote a delayed-exit rule: the result is session-dependent and successor counts are not wall-clock latency.
+
+See `research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md`. Keep next eligible successor as baseline pending actual submission/confirmation timing data. No live trading; sixth session untouched.
