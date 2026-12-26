@@ -7,7 +7,6 @@ on:
       - ".github/workflows/backfill-session4-twentyfirst-merged.yml"
       - "analysis/merge_recovered_trade_events.py"
       - "analysis/helius_parsed_events_backfill.py"
-      - "analysis/dynamic-exit-replay.py"
   workflow_dispatch:
 
 permissions:
