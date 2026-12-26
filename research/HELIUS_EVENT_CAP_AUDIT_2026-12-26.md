@@ -19,10 +19,13 @@ This was a real cost-control gap: the configured value was descriptive environme
 
 - The collector change passed syntax validation in run [#473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939000012).
 - The first run including the new tests exposed an over-escaped digit matcher in the helper. That failure was corrected; it was caught by the new test rather than reaching a collection.
-- Corrected validation run [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672) is the required final gate. Do not mark this fix fully validated until that run succeeds.
+- Corrected validation run [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672) completed successfully, including the new Node tests and the existing Python reconstruction suite.
 
 ## Operational decision
 
-Do not start the pending metadata-validation collection until run #476 is green. For the first budgeted test, use a deliberately low event cap (for example 5,000 delivered events) rather than the 100,000 default, and record the actual delivered-event count/estimated credits. The cap limits delivered notifications; it does not guarantee a fixed duration or an exact bill.
+Do not start the pending metadata-validation collection until run #476 is green. The manual collection workflow now exposes `max_helius_events` as an input. For the first budgeted test, set it to 5,000 delivered events rather than the 100,000 default, and record the actual delivered-event count/estimated credits. The cap limits delivered notifications; it does not guarantee a fixed duration or an exact bill.
 
 No strategy rules, thresholds, wallet behavior or execution permissions were changed. The repository remains paper/research-only; no wallet signing or live trading.
+
+
+The collection workflow's new `max_helius_events` input and positive-integer validation were added after the initial helper test passed. Its validation run [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244) is the final workflow-configuration gate.
