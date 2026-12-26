@@ -72,7 +72,7 @@ jobs:
               --sizing-mode depth_cap --stake-usd 5 \
               --max-exit-impact-bps "$IMPACT" --exit-horizon-ms 0
           done
-      - name: Run per-position risk-budget sizing sensitivity at 100 bps
+      - name: Run portfolio risk-budget sizing and abstention sensitivity at 100 bps
         shell: bash
         run: |
           for STRESS in 25 50 100; do
