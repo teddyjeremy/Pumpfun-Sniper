@@ -645,9 +645,9 @@ def run(args):
             "max_stake_usd": args.stake_usd,
             "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget", "session_risk_budget") else None,
             "account_equity_usd": args.account_equity_usd if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
-            "portfolio_risk_budget_pct": args.risk_budget_pct if args.sizing_mode == "risk_budget" else None,
-            "max_open_positions": args.max_open_positions if args.sizing_mode == "risk_budget" else None,
-            "stress_loss_pct": args.stress_loss_pct if args.sizing_mode == "risk_budget" else None,
+            "portfolio_risk_budget_pct": args.risk_budget_pct if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
+            "max_open_positions": args.max_open_positions if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
+            "stress_loss_pct": args.stress_loss_pct if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "risk_budget_scope": ("concurrent_open_stress_budget" if args.sizing_mode == "risk_budget"
                                   else "cumulative_session_loss_plus_open_reserve" if args.sizing_mode == "session_risk_budget"
                                   else None),
