@@ -54,6 +54,13 @@ jobs:
           run-id: 51983329547
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: prior-batch
+      - name: Download additional disconnected-path pilot
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-parsed-events-backfill-pilot-51983683066
+          run-id: 51983683066
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior-pilot
       - name: Merge recovered TradeEvents deterministically
         shell: bash
         run: |
@@ -64,6 +71,7 @@ jobs:
             --raw "$TRADE_EVENTS" \
             --recovered prior-v3/backfill-twentieth/recovered_trade_events.jsonl \
             --recovered prior-batch/backfill-batch/recovered_trade_events.jsonl \
+            --recovered prior-pilot/backfill/recovered_trade_events.jsonl \
             --output merged/combined_trade_events.jsonl \
             --recovered-output merged/recovered_trade_events.jsonl \
             --summary merged/merge-summary.json
