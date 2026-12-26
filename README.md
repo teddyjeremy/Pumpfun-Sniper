@@ -476,3 +476,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Session 5 used the same adaptive-combined-v3 policy as session 4: mean resolved net return remained negative at all 0–3 successor-state delays (-10.46%, -10.87%, -6.82%, -8.96%); realized paper PnL ranged from -$0.499 to -$0.330.
 - Session-4 delay-2/3 positive means were outlier-driven (median remained negative) and did not replicate. Longer delays also increased capacity abstentions.
 - Decision: no adaptive-v3 promotion and no fixed delay rule. Session 6 remains untouched; no live trading.
+
+
+### Matched-entry adaptive-v3 exit audit
+
+- [Session-5 adaptive-v3 latency replication](research/SESSION5_ADAPTIVE_V3_EXIT_LATENCY_REPLICATION_2026-12-26.md): same v3 policy reproduced on session 5 at 0–3 successor-state delays; all mean resolved returns and realized PnL remained negative.
+- [Matched v3 versus fixed exit difference audit](research/MATCHED_V3_VS_FIXED_EXIT_DIFFERENCE_AUDIT_2026-12-26.md): on identical delay-0 entries, v3 was worse on 45/53 paired resolved session-5 trades (mean -5.44 pp versus fixed); the session-4 marginal gain did not replicate.
+- No v3 promotion and no fixed successor-delay rule. Session 6 remains untouched; paper research only.
