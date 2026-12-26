@@ -39,13 +39,19 @@ class HeliusParsedEventsBackfillTests(unittest.TestCase):
         self.assertEqual(event_key(row),event_key(dict(row)))
 
     def test_selects_disconnected_mints_with_most_later_raw_events(self):
-        raw=[{"mint":"mint-a","status":"successful","virtual_sol_reserves":"110",
-              "virtual_token_reserves":"90","sol_amount":"10","token_amount":"10","is_buy":True}]
+        raw=[
+            {"mint":"mint-a","slot":10,"status":"successful","virtual_sol_reserves":"110",
+             "virtual_token_reserves":"90","sol_amount":"10","token_amount":"10","is_buy":True},
+            {"mint":"mint-a","slot":15,"status":"successful","virtual_sol_reserves":"140",
+             "virtual_token_reserves":"60","sol_amount":"20","token_amount":"20","is_buy":True},
+        ]
         replay={"policies":{"adaptive_trailing_stop_v2":{"trades":[
             {"mint":"mint-a","entry_slot":10,"entry_source_line":1,"post_entry_chain_states":0}
         ]}}}
-        # No later raw rows are available in this fixture, so the target must not be selected.
-        self.assertEqual(select_targets(raw,replay,1),[])
+        selected=select_targets(raw,replay,1)
+        self.assertEqual(len(selected),1)
+        self.assertEqual(selected[0]["mint"],"mint-a")
+        self.assertEqual(selected[0]["entry_slot"],10)
 
 
 if __name__ == "__main__":
