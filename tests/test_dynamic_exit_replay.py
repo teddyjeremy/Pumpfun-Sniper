@@ -85,5 +85,22 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertLessEqual(tight[2], 5)
         self.assertLessEqual(loose[2], 50)
 
+
+    def test_portfolio_exposure_counts_same_slot_overlap_and_open_stake(self):
+        entries = [
+            {"stake":1_000_000_000,"entry":{"_slot":1}},
+            {"stake":2_000_000_000,"entry":{"_slot":2}},
+        ]
+        results = [
+            {"status":"resolved","exit_slot":2,"exit_net_pct":-10.0},
+            {"status":"unresolved","observed_later_states":2,"last_mark_net_pct":5.0},
+        ]
+        summary = mod.portfolio_exposure_summary(entries, results, 58.0)
+        self.assertAlmostEqual(summary["peak_committed_stake_usd"],174.0)
+        self.assertEqual(summary["peak_concurrent_positions"],2)
+        self.assertAlmostEqual(summary["terminal_unresolved_stake_usd"],116.0)
+        self.assertAlmostEqual(summary["unresolved_last_mark_pnl_estimate_usd"],5.8)
+        self.assertAlmostEqual(summary["realized_net_pnl_usd"],-5.8)
+
 if __name__ == "__main__":
     unittest.main()
