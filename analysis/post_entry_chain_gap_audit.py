@@ -39,6 +39,10 @@ def load_jsonl(path):
 
 
 def audit_gap(raw_events, replay_document):
+    raw_events = [
+        {**event, "_source_line": event.get("_source_line", index + 1)}
+        for index, event in enumerate(raw_events)
+    ]
     by_mint = defaultdict(list)
     for event in raw_events:
         if event.get("status") != "successful" or event.get("mayhem_mode") is True:
