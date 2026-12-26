@@ -342,7 +342,7 @@ def main():
             "Only decoded Pump.fun TradeEvent instructions are appended.",
             "Existing raw rows are preserved unchanged and recovered rows are appended for stable source-line references.",
             "Exact reserve continuity can establish a same-slot successor even when transaction_index is unavailable; receipt-time sorting is never used.",
-            "The hard credit guard reserves the documented maximum 20 credits per scan request before issuing it.",
+            "The hard credit guard reserves 25 credits per scan request, covering the observed 21-credit charge at a 10,000-transaction budget.",
             "When resuming, use next_after_signature or next_pagination_token from the prior summary and pass prior recovered rows with --existing-backfill-jsonl.",
             "A recovered event is not accepted as a chain link unless exact virtual reserve transitions match.",
         ],
