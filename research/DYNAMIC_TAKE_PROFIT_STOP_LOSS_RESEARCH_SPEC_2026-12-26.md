@@ -170,3 +170,52 @@ After backfilling three actually opened portfolio positions, the dynamic stop re
 These are not merely stop-percentage calibration problems. They are state-observation and execution-gap problems. The trailing boundary can be crossed between observed states, and even when the trigger is observed, successor-state execution can give back the remaining gain. The next test must compare trigger-state executable quote, next eligible state, and delayed successor states without assuming the trigger quote is guaranteed.
 
 The configured risk percentage is a maximum concurrent open stress budget, not a cumulative daily/session loss cap. A separate cumulative drawdown circuit breaker is required.
+
+
+## Addendum — exact adaptive trailing-stop v2 rule and validation (2026-12-26)
+
+### Current experimental rule
+
+The stop is evaluated on **net executable liquidation return**, not gross token-price return. The mark includes the modeled sell fee, adverse slippage and round-trip network fee.
+
+1. The initial hard-loss floor is -8% net. It is a decision boundary, not a guaranteed maximum loss.
+2. Trailing protection activates only after the observed peak net executable return reaches +4%.
+3. The v2 base giveback fraction is 35% of the peak. The initial candidate boundary is:
+
+   `peak_net_pct - max(1.0 percentage point, peak_net_pct × giveback_fraction)`
+
+4. The giveback fraction tightens as conditions deteriorate:
+   - subtract up to 12 percentage points as recent net-mark volatility rises (2.5 points per volatility point, capped);
+   - subtract 8 points when estimated exit impact is at least 1.5× entry impact, or 12 points at 2×;
+   - subtract 10 points when the last-five-event external net flow is non-positive and at least two external sells occurred;
+   - clamp the final fraction to 15–45%.
+5. The boundary is monotonic: it can ratchet upward but never widen downward. It is never allowed below the -8% hard floor.
+6. When an observed executable mark crosses a stop, the replay does **not** assume a fill at that mark. It sells at the next eligible exact reserve-chain successor. If that successor is missing, the position remains unresolved and keeps its portfolio slot.
+
+The earlier v1 variant activates at +2% with a 40% base giveback. Both variants remain experimental; no parameter has been promoted as a live rule.
+
+### What the recovered session-4 portfolio says
+
+After eleven bounded historical backfill passes, the risk-budget-priority replay reports 12 resolved, 3 unresolved/open and 58 abstentions. Ten resolved exits were hard-loss-cap exits and two were adaptive-trailing exits; mean resolved net return was -18.94%. The three unresolved positions still reserve all three concurrent slots.
+
+The separate cumulative session-loss budget replay (0.10% of an illustrative $1,000 account, 100% stake-loss stress, three maximum open positions) reports 13 resolved, 3 unresolved and 57 abstentions. All 13 resolved exits were hard-loss-cap exits; no trailing activation occurred at those smaller stakes. Realized net PnL was approximately -$0.41, with approximately $0.46 of terminal unresolved stake still unpriced. This is a risk-containment result, not a positive edge.
+
+### Why the hard floor cannot be treated as a loss guarantee
+
+Recovered paths show that the observed mark can jump across a stop before the next event is available, and the successor fill can be worse still. Examples include a -69.44% net exit after a nominal -8% hard-loss boundary was crossed between observations, and a +4.12% peak whose trailing trigger at +1.19% filled at -4.28%.
+
+Therefore:
+- keep the hard floor as a decision threshold, not a guaranteed loss cap;
+- keep unresolved/unpriced exposure reserved;
+- measure previous-mark-to-trigger gaps and trigger-to-fill gaps on every replay;
+- retain a separate cumulative session-loss budget and concurrency cap;
+- do not lower the +4% activation threshold or widen the giveback to improve these same sessions. Any threshold sensitivity must be evaluated on frozen entries and later untouched confirmation data.
+
+### Code and tests
+
+- `analysis/dynamic-exit-replay.py`: peak-relative adaptive boundary, volatility/depth/flow tightening, hard floor, next-successor execution.
+- `tests/test_dynamic_exit_replay.py`: now tests activation threshold, peak-relative giveback, volatility/depth/sell-pressure tightening, monotonic ratchet and hard-floor behavior.
+- Validation after these tests: [run 51978390219](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51978390219), successful.
+- Session-4 historical backfill chain: [eleventh recovery run 51978607138](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51978607138).
+
+The sixth session remains untouched. Research only; no live trading.
