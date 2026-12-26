@@ -854,3 +854,14 @@ Collection run: [51939600353](https://github.com/teddyjeremy/Pumpfun-Sniper/acti
 A dynamic entry/exit research specification was added at `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md`. It turns the prior findings into testable hypotheses: demand acceleration and breadth; sell pressure relative to virtual SOL depth; buy-side absorption of sell bursts; higher-low confirmation; creator/early-wallet distribution; causal regime normalization; and exits driven by structural invalidation, flow reversal and dynamic trailing protection. No thresholds were promoted. The existing dynamic walk-forward's zero-candidate result remains a warning that the current expert priors are not yet a usable strategy.
 
 The next analysis must use the new session to audit quote-asset and fee metadata, reserve-chain continuity, and launch coverage; then extend the dynamic replay beyond the first 10 seconds using the longer compact tape. Use actual fixed-stake curve quotes, per-event fees, network costs and signal-to-entry delays. Preserve unresolved paths separately. No live execution.
+
+
+## 2026-12-26 — Run #12 completed: participant intelligence coverage audit
+
+The uncapped 15-minute Parsed Streams run #12 completed successfully and uploaded `pumpfun-raw-51939600353-1`. The offline audit found 45,564 delivered notifications, 532 launches, 10,569 compact TradeEvent rows, 1,967 participant wallets, 135 traded mints, 133 creator values in TradeEvents, 155 launch creator values and 3,372 detailed raw transaction records. The raw subset intersects 3,312 / 10,444 unique TradeEvent signatures (31.7%) and contains 8,808 native-transfer edges plus 4,402 token-transfer edges.
+
+Wallet recurrence is measurable at session scale: 681 wallets appeared on multiple mints, 151 on at least five, and 50 on at least ten. 59 creator values appeared on multiple launch records; one appeared on 32 launches in this short sample. These are descriptive recurrence observations, not proof of wallet skill or creator quality.
+
+Critical audit findings: transaction_index is null on all 10,569 TradeEvent rows; block_time is null and event timestamps are local confirmed-notification receipt times; raw transaction details are selective; and TradeEvent creator matches launch creator on only 6,345 / 10,569 rows (60.0%). Resolve creator-field semantics before creator attribution. 359 Mayhem launches were excluded by collector policy.
+
+Full coverage, caveats and next participant-intelligence tasks: `research/PARTICIPANT_INTELLIGENCE_COVERAGE_AUDIT_RUN12_2026-12-26.md`. Next: creator mismatch investigation; per-wallet event histories; cross-session point-in-time wallet profiles; creator/deployer histories; typed funding/transfer graph; then out-of-sample ablations of wallet, creator and graph intelligence versus market-flow-only baselines. No strategy promoted and no live execution.
