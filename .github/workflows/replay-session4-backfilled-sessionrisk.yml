@@ -1,0 +1,57 @@
+name: Compare concurrent and cumulative risk budgets on recovered session 4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-session4-backfilled-sessionrisk.yml"
+      - "analysis/dynamic-exit-replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  session-risk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download recovered session-4 reserve data
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-seventh-position-backfill-51976942895
+          run-id: 51976942895
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: recovered
+      - name: Run concurrent and cumulative risk budget comparisons
+        run: |
+          TRADE_EVENTS="recovered/backfill-seventh/combined_trade_events.jsonl"
+          CHAINS="recovered/backfilled-replay/reserve_chains.jsonl"
+          mkdir -p current-risk
+          for MODE in risk_budget session_risk_budget; do
+            for RISK in 0.1 0.25 0.5; do
+              python analysis/dynamic-exit-replay.py \
+                --trade-events "$TRADE_EVENTS" --reserve-chains "$CHAINS" \
+                --output "current-risk/dynamic-exit-${MODE}-${RISK}pct-stress-100pct-100bps.json" \
+                --fee-mode event --slippage-bps 100 --screen-mode all \
+                --sizing-mode "$MODE" --stake-usd 5 \
+                --account-equity-usd 1000 --risk-budget-pct "$RISK" \
+                --stress-loss-pct 100 --max-exit-impact-bps 20 \
+                --max-open-positions 3 --exit-horizon-ms 0
+            done
+          done
+      - name: Upload recovered session-4 risk-budget comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-concurrent-vs-cumulative-risk-${{ github.run_id }}
+          path: |
+            recovered/
+            current-risk/
+          if-no-files-found: error
+          retention-days: 30
