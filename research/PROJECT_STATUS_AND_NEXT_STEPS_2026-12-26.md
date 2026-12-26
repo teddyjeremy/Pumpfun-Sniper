@@ -171,3 +171,24 @@ This establishes that same-slot ordering uncertainty is not sufficient to explai
 Full report: `research/RESERVE_GAP_SLOT_BREAKDOWN_2026-12-26.md`.
 
 **Next:** a bounded future parsed-stream capture should validate the collector's new instruction-variant and quote-asset metadata and test whether exact reserve continuity improves. Do not spend credits on another broad collection without a specific coverage objective.
+
+
+## Follow-up completed — Parsed Streams event-cap safety (2026-12-26)
+
+A code audit found that the workflow set `MAX_HELIUS_EVENTS=100000`, but Parsed Streams did not read or enforce it. The README's prior hard-cap statement was therefore inaccurate. No Helius collection was started while this was investigated.
+
+The collector now:
+- defaults to a 100,000 delivered-event cap and rejects invalid cap values;
+- processes the notification that reaches the limit, records a `helius_event_cap_reached` event and stop reason, then shuts down;
+- records the configured cap and whether it was reached in `collector_status.json`.
+
+A per-run `max_helius_events` input is now exposed in `.github/workflows/collect-data.yml`, with positive-integer validation. Use 5,000 for the first budgeted metadata-validation run rather than the default 100,000. This is a client-side delivered-event limit, not a guaranteed exact billing ceiling; check the Helius dashboard.
+
+- Collector syntax passed in validation [#473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939000012).
+- The first new test run exposed an over-escaped digit matcher; the new test caught it before any collection. The helper was corrected.
+- Corrected helper and full existing test suite passed in [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672).
+- Workflow input/validation changes are being checked by [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244); verify it succeeds before collection.
+
+Full audit: `research/HELIUS_EVENT_CAP_AUDIT_2026-12-26.md`.
+
+**Next:** after run #478 is green, request approval for the bounded 15-minute Parsed Streams metadata-validation run with a 5,000-event cap and full compact TradeEvent capture. No new Helius credits have been consumed in this follow-up. Preserve the first-10-second entry horizon, exact-chain exits and paper-only status.
