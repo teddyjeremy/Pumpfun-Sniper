@@ -102,6 +102,8 @@ def load_archive(path, snapshot_ms=2000, slippage=100):
                        "reason": trade.get("reason"),
                        "entry_attempted": trade.get("reason") != "no_external_buy_after_two_slot_wait",
                        "exit": trade.get("exit"), "exit_net_pct": trade.get("exit_net_pct"),
+                       "later_continuous_states": trade.get("later_continuous_states"),
+                       "last_continuous_mark_net_pct": trade.get("last_continuous_mark_net_pct"),
                        "entry_slot": trade.get("entry_slot"), "entry_ms": trade.get("entry_ms")}
                 row.update({k: (float(v) if isinstance(v, (int, float)) else None)
                             for k, v in feat.items()})
@@ -137,9 +139,13 @@ def summarize(rows, sessions):
         rr = [r for r in sr if r["status"] == "resolved" and r.get("exit_net_pct") is not None]
         no_entry = sum(r.get("reason") == "no_external_buy_after_two_slot_wait" for r in sr)
         unresolved_after_entry = sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" for r in sr)
+        zero_later = sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" and (r.get("later_continuous_states") or 0) == 0 for r in sr)
+        observed_no_trigger = sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" and (r.get("later_continuous_states") or 0) > 0 for r in sr)
         item = {"matched": len(sr), "no_entry_abstentions": no_entry,
                 "entry_attempts": len(sr)-no_entry, "resolved": len(rr),
-                "unresolved_after_entry": unresolved_after_entry}
+                "unresolved_after_entry": unresolved_after_entry,
+                "zero_later_continuous_states": zero_later,
+                "observed_states_without_tp_sl": observed_no_trigger}
         for f in ["creator_net_sell", "wallet_recurrence", "net_buy_depth",
                   "unique_buyer_rate", "price_impact"]:
             valid = [r for r in rr if r.get(f) is not None]
@@ -148,6 +154,8 @@ def summarize(rows, sessions):
                                        [r["exit_net_pct"] for r in valid])
                        if len(valid) >= 3 and len({r[f] for r in valid}) > 1 else None}
         per_session[str(sid)] = item
+    zero_later = [r for r in rows if r.get("reason") == "no_continuous_later_slot_TP_or_SL" and (r.get("later_continuous_states") or 0) == 0]
+    observed_no_trigger = [r for r in rows if r.get("reason") == "no_continuous_later_slot_TP_or_SL" and (r.get("later_continuous_states") or 0) > 0]
     partials = {
         f: partial_spearman(resolved, f, ["net_buy_depth", "unique_buyer_rate"])
         for f in ["creator_net_sell", "wallet_recurrence", "price_impact",
@@ -161,6 +169,9 @@ def summarize(rows, sessions):
         "entry_attempts": sum(r.get("reason") != "no_external_buy_after_two_slot_wait" for r in rows),
         "resolved": len(resolved),
         "unresolved_after_entry": sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" for r in rows),
+        "unresolved_zero_later_states": len(zero_later),
+        "unresolved_observed_states_no_tp_sl": len(observed_no_trigger),
+        "observed_no_trigger_last_mark_median_pct": statistics.median([r["last_continuous_mark_net_pct"] for r in observed_no_trigger if r.get("last_continuous_mark_net_pct") is not None]) if any(r.get("last_continuous_mark_net_pct") is not None for r in observed_no_trigger) else None,
         "resolved_tp": sum(r.get("exit") == "TP" for r in resolved),
         "resolved_sl": sum(r.get("exit") == "SL" for r in resolved),
         "resolved_mean_net_pct": statistics.mean(r["exit_net_pct"] for r in resolved) if resolved else None,
@@ -175,7 +186,7 @@ def summarize(rows, sessions):
             "no_continuous_later_slot_TP_or_SL means an entry occurred but its later exit path remains unresolved",
             "resolved-only return correlations are subject to outcome-selection bias because 309 entered paths remain unresolved",
             "100bps adverse slippage each side; event-fee replay; paper constant-product curve approximation",
-            "matched cohort: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry",
+            "matched cohort: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry; 283 entered paths have zero later continuous states and 26 have observed states but no TP/SL trigger",
             "wallet_recurrence and TradeEvent.creator are provisional observed identities, not beneficial ownership",
             "no threshold fitting, strategy promotion, or independent holdout claim",
         ],
