@@ -88,6 +88,15 @@ jobs:
             --account-equity-usd 1000 --risk-budget-pct 0.1 \
             --stress-loss-pct 100 --max-exit-impact-bps 20 \
             --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twelfth/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
       - name: Upload twelfth backfill and portfolio replay
         uses: actions/upload-artifact@v4
         with:
