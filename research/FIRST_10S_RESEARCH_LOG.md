@@ -832,3 +832,14 @@ The raw transaction subset matches only 5,109/13,853 TradeEvent rows (36.9%); va
 Added reproducible audit script `analysis/archived_tradeevent_metadata_audit.py` and report `research/ARCHIVED_TRADEEVENT_METADATA_COVERAGE_2026-12-26.md`. The current collector already attempts to preserve transaction_index (when supplied), trade_instruction_name, quote_mint, quote reserves and additional fee fields. Old artifacts cannot be retroactively repaired.
 
 **Next:** use a bounded future parsed-stream session specifically to validate those new metadata fields and the instruction allowlist; if transaction_index remains null, preserve that provider limitation rather than infer order. No new collection was started in this audit.
+
+
+## 2026-12-26 — Reserve-chain gap breakdown by slot distance
+
+A further offline pass reconstructed valid SOL pre/post reserve states across the same four archived tapes and compared chronological adjacent events per mint. It found 13,282 valid SOL-reserve events, 12,070 adjacent pairs, 6,149 exact transitions (50.9%) and 5,921 mismatches (49.1%).
+
+Only 751 mismatches (12.7%) were same-slot; 5,170 (87.3%) crossed slot boundaries. Cross-slot gap sizes: 968 one-slot, 1,803 two-to-five slots, 1,504 six-to-twenty slots, and 895 over twenty slots. The median receipt-time gap for cross-slot mismatches was 1,037ms. The median absolute implied gap movement was 205.3 bps (p90 1,440.2 bps). These are diagnostics, not executable price paths.
+
+Conclusion: missing intermediate reserve changes are the main continuity problem; null transaction indexes explain same-slot ordering uncertainty but not the majority of gaps. Possible causes include historical instruction filtering, unsupported variants, delivery gaps, quote-asset transitions and decode limitations. The old artifacts lack metadata to isolate these causes. Keep exact-chain exits and never interpolate.
+
+Full report: `research/RESERVE_GAP_SLOT_BREAKDOWN_2026-12-26.md`. No new collection was started.
