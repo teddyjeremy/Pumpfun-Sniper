@@ -174,3 +174,13 @@ The untouched sixth session remains reserved for independent confirmation after 
 - It resolved via hard-loss cap at -60.04% net after a -60.12% trigger mark.
 - Session-4 portfolio now has 13 resolved, 3 unresolved/open and 57 abstentions. Resolved mean -22.10%; 11 hard-loss exits and 2 adaptive-trailing exits.
 - Remaining open positions: `7y4wYK3n...`, `61CF7MHU...`, and `HavEyyvK...`. All three currently have no executable post-entry reserve path. The next bounded backfill targets 7y4w.
+
+
+### Twelfth session-4 portfolio position recovered
+
+- Backfill targeted `HSvYMW6S...`, recovered 24 new unique TradeEvents (14 Helius credits; complete slot window), and expanded the path from 2 to 55 continuous post-entry states.
+- It resolved via hard-loss cap: trigger mark -60.12%, next eligible exit -60.04%. The previous replay had left this position unresolved because only two post-entry states were available.
+- The concurrent-risk replay now reports 13 resolved, 3 unresolved/open and 57 abstentions; mean resolved net return -22.10%, 11 hard-loss exits and 2 adaptive-trailing exits. The cumulative session-risk replay reports 13 resolved, 3 unresolved and 57 abstentions; mean resolved net return -14.23%, all 13 exits hard-loss exits.
+- The cumulative session-risk replay's realized net PnL is approximately -$0.41, with approximately $0.46 of terminal unresolved stake still unpriced. The remaining three open positions have no executable post-entry state and continue to reserve all three slots.
+- Remaining unresolved positions in the current concurrent-risk replay: `7y4wYK3n...`, `61CF7MHU...`, and `HavEyyvK...`. The next bounded backfill should target the earliest actually opened unresolved position; do not backfill abstained candidates as if they were positions.
+- Recovery run: [run 51979244024](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979244024), artifact 17923824584. No live trading.
