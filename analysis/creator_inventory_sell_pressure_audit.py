@@ -122,16 +122,27 @@ def analyze_session(session, launches_path, events_path, chains_path, replay_pat
         trigger = trade.get("trigger") or {}
         trigger_index = trigger.get("trigger_index")
         trigger_slot = trigger.get("trigger_slot")
-        creator_sells_through_trigger = []
+        creator_sells_after_entry_through_trigger = []
         creator_sells_after_trigger = []
         trigger_slot_sells = []
+        entry_index = next(
+            (index for index, event in enumerate(chain)
+             if event.get("input_line") == trade.get("entry_source_line")),
+            None,
+        )
+        if entry_index is None and entry_slot is not None:
+            entry_index = next(
+                (index for index, event in enumerate(chain)
+                 if event.get("slot") is not None and int(event["slot"]) >= int(entry_slot)),
+                None,
+            )
         if creator and trigger_index is not None:
             for index, event in enumerate(chain):
                 if event.get("user") != creator or event.get("is_buy"):
                     continue
-                if index <= trigger_index:
-                    creator_sells_through_trigger.append(event)
-                else:
+                if entry_index is not None and entry_index <= index <= trigger_index:
+                    creator_sells_after_entry_through_trigger.append(event)
+                elif index > trigger_index:
                     creator_sells_after_trigger.append(event)
                 if trigger_slot is not None and event.get("slot") == trigger_slot:
                     trigger_slot_sells.append(event)
@@ -191,9 +202,9 @@ def analyze_session(session, launches_path, events_path, chains_path, replay_pat
             "creator_pre_entry_net_tokens": pre_token_position,
             "creator_launch_buy_sol": creator_launch_buy_sol / 1e9,
             "creator_launch_buy_tokens": creator_launch_buy_tokens,
-            "creator_sells_through_trigger": len(creator_sells_through_trigger),
+            "creator_sells_after_entry_through_trigger": len(creator_sells_after_entry_through_trigger),
             "creator_sell_sol_through_trigger": sum(
-                int(e.get("sol_amount") or 0) for e in creator_sells_through_trigger
+                int(e.get("sol_amount") or 0) for e in creator_sells_after_entry_through_trigger
             ) / 1e9,
             "creator_sells_after_trigger_in_chain": len(creator_sells_after_trigger),
             "creator_sell_sol_after_trigger_in_chain": sum(
@@ -210,8 +221,12 @@ def analyze_session(session, launches_path, events_path, chains_path, replay_pat
         })
 
     resolved = [row for row in rows if row["status"] == "resolved"]
-    creator_sold_trigger = [row for row in resolved if row["creator_sells_through_trigger"] > 0]
-    no_creator_sold_trigger = [row for row in resolved if row["creator_sells_through_trigger"] == 0]
+    creator_sold_trigger = [
+        row for row in resolved if row["creator_sells_after_entry_through_trigger"] > 0
+    ]
+    no_creator_sold_trigger = [
+        row for row in resolved if row["creator_sells_after_entry_through_trigger"] == 0
+    ]
     creator_launch_buys = [
         row for row in rows if row["creator_identity_match"] and row["creator_launch_buy_sol"] > 0
     ]
@@ -228,8 +243,8 @@ def analyze_session(session, launches_path, events_path, chains_path, replay_pat
         },
         "entry_outcomes": {
             "all": summarize_group(rows),
-            "resolved_with_creator_sell_at_or_before_trigger": summarize_group(creator_sold_trigger),
-            "resolved_without_creator_sell_at_or_before_trigger": summarize_group(no_creator_sold_trigger),
+            "resolved_with_creator_sell_after_entry_through_trigger": summarize_group(creator_sold_trigger),
+            "resolved_without_creator_sell_after_entry_through_trigger": summarize_group(no_creator_sold_trigger),
         },
         "creator_launch_buy_coverage": {
             "entries_with_confirmed_creator_launch_buy": len(creator_launch_buys),
@@ -266,7 +281,7 @@ def main():
         "method": {
             "creator_identity": "launch creator and create_user must match; TradeEvent creator alone is not treated as canonical",
             "pre_entry_inventory": "creator buy/sell token and SOL amounts in slots strictly before entry slot",
-            "sell_before_trigger": "creator sell appears at or before the v3 trigger index in the unique exact-reserve chain",
+            "sell_before_trigger": "creator sell appears after the entry event and at or before the v3 trigger index in the unique exact-reserve chain",
             "same_slot_ordering": "reserve-chain continuity only; transaction_index absence remains a limitation",
             "outcome_policy": "adaptive_combined_v3",
             "no_causal_claim": True,
