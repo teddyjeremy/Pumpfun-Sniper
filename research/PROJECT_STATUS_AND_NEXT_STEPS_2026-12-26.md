@@ -1018,3 +1018,15 @@ Reproducible audit completed on the final recovered session-4 and archived sessi
 - Decision: early volatility is not promoted. Net-buy-depth remains a candidate continuous caution/risk modifier, not a hard veto. Test only with a strictly prior-only expanding percentile/robust normalizer and report false alarms, missed winners, unresolved exposure and capacity.
 - Full report: `research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md`.
 - Reproduction: `analysis/pre_entry_context_volatility_audit.py`, tests `tests/test_pre_entry_context_volatility_audit.py`.
+
+
+### Prior-only net-buy-depth threshold sensitivity — 2026-12-26
+
+Extended the reproducible pre-entry audit to calculate thresholds from the full session-4 launch feature distribution and apply them unchanged to session-5 entries (no session-5 outcome tuning):
+- Session-4 67th/80th/90th percentile thresholds: 0.00689 / 0.03176 / 0.10329.
+- At the 67th percentile, session 5 flagged 48/53 entries with features (47 resolved: 4 wins, 43 losses; mean -11.27%, median -11.38%). Five classified entries passed (3 wins, 2 losses; mean +1.73%, median +3.35%); one feature-missing resolved hard-loss is unknown and must be abstained, not passed. One flagged entry remained unresolved.
+- 80th and 90th percentile thresholds did not produce positive unflagged resolved groups (means -7.43% and -9.05%).
+- The session-4 67th percentile flags 91% of session-5 entry attempts because the session-5 launch distribution shifted upward. The cutoff retains only 3/7 winners and 2/46 losses in the five classified pass entries; promising selectivity but tiny sample and no independent holdout.
+- Applying the same threshold to session 4 is in-sample: 17 resolved flagged trades were all losses; unflagged had 2 wins / 13 losses, with substantial capacity abstentions.
+- Decision: preserve the 67th-percentile cutoff as a candidate hypothesis only; do not tune on sessions 4–5. Missing feature must abstain. Test a pre-specified online expanding variant only after its exact update rule and minimum-history requirement are frozen, then use untouched session 6 for confirmation.
+- Full updated report: `research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md`.
