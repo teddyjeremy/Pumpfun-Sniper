@@ -97,6 +97,42 @@ class DynamicExitReplayTests(unittest.TestCase):
         finally:
             mod.BASE.sell_lamports = original
 
+
+    def test_adaptive_protective_stop_tightens_with_volatility(self):
+        calm, calm_diag = mod.adaptive_protective_boundary(
+            0.0, 5.0, 5.0, 100.0, 0, 8.0)
+        volatile, volatile_diag = mod.adaptive_protective_boundary(
+            4.0, 5.0, 5.0, 100.0, 0, 8.0)
+        self.assertEqual(calm, -8.0)
+        self.assertEqual(volatile, -2.0)
+        self.assertLess(volatile, 0.0)
+        self.assertGreater(volatile, calm)
+        self.assertEqual(calm_diag["tightening_pct_points"], 0.0)
+        self.assertEqual(volatile_diag["base_boundary_pct"], -2.0)
+
+    def test_adaptive_protective_stop_tightens_with_depth_and_sell_pressure(self):
+        boundary, diagnostic = mod.adaptive_protective_boundary(
+            0.0, 10.0, 5.0, -100.0, 2, 8.0)
+        self.assertEqual(diagnostic["depth_deterioration"], 2.0)
+        self.assertEqual(diagnostic["tightening_pct_points"], 3.0)
+        self.assertEqual(boundary, -5.0)
+
+    def test_adaptive_protective_stop_ratchets_and_never_widens(self):
+        tighter, _ = mod.adaptive_protective_boundary(
+            4.0, 5.0, 5.0, 100.0, 0, 8.0)
+        ratcheted, diagnostic = mod.adaptive_protective_boundary(
+            0.0, 5.0, 5.0, 100.0, 0, 8.0,
+            previous_boundary=tighter)
+        self.assertEqual(ratcheted, tighter)
+        self.assertEqual(diagnostic["candidate_boundary_pct"], -8.0)
+
+    def test_adaptive_protective_stop_never_crosses_hard_floor_or_zero(self):
+        boundary, _ = mod.adaptive_protective_boundary(
+            100.0, 100.0, 1.0, -100.0, 5, 8.0)
+        self.assertEqual(boundary, -1.0)
+        self.assertLessEqual(boundary, -1.0)
+        self.assertGreaterEqual(boundary, -8.0)
+
     def test_external_flow_ignores_creator_and_counts_sells(self):
         events = [
             {"user":"creator","creator":"creator","is_buy":False,"sol_amount":"90"},
