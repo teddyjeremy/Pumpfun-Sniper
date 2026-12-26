@@ -29,6 +29,7 @@ jobs:
           run-id: 51984476637
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: recovered
+          merge-multiple: true
       - name: Run matched dynamic-stop latency sensitivity
         shell: bash
         run: |
