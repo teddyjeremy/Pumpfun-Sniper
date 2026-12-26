@@ -20,7 +20,8 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
         "fee_basis_points":95,"creator_fee_basis_points":0
     }, {"signature":sig,"slot":slot,"elapsed_ms":ms,"is_buy":buy,
          "user":wallet,"creator":creator,"sol_amount":str(sol),"token_amount":str(tok),
-         "pre_state":[xpre,ypre],"post_state":[xpost,ypost]}
+         "pre_state":[xpre,ypre],"post_state":[xpost,ypost],
+         "fee_basis_points":95,"creator_fee_basis_points":0}
 
 class StrictChainReplayTests(unittest.TestCase):
     def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed"):
@@ -54,6 +55,8 @@ class StrictChainReplayTests(unittest.TestCase):
         trades,chain=self.fixture(True)
         for row in trades:
             row["creator_fee_basis_points"]=30
+        for event in chain:
+            event["creator_fee_basis_points"]=30
         result=self.run_fixture(trades,chain,"all",10_000,"event")
         self.assertEqual(result["summary"]["fee_mode"],"event")
         self.assertEqual(result["summary"]["resolved_TP_SL"],1)
