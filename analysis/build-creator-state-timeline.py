@@ -293,19 +293,26 @@ def main():
     interval_mints = {(r["session"], r["mint"]) for r in intervals}
     multi_interval_mints = sum(1 for key in interval_mints
                                if sum(1 for r in intervals if (r["session"], r["mint"]) == key) > 1)
+    multi_known_state_mints = sum(
+        1 for key in interval_mints
+        if len({r["creator_value"] for r in intervals
+                if (r["session"], r["mint"]) == key
+                and r["state_status"] == "observed_trade_event_creator"
+                and r.get("creator_value")}) > 1)
     summary = {
         "sessions": len(session_dirs), "launch_records": launches_count,
         "trade_event_rows": len(all_trades),
         "trade_event_creator_observations": sum(r["source"] == "trade_event_creator" for r in all_observations),
         "session_mints_with_declared_creator_arg": len(declared_by_mint),
-        "session_mints_with_trade_event_creator_value": len(trade_creator_by_mint),
+        "launch_mints_with_trade_events_and_creator": len(trade_creator_by_mint),
         "launch_mints_with_any_creator_observation": len(set(declared_by_mint) | set(trade_creator_by_mint)),
-        "launch_mints_without_trade_event_creator_value": len(all_launch_mints - set(trade_creator_by_mint)),
-        "declared_creator_mints_without_trade_event_creator_value": len(set(declared_by_mint) - set(trade_creator_by_mint)),
+        "launch_mints_without_trade_events": len(all_launch_mints - set(trade_creator_by_mint)),
+        "declared_creator_mints_without_trade_events": len(set(declared_by_mint) - set(trade_creator_by_mint)),
         "first_trade_event_creator_matches_declared_arg": first_creator_matches,
         "first_trade_event_creator_mismatches_declared_arg": first_creator_mismatches,
         "mints_with_multiple_trade_event_creator_values": mints_with_multiple_values,
         "mints_with_multiple_observed_state_intervals": multi_interval_mints,
+        "mints_with_multiple_distinct_known_creator_states": multi_known_state_mints,
         "same_slot_ambiguous_intervals": same_slot_conflicts,
         "creator_update_instruction_observations": len(all_updates),
         "creator_update_instructions_successful": sum(r.get("transaction_status") == "successful" for r in all_updates),
