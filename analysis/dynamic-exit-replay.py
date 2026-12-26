@@ -66,6 +66,35 @@ def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
                     risk_dollars / (stress_loss_pct / 100.0))
     return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
 
+def stake_for_risk_allocation(max_stake_lamports, sol_usd, risk_allocation_usd,
+                               stress_loss_pct):
+    if sol_usd <= 0 or risk_allocation_usd < 0:
+        raise ValueError("SOL/USD must be positive and risk allocation non-negative")
+    if not 0 < stress_loss_pct <= 100:
+        raise ValueError("stress loss percent must be in (0, 100]")
+    stake_usd = min(max_stake_lamports / BASE.LAMPORTS * sol_usd,
+                    risk_allocation_usd / (stress_loss_pct / 100.0))
+    return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
+
+
+def available_session_risk_usd(total_budget_usd, realized_loss_used_usd, active):
+    reserved = sum(float(item.get("reserved_risk_usd", 0.0)) for item in active)
+    return max(0.0, float(total_budget_usd) - float(realized_loss_used_usd) - reserved)
+
+
+def release_session_risk(active, entry_slot, realized_loss_used_usd):
+    remaining = []
+    realized = float(realized_loss_used_usd)
+    for item in active:
+        exit_slot = item.get("exit_slot")
+        if exit_slot is not None and exit_slot < entry_slot:
+            pnl = float(item.get("stake_usd", 0.0)) * float(item.get("exit_net_pct", 0.0)) / 100.0
+            realized += max(0.0, -pnl)
+        else:
+            remaining.append(item)
+    return remaining, realized
+
+
 def reserve_portfolio_batch(active, entry_slot, batch_size, max_open_positions):
     """Reserve same-slot entries atomically; do not invent cross-mint transaction order."""
     remaining = [item for item in active
@@ -158,7 +187,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["entry_fee_missing"] += 1
             continue
         x_entry, y_entry = entry["_post"]
-        if sizing_mode == "risk_budget":
+        if sizing_mode in ("risk_budget", "session_risk_budget"):
             risk_stake = risk_budget_stake_lamports(
                 stake, sol_usd, account_equity_usd, risk_budget_pct, stress_loss_pct,
                 max_open_positions)
@@ -196,11 +225,12 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "entry_exit_impact_bps": entry_impact_bps,
-            "portfolio_risk_budget_usd": risk_budget_usd if sizing_mode == "risk_budget" else None,
-            "max_open_positions": max_open_positions if sizing_mode == "risk_budget" else None,
-            "stress_loss_pct": stress_loss_pct if sizing_mode == "risk_budget" else None,
+            "max_stake_lamports": stake,
+            "portfolio_risk_budget_usd": risk_budget_usd if sizing_mode in ("risk_budget", "session_risk_budget") else None,
+            "max_open_positions": max_open_positions if sizing_mode in ("risk_budget", "session_risk_budget") else None,
+            "stress_loss_pct": stress_loss_pct if sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "planned_stress_loss_usd": (actual_stake / BASE.LAMPORTS * sol_usd *
-                                        stress_loss_pct / 100.0) if sizing_mode == "risk_budget" else None,
+                                        stress_loss_pct / 100.0) if sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "screen_metrics": screen_metrics.get(mint, {}),
             "post_entry_chain_states": len(post_events),
             "post_entry_later_slot_states": post_later_slot,
