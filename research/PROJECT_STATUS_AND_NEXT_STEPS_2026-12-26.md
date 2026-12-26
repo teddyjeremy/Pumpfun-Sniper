@@ -160,3 +160,14 @@ The current collector already attempts to retain transaction_index when supplied
 Full report: `research/ARCHIVED_TRADEEVENT_METADATA_COVERAGE_2026-12-26.md`. Reproducible script: `analysis/archived_tradeevent_metadata_audit.py`.
 
 **Next:** plan a bounded parsed-stream metadata-validation collection only when collection budget is acceptable. Do not treat raw subset instruction counts as full-session prevalence; do not infer transaction ordering if transaction_index remains null.
+
+
+## Follow-up completed — reserve-chain gap breakdown (2026-12-26)
+
+Across the four archived tapes, 13,282 valid SOL-reserve events produced 12,070 chronological adjacent pairs: 6,149 exact and 5,921 mismatched. Of the mismatches, 751 (12.7%) were same-slot and 5,170 (87.3%) were cross-slot. Cross-slot distances: 968 at one slot, 1,803 at 2–5 slots, 1,504 at 6–20 slots and 895 over 20 slots. Median cross-slot receipt-time gap was 1,037ms. Median absolute implied gap movement was 205.3 bps, p90 1,440.2 bps.
+
+This establishes that same-slot ordering uncertainty is not sufficient to explain reserve fragmentation. Missing intermediate reserve changes across different slots are the larger problem. The precise causes remain unknown because old artifacts lack outer instruction variant, quote mint and quote reserves. Keep exact-chain exits and do not interpolate.
+
+Full report: `research/RESERVE_GAP_SLOT_BREAKDOWN_2026-12-26.md`.
+
+**Next:** a bounded future parsed-stream capture should validate the collector's new instruction-variant and quote-asset metadata and test whether exact reserve continuity improves. Do not spend credits on another broad collection without a specific coverage objective.
