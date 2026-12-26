@@ -123,7 +123,7 @@ def screen_mints(rows, mode="frozen"):
 def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed"):
     if fee_mode not in {"fixed", "event"}: raise ValueError("fee_mode must be fixed or event")
     if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
-    rows=load_raw(raw_path,exit_horizon_ms); chain_by_line=load_chains(chain_path)
+    rows=load_raw(raw_path,exit_horizon_ms); raw_by_line={r["_line"]:r for r in rows}; chain_by_line=load_chains(chain_path)
     passed,metrics=screen_mints(rows,screen_mode)
     stake=round(stake_usd/sol_usd*LAMPORTS)
     trades=[]
@@ -165,7 +165,8 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             eslot=int(e["slot"])
             if eslot<=entry["_slot"]: continue
             x,y=map(int,e["post_state"])
-            exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(e)
+            raw_exit_event = raw_by_line.get(int(e.get("input_line", 0)))
+            exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(raw_exit_event) if raw_exit_event else None
             if exit_fee_bps is None:
                 continue
             proceeds=sell_lamports(tokens,x,y,exit_fee_bps,slippage_bps)
