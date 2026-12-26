@@ -483,13 +483,29 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
             elif net_pct <= protective_boundary:
-                reason = "adaptive_protective_stop_v3"
+                reason = (
+                    "adaptive_protective_stop_v4_precise_depth"
+                    if policy == "adaptive_combined_v4_precise_depth"
+                    else "adaptive_protective_stop_v3"
+                )
             elif trailing_diagnostics.get("active") and net_pct <= trailing_boundary:
-                reason = "adaptive_trailing_stop_v3"
+                reason = (
+                    "adaptive_trailing_stop_v4_precise_depth"
+                    if policy == "adaptive_combined_v4_precise_depth"
+                    else "adaptive_trailing_stop_v3"
+                )
             elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
-                reason = "positive_flow_exhaustion_v3"
+                reason = (
+                    "positive_flow_exhaustion_v4_precise_depth"
+                    if policy == "adaptive_combined_v4_precise_depth"
+                    else "positive_flow_exhaustion_v3"
+                )
             elif flow_net <= 0 and flow_sells >= 2:
-                reason = "entry_flow_thesis_invalidated_v3"
+                reason = (
+                    "entry_flow_thesis_invalidated_v4_precise_depth"
+                    if policy == "adaptive_combined_v4_precise_depth"
+                    else "entry_flow_thesis_invalidated_v3"
+                )
         elif policy == "flow_exhaustion":
             if net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
                 reason = "positive_flow_exhaustion"
@@ -817,7 +833,7 @@ def run(args):
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
             "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
-            "trailing_rule": "adaptive_trailing_stop activates after +2% peak with 40% base giveback; adaptive_trailing_stop_v2 and adaptive_combined_v3 activate adaptive trailing after +4% peak with 35% base giveback; v3 also ratchets a volatility/depth/flow protective stop from entry; all boundaries only tighten; hard loss cap is never widened",
+            "trailing_rule": "adaptive_trailing_stop activates after +2% peak with 40% base giveback; adaptive_trailing_stop_v2 and adaptive_combined_v3 activate adaptive trailing after +4% peak with 35% base giveback; v3 uses integer-rounded reserve impact; adaptive_combined_v4_precise_depth uses the same v3 rules but unrounded reserve impact ratios; both ratchet a volatility/depth/flow protective stop from entry; all boundaries only tighten; hard loss cap is never widened",
             "limitations": [
                 "constant-product reserve quote approximation, not official SDK quote",
                 "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs",
