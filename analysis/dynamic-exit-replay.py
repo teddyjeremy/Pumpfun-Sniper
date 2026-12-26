@@ -143,7 +143,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         elif policy == "volatility_stop":
             # Higher observed volatility tightens the boundary toward -2%.
             boundary = -max(2.0, hard_cap_pct - 1.5 * volatility)
-            if net_pct <= boundary: reason = "volatility_scaled_stop"
+            if net_pct <= -hard_cap_pct: reason = "hard_loss_cap"
+            elif net_pct <= boundary: reason = "volatility_scaled_stop"
         elif policy == "thesis_invalidation":
             if flow_net <= 0 and flow_sells >= 2:
                 reason = "entry_flow_thesis_invalidated"
@@ -160,8 +161,11 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
                 reason = "positive_flow_exhaustion"
         elif policy == "combined":
+            boundary = -max(2.0, hard_cap_pct - 1.5 * volatility)
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
+            elif net_pct <= boundary:
+                reason = "volatility_scaled_stop"
             elif peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
                 reason = "peak_giveback"
             elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
