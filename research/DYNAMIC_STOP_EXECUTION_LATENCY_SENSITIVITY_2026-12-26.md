@@ -19,12 +19,12 @@ Illustrative $1,000 account, 0.10% risk budget, 100% stake-loss stress, three ma
 
 | Extra successor states skipped | Resolved | Unresolved | Abstained | Mean resolved net % | Realized net PnL | Unpriced unresolved stake |
 |---:|---:|---:|---:|---:|---:|---:|
-| 0 | 14 | 3 | 56 | -13.80% | -$0.425 | $0.447 |
-| 1 | 14 | 3 | 56 | -13.09% | -$0.404 | $0.457 |
-| 2 | 14 | 3 | 56 | -10.18% | -$0.338 | $0.466 |
-| 3 | 14 | 3 | 56 | -9.60% | -$0.320 | $0.463 |
+| 0 | 15 | 3 | 55 | -14.11% | -$0.436 | $0.444 |
+| 1 | 15 | 3 | 55 | -13.49% | -$0.417 | $0.453 |
+| 2 | 15 | 3 | 55 | -10.85% | -$0.351 | $0.461 |
+| 3 | 15 | 3 | 55 | -10.31% | -$0.334 | $0.459 |
 
-All 14 resolved exits in this small-stake cumulative-budget configuration were hard-loss-cap exits; the +4% trailing activation was never reached. Paired resolved-trade deltas versus delay 0 were positive on average: +0.71, +3.62 and +4.20 percentage points for delays 1, 2 and 3. For those same 14 paired trades, more delayed fills were better/worse in 8/6, 9/5 and 8/6 cases.
+All 15 resolved exits in this small-stake cumulative-budget configuration were hard-loss-cap exits; the +4% trailing activation was never reached. Paired resolved-trade deltas versus delay 0 were positive on average: +0.62, +3.26 and +3.80 percentage points for delays 1, 2 and 3. For those same 15 paired trades, more delayed fills were better/worse in 8/7, 9/6 and 8/7 cases.
 
 This is not evidence that waiting is safer. A later reserve state sometimes rebounded after a stop trigger, but a later state can also deteriorate. The 14-trade sample is small and session-specific.
 
@@ -32,10 +32,10 @@ This is not evidence that waiting is safer. A later reserve state sometimes rebo
 
 | Extra successor states skipped | Resolved | Unresolved | Abstained | Mean resolved net % | Realized net PnL |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 14 | 3 | 56 | -19.86% | -$0.927 |
-| 1 | 14 | 3 | 56 | -20.92% | -$0.976 |
-| 2 | 14 | 3 | 56 | -20.18% | -$0.942 |
-| 3 | 12 | 3 | 58 | -21.18% | -$0.847 |
+| 0 | 15 | 3 | 55 | -19.19% | -$0.959 |
+| 1 | 15 | 3 | 55 | -20.26% | -$1.013 |
+| 2 | 15 | 3 | 55 | -19.58% | -$0.979 |
+| 3 | 13 | 3 | 57 | -20.66% | -$0.895 |
 
 The extra delay of three states reduced resolved entries because positions retained their slots for longer. The lower dollar loss at delay 3 comes with fewer entries and two additional abstentions; it is not a per-trade expectancy improvement.
 
