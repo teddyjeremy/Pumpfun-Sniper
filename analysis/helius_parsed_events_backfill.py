@@ -133,9 +133,30 @@ def post_scan(api_key, payload, retries=5):
     raise last_error or RuntimeError("Helius scan failed without a response")
 
 
-def select_targets(raw_events, replay, max_mints):
+def select_targets(raw_events, replay, max_mints, priority_replay=None):
     gap = audit_gap(raw_events, replay)
+    gap_by_mint = {row["mint"]: row for row in gap["rows"]}
     by_mint = {}
+    if priority_replay is not None:
+        priority_trades = priority_replay["policies"]["adaptive_trailing_stop_v2"]["trades"]
+        for trade in priority_trades:
+            if trade.get("status") != "unresolved":
+                continue
+            mint = trade["mint"]
+            gap_row = gap_by_mint.get(mint, {})
+            current = by_mint.get(mint)
+            candidate = {
+                "mint": mint,
+                "entry_slot": int(trade["entry_slot"]),
+                "later_raw_trade_events": int(gap_row.get("later_raw_trade_events", 0)),
+                "existing_post_entry_chain_states": int(trade.get("post_entry_chain_states", 0)),
+                "priority_reason": trade.get("reason"),
+                "priority_status": trade.get("status"),
+            }
+            if current is None or candidate["entry_slot"] < current["entry_slot"]:
+                by_mint[mint] = candidate
+        return sorted(by_mint.values(), key=lambda x: x["entry_slot"])[:max_mints]
+
     for row in gap["rows"]:
         if (row["continuous_post_entry_chain_states"] == 0
                 and row["later_raw_trade_events"] > 0
@@ -145,6 +166,7 @@ def select_targets(raw_events, replay, max_mints):
                 by_mint[row["mint"]] = {
                     "mint": row["mint"], "entry_slot": row["entry_slot"],
                     "later_raw_trade_events": row["later_raw_trade_events"],
+                    "existing_post_entry_chain_states": 0,
                 }
             else:
                 current["entry_slot"] = min(current["entry_slot"], row["entry_slot"])
@@ -154,7 +176,11 @@ def select_targets(raw_events, replay, max_mints):
                   key=lambda x: x["later_raw_trade_events"], reverse=True)[:max_mints]
 
 
-def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits, limit):
+MAX_SCAN_REQUEST_CREDITS = 20  # 10 base + up to 10 history-page credits at a 10,000-tx scan budget
+
+
+def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits,
+                limit, after_signature=None):
     token = None
     rows = []
     pages = 0
@@ -162,7 +188,9 @@ def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits, 
     scanned = 0
     matched = 0
     stopped_on = None
-    while pages < max_pages and credits < max_credits:
+    page_stats = []
+    last_scanned_signature = None
+    while pages < max_pages and credits + MAX_SCAN_REQUEST_CREDITS <= max_credits:
         payload = {
             "address": target["mint"],
             "match": {"programs": [{"programId": PUMP_PROGRAM}]},
@@ -176,14 +204,27 @@ def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits, 
         }
         if token:
             payload["paginationToken"] = token
+        elif after_signature:
+            payload["afterSignature"] = after_signature
         page = post_scan(api_key, payload)
         pages += 1
         scan = page.get("scan") or {}
-        credits += int(scan.get("creditsCharged") or 0)
+        page_credits = int(scan.get("creditsCharged") or 0)
+        credits += page_credits
         scanned += int(scan.get("scannedTransactions") or 0)
         matched += int(scan.get("matchedTransactions") or 0)
         stopped_on = scan.get("stoppedOn")
-        for transaction in page.get("data") or []:
+        data = page.get("data") or []
+        if data:
+            last_scanned_signature = data[-1].get("signature") or last_scanned_signature
+        page_stats.append({
+            "credits_charged": page_credits,
+            "scanned_transactions": int(scan.get("scannedTransactions") or 0),
+            "matched_transactions": int(scan.get("matchedTransactions") or 0),
+            "stopped_on": stopped_on,
+            "last_signature": last_scanned_signature,
+        })
+        for transaction in data:
             rows.extend(extract_trade_events(transaction, target["mint"]))
         token = page.get("paginationToken")
         if not token:
@@ -192,6 +233,9 @@ def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits, 
         "target": target, "pages": pages, "credits_charged": credits,
         "scanned_transactions": scanned, "matched_transactions": matched,
         "stopped_on": stopped_on, "pagination_complete": token is None,
+        "next_pagination_token": token,
+        "next_after_signature": last_scanned_signature,
+        "page_stats": page_stats,
         "trade_event_rows": len(rows), "rows": rows,
     }
 
@@ -200,6 +244,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--trade-events", required=True)
     parser.add_argument("--replay-results", required=True)
+    parser.add_argument("--priority-results")
+    parser.add_argument("--existing-backfill-jsonl")
+    parser.add_argument("--after-signature")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--max-mints", type=int, default=1)
     parser.add_argument("--max-pages-per-mint", type=int, default=10)
@@ -217,29 +264,49 @@ def main():
     raw_path = Path(args.trade_events)
     raw_events = load_jsonl(raw_path)
     replay = json.loads(Path(args.replay_results).read_text(encoding="utf-8"))
-    targets = select_targets(raw_events, replay, args.max_mints)
+    priority_replay = (json.loads(Path(args.priority_results).read_text(encoding="utf-8"))
+                       if args.priority_results else None)
+    targets = select_targets(raw_events, replay, args.max_mints, priority_replay)
     if not targets:
         raise SystemExit("No disconnected post-entry reserve paths with later raw TradeEvents were selected.")
     end_slot = max(int(row["slot"]) for row in raw_events)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    original_keys = {event_key(row) for row in raw_events}
-    recovered = []
+    existing_backfill = (load_jsonl(Path(args.existing_backfill_jsonl))
+                         if args.existing_backfill_jsonl else [])
+    recovered = list(existing_backfill)
+    known_rows = {event_key(row): row for row in raw_events}
+    known_rows.update({event_key(row): row for row in existing_backfill})
     results = []
     credits_total = 0
-    for target in targets:
+    for target_index, target in enumerate(targets):
         remaining_credits = args.max_credits - credits_total
         if remaining_credits <= 0:
             break
-        result = scan_target(api_key, target, end_slot, args.max_pages_per_mint,
-                             args.max_scanned_transactions, remaining_credits, args.limit)
+        result = scan_target(
+            api_key, target, end_slot, args.max_pages_per_mint,
+            args.max_scanned_transactions, remaining_credits, args.limit,
+            args.after_signature if target_index == 0 else None)
         credits_total += result["credits_charged"]
         rows = result.pop("rows")
-        new_rows = [row for row in rows if event_key(row) not in original_keys]
-        original_keys.update(event_key(row) for row in new_rows)
+        new_rows = []
+        enriched_duplicates = 0
+        for row in rows:
+            key = event_key(row)
+            existing = known_rows.get(key)
+            if existing is not None:
+                for field in ("transaction_index", "block_time", "instruction_index",
+                              "inner_instruction_index"):
+                    if existing.get(field) is None and row.get(field) is not None:
+                        existing[field] = row[field]
+                        enriched_duplicates += 1
+                continue
+            known_rows[key] = row
+            new_rows.append(row)
         recovered.extend(new_rows)
         result["new_unique_trade_events"] = len(new_rows)
+        result["enriched_duplicate_metadata_fields"] = enriched_duplicates
         results.append(result)
 
     recovered_path = output_dir / "recovered_trade_events.jsonl"
@@ -263,6 +330,8 @@ def main():
         "max_pages_per_mint": args.max_pages_per_mint,
         "max_scanned_transactions_per_request": args.max_scanned_transactions,
         "original_trade_event_rows": len(raw_events),
+        "previous_backfill_rows": len(existing_backfill),
+        "new_unique_trade_event_rows": sum(r.get("new_unique_trade_events", 0) for r in results),
         "recovered_unique_trade_event_rows": len(recovered),
         "combined_trade_event_rows": len(raw_events) + len(recovered),
         "combined_trade_events_path": str(combined_path),
@@ -271,7 +340,9 @@ def main():
             "No receipt timestamps are invented for historical events.",
             "Only decoded Pump.fun TradeEvent instructions are appended.",
             "Existing raw rows are preserved unchanged and recovered rows are appended for stable source-line references.",
-            "Any same-slot order without transaction_index remains ambiguous.",
+            "Exact reserve continuity can establish a same-slot successor even when transaction_index is unavailable; receipt-time sorting is never used.",
+            "The hard credit guard reserves the documented maximum 20 credits per scan request before issuing it.",
+            "When resuming, use next_after_signature or next_pagination_token from the prior summary and pass prior recovered rows with --existing-backfill-jsonl.",
             "A recovered event is not accepted as a chain link unless exact virtual reserve transitions match.",
         ],
     }
