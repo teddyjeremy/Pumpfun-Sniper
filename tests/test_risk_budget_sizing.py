@@ -12,32 +12,39 @@ class RiskBudgetSizingTests(unittest.TestCase):
     def test_stress_loss_caps_stake_to_budget(self):
         max_stake = int(5 / 58 * MODULE.BASE.LAMPORTS)
         stake = MODULE.risk_budget_stake_lamports(
-            max_stake, 58, 1000, 0.25, 100)
+            max_stake, 58, 1000, 0.25, 100, 3)
         stake_usd = stake / MODULE.BASE.LAMPORTS * 58
-        self.assertAlmostEqual(stake_usd, 2.5, places=3)
-        self.assertAlmostEqual(stake_usd * 1.0, 2.5, places=3)
+        self.assertAlmostEqual(stake_usd, 2.5 / 3, places=3)
+        self.assertAlmostEqual(stake_usd * 1.0 * 3, 2.5, places=3)
 
     def test_lower_assumed_loss_allows_larger_stake_but_respects_cap(self):
         max_stake = int(5 / 58 * MODULE.BASE.LAMPORTS)
         conservative = MODULE.risk_budget_stake_lamports(
-            max_stake, 58, 1000, 0.25, 100)
+            max_stake, 58, 1000, 0.25, 100, 3)
         less_conservative = MODULE.risk_budget_stake_lamports(
-            max_stake, 58, 1000, 0.25, 50)
+            max_stake, 58, 1000, 0.25, 50, 3)
         self.assertGreaterEqual(less_conservative, conservative)
         self.assertLessEqual(less_conservative, max_stake)
 
     def test_stake_scales_with_equity_and_risk_budget(self):
         cap = int(100 / 58 * MODULE.BASE.LAMPORTS)
-        small = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.1, 100)
-        large = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.5, 100)
+        small = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.1, 100, 3)
+        large = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.5, 100, 3)
         self.assertAlmostEqual(large / small, 5.0, places=3)
+
+
+    def test_max_open_positions_divides_portfolio_budget(self):
+        cap = int(100 / 58 * MODULE.BASE.LAMPORTS)
+        one = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.3, 100, 1)
+        three = MODULE.risk_budget_stake_lamports(cap, 58, 1000, 0.3, 100, 3)
+        self.assertAlmostEqual(one / three, 3.0, places=3)
 
     def test_invalid_risk_parameters_rejected(self):
         cap = int(5 / 58 * MODULE.BASE.LAMPORTS)
         for equity, risk, stress in [(0, 0.25, 100), (1000, 0, 100),
                                      (1000, 0.25, 0), (1000, 0.25, 101)]:
             with self.assertRaises(ValueError):
-                MODULE.risk_budget_stake_lamports(cap, 58, equity, risk, stress)
+                MODULE.risk_budget_stake_lamports(cap, 58, equity, risk, stress, 3)
 
 
 if __name__ == "__main__":
