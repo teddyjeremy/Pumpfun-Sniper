@@ -208,7 +208,10 @@ def analyze_session(name, replay_path, chains_path, launches_path):
             "earlier_fill_than_baseline": earlier_fills,
             "same_slot_as_baseline_fill": same_slot_fills,
             "winners_sacrificed_by_earlier_fill": winners_sacrificed,
-            "losses_avoided_by_earlier_fill": losses_avoided,\n            "additional_entries_admitted_by_capacity_reallocation": (\n                0 if earlier_fills == 0 or output["baseline_capacity_abstentions"] == 0 else None\n            ),
+            "losses_avoided_by_earlier_fill": losses_avoided,
+            "additional_entries_admitted_by_capacity_reallocation": (
+                0 if earlier_fills == 0 or output["baseline_capacity_abstentions"] == 0 else None
+            ),
         }
     return output
 
@@ -240,7 +243,8 @@ def main():
         },
         "sessions": sessions,
     }
-    Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    Path(args.output).write_text(json.dumps(result, indent=2) + "
+", encoding="utf-8")
     print(json.dumps(result, indent=2))
 
 
