@@ -1,0 +1,128 @@
+# Reproducible dynamic-exit replay: sessions 4 and 5 — 2026-12-26
+
+## Executive conclusion
+
+The committed evaluator has now been run against both archived full-lifecycle sessions, using the same first-10-second entry rule and exact linear reserve-chain reconstruction. It compares nine exit policies at 50, 100, 200 and 300 bps adverse slippage per side, with event-specific protocol + creator fee metadata.
+
+**No exit policy is validated or promoted.** The fixed +8% / -5% baseline is negative in both sessions. Pure trailing and flow-exhaustion exits produce positive resolved-only averages in session 5, but they resolve only about half the entries and produce no exits at all in session 4. Capped versions and the integrated dynamic policy are negative. Session dependence and unresolved exposure remain decisive.
+
+## Reproducibility
+
+- Evaluator: \`analysis/dynamic-exit-replay.py\`
+- Chain reconstruction: \`analysis/reserve-transition-reconstruct.py\`
+- Entry quote and baseline helpers: \`analysis/strict-chain-curve-replay.py\`
+- Entry selection: first external buy after the maximum first-2-second slot plus a two-slot wait, within the first 10 seconds.
+- Position: hypothetical USD 1 stake, fixed 65,000-lamport network-cost assumption per side.
+- Fees: event-specific protocol + creator fee schedule.
+- Entry candidates are held constant across exit policies.
+- A trigger is evaluated on one event; the fill uses the next eligible successor state in the unique exact-reserve chain. Receipt timestamps do not reorder chain events. Same-slot successors are accepted only when the reserve graph is a unique linear chain.
+- No interpolation, stale-price fill or fabricated exit is used.
+- All unresolved paths remain unresolved, not wins, losses or flat positions.
+
+Workflow runs and artifacts:
+- Session 4: [run 51952482486](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482486), artifact ID \`17912679945\`.
+- Session 5: [run 51952482460](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482460), artifact ID \`17913319900\`.
+- CI syntax and full unit-test validation: [run 51952482537](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482537), successful.
+
+## Entry and lifecycle coverage
+
+| Coverage item | Session 4 (Dec 25) | Session 5 (Dec 26) |
+|---|---:|---:|
+| Successful eligible SOL TradeEvent rows | 6,169 | 10,363 |
+| All-mint first-2s screen passes | 246 | 112 |
+| Screen passes with no qualifying entry | 173 | 58 |
+| Entry candidates mapped to a linear chain | 73 | 54 |
+| Entries with zero post-entry chain states | 46 | 0 |
+| Entries with 1–2 post-entry states | 15 | 0 |
+| Entries with at least 3 post-entry states | 12 | 54 |
+| Entries with no later-slot successor | 49 | 0 |
+| Entries with no fee-bearing post-entry state | 46 | 0 |
+
+Session 4's 73 chain-mapped entry candidates are not 73 complete exit opportunities. Forty-six have no post-entry chain state; another three have only same-slot successor observations and no later-slot successor. Only 24 have at least one later-slot successor. This explains why the earlier preliminary matched cohort used 24 session-4 entries plus all 54 session-5 entries (78 total). The broad coverage audit retains all 73 and explicitly accounts for missing lifecycle observations.
+
+Session 5 has much stronger exit coverage: all 54 matched entries have at least three post-entry chain states, with a median of 52.5 and a maximum of 1,035.
+
+## Results at 100 bps adverse slippage per side
+
+Resolved-only mean and tail statistics are not whole-cohort expectancy. Read them together with resolved/unresolved counts.
+
+### Session 4 — 73 entry candidates
+
+| Policy | Resolved | Unresolved | Mean resolved net | Median | Worst resolved |
+|---|---:|---:|---:|---:|---:|
+| Fixed +8% / -5% | 15 | 58 | -5.56% | -5.23% | -9.96% |
+| Hard cap -8% | 5 | 68 | -6.63% | -6.73% | -8.71% |
+| Volatility stop + cap | 5 | 68 | -6.63% | -6.73% | -8.71% |
+| Thesis invalidation + cap | 7 | 66 | -6.75% | -6.80% | -8.71% |
+| Pure trailing (no hard cap) | 0 | 73 | — | — | — |
+| Pure flow exhaustion (no hard cap) | 0 | 73 | — | — | — |
+| Trailing + hard cap | 5 | 68 | -6.63% | -6.73% | -8.71% |
+| Flow exhaustion + hard cap | 5 | 68 | -6.63% | -6.73% | -8.71% |
+| Legacy combined (cap + trailing + flow) | 5 | 68 | -6.63% | -6.73% | -8.71% |
+| Integrated combined (cap + volatility + trailing + flow + thesis) | 7 | 66 | -6.75% | -6.80% | -8.71% |
+
+The pure trailing and pure flow policies did not trigger on this session at any tested slippage. The session's fixed baseline resolved only 15/73; the remaining 58 were unresolved, including 46 with no post-entry chain states.
+
+### Session 5 — 54 entry candidates
+
+| Policy | Resolved | Unresolved | Mean resolved net | Median | P10 | Worst resolved |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed +8% / -5% | 52 | 2 | -2.65% | -5.16% | -11.65% | -25.85% |
+| Hard cap -8% | 48 | 6 | -14.91% | -11.64% | -25.85% | -52.58% |
+| Volatility stop + cap | 50 | 4 | -12.81% | -10.57% | -25.85% | -52.58% |
+| Thesis invalidation + cap | 50 | 4 | -4.13% | -5.76% | -16.86% | -52.58% |
+| Pure trailing (no hard cap) | 27 | 27 | +7.06% | +3.86% | -3.23% | -5.28% |
+| Pure flow exhaustion (no hard cap) | 27 | 27 | +14.01% | +9.56% | -3.23% | -5.75% |
+| Trailing + hard cap | 50 | 4 | -8.79% | -10.28% | -25.85% | -52.58% |
+| Flow exhaustion + hard cap | 50 | 4 | -5.47% | -10.28% | -25.85% | -52.58% |
+| Legacy combined (cap + trailing + flow) | 50 | 4 | -7.70% | -9.56% | -25.85% | -52.58% |
+| Integrated combined (cap + volatility + trailing + flow + thesis) | 50 | 4 | -4.33% | -5.41% | -16.86% | -52.58% |
+
+The positive pure trailing and flow averages are conditional on 27 resolved entries each; the other 27 entries never triggered an exit. They are not evidence of positive full-cohort expectancy. Session 4's zero triggers show that these rules are highly session-dependent.
+
+The nominal -8% hard cap is not a guaranteed realized loss boundary. The next executable reserve state can gap through it; the worst resolved result in session 5 was -52.58%.
+
+## Slippage sensitivity
+
+Mean resolved net return by policy. Counts are resolved exits out of the full session cohort; unresolved entries are not included in the mean.
+
+### Session 4
+
+| Policy | 50 bps | 100 bps | 200 bps | 300 bps |
+|---|---:|---:|---:|---:|
+| Fixed baseline | 8/73, -4.23% | 15/73, -5.56% | 19/73, -6.94% | 19/73, -8.84% |
+| Pure trailing | 0/73 | 0/73 | 0/73 | 0/73 |
+| Pure flow exhaustion | 0/73 | 0/73 | 0/73 | 0/73 |
+| Legacy combined | 3/73, -4.95% | 5/73, -6.63% | 7/73, -8.84% | 17/73, -9.24% |
+| Integrated combined | 6/73, -5.80% | 7/73, -6.75% | 8/73, -8.88% | 17/73, -9.24% |
+
+### Session 5
+
+| Policy | 50 bps | 100 bps | 200 bps | 300 bps |
+|---|---:|---:|---:|---:|
+| Fixed baseline | 51/54, -6.30% | 52/54, -2.65% | 53/54, -4.59% | 54/54, -6.83% |
+| Pure trailing | 28/54, +8.22% | 27/54, +7.06% | 26/54, +8.65% | 26/54, +5.48% |
+| Pure flow exhaustion | 27/54, +13.71% | 27/54, +14.01% | 24/54, +14.10% | 22/54, +15.77% |
+| Legacy combined | 50/54, -5.77% | 50/54, -7.70% | 50/54, -8.68% | 52/54, -6.12% |
+| Integrated combined | 50/54, -3.42% | 50/54, -4.33% | 50/54, -6.14% | 52/54, -6.17% |
+
+The integrated combined rule does not show stable improvement over the fixed baseline across sessions or slippage settings. The pure trailing/flow means remain selection-biased because roughly half of session-5 entries do not trigger.
+
+## Interpretation and decisions
+
+1. **No promotion.** No exit family has demonstrated robust positive net performance across sessions and realistic execution costs.
+2. **Pure trailing and flow exhaustion remain hypotheses.** Their session-5 resolved-only outcomes are positive, but session 4 produced no triggers. Their unresolved positions must remain in the risk analysis.
+3. **Hard caps can gap badly.** A stop trigger is a decision boundary, not a guaranteed execution price. Any future stop design must include depth, position impact and gap-risk controls.
+4. **The integrated policy is not yet an edge.** It is negative in both sessions and does not consistently beat the fixed baseline.
+5. **Coverage is a first-class metric.** Session 4's missing post-entry tape is a data-quality limitation, not a strategy hold signal. Keep no-observation, no-trigger and trigger-without-successor reasons separate.
+6. **No threshold tuning on these two sessions.** Preserve them as development evidence. Freeze a candidate rule family before the sixth session, which remains reserved as untouched confirmation.
+7. **Next implementation work:** add position-size-specific sell-depth/impact measures, explicit portfolio capital/drawdown and overlapping-position accounting, then test dynamic sizing separately. Continue wallet/creator feature ablations only with point-in-time identities and prove incremental value over market/flow baselines.
+
+## Known limitations
+
+- Constant-product reserve quote approximation, not official Pump SDK quote logic.
+- Fixed network fee per side; no priority-fee variability, ATA/rent or all instruction-specific fee paths.
+- Creator-field mismatch can contaminate the external-flow classification; creator state is time-varying and must not be collapsed to one address.
+- Receipt timestamps and transaction indexes are incomplete. Chain order is used only for unique exact-reserve linear components; ambiguous components remain excluded.
+- No dynamic position sizing, portfolio capital constraints, overlapping-position simulation or equity drawdown.
+- Only two full-lifecycle sessions; no out-of-sample confirmation yet.
