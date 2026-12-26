@@ -229,3 +229,8 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 
 
 - [Preliminary dynamic exit replay](research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md).
+
+
+- [Targeted wallet funding-network backfill](research/TARGETED_WALLET_FUNDING_NETWORK_RUN12_2026-12-26.md) — direct pretrade SOL flows, fee-payer participants and ARu4's multi-counterparty transfer network.
+- [Prior-session wallet sell-behaviour experiment](research/PRIOR_SESSION_WALLET_SELL_BEHAVIOUR_2026-12-26.md) — tests whether historical early distribution behaviour adds risk context beyond current early net SOL flow.
+- [Reproducible dynamic exit replay, sessions 4 and 5](research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md) — matched fixed/dynamic exits, depth-constrained sizing and unresolved portfolio exposure diagnostics.
