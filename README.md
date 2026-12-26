@@ -459,3 +459,12 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Matched replay report: [Combined dynamic stop vs adaptive trailing v2](research/COMBINED_DYNAMIC_STOP_VS_ADAPTIVE_TRAILING_2026-12-26.md).
 - On session 4/5, v3 reduced mean losses and worst resolved losses versus trailing-only v2, but still had negative mean expectancy. Incremental improvement over the existing combined rule was small (+0.12 to +0.38 pp paired mean; only 1–2 trades changed positively), so freeze v3 rather than tune it on the same sessions.
 - Validation [run 51982140011](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982140011) passed. No live trading; session 6 remains untouched.
+
+
+### Twenty-first merged session-4 recovery
+
+- Merged the v3-priority backfill, v2 backfill batch and D6f pilot: original 6,220 rows retained; 2,572 unique recovered events after deduplication; 2,431 duplicate rows merged.
+- Recovered `8J3CMZS...` (30 new events, 71 states) and `p2kjBb7...` (20 new events, 48 states). Adaptive combined v3 exits: -9.86% / -10.76% (hard loss) and -6.25% / -7.15% (flow invalidation) under concurrent/cumulative sizing respectively.
+- Current v3 concurrent-risk replay: 28 resolved, 3 unresolved, 42 abstentions; mean -9.04%, worst -54.07%, net PnL about -$0.84.
+- Cumulative session-risk replay: 29 resolved, 3 unresolved, 41 abstentions; mean -8.30%, worst -17.53%, net PnL about -$0.51. Unresolved exposure remains; no positive edge proven.
+- Remaining concurrent-risk unresolved positions: `DZwJpvj...`, `AvxNBD...`, `BWMcP6...`. [Run 51983880962](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51983880962). No live trading.
