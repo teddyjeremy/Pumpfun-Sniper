@@ -235,8 +235,12 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     mark_history = []
     entry_fee = position["entry_fee_bps"]
     entry_proceeds = BASE.sell_lamports(tokens, *entry["_post"], entry_fee, slippage_bps)
+    previous_observed_slot = entry["_slot"]
+    previous_observed_ms = entry.get("_ms")
+    previous_observed_net_pct = None
     if entry_proceeds is not None:
         entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
+        previous_observed_net_pct = entry_mark
         mark_history.append({"slot": entry["_slot"], "net_pct": entry_mark, "kind": "entry_mark"})
 
     for idx in range(position["entry_pos"] + 1, len(chain)):
@@ -264,6 +268,10 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
+        prior_observed_slot = previous_observed_slot
+        prior_observed_ms = previous_observed_ms
+        prior_observed_net_pct = previous_observed_net_pct
+        prior_trailing_boundary = trailing_boundary
         observations += 1
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
         mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "post_entry_mark"})
@@ -349,10 +357,21 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if reason:
             trigger = {"trigger_index": idx, "trigger_slot": slot,
                        "trigger_ms": event_ms, "trigger_net_pct": net_pct,
+                       "previous_observed_slot": prior_observed_slot,
+                       "previous_observed_ms": prior_observed_ms,
+                       "previous_observed_net_pct": prior_observed_net_pct,
+                       "gap_from_previous_observed_net_pct_points": (
+                           net_pct - prior_observed_net_pct
+                           if prior_observed_net_pct is not None else None),
                        "reason": reason,
+                       "previous_trailing_boundary_pct": (
+                           prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None),
                        "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None,
                        "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None}
             break
+        previous_observed_slot = slot
+        previous_observed_ms = event_ms
+        previous_observed_net_pct = net_pct
 
     if trigger is None:
         reason = "no_executable_post_entry_state" if observations == 0 else "no_exit_trigger_observed"
