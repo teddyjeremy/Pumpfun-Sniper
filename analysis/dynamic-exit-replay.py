@@ -83,10 +83,18 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if not tokens:
             coverage["entry_quote_failed"] += 1
             continue
+        post_events = chain[pos + 1:]
+        post_later_slot = sum(1 for event in post_events
+                              if int(event.get("slot", -1)) > entry["_slot"])
+        post_fee_events = sum(1 for event in post_events
+                              if event_fee_bps(event, None) is not None)
         entries.append({
             "mint": mint, "chain_id": chain_id, "entry": entry,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": stake, "screen_metrics": screen_metrics.get(mint, {}),
+            "post_entry_chain_states": len(post_events),
+            "post_entry_later_slot_states": post_later_slot,
+            "post_entry_fee_states": post_fee_events,
         })
     coverage["matched_entries"] = len(entries)
     return entries, coverage
@@ -185,7 +193,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             break
 
     if trigger is None:
-        return {"status": "unresolved", "reason": "no_exit_trigger_observed",
+        reason = "no_executable_post_entry_state" if observations == 0 else "no_exit_trigger_observed"
+        return {"status": "unresolved", "reason": reason,
                 "observed_later_states": observations,
                 "missing_fee_states_skipped": skipped_missing_fee,
                 "peak_net_pct": peak}
@@ -257,6 +266,16 @@ def run(args):
     entries, coverage = build_entries(
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode)
+    coverage["post_entry_chain_states"] = {
+        "min": min((e["post_entry_chain_states"] for e in entries), default=0),
+        "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
+        "max": max((e["post_entry_chain_states"] for e in entries), default=0),
+        "zero_state_entries": sum(e["post_entry_chain_states"] == 0 for e in entries),
+        "one_or_two_state_entries": sum(e["post_entry_chain_states"] in (1, 2) for e in entries),
+        "three_or_more_state_entries": sum(e["post_entry_chain_states"] >= 3 for e in entries),
+        "zero_later_slot_entries": sum(e["post_entry_later_slot_states"] == 0 for e in entries),
+        "zero_fee_state_entries": sum(e["post_entry_fee_states"] == 0 for e in entries),
+    }
     output = {
         "metadata": {
             "research_only": True, "fee_mode": args.fee_mode,
@@ -290,7 +309,11 @@ def run(args):
                 args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
         output["policies"][policy] = {
             "summary": summarize(results),
-            "trades": [{"mint": entry["mint"], **result}
+            "trades": [{"mint": entry["mint"],
+                        "post_entry_chain_states": entry["post_entry_chain_states"],
+                        "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
+                        "post_entry_fee_states": entry["post_entry_fee_states"],
+                        **result}
                        for entry, result in zip(entries, results)],
         }
     return output
