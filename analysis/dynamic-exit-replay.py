@@ -253,7 +253,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
     return entries, coverage
 
 def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
-                   fee_mode, hard_cap_pct=8.0):
+                   fee_mode, hard_cap_pct=8.0, exit_delay_states=0):
     chain, entry = position["chain"], position["entry"]
     tokens, stake = position["tokens"], position["stake"]
     horizon = position["exit_horizon_ms"]
@@ -422,8 +422,10 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "last_mark_net_pct": last_mark_net_pct,
                 "mark_history": mark_history}
 
-    # Trigger event is not the fill. Execute only at its next successor in the
-    # uniquely reconstructed reserve chain; do not use receipt-time ordering.
+    # Trigger event is not the fill. Execute at the next eligible successor,
+    # optionally skipping additional eligible states to model exit latency.
+    # The delay counts executable states, not raw notifications.
+    eligible_successors_skipped = 0
     for idx in range(trigger["trigger_index"] + 1, len(chain)):
         event = chain[idx]
         try:
@@ -449,11 +451,16 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
+        if eligible_successors_skipped < exit_delay_states:
+            eligible_successors_skipped += 1
+            continue
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
         mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "exit_fill"})
         return {
             "status": "resolved", "reason": trigger["reason"],
-            "trigger": trigger, "exit_slot": slot, "exit_ms": event_ms,
+            "trigger": trigger, "exit_delay_states": exit_delay_states,
+            "eligible_successors_skipped": eligible_successors_skipped,
+            "exit_slot": slot, "exit_ms": event_ms,
             "exit_net_pct": net_pct, "exit_fee_bps": fee,
             "peak_net_pct": peak,
             "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None,
@@ -466,7 +473,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "mark_history": mark_history,
         }
     return {"status": "unresolved", "reason": "trigger_without_later_executable_state",
-            "trigger": trigger, "peak_net_pct": peak,
+            "trigger": trigger, "exit_delay_states": exit_delay_states,
+            "eligible_successors_skipped": eligible_successors_skipped,
+            "peak_net_pct": peak,
             "observed_later_states": observations,
             "missing_fee_states_skipped": skipped_missing_fee,
             "last_observed_slot": last_observed_slot,
@@ -789,7 +798,8 @@ def run(args):
                 position["exit_horizon_ms"] = args.exit_horizon_ms
                 result = execute_policy(
                     position, policy, args.network_fee_lamports, args.fee_bps,
-                    args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                    args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct,
+                    args.exit_delay_states)
                 result["actual_stake_lamports"] = entry["stake"]
                 results[entry_index] = result
         output["policies"][policy] = {
@@ -804,6 +814,7 @@ def run(args):
                         "stake_lamports": result.get("actual_stake_lamports", entry["stake"]),
                         "portfolio_risk_budget_usd": entry.get("portfolio_risk_budget_usd"),
                         "max_open_positions": entry.get("max_open_positions"),
+                        "exit_delay_states": result.get("exit_delay_states", args.exit_delay_states),
                         "stress_loss_pct": entry.get("stress_loss_pct"),
                         "planned_stress_loss_usd": result.get(
                             "reserved_stress_loss_usd", entry.get("planned_stress_loss_usd")),
@@ -842,6 +853,8 @@ def main():
     parser.add_argument("--exit-horizon-ms", type=int, default=0,
                         help="0 uses all available post-entry chain events")
     parser.add_argument("--hard-loss-cap-pct", type=float, default=8.0)
+    parser.add_argument("--exit-delay-states", type=int, default=0,
+                        help="Additional eligible successor states to wait after a stop trigger before selling")
     args = parser.parse_args()
     if args.exit_horizon_ms < 0 or args.hard_loss_cap_pct <= 0:
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
@@ -853,6 +866,8 @@ def main():
         parser.error("stress loss percent must be in (0,100]")
     if args.max_open_positions < 1:
         parser.error("max open positions must be >= 1")
+    if args.exit_delay_states < 0:
+        parser.error("exit delay states must be >= 0")
     result = run(args)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"coverage": result["coverage"],
