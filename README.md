@@ -468,3 +468,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Current v3 concurrent-risk replay: 28 resolved, 3 unresolved, 42 abstentions; mean -9.04%, worst -54.07%, net PnL about -$0.84.
 - Cumulative session-risk replay: 29 resolved, 3 unresolved, 41 abstentions; mean -8.30%, worst -17.53%, net PnL about -$0.51. Unresolved exposure remains; no positive edge proven.
 - Remaining concurrent-risk unresolved positions: `DZwJpvj...`, `AvxNBD...`, `BWMcP6...`. [Run 51983880962](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51983880962). No live trading.
+
+
+### Matched session-5 adaptive-v3 latency replication
+
+- [Full session-5 replication report](research/SESSION5_ADAPTIVE_V3_EXIT_LATENCY_REPLICATION_2026-12-26.md) and [workflow run 51989819147](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51989819147).
+- Session 5 used the same adaptive-combined-v3 policy as session 4: mean resolved net return remained negative at all 0–3 successor-state delays (-10.46%, -10.87%, -6.82%, -8.96%); realized paper PnL ranged from -$0.499 to -$0.330.
+- Session-4 delay-2/3 positive means were outlier-driven (median remained negative) and did not replicate. Longer delays also increased capacity abstentions.
+- Decision: no adaptive-v3 promotion and no fixed delay rule. Session 6 remains untouched; no live trading.
