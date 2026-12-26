@@ -237,3 +237,6 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 
 - [Four-session historical wallet intelligence test](research/FOUR_SESSION_WALLET_INTELLIGENCE_2026-12-26.md) — four prior sessions profiled chronologically and tested against the December 26 tape; descriptive risk context only.
 - Reproducible analysis: [analysis/four-session-wallet-intelligence.py](analysis/four-session-wallet-intelligence.py).
+
+- [Selective entry and abstention audit](research/SELECTIVE_ENTRY_AND_ABSTENTION_AUDIT_2026-12-26.md) — tests the current five binary checks against sessions 4–5 and documents why passing a filter is not an automatic buy.
+- Reproducible analysis: [analysis/selection-abstention-audit.py](analysis/selection-abstention-audit.py).
