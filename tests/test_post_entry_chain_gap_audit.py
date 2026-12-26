@@ -7,7 +7,7 @@ def event(mint, slot, x, y, sol, token, is_buy=True, line=None):
         "mint":mint,"slot":slot,"virtual_sol_reserves":x,
         "virtual_token_reserves":y,"sol_amount":sol,"token_amount":token,
         "is_buy":is_buy,"status":"successful","mayhem_mode":False,
-        "_source_line":line
+        "_source_line":line,"signature":f"sig-{line}"
     }
 
 
