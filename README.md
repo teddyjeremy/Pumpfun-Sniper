@@ -181,3 +181,8 @@ A separate holdout workflow has been added so the existing research thresholds a
 4. Inspect the fixed-dollar curve replay artifact. The Strict Early Impulse v0.3 screen, atomic-batch context and broad external-buy diagnostic remain frozen. Do not tune thresholds after seeing the holdout.
 
 The frozen rules, execution assumptions and decision criteria are in research/FROZEN_FIRST_10S_HOLDOUT_PROTOCOL_2026-12-22.md. The active dynamic entry/exit research hypotheses are in research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md. The workflow does not submit trades, connect a wallet or sign transactions.
+
+
+## Participant intelligence research
+
+Wallet intelligence, creator/deployer intelligence and time-aware participant relationship analysis are core project objectives, not just auxiliary trading signals. The research programme covers longitudinal wallet behaviour and performance, creator launch histories and associated-wallet activity, direct funding/transfer evidence, cohort behaviour, launch quality and out-of-sample intelligence lift. See `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md` for the full mandate and `research/PARTICIPANT_INTELLIGENCE_COVERAGE_AUDIT_RUN12_2026-12-26.md` for the latest collection's measured field coverage and blockers.
