@@ -115,15 +115,16 @@ def read_scenarios(source_path, sol_usd=58.0):
     if source.is_dir():
         for file_path in sorted(source.rglob("dynamic-exit-*.json")):
             name = file_path.name
-            if (name.startswith("dynamic-exit-riskbudget-")
-                    or name.startswith("dynamic-exit-sessionrisk-")) and name.endswith("-100bps.json"):
+            if (name.startswith(("dynamic-exit-riskbudget-", "dynamic-exit-sessionrisk-",
+                                 "dynamic-exit-risk_budget-", "dynamic-exit-session_risk_budget-"))
+                    and name.endswith("-100bps.json"):
                 document = json.loads(file_path.read_text(encoding="utf-8"))
                 scenarios[name] = audit_document(document, sol_usd)
     else:
         with zipfile.ZipFile(source_path) as archive:
             for name in sorted(n for n in archive.namelist()
-                               if (n.startswith("dynamic-exit-riskbudget-")
-                                   or n.startswith("dynamic-exit-sessionrisk-"))
+                               if n.startswith(("dynamic-exit-riskbudget-", "dynamic-exit-sessionrisk-",
+                                                 "dynamic-exit-risk_budget-", "dynamic-exit-session_risk_budget-"))
                                and n.endswith("-100bps.json")):
                 document = json.loads(archive.read(name))
                 scenarios[name] = audit_document(document, sol_usd)
