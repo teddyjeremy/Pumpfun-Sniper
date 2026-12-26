@@ -44,5 +44,18 @@ class CreatorStateTimelineTests(unittest.TestCase):
         self.assertIsNone(rows[3]["prior_confirmed_trade_event_creator"])
         self.assertTrue(rows[3]["prior_state_ambiguous"])
 
+
+    def test_failed_update_instruction_does_not_invalidate_state(self):
+        rows = [
+            {"source":"trade_event_creator","slot":10,"creator_value":"CreatorA"},
+            {"source":"creator_update_instruction","slot":11,"creator_value":None,
+             "transaction_status":"failed"},
+            {"source":"trade_event_creator","slot":12,"creator_value":"CreatorA"},
+        ]
+        intervals = mod.build_slot_intervals(rows)
+        self.assertEqual(len(intervals),1)
+        self.assertEqual(intervals[0]["creator_value"],"CreatorA")
+        self.assertEqual(intervals[0]["state_status"],"observed_trade_event_creator")
+
 if __name__ == "__main__":
     unittest.main()
