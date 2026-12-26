@@ -150,3 +150,10 @@ The sizing sensitivity used illustrative $1,000 equity, $5 maximum stake, 20 bps
 Session 4 produced 3 unresolved positions and 70 abstentions, with no resolved exits due to missing post-entry coverage. Session 5 produced 43–44 resolved, 3 unresolved and 7–8 abstentions depending on budget. Session-5 resolved returns remained negative; the sizing mechanism limits exposure and does not create an edge.
 
 See `research/PORTFOLIO_RISK_BUDGET_AND_ABSTENTION_EXPERIMENT_2026-12-26.md`. This remains research-only. The sixth session remains untouched.
+
+
+## Addendum — historical recovery of a real open portfolio position
+
+The first targeted Helius Parsed Events backfill expanded the earliest session-4 portfolio position from 2 to 32 continuous post-entry states. This changed it from unresolved to a hard-loss exit at approximately -69.44% net on the small risk-budget stake (about -$0.231 on a $0.333 stake). The -8% nominal hard stop had already been breached by the time the loss became observable. This is a concrete demonstration that dynamic trailing and hard stops are decision boundaries, not guaranteed fill limits.
+
+The portfolio cap released the slot only after the observed successor-state exit and admitted one further candidate; three positions remain unresolved. The next historical backfill is focused on the next actually opened unresolved position. See `research/SESSION4_TARGETED_HISTORICAL_TRADEEVENT_BACKFILL_2026-12-26.md`.
