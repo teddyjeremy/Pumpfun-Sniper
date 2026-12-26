@@ -2,7 +2,7 @@ export const DEFAULT_MAX_HELIUS_EVENTS = 100000;
 
 export function parseMaxHeliusEvents(rawValue) {
   const value = rawValue ?? String(DEFAULT_MAX_HELIUS_EVENTS);
-  if (!/^\\d+$/.test(String(value))) {
+  if (!/^[0-9]+$/.test(String(value))) {
     throw new Error("MAX_HELIUS_EVENTS must be a positive whole number.");
   }
   const parsed = Number(value);
