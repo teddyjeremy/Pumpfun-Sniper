@@ -1005,3 +1005,16 @@ Latest final session-4 v3 and v4 outcomes (supersede earlier twenty-first recove
 3. Test this context against a simple market/flow baseline on identical entries.
 4. Preserve session 6 untouched for independent confirmation.
 5. No live signing or trading.
+
+
+## Point-in-time pre-entry volatility and flow context audit — 2026-12-26
+
+Reproducible audit completed on the final recovered session-4 and archived session-5 cohorts:
+- Workflow [51994464745](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51994464745) succeeded; artifact [17930225762](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51994464745/artifacts/17930225762). Validation [51994464844](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51994464844) passed.
+- 127 entry attempts total; 126 had complete first-2s feature snapshots. 85 resolved, 4 entered unresolved, 38 capacity abstentions. Correlation sample: 84 resolved with features.
+- First-2s reserve-derived volatility was not useful in this sample: pooled Spearman rho -0.064, session4 -0.0048, session5 +0.056. Median 0.00217; 29/84 values were zero. Do not use it to tighten initial stops.
+- Early external net-buy-depth showed a modest adverse association: pooled rho -0.228; session4 -0.209; session5 -0.125. Within each session, the high tertile had a worse median resolved return than the low tertile (session4 -12.50% vs -9.10%; session5 -12.44% vs -10.66%).
+- An ex-post half-sizing sensitivity on the high tertile reduced summed losses in the 84 resolved-only sample, but uses full-session tertiles and excludes unresolved/capacity records. It is not an online rule or validated PnL.
+- Decision: early volatility is not promoted. Net-buy-depth remains a candidate continuous caution/risk modifier, not a hard veto. Test only with a strictly prior-only expanding percentile/robust normalizer and report false alarms, missed winners, unresolved exposure and capacity.
+- Full report: `research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md`.
+- Reproduction: `analysis/pre_entry_context_volatility_audit.py`, tests `tests/test_pre_entry_context_volatility_audit.py`.
