@@ -166,7 +166,10 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             if eslot<=entry["_slot"]: continue
             x,y=map(int,e["post_state"])
             raw_exit_event = raw_by_line.get(int(e.get("input_line", 0)))
-            exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(raw_exit_event) if raw_exit_event else None
+            # Prefer the source TradeEvent fee schedule, but fall back to fee metadata
+            # embedded in the reserve-chain event. This avoids silently discarding
+            # otherwise valid chain states if line-number joins differ after filtering.
+            exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(raw_exit_event or e)
             if exit_fee_bps is None:
                 continue
             proceeds=sell_lamports(tokens,x,y,exit_fee_bps,slippage_bps)
