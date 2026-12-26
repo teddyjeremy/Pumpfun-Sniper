@@ -149,7 +149,7 @@ def analyse_archive(artifact_zip, permutations=3000, seed=20261227):
     return {
         "method": {
             "sessions": "sessions 1-5 only; session 6 not read",
-            "entry_universe": "all-event strict-chain replay, event-specific fees and 100 bps adverse slippage per side",
+            "entry_universe": "all-event strict-chain replay candidate rows; resolved rows represent entries, event-specific fees and 100 bps adverse slippage per side",
             "feature_join": "latest receipt_time_causal snapshot strictly earlier than actual entry_ms",
             "outcome": "same replay's exact reserve-chain TP/SL exit_net_pct",
             "pooling": "feature and outcome ranks within each session; outcome ranks permuted within session",
