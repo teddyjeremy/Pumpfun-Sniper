@@ -123,3 +123,22 @@ Only after data-quality and fee accounting are improved should a genuinely later
 - `research/THREE_SESSION_DYNAMIC_WALKFORWARD_RESULTS_2026-12-24.md`: three-session and four-session walk-forward results.
 - `research/RESERVE_GAP_AUDIT_2026-12-25.md`: December 25 reserve-chain and collector coverage audit.
 - This file: current status and ordered next steps as of December 26, 2026.
+
+
+## Follow-up completed — event-specific fee comparison (2026-12-26)
+
+The earlier run #12 is superseded. Its event-mode output was invalid because the replay tried to read exit fees from reserve-chain records that do not carry fee fields. The engine now joins the chain record's `input_line` to the original TradeEvent row; the regression test covers this exact case. Validation #456 passed.
+
+Corrected run [#13 / 51934093250](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51934093250) completed successfully with artifact [17906449102](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51934093250/artifacts/17906449102). It reused the four existing sessions and made no new Helius requests.
+
+At 1% slippage per side, the 1,206 all-mint diagnostic attempts produced:
+- Fixed 95 bps: 1 TP, 34 SL, 1,171 unresolved.
+- Event-specific protocol + creator fees: 1 TP, 67 SL, 1,138 unresolved.
+
+The event mode's resolved entries/exits used 125 bps (95 protocol + 30 creator). The extra creator fee moves 33 additional cases across the modeled stop threshold, with no additional TP. At 0.5%, event mode adds one SL; at 2%, counts are unchanged; at 3%, it adds one SL. The frozen-screen cohort still has no TP, and the adaptive policy abstained on all 24,002 snapshots in every configuration.
+
+Do not interpret the less-negative event-mode resolved mean as improved performance: the event-fee run resolves a different and larger near-stop subset. Most attempts remain unresolved. No strategy is approved.
+
+Full results and assumptions: `research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md`.
+
+**Next work:** add explicit counts for later chain events skipped due to missing fee metadata, then audit reserve-chain fragmentation by instruction variant, quote mint and slot distance. Preserve frozen entry rules and no live execution.
