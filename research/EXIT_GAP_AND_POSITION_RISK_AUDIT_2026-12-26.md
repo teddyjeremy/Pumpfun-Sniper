@@ -89,3 +89,14 @@ Unresolved stake is not assumed to be flat or liquidated. Portfolio drawdown est
 - Session-4 artifact: [17920611705](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51969983424)
 - Session-5 artifact: [17920286951](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51969983413)
 - Validation: [51970385607](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51970385607)
+
+
+### Session-4 targeted historical TradeEvent recovery
+
+- [Targeted backfill results](research/SESSION4_TARGETED_HISTORICAL_TRADEEVENT_BACKFILL_2026-12-26.md) records the first recovery of an actually opened unresolved portfolio position.
+- The earliest open position (`D6f...`, slot 485720427) was expanded from 2 to 32 continuous post-entry reserve states using 17 new unique historical TradeEvents; 16 duplicates were enriched.
+- The replay then resolved it via the hard-loss path at about -69.44% net on the risk-budget stake (approximately -$0.231 on a $0.333 stake). The -8% nominal stop was already deeply breached when observable.
+- The portfolio cap released the slot only after this successor-state exit, then admitted one new candidate; 3 positions remain unresolved and 69 candidates abstained.
+- A separate broad-gap technical pilot recovered 728 new events for a mint outside the three admitted portfolio positions; it is not a strategy result.
+- The first broad pilot exceeded its 120-credit soft cap (129 charged); the credit guard was fixed to reserve up to 20 credits before each request. The targeted portfolio pilot used 14 credits under the hard cap.
+- A second bounded workflow is recovering the next unresolved portfolio position. No rule promotion and no live trading.
