@@ -24,7 +24,7 @@ The four earlier sessions form the historical profile. Dec 26 is the later evalu
 ## Results
 | Measure | Result |
 |---|---:|
-| Prior first-10s TradeEvent rows | 9,? |
+| Prior first-10s TradeEvent rows | 9,048 |
 | Historical wallets with usable profiles | 1,387 |
 | Dec 26 mints with a later mark | 86 |
 | Dec 26 mints containing a profiled wallet | 52 |
@@ -32,7 +32,7 @@ The four earlier sessions form the historical profile. Dec 26 is the later evalu
 | Spearman: prior wallet sell fraction vs later mark return | -0.404 |
 | Spearman: prior first-sell latency vs later mark return | -0.247 |
 | Spearman: prior re-buy-after-sell share vs later mark return | -0.234 |
-| Spearman: prior mint recurrence vs later mark return | +0.114 (descriptive only; not in the frozen compact output) |
+
 | Spearman: high-prior-seller SOL share vs later mark return | -0.190 |
 
 Fourteen mints had at least one early participant with prior sell fraction >=50%; their median later mark return was **-39.78%**. The other 72 mints had median later mark return **-7.19%**.
