@@ -1,0 +1,57 @@
+name: Matched v3 versus v4 precise-depth replay on final recovered session 4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-session4-v3-v4-precise-depth.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay-session-4-v3-v4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download immutable final recovered session-4 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51993533764
+          run-id: 51993533764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate recovered inputs
+        shell: bash
+        run: |
+          test -s backfill-twentytwo/combined_trade_events.jsonl
+          test -s final-replay/reserve_chains.jsonl
+          mkdir -p replay-output
+          echo "TRADE_EVENTS=backfill-twentytwo/combined_trade_events.jsonl" >> "$GITHUB_ENV"
+          echo "RESERVE_CHAINS=final-replay/reserve_chains.jsonl" >> "$GITHUB_ENV"
+      - name: Run matched v3 and v4 at zero additional successor delay
+        shell: bash
+        run: |
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains "$RESERVE_CHAINS" \
+            --output replay-output/session4-v3-v4-precise-depth-delay0.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0 \
+            --exit-delay-states 0
+      - name: Upload matched session-4 v3-v4 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-v3-v4-precise-depth-${{ github.run_id }}
+          path: replay-output/
+          if-no-files-found: error
+          retention-days: 30
