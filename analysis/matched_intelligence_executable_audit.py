@@ -99,6 +99,8 @@ def load_archive(path, snapshot_ms=2000, slippage=100):
             for mint in overlap:
                 trade, feat = trades[mint], features[mint]
                 row = {"session": sid, "mint": mint, "status": trade["status"],
+                       "reason": trade.get("reason"),
+                       "entry_attempted": trade.get("reason") != "no_external_buy_after_two_slot_wait",
                        "exit": trade.get("exit"), "exit_net_pct": trade.get("exit_net_pct"),
                        "entry_slot": trade.get("entry_slot"), "entry_ms": trade.get("entry_ms")}
                 row.update({k: (float(v) if isinstance(v, (int, float)) else None)
@@ -133,8 +135,11 @@ def summarize(rows, sessions):
     for sid in sorted({r["session"] for r in rows}):
         sr = [r for r in rows if r["session"] == sid]
         rr = [r for r in sr if r["status"] == "resolved" and r.get("exit_net_pct") is not None]
-        item = {"matched": len(sr), "resolved": len(rr),
-                "unresolved": sum(r["status"] == "unresolved" for r in sr)}
+        no_entry = sum(r.get("reason") == "no_external_buy_after_two_slot_wait" for r in sr)
+        unresolved_after_entry = sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" for r in sr)
+        item = {"matched": len(sr), "no_entry_abstentions": no_entry,
+                "entry_attempts": len(sr)-no_entry, "resolved": len(rr),
+                "unresolved_after_entry": unresolved_after_entry}
         for f in ["creator_net_sell", "wallet_recurrence", "net_buy_depth",
                   "unique_buyer_rate", "price_impact"]:
             valid = [r for r in rr if r.get(f) is not None]
@@ -152,8 +157,10 @@ def summarize(rows, sessions):
         "snapshot_ms": 2000,
         "slippage_bps_each_side": 100,
         "matched_cohort": len(rows),
+        "no_entry_abstentions": sum(r.get("reason") == "no_external_buy_after_two_slot_wait" for r in rows),
+        "entry_attempts": sum(r.get("reason") != "no_external_buy_after_two_slot_wait" for r in rows),
         "resolved": len(resolved),
-        "unresolved": sum(r["status"] == "unresolved" for r in rows),
+        "unresolved_after_entry": sum(r.get("reason") == "no_continuous_later_slot_TP_or_SL" for r in rows),
         "resolved_tp": sum(r.get("exit") == "TP" for r in resolved),
         "resolved_sl": sum(r.get("exit") == "SL" for r in resolved),
         "resolved_mean_net_pct": statistics.mean(r["exit_net_pct"] for r in resolved) if resolved else None,
@@ -164,9 +171,11 @@ def summarize(rows, sessions):
         "warnings": [
             "2-second features are used as the pre-entry snapshot; later snapshots are deliberately excluded",
             "only mints with both a 2-second feature snapshot and an exact-chain replay row are in the matched cohort",
-            "resolved-only return correlations are subject to outcome-selection bias because unresolved paths are not assigned returns",
+            "no_external_buy_after_two_slot_wait means no entry was made and is an abstention, not an open unresolved position",
+            "no_continuous_later_slot_TP_or_SL means an entry occurred but its later exit path remains unresolved",
+            "resolved-only return correlations are subject to outcome-selection bias because 309 entered paths remain unresolved",
             "100bps adverse slippage each side; event-fee replay; paper constant-product curve approximation",
-            "120 resolved of 1308 matched observations; 1188 unresolved; pooled correlations are session-mixed",
+            "matched cohort: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry",
             "wallet_recurrence and TradeEvent.creator are provisional observed identities, not beneficial ownership",
             "no threshold fitting, strategy promotion, or independent holdout claim",
         ],
