@@ -229,3 +229,19 @@ The event cap is removed from the active collector and workflow. The temporary p
 The dynamic entry/exit research specification is now in `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md`. It prioritizes buyer breadth/acceleration, sell pressure relative to virtual depth, sell-burst absorption, higher-low confirmation, creator/early-wallet distribution, causal regime normalization, dynamic trailing protection and structural/flow invalidation. These are test hypotheses, not approved thresholds or live bot rules.
 
 **After collection:** download the raw artifact, audit actual field coverage and reserve continuity, then run launch-level dynamic entry/exit replays with event-specific fees, network costs and realistic signal-to-entry delays. Do not count the cancelled replay #61 as evidence.
+
+
+## Scope correction — deep participant intelligence is a primary objective (2026-12-26)
+
+The project scope is broader than market-flow features and dynamic entries/exits. Wallet intelligence, creator/deployer intelligence, and participant relationship analysis are first-class research tracks. The dynamic strategy is the eventual consumer of this intelligence, not the sole research objective.
+
+The expanded mandate is documented in `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md` and includes:
+
+- Longitudinal wallet profiles: historical launch participation, point-in-time performance, sizing, timing, scaling, exits, execution quality, behavioural fingerprints, cold-start uncertainty, and changing roles.
+- Creator/deployer histories: launch frequency and outcomes, funding provenance where observable, associated-wallet behaviour, initial distribution, creator selling, repeated operational patterns, and evidence-weighted risk estimates.
+- Time-aware participant graph: direct funding/transfer/deployment evidence separated from behavioural correlations such as repeated co-arrival or coordinated trading. No common-ownership claims from co-occurrence alone.
+- Launch/token intelligence: distribution, holder concentration, demand quality, curve/reserve progression, liquidity/migration and lifecycle outcomes.
+- Cohort interaction research: who leads, follows, absorbs supply, distributes into demand, or exits together.
+- Causal out-of-sample tests of wallet-only, creator-only, graph-only and combined intelligence against a market-flow-only baseline, with cold-start coverage and uncertain-link sensitivity reported.
+
+The active 15-minute Parsed Streams run is only a collector/metadata validation sample. It cannot establish complete wallet or creator histories by itself. After its artifact is available, audit the captured fields first; then identify the minimum targeted public on-chain history needed to build longitudinal profiles. Keep data provenance, time availability, missingness and confidence attached to every feature. No live execution.
