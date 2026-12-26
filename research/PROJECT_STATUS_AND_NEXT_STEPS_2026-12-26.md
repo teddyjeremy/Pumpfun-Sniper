@@ -1030,3 +1030,23 @@ Extended the reproducible pre-entry audit to calculate thresholds from the full 
 - Applying the same threshold to session 4 is in-sample: 17 resolved flagged trades were all losses; unflagged had 2 wins / 13 losses, with substantial capacity abstentions.
 - Decision: preserve the 67th-percentile cutoff as a candidate hypothesis only; do not tune on sessions 4–5. Missing feature must abstain. Test a pre-specified online expanding variant only after its exact update rule and minimum-history requirement are frozen, then use untouched session 6 for confirmation.
 - Full updated report: `research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md`.
+
+
+## Portfolio-level prior-only net-buy-depth gate replay — 2026-12-26
+
+The expanding 67th-percentile / 30-prior-launch gate was applied **before entry construction and portfolio-capacity scheduling**, so filtered launches do not consume slots and later passing candidates can be admitted.
+
+- Workflow [51995660818](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51995660818) succeeded; artifact [17929079997](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51995660818/artifacts/17929079997).
+- Session 4: 246 screen passes →148 gate passes (68 high net-buy,30 unknown abstained); 28 entry attempts; 14 resolved,3 unresolved,11 capacity abstentions. V3 mean -11.00%, median -9.14%, worst -54.54%; fixed baseline mean -8.01%, worst -11.81%. V3 was worse than fixed on 10/14 paired resolved trades.
+- Session 5: 112 screen passes →42 gate passes (67 high,3 unknown); 6 entry attempts; v3 resolved 4 (3 wins/1 loss), 2 unresolved, no capacity abstentions. V3 mean resolved +6.86%, but $0.543 illustrative stress remained reserved on unresolved positions. Fixed baseline resolved all six, mean +1.06%.
+- V3 and v4 outcomes were identical on both gated cohorts.
+- Decision: selective gate is not approved. Session-5 resolved-only result is promising but tiny and incomplete; session 4 failed to replicate and included a -54.54% tail loss. Freeze rule; no threshold tuning on sessions 4–5.
+- Full report: `research/PRIOR_ONLY_NET_BUY_DEPTH_GATE_PORTFOLIO_REPLAY_2026-12-26.md`.
+
+### Next queue
+
+1. Freeze the gate rule and evaluation metrics. Do not alter the 67th percentile or 30-launch minimum.
+2. Preserve session 6 untouched for independent confirmation. Include full capacity reallocation, unresolved exposure, missed winners, avoided losses, PnL and tail-risk accounting.
+3. Keep early volatility unpromoted; it did not show a useful association.
+4. Continue wallet/creator intelligence only where point-in-time incremental value can be demonstrated beyond market/flow baseline.
+5. No live signing or real-money trading.
