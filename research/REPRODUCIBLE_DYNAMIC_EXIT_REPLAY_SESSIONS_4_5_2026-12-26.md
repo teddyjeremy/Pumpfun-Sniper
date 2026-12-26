@@ -193,3 +193,31 @@ Session 5's pure trailing and flow policies look positive if only resolved exits
 Session 4 is worse from a coverage perspective: trailing and flow leave all 73 entries unresolved, with 46 positions carrying no post-entry mark at all. Their full terminal PnL is not identifiable from this tape. The integrated combined rule leaves 66 positions unresolved, including the same 46 unpriced positions.
 
 The realized-only drawdown field is not full portfolio drawdown: it excludes mark-to-market on open positions. A complete equity curve still requires reliable global event ordering and mark updates for every open position. The exposure audit is a conservative capital-commitment diagnostic, not a validated portfolio simulator.
+
+
+## Slot-bucket mark-to-market extension
+
+A further evaluator revision now records each position's entry liquidation mark and subsequent executable reserve marks, then aggregates them by global slot. It uses a conservative same-slot convention: add entries, update all available marks, then process exits. Cross-mint transaction order inside a slot is not guessed. The session-end mark age is measured against the maximum slot across all linear reserve chains, not only chains containing selected entries.
+
+Latest replay runs:
+- Session 4: [51953785134](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953785134), artifact \`17913963200\`.
+- Session 5: [51953785148](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953785148), artifact \`17914680322\`.
+
+### Terminal portfolio marks and drawdown estimate at 100 bps
+
+| Policy | Session | Realized PnL | Unresolved post-entry mark PnL | Entry-only stale mark PnL | Realized + post-entry mark | Realized + all available marks | Estimated max drawdown |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fixed baseline | 4 | -$0.83 | -$0.51 | -$2.41 | -$1.34 | -$3.76 | $3.78 |
+| Pure trailing | 4 | $0.00 | -$1.38 | -$2.41 | -$1.38 | -$3.79 | $3.82 |
+| Pure flow exhaustion | 4 | $0.00 | -$1.38 | -$2.41 | -$1.38 | -$3.79 | $3.82 |
+| Integrated combined | 4 | -$0.47 | -$0.90 | -$2.41 | -$1.37 | -$3.78 | $3.81 |
+| Fixed baseline | 5 | -$1.38 | -$0.10 | $0.00 | -$1.48 | -$1.48 | $1.90 |
+| Pure trailing | 5 | +$1.91 | -$8.00 | $0.00 | -$6.09 | -$6.09 | $6.77 |
+| Pure flow exhaustion | 5 | +$3.78 | -$7.92 | $0.00 | -$4.14 | -$4.14 | $5.92 |
+| Integrated combined | 5 | -$2.16 | -$0.05 | $0.00 | -$2.21 | -$2.21 | $2.57 |
+
+Session 4's entry-only marks are not current prices: 46 positions have no post-entry mark. Their entry marks are carried only as a stale placeholder, with unresolved mark-age medians around 4,916–5,094 slots and a maximum of 8,325 slots. The all-marks PnL and drawdown estimates for session 4 are therefore not reliable current-equity estimates; the $46 of unpriced post-entry stake remains a hard coverage gap.
+
+Session 5 has no entry-only/unpriced positions, but unresolved marks are still stale: pure trailing/flow median mark age is 701 slots and maximum is 2,906; integrated combined median is 525 slots and maximum 1,433. The positive resolved-only trailing/flow PnL is offset by negative unresolved last marks. The integrated combined rule remains negative.
+
+These are slot-bucket mark-to-market diagnostics, not executable account equity. Last observed quotes can be stale; there is no guarantee they can be filled at those prices. The drawdown estimate carries last marks for open positions and should be treated as a conservative research diagnostic, not a production risk statistic.
