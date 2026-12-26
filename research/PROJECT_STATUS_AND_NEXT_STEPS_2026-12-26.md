@@ -338,3 +338,21 @@ New full specification: `research/DYNAMIC_RULES_AND_ADAPTIVE_PAPER_BOT_SPEC_2026
 6. Only collect more data when a measured gap blocks a specific experiment.
 
 No fixed win rate, trade count or holding duration is a target. The aim is robust net expectancy and controlled tail risk, including abstaining when conditions are poor. No live trading.
+
+
+## Five-session dynamic rule walk-forward — 2026-12-26
+
+- Integrated the latest completed collection run 51939600353 as chronological session five. Workflow run 51948355510 passed; artifact ID 17912755706.
+- Five sessions now contain 1,817 launch records; 1,312 launches have first-10-second features, 505 have no feature rows. The evaluator processed 26,212 feature snapshots at each configuration.
+- Across fixed/event fee modes and 50/100/200/300 bps adverse slippage per side, the conservative regime policy produced zero paper candidates and abstained on all 26,212 snapshots.
+- Five-session feature-bearing replay cohort: 1,308 labels. At 100 bps per side with event-specific protocol + creator fees: 120 resolved (16 TP, 104 SL), 1,188 unresolved; resolved mean -6.17%, median -5.29%. Unresolved paths are 90.8%, so resolved-only statistics are selection-biased.
+- At the latest session alone, event-fee 100 bps replay produced 112 attempts, 53 resolved (15 TP / 38 SL), 59 unresolved; resolved mean -2.41%, median -5.27%. This is not a profitable edge.
+- Latest-session 2s regime breakdown is exploratory only: organic expansion 6 TP / 24 SL / 16 unresolved; whale impulse 6 TP / 9 SL / 20 unresolved; exhaustion 3 TP / 3 SL on only six attempts.
+- Event-fee replay robustness fix: reserve-chain event records now embed protocol/creator fee fields, and replay falls back to these fields when the source-line join is missing. Regression test deliberately breaks the line join. CI passed in run 51948355417.
+- Full report: `research/FIVE_SESSION_DYNAMIC_RULE_WALKFORWARD_AND_FEE_SENSITIVITY_2026-12-26.md`.
+
+### Important dynamic-rules gap
+
+The current evaluator is a regime classifier, not yet the complete adaptive trading policy. It still evaluates one entry family (first external buy after the 2-second checkpoint and two-slot wait), fixed +8% TP / -5% SL, and fixed stake. It has not yet tested dynamic thesis-invalidation exits, flow-exhaustion exits, volatility/depth-aware trailing stops, adaptive position sizing, or portfolio exposure controls.
+
+Next core experiment is full-lifecycle causal features on exact linear reserve chains, followed by a matched replay of multiple dynamic exit families and risk-sizing policies with event-specific fees and realistic slippage. Do not loosen the abstention threshold or tune against the five sessions. Use a later sixth session as untouched confirmation.
