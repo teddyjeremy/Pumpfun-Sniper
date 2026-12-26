@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseMaxHeliusEvents, eventCapReached } from "./event-cap.mjs";
 
 const apiKey = process.env.HELIUS_API_KEY;
 if (!apiKey) {
@@ -9,13 +8,6 @@ if (!apiKey) {
 }
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
-let maxHeliusEvents;
-try {
-  maxHeliusEvents = parseMaxHeliusEvents(process.env.MAX_HELIUS_EVENTS);
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
-}
 const rawTradeEventCaptureSeconds = Number.parseInt(process.env.TRADE_EVENT_CAPTURE_SECONDS ?? "10", 10);
 const tradeEventCaptureSeconds = Number.isFinite(rawTradeEventCaptureSeconds)
   ? (rawTradeEventCaptureSeconds === 0 ? 0 : Math.max(10, Math.min(1800, rawTradeEventCaptureSeconds)))
@@ -70,8 +62,6 @@ const stats = {
   notifications_received: 0,
   helius_delivered_events: 0,
   estimated_helius_credits: 0,
-  max_helius_events: maxHeliusEvents,
-  helius_event_cap_reached: false,
   unique_signatures: 0,
   duplicate_notifications: 0,
   launches_detected: 0,
@@ -506,18 +496,6 @@ function connect() {
       stats.helius_delivered_events++;
       stats.estimated_helius_credits = stats.helius_delivered_events;
       recordNotification(message);
-      if (eventCapReached(stats.helius_delivered_events, maxHeliusEvents)) {
-        stats.helius_event_cap_reached = true;
-        writeJsonl(streams.events, {
-          type: "helius_event_cap_reached",
-          at: now(),
-          delivered_events: stats.helius_delivered_events,
-          max_helius_events: maxHeliusEvents,
-          message: "Configured Helius delivered-event cap reached; stopping the stream."
-        });
-        console.error("Configured Helius delivered-event cap reached; stopping collection.");
-        void shutdown("helius_event_cap_reached");
-      }
     } else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
   });
 
@@ -600,7 +578,6 @@ writeJsonl(streams.events, {
   started_at: startedAt.toISOString(),
   duration_minutes: durationMinutes,
   estimated_credit_per_delivered_event: 1,
-  max_helius_events: maxHeliusEvents,
   parsed_stream_filter: parsedStreamFilter,
   collection_deadline_at: collectionDeadline.toISOString(),
   post_deadline_observation_tail_seconds: 10,
@@ -651,4 +628,4 @@ stopTimer = setTimeout(() => {
   }, 10000);
 }, durationMinutes * 60000);
 
-console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; delivered-event cap is " + maxHeliusEvents + "; compact reserve-event capture is " + (tradeEventCaptureSeconds === 0 ? "unbounded until session end" : tradeEventCaptureSeconds + " seconds per launch") + ", followed by a 10-second completion tail.");
+console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; compact reserve-event capture is " + (tradeEventCaptureSeconds === 0 ? "unbounded until session end" : tradeEventCaptureSeconds + " seconds per launch") + ", followed by a 10-second completion tail.");
