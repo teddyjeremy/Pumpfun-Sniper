@@ -1,0 +1,105 @@
+name: Prior-only net-buy-depth gate portfolio replay on sessions 4-5
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pre-entry-gate-portfolio-replay.yml"
+      - "analysis/pre_entry_gate_portfolio_replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  gated-portfolio-replay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download historical feature snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-dynamic-walkforward-2026-12-22
+          run-id: 51948355510
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download final recovered session-4 tape
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51993533764
+          run-id: 51993533764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download archived session-5 raw events
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build causal prior-only gate maps
+        shell: bash
+        run: |
+          python analysis/pre_entry_context_volatility_audit.py \
+            --session4-features imported/s4/2026-12-25T07-51-30-069Z/dynamic_features.jsonl \
+            --session4-replay final-replay/session-risk-budget.json \
+            --session5-features imported/s5/2026-12-26T11-13-48-438Z/dynamic_features.jsonl \
+            --session5-replay session5-adaptive-v3-delay-0.json \
+            --output gate-output/audit.json
+          python - <<'PY'
+          import json
+          data=json.load(open("gate-output/audit.json", encoding="utf-8"))
+          decisions=data["expanding_prior_only_net_buy_depth_rule"]["gate_decisions"]
+          for session in ("s4","s5"):
+              with open(f"gate-output/gate-{session}.json","w",encoding="utf-8") as f:
+                  json.dump(decisions[session],f,separators=(",",":"))
+          print(json.dumps({
+              "session4_gate_mints":len(decisions["s4"]),
+              "session5_gate_mints":len(decisions["s5"]),
+              "rule":data["expanding_prior_only_net_buy_depth_rule"]["rule"]
+          },indent=2))
+          PY
+      - name: Reconstruct archived session-5 reserve chains
+        shell: bash
+        run: |
+          TRADE_EVENTS="$(find . -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          mkdir -p session5-replay-output replay-output
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out session5-replay-output
+      - name: Run session-4 gated portfolio replay
+        run: |
+          python analysis/pre_entry_gate_portfolio_replay.py \
+            --trade-events backfill-twentytwo/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --gate-json gate-output/gate-s4.json \
+            --output replay-output/session4-prior-only-gated.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0 --exit-delay-states 0
+      - name: Run session-5 gated portfolio replay
+        run: |
+          python analysis/pre_entry_gate_portfolio_replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains session5-replay-output/reserve_chains.jsonl \
+            --gate-json gate-output/gate-s5.json \
+            --output replay-output/session5-prior-only-gated.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0 --exit-delay-states 0
+      - name: Upload gated portfolio replay and gate maps
+        uses: actions/upload-artifact@v4
+        with:
+          name: prior-only-net-buy-depth-gated-replay-${{ github.run_id }}
+          path: |
+            gate-output/
+            replay-output/
+          if-no-files-found: error
+          retention-days: 30
