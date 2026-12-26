@@ -238,7 +238,7 @@ The fourteenth recovery resolved `61CF7MHU...` after four new unique TradeEvents
 
 The latest concurrent-risk portfolio now has 15 resolved, 3 unresolved and 55 abstentions; mean resolved net return -19.19%, with 12 hard-loss and 3 adaptive-trailing exits. The cumulative session-risk configuration has 15 resolved, 3 unresolved and 55 abstentions; mean resolved return -14.11%, all 15 exits hard-loss, realized net PnL about -$0.44, and about $0.44 unresolved stake still unpriced.
 
-The session-4 latency report was refreshed on the fourteenth-recovery tape. On 15 paired resolved trades, skipping 1, 2 or 3 additional successor states changed mean net return by +0.62, +3.26 and +3.80 percentage points versus next-successor execution; the corresponding counts of better/worse delayed outcomes were 8/7, 9/6 and 8/7. Session 5 showed the opposite sign (-2.51, -2.39 and -4.67 pp). Do not promote a delayed-exit rule: the result is session-dependent and successor counts are not wall-clock latency.
+The session-4 latency report was refreshed on the fourteenth-recovery tape. On 15–16 paired resolved trades, skipping 1, 2 or 3 additional successor states changed mean net return by +0.26, +3.26 and +3.80 percentage points versus next-successor execution; the corresponding counts of better/worse delayed outcomes were 8/8, 9/6 and 8/7. Session 5 showed the opposite sign (-2.51, -2.39 and -4.67 pp). Do not promote a delayed-exit rule: the result is session-dependent and successor counts are not wall-clock latency.
 
 See `research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md`. Keep next eligible successor as baseline pending actual submission/confirmation timing data. No live trading; sixth session untouched.
 
