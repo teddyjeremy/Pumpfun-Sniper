@@ -270,3 +270,13 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - In session 5, one adaptive-v2 stop was first observable at about -52.56% net; its successor fill was -52.58%. The -8% hard boundary had already been breached before the trigger could be acted on.
 - Reducing stake scales dollar loss but does not remove the percentage collapse; entry depth caps do not guarantee future exit liquidity.
 - Next: size from conservative loss-at-next-state tail risk and portfolio exposure, not just entry-time sell impact. No trailing rule is promoted.
+
+
+### Portfolio risk budget and abstention experiment
+
+- [Portfolio risk-budget and abstention results](research/PORTFOLIO_RISK_BUDGET_AND_ABSTENTION_EXPERIMENT_2026-12-26.md) replaces the flawed per-position-only prototype with an account-level stress budget divided across a maximum of three concurrent positions.
+- Unresolved positions retain their risk slots; same-slot candidates are admitted or abstained atomically; no capacity means abstain.
+- Session 4: 3 opened/unresolved, 70 abstained, 0 resolved exits because post-entry coverage was inadequate. This is not a zero-loss result.
+- Session 5 at a 100% stake-loss stress assumption: 43–44 resolved, 3 unresolved, 7–8 abstained, maximum concurrent positions 3. At illustrative $1,000 equity, 0.10% / 0.25% / 0.50% portfolio budgets capped peak committed stake at $1 / $2.50 / $5.
+- 25% and 50% stress assumptions breached their planned allocations in session 5; 100% had no observed breach. This is a sample result, not a guaranteed loss bound.
+- Session-5 adaptive trailing returns remained negative. Risk sizing limits exposure; it does not create an edge. No live trading.
