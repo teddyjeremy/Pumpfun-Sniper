@@ -18,16 +18,16 @@ This is a diagnostic audit, not a strategy optimization or a promotion of any fe
 
 ## Cohort and coverage
 
-| Session | Matched | Resolved | Unresolved |
-|---|---:|---:|---:|
-| 1 | 349 | 10 | 339 |
-| 2 | 238 | 10 | 228 |
-| 3 | 366 | 26 | 340 |
-| 4 | 246 | 22 | 224 |
-| 5 | 109 | 52 | 57 |
-| **Total** | **1,308** | **120** | **1,188** |
+| Session | Matched | No-entry abstentions | Entry attempts | Resolved | Unresolved after entry |
+|---|---:|---:|---:|---:|---:|
+| 1 | 349 | 239 | 110 | 10 | 100 |
+| 2 | 238 | 166 | 72 | 10 | 62 |
+| 3 | 366 | 245 | 121 | 26 | 95 |
+| 4 | 246 | 173 | 73 | 22 | 51 |
+| 5 | 109 | 56 | 53 | 52 | 1 |
+| **Total** | **1,308** | **879** | **429** | **120** | **309** |
 
-The session-5 replay has 112 trades but only 109 have the 2-second feature snapshot; those three are not silently imputed. Across the matched cohort, 120 outcomes resolve and 1,188 remain unresolved. The resolved cohort is therefore a small, highly selected subset.
+The session-5 replay has 112 trades but only 109 have the 2-second feature snapshot; those three are not silently imputed. Importantly, the replay labels both no-entry abstentions and entered-but-unresolved paths with status unresolved. Their reason fields separate them: 879 mints had no eligible external buy after the two-slot wait, so no position was opened; 309 mints were entered but had no continuous later reserve-chain state reaching TP or SL. The actual entry-attempt cohort is therefore 429, with 120 resolved and 309 unresolved after entry. The resolved cohort is still a small, highly selected subset.
 
 ## Results: resolved-only rank associations
 
