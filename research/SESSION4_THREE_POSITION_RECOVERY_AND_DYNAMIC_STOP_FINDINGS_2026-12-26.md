@@ -193,3 +193,12 @@ The untouched sixth session remains reserved for independent confirmation after 
 - The concurrent-risk replay now has 14 resolved, 3 unresolved/open and 56 abstentions; mean resolved return -19.86%, with 11 hard-loss exits and 3 adaptive-trailing exits (two profitable, one losing). The cumulative session-risk replay has 14 resolved, 3 unresolved and 56 abstentions; mean resolved return -13.80%, all 14 exits hard-loss, realized net PnL about -$0.42, and about $0.45 unresolved stake still unpriced.
 - Remaining unresolved positions in the concurrent-risk replay: `61CF7MHU...`, `HavEyyvK...`, and `AU35oSA...`; all retain the three slots. Next recovery targets the earliest actually opened unresolved position, `61CF7MHU...`.
 - Recovery run: [run 51979634081](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979634081), artifact 17924242063. No live trading.
+
+
+### Fourteenth session-4 portfolio position recovered
+
+- Backfill targeted `61CF7MHU...`, recovered 4 new unique TradeEvents (17 Helius credits; complete slot window), and expanded the path from zero to 6 continuous post-entry states.
+- It resolved via hard-loss cap. The concurrent-risk sizing replay exited at -9.84% net; the cumulative session-risk sizing replay exited at -18.44% net. The difference is stake-dependent fee/impact and sizing, not a different price path.
+- Concurrent-risk portfolio now has 15 resolved, 3 unresolved/open and 55 abstentions; mean resolved return -19.19%, with 12 hard-loss and 3 adaptive-trailing exits. Cumulative session-risk portfolio has 15 resolved, 3 unresolved and 55 abstentions; mean resolved return -14.11%, all hard-loss exits, realized net PnL about -$0.44 and about $0.44 unresolved stake unpriced.
+- Remaining unresolved positions in the concurrent-risk replay: `HavEyyvK...`, `AU35oSA...`, and `3fnzcEs3...`. All three retain the portfolio slots. Next backfill targets `HavEyyvK...`.
+- Recovery run: [run 51980329089](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51980329089), artifact 17924975613. No live trading.
