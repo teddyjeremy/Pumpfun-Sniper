@@ -51,7 +51,7 @@ def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
 
 
 def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
-                              risk_budget_pct, stress_loss_pct):
+                              risk_budget_pct, stress_loss_pct, max_open_positions):
     """Cap one position so its modeled stress loss stays within its per-position budget."""
     if account_equity_usd <= 0 or sol_usd <= 0:
         raise ValueError("account equity and SOL/USD must be positive")
@@ -59,7 +59,9 @@ def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
         raise ValueError("risk budget percent must be in (0, 100]")
     if not 0 < stress_loss_pct <= 100:
         raise ValueError("stress loss percent must be in (0, 100]")
-    risk_dollars = account_equity_usd * risk_budget_pct / 100.0
+    if max_open_positions < 1:
+        raise ValueError("max open positions must be >= 1")
+    risk_dollars = account_equity_usd * risk_budget_pct / 100.0 / max_open_positions
     stake_usd = min(max_stake_lamports / BASE.LAMPORTS * sol_usd,
                     risk_dollars / (stress_loss_pct / 100.0))
     return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
@@ -108,7 +110,7 @@ def external_flow(events):
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
-                  stress_loss_pct):
+                  stress_loss_pct, max_open_positions):
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
@@ -151,7 +153,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         x_entry, y_entry = entry["_post"]
         if sizing_mode == "risk_budget":
             risk_stake = risk_budget_stake_lamports(
-                stake, sol_usd, account_equity_usd, risk_budget_pct, stress_loss_pct)
+                stake, sol_usd, account_equity_usd, risk_budget_pct, stress_loss_pct,
+                max_open_positions)
             sized = depth_capped_entry(risk_stake, x_entry, y_entry, entry_fee,
                                        slippage_bps, max_exit_impact_bps)
             if sized is None:
@@ -186,7 +189,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "entry_exit_impact_bps": entry_impact_bps,
-            "risk_budget_usd": risk_budget_usd if sizing_mode == "risk_budget" else None,
+            "portfolio_risk_budget_usd": risk_budget_usd if sizing_mode == "risk_budget" else None,
+            "max_open_positions": max_open_positions if sizing_mode == "risk_budget" else None,
             "stress_loss_pct": stress_loss_pct if sizing_mode == "risk_budget" else None,
             "planned_stress_loss_usd": (actual_stake / BASE.LAMPORTS * sol_usd *
                                         stress_loss_pct / 100.0) if sizing_mode == "risk_budget" else None,
@@ -412,6 +416,8 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
     events = {}
     resolved = []
     for index, (entry, result) in enumerate(zip(entries, results)):
+        if result.get("status") == "abstained":
+            continue
         stake_usd = entry["stake"] / BASE.LAMPORTS * sol_usd
         entry_slot = entry["entry"]["_slot"]
         events.setdefault(entry_slot, {"entries": [], "marks": [], "exits": []})["entries"].append(
@@ -510,7 +516,8 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
 
 def summarize(results):
     resolved = [r for r in results if r["status"] == "resolved"]
-    unresolved = [r for r in results if r["status"] != "resolved"]
+    unresolved = [r for r in results if r["status"] not in ("resolved", "abstained")]
+    abstained = [r for r in results if r["status"] == "abstained"]
     values = [r["exit_net_pct"] for r in resolved]
     unresolved_reasons = {}
     for row in unresolved:
@@ -520,7 +527,9 @@ def summarize(results):
     p10 = sorted_values[max(0, math.ceil(0.10 * len(values)) - 1)] if values else None
     return {
         "entries": len(results), "resolved": len(resolved),
-        "unresolved": len(unresolved),
+        "unresolved": len(unresolved), "abstained": len(abstained),
+        "abstention_reasons": {k: sum(r.get("reason") == k for r in abstained)
+                               for k in sorted({r.get("reason") for r in abstained})},
         "resolved_pct": 100 * len(resolved) / len(results) if results else 0,
         "unresolved_pct": 100 * len(unresolved) / len(results) if results else 0,
         "unresolved_reasons": unresolved_reasons,
@@ -539,7 +548,7 @@ def run(args):
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
-        args.risk_budget_pct, args.stress_loss_pct)
+        args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -560,7 +569,8 @@ def run(args):
             "max_stake_usd": args.stake_usd,
             "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget") else None,
             "account_equity_usd": args.account_equity_usd if args.sizing_mode == "risk_budget" else None,
-            "risk_budget_pct": args.risk_budget_pct if args.sizing_mode == "risk_budget" else None,
+            "portfolio_risk_budget_pct": args.risk_budget_pct if args.sizing_mode == "risk_budget" else None,
+            "max_open_positions": args.max_open_positions if args.sizing_mode == "risk_budget" else None,
             "stress_loss_pct": args.stress_loss_pct if args.sizing_mode == "risk_budget" else None,
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
@@ -582,13 +592,42 @@ def run(args):
     }
     session_end_slot = coverage["session_end_slot_from_all_linear_chains"]
     for policy in POLICIES:
-        results = []
-        for entry in entries:
-            position = dict(entry)
-            position["exit_horizon_ms"] = args.exit_horizon_ms
-            results.append(execute_policy(
-                position, policy, args.network_fee_lamports, args.fee_bps,
-                args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
+        results = [None] * len(entries)
+        if args.sizing_mode == "risk_budget":
+            active = []
+            order = sorted(range(len(entries)),
+                           key=lambda i: (entries[i]["entry"]["_slot"],
+                                          entries[i]["entry"]["_ms"],
+                                          entries[i]["entry"]["_line"]))
+            for entry_index in order:
+                entry = entries[entry_index]
+                entry_slot = entry["entry"]["_slot"]
+                # Only a fully observed exit before this entry slot releases risk.
+                active = [a for a in active if a["exit_slot"] is None
+                          or a["exit_slot"] >= entry_slot]
+                if len(active) >= args.max_open_positions:
+                    results[entry_index] = {
+                        "status": "abstained",
+                        "reason": "portfolio_concurrent_position_cap",
+                        "observed_later_states": 0,
+                    }
+                    continue
+                position = dict(entry)
+                position["exit_horizon_ms"] = args.exit_horizon_ms
+                result = execute_policy(
+                    position, policy, args.network_fee_lamports, args.fee_bps,
+                    args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                results[entry_index] = result
+                active.append({
+                    "exit_slot": result.get("exit_slot") if result.get("status") == "resolved" else None
+                })
+        else:
+            for entry_index, entry in enumerate(entries):
+                position = dict(entry)
+                position["exit_horizon_ms"] = args.exit_horizon_ms
+                results[entry_index] = execute_policy(
+                    position, policy, args.network_fee_lamports, args.fee_bps,
+                    args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
         output["policies"][policy] = {
             "summary": summarize(results),
             "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd, session_end_slot),
@@ -599,7 +638,8 @@ def run(args):
                         "entry_wallet": entry["entry"].get("_wallet"),
                         "entry_fee_bps": entry["entry_fee_bps"],
                         "stake_lamports": entry["stake"],
-                        "risk_budget_usd": entry.get("risk_budget_usd"),
+                        "portfolio_risk_budget_usd": entry.get("portfolio_risk_budget_usd"),
+                        "max_open_positions": entry.get("max_open_positions"),
                         "stress_loss_pct": entry.get("stress_loss_pct"),
                         "planned_stress_loss_usd": entry.get("planned_stress_loss_usd"),
                         "entry_exit_impact_bps": entry["entry_exit_impact_bps"],
@@ -623,7 +663,9 @@ def main():
     parser.add_argument("--risk-budget-pct", type=float, default=0.25,
                         help="Per-position modeled stress loss budget as percent of account equity")
     parser.add_argument("--stress-loss-pct", type=float, default=100.0,
-                        help="Assumed per-position stress loss fraction; 100 means entire stake may be lost")
+                        help="Assumed stress loss fraction; 100 means entire stake may be lost")
+    parser.add_argument("--max-open-positions", type=int, default=3,
+                        help="Portfolio-wide cap; unresolved positions retain their slot")
     parser.add_argument("--max-exit-impact-bps", type=int, default=20,
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
@@ -644,6 +686,8 @@ def main():
         parser.error("account equity must be positive and risk budget percent in (0,100]")
     if not 0 < args.stress_loss_pct <= 100:
         parser.error("stress loss percent must be in (0,100]")
+    if args.max_open_positions < 1:
+        parser.error("max open positions must be >= 1")
     result = run(args)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"coverage": result["coverage"],
