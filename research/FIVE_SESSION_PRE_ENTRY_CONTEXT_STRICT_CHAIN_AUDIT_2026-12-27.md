@@ -19,18 +19,18 @@ The tested buy_acceleration is the existing feature builder's difference between
 
 ## Coverage and outcome quality
 
-| Session | Entry attempts | Resolved | Unresolved | Resolved with prior snapshot | Joined wins / losses |
-|---|---:|---:|---:|---:|---:|
-| 1 | 352 | 10 | 342 | 10 | 1 / 9 |
-| 2 | 240 | 10 | 230 | 10 | 0 / 10 |
-| 3 | 368 | 26 | 342 | 26 | 0 / 26 |
-| 4 | 246 | 22 | 224 | 22 | 0 / 22 |
-| 5 | 112 | 53 | 59 | 52 | 15 / 37 |
-| **Total** | **1,318** | **121** | **1,197** | **120** | **16 / 104** |
+| Session | Replay candidate rows | Resolved entries | No external buy after 2-slot wait | Entered, but no continuous later exit | Resolved with prior snapshot | Joined wins / losses |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 352 | 10 | 242 | 100 | 10 | 1 / 9 |
+| 2 | 240 | 10 | 168 | 62 | 10 | 0 / 10 |
+| 3 | 368 | 26 | 247 | 95 | 26 | 0 / 26 |
+| 4 | 246 | 22 | 173 | 51 | 22 | 0 / 22 |
+| 5 | 112 | 53 | 58 | 1 | 52 | 15 / 37 |
+| **Total** | **1,318** | **121** | **888** | **309** | **120** | **16 / 104** |
 
 One resolved session-5 entry had no strictly earlier feature snapshot and was excluded from correlations. The joined cohort's mean net return was **-6.17%**, median **-5.29%**, and win rate **13.33%**. The median gap from the selected feature snapshot to entry was 233 ms.
 
-The resolved subset is only 120 of 1,318 entry attempts (9.1%). The other 1,197 remain unresolved because the strict-chain replay did not reach a qualifying TP/SL exit. They are not assigned zero returns or counted as losses. The association sample is therefore heavily selected and cannot represent the full launch universe or the expected result of a deployable bot.
+The 1,318 rows are replay screen-pass candidates, not 1,318 actual entries. Of these, 888 did not become entries because no external buy appeared after the two-slot wait; 309 had an entry attempt but no continuous later-slot TP/SL state; and 121 reached a resolved TP/SL exit. One resolved session-5 entry had no strictly prior feature snapshot. Thus, 120 resolved outcomes were available for the feature join (9.1% of candidate rows). The 1,197 unresolved rows are not assigned zero returns or counted as losses. The association sample is heavily selected and cannot represent the full launch universe or the expected result of a deployable bot.
 
 ## Feature results
 
