@@ -193,6 +193,24 @@ function recordNotification(message) {
   stats.unique_signatures += 1;
 
   const instructions = value.instructions ?? [];
+  for (const ix of instructions) {
+    if (ix?.programId !== programs.pumpfun) continue;
+    const instruction = normalized(ix?.instructionName);
+    if (!["setcreator", "setmetaplexcreator", "adminsetcreator", "migratebondingcurvecreator", "admincto", "adminctopool"].includes(instruction)) continue;
+    const args = ix?.decoded?.args ?? {};
+    writeJsonl(streams.events, {
+      type: "creator_update_instruction_observed",
+      signature: tx.signature,
+      slot,
+      notification_received_at: receivedAt,
+      instruction_name: ix.instructionName ?? null,
+      mint: args.mint ?? args.baseMint ?? args.base_mint ?? null,
+      old_creator: args.oldCreator ?? args.old_creator ?? null,
+      new_creator: args.newCreator ?? args.new_creator ?? args.creator ?? args.coinCreator ?? args.coin_creator ?? null,
+      decoded_args: args,
+      evidence_scope: "instruction_observed_only; verify instruction semantics and transaction success before applying as a creator-state transition"
+    });
+  }
   const labels = classify(instructions);
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
