@@ -532,3 +532,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Session 4 did not validate the edge: v3 mean -11.00%, worst -54.54%, worse than fixed on 10/14 paired resolved trades.
 - Session 5 retained only six entries; v3 resolved four (3 wins/1 loss) and left two unresolved. Resolved mean +6.86% is too small/incomplete to promote.
 - Gate remains frozen and unapproved; session 6 remains untouched.
+
+
+### Creator inventory and sell-pressure audit
+
+- [Full creator intelligence report](research/CREATOR_INVENTORY_AND_SELL_PRESSURE_AUDIT_2026-12-26.md).
+- Across gated sessions 4–5, seven resolved entries had a confirmed creator sell at/through the v3 trigger; six lost and one won. Creator represented 57%–100% of sell SOL in the trigger slot.
+- One session-4 creator sold 310.23M tokens for 12.67 SOL after buying them for 12.20 SOL at launch; this accounted for 99.4% of trigger-slot sell flow and caused an approximately 50.1% reserve-price drop.
+- Creator inventory size alone was not predictive in this small sample. Keep creator flow separate from external-wallet flow; test creator sell-aware exits and prior-launch creator history. No hard veto approved.
