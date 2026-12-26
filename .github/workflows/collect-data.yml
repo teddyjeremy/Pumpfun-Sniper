@@ -1,9 +1,6 @@
 name: Collect Pump.fun data
 
 on:
-  push:
-    paths:
-      - ".github/workflows/collect-data.yml"
   workflow_dispatch:
     inputs:
       duration_minutes:
