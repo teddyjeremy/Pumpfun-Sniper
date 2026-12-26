@@ -91,7 +91,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         entries.append({
             "mint": mint, "chain_id": chain_id, "entry": entry,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
-            "stake": stake, "screen_metrics": screen_metrics.get(mint, {}),
+            "stake": stake, "entry_fee_bps": entry_fee,
+            "screen_metrics": screen_metrics.get(mint, {}),
             "post_entry_chain_states": len(post_events),
             "post_entry_later_slot_states": post_later_slot,
             "post_entry_fee_states": post_fee_events,
@@ -251,7 +252,10 @@ def summarize(results):
     p10 = sorted_values[max(0, math.ceil(0.10 * len(values)) - 1)] if values else None
     return {
         "entries": len(results), "resolved": len(resolved),
-        "unresolved": len(unresolved), "unresolved_reasons": unresolved_reasons,
+        "unresolved": len(unresolved),
+        "resolved_pct": 100 * len(resolved) / len(results) if results else 0,
+        "unresolved_pct": 100 * len(unresolved) / len(results) if results else 0,
+        "unresolved_reasons": unresolved_reasons,
         "resolved_mean_net_pct": statistics.mean(values) if values else None,
         "resolved_median_net_pct": statistics.median(values) if values else None,
         "resolved_p10_net_pct": p10,
@@ -309,7 +313,12 @@ def run(args):
                 args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
         output["policies"][policy] = {
             "summary": summarize(results),
-            "trades": [{"mint": entry["mint"],
+            "trades": [{"mint": entry["mint"], "chain_id": entry["chain_id"],
+                        "entry_slot": entry["entry"]["_slot"],
+                        "entry_ms": entry["entry"]["_ms"],
+                        "entry_source_line": entry["entry"]["_line"],
+                        "entry_wallet": entry["entry"].get("_wallet"),
+                        "entry_fee_bps": entry["entry_fee_bps"] if "entry_fee_bps" in entry else None,
                         "post_entry_chain_states": entry["post_entry_chain_states"],
                         "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
                         "post_entry_fee_states": entry["post_entry_fee_states"],
