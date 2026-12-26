@@ -3,6 +3,31 @@ from analysis.risk_budget_sizing_audit import audit_document
 
 
 class RiskBudgetAuditTests(unittest.TestCase):
+    def test_cumulative_budget_multiple_and_resolved_returns(self):
+        document = {
+            "metadata": {"account_equity_usd":1000,"portfolio_risk_budget_pct":0.1},
+            "policies": {"adaptive_trailing_stop_v2": {
+                "trades": [
+                    {"status":"resolved","stake_lamports":10000000,
+                     "exit_net_pct":-10,"planned_stress_loss_usd":0.58},
+                    {"status":"unresolved","stake_lamports":5000000,
+                     "last_mark_net_pct":None,"planned_stress_loss_usd":0.29},
+                    {"status":"abstained","stake_lamports":0},
+                ],
+                "portfolio_exposure": {
+                    "realized_loss_usd":0.058,
+                    "terminal_reserved_stress_loss_usd":0.29,
+                    "realized_loss_plus_terminal_reserved_risk_usd":0.348,
+                    "peak_concurrent_positions":1,
+                }
+            }}
+        }
+        result=audit_document(document,58)
+        self.assertEqual(result["resolved"],1)
+        self.assertEqual(result["resolved_mean_net_pct"],-10)
+        self.assertAlmostEqual(result["risk_budget_usd"],1)
+        self.assertAlmostEqual(result["realized_plus_open_risk_as_budget_multiple"],0.348)
+
     def test_unresolved_unmarked_stake_is_not_zero_loss(self):
         document = {"policies": {"adaptive_trailing_stop_v2": {
             "trades": [
