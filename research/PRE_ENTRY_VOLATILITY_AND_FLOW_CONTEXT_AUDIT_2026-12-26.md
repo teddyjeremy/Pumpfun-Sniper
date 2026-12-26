@@ -99,3 +99,24 @@ This is an ex-post sensitivity calculation. The tertile boundary was computed fr
 - No significance claim or threshold optimization is made.
 - Creator identity mismatches and same-slot ordering limitations remain in the underlying event data.
 - No live signing or real-money execution.
+
+
+## Prior-only session-4 threshold test on session 5
+
+To avoid choosing a cutoff from session-5 outcomes, the 67th, 80th and 90th percentiles of two-second net-buy-depth were calculated from **all 246 session-4 launches** and then applied unchanged to session-5 entry attempts. This is a prior-only historical-distribution test, not an expanding online percentile.
+
+Session-4 distribution: median 0.0000, 67th percentile 0.00689, 80th percentile 0.03176, 90th percentile 0.10329. Session-5 launch distribution shifted upward (median 0.02509; 67th percentile 0.06568), which explains why the old session-4 67th-percentile threshold flags most session-5 entries.
+
+| Session-4 prior quantile | Threshold | Session-5 flagged entries | Flagged resolved outcomes | Flagged mean / median | Unflagged entries with features | Unflagged resolved outcomes | Unflagged mean / median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 67th | 0.00689 | 48 | 47 (4 wins / 43 losses) | -11.27% / -11.38% | 5 | 5 (3 wins / 2 losses) | +1.73% / +3.35% |
+| 80th | 0.03176 | 41 | 40 (4 wins / 36 losses) | -10.80% / -10.84% | 12 | 12 (3 wins / 9 losses) | -7.43% / -10.07% |
+| 90th | 0.10329 | 29 | 28 (3 wins / 25 losses) | -10.85% / -11.91% | 24 | 24 (4 wins / 20 losses) | -9.05% / -9.70% |
+
+One additional session-5 entry had no 2s feature row and was a resolved hard-cap loss (-33.66%). It is **unknown**, not a pass; a safe implementation must abstain when the feature is missing. The flagged group also contains one entered-unresolved path at each cutoff.
+
+The 67th-percentile cutoff is the most selective and gives a positive five-trade unflagged group in session 5, but it retains only 3 of 7 resolved winners and leaves only 5 classified opportunities. It excludes 43 of 46 resolved losses, but misses four winners and leaves one unresolved flagged. This is a potentially useful selective-abstention hypothesis, not a proven edge.
+
+Applying the same 67th-percentile threshold to session-4 entry records is in-sample: 40 flagged entries included 17 resolved trades, all losses, one unresolved and 22 capacity abstentions; 33 unflagged entries included 15 resolved trades (2 wins / 13 losses), two unresolved and 16 capacity abstentions. It is descriptive only.
+
+**Decision:** freeze the 67th-percentile prior-distribution cutoff as a candidate for a later independent test, with missing features treated as abstentions. Do not optimize it further on sessions 4–5. The cutoff is highly regime-sensitive: the session-4 distribution flagged 91% of session-5 entry attempts. A future online expanding threshold may adapt, but must be specified before any holdout is opened.
