@@ -680,3 +680,12 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Session 5 at a 100% stake-loss stress assumption: 43–44 resolved, 3 unresolved, 7–8 abstained, maximum concurrent positions 3. At illustrative $1,000 equity, 0.10% / 0.25% / 0.50% portfolio budgets capped peak committed stake at $1 / $2.50 / $5.
 - 25% and 50% stress assumptions breached their planned allocations in session 5; 100% had no observed breach. This is a sample result, not a guaranteed loss bound.
 - Session-5 adaptive trailing returns remained negative. Risk sizing limits exposure; it does not create an edge. No live trading.
+
+
+### Session-4 reserve-path gap correction
+
+- [Session-4 post-entry reserve continuity audit](research/SESSION4_POST_ENTRY_RESERVE_CONTINUITY_GAP_AUDIT_2026-12-26.md) corrects the earlier assumption that 46 unresolved entry paths simply had no later trades.
+- All 46 had later raw TradeEvent rows for the same mint (median 13.5, maximum 819), but none had an exact direct successor reserve state from the entry's post-state. This is disconnected reserve-path evidence, not proof of no later trading.
+- Session 5 had zero candidate entries with an empty continuous post-entry chain.
+- Session 4's six reconnects explain only one of the 46 affected intervals; the cause of the remaining fragmentation is not yet established.
+- Next recovery task: targeted historical signature / transaction backfill by bonding-curve account and slot, then exact event decoding. Never bridge gaps using receipt-time sorting or approximate reserve matching.
