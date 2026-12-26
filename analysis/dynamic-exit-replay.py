@@ -49,6 +49,21 @@ def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
                       "depth_deterioration": deterioration,
                       "candidate_boundary_pct": candidate}
 
+
+def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
+                              risk_budget_pct, stress_loss_pct):
+    """Cap stake so the configured stress loss consumes no more than the risk budget."""
+    if account_equity_usd <= 0 or sol_usd <= 0:
+        raise ValueError("account equity and SOL/USD must be positive")
+    if not 0 < risk_budget_pct <= 100:
+        raise ValueError("risk budget percent must be in (0, 100]")
+    if not 0 < stress_loss_pct <= 100:
+        raise ValueError("stress loss percent must be in (0, 100]")
+    risk_dollars = account_equity_usd * risk_budget_pct / 100.0
+    stake_usd = min(max_stake_lamports / BASE.LAMPORTS * sol_usd,
+                    risk_dollars / (stress_loss_pct / 100.0))
+    return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
+
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
     return fallback if value is None else value
@@ -92,11 +107,13 @@ def external_flow(events):
 
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
-                  max_exit_impact_bps):
+                  max_exit_impact_bps, account_equity_usd, risk_budget_pct,
+                  stress_loss_pct):
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
+    risk_budget_usd = account_equity_usd * risk_budget_pct / 100.0
     entries = []
     coverage = {
         "successful_sol_trade_rows": len(rows),
@@ -132,7 +149,18 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["entry_fee_missing"] += 1
             continue
         x_entry, y_entry = entry["_post"]
-        if sizing_mode == "depth_cap":
+        if sizing_mode == "risk_budget":
+            risk_stake = risk_budget_stake_lamports(
+                stake, sol_usd, account_equity_usd, risk_budget_pct, stress_loss_pct)
+            sized = depth_capped_entry(risk_stake, x_entry, y_entry, entry_fee,
+                                       slippage_bps, max_exit_impact_bps)
+            if sized is None:
+                coverage["depth_cap_rejected"] += 1
+                continue
+            actual_stake, tokens, entry_impact_bps = sized
+            if actual_stake < risk_stake:
+                coverage["depth_cap_applied"] += 1
+        elif sizing_mode == "depth_cap":
             sized = depth_capped_entry(stake, x_entry, y_entry, entry_fee,
                                        slippage_bps, max_exit_impact_bps)
             if sized is None:
@@ -158,6 +186,10 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "entry_exit_impact_bps": entry_impact_bps,
+            "risk_budget_usd": risk_budget_usd if sizing_mode == "risk_budget" else None,
+            "stress_loss_pct": stress_loss_pct if sizing_mode == "risk_budget" else None,
+            "planned_stress_loss_usd": (actual_stake / BASE.LAMPORTS * sol_usd *
+                                        stress_loss_pct / 100.0) if sizing_mode == "risk_budget" else None,
             "screen_metrics": screen_metrics.get(mint, {}),
             "post_entry_chain_states": len(post_events),
             "post_entry_later_slot_states": post_later_slot,
@@ -506,7 +538,8 @@ def run(args):
     entries, coverage = build_entries(
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
-        args.sizing_mode, args.max_exit_impact_bps)
+        args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
+        args.risk_budget_pct, args.stress_loss_pct)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -525,7 +558,10 @@ def run(args):
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
             "sizing_mode": args.sizing_mode,
             "max_stake_usd": args.stake_usd,
-            "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode == "depth_cap" else None,
+            "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget") else None,
+            "account_equity_usd": args.account_equity_usd if args.sizing_mode == "risk_budget" else None,
+            "risk_budget_pct": args.risk_budget_pct if args.sizing_mode == "risk_budget" else None,
+            "stress_loss_pct": args.stress_loss_pct if args.sizing_mode == "risk_budget" else None,
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
@@ -563,6 +599,9 @@ def run(args):
                         "entry_wallet": entry["entry"].get("_wallet"),
                         "entry_fee_bps": entry["entry_fee_bps"],
                         "stake_lamports": entry["stake"],
+                        "risk_budget_usd": entry.get("risk_budget_usd"),
+                        "stress_loss_pct": entry.get("stress_loss_pct"),
+                        "planned_stress_loss_usd": entry.get("planned_stress_loss_usd"),
                         "entry_exit_impact_bps": entry["entry_exit_impact_bps"],
                         "post_entry_chain_states": entry["post_entry_chain_states"],
                         "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
@@ -579,7 +618,12 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--stake-usd", type=float, default=1.0,
                         help="Fixed stake, or maximum stake when --sizing-mode depth_cap")
-    parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap"), default="fixed")
+    parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget"), default="fixed")
+    parser.add_argument("--account-equity-usd", type=float, default=1000.0)
+    parser.add_argument("--risk-budget-pct", type=float, default=0.25,
+                        help="Maximum modeled stress loss as percent of account equity")
+    parser.add_argument("--stress-loss-pct", type=float, default=100.0,
+                        help="Conservative assumed loss fraction for risk_budget sizing")
     parser.add_argument("--max-exit-impact-bps", type=int, default=20,
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
@@ -596,6 +640,10 @@ def main():
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
     if args.max_exit_impact_bps <= 0:
         parser.error("max exit impact bps must be > 0")
+    if args.account_equity_usd <= 0 or not 0 < args.risk_budget_pct <= 100:
+        parser.error("account equity must be positive and risk budget percent in (0,100]")
+    if not 0 < args.stress_loss_pct <= 100:
+        parser.error("stress loss percent must be in (0,100]")
     result = run(args)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"coverage": result["coverage"],
