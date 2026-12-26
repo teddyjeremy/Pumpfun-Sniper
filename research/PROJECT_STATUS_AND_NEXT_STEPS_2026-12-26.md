@@ -405,3 +405,30 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 2. Add executable sell-depth/position-impact measures and portfolio capital, overlapping-position and drawdown replay before dynamic sizing.
 3. Continue creator/payer/trade-event identity timeline work; do not use mutable TradeEvent creator as an immutable launch creator. Prove wallet/creator features add incremental value over market/flow baselines.
 4. Freeze a candidate rule family before using the sixth session as untouched confirmation. Do not tune on that holdout.
+
+
+## Dynamic sizing and creator-identity collector correction — 2026-12-26
+
+### Position-size experiments
+
+- Extended \`analysis/dynamic-exit-replay.py\` with fixed-stake sensitivity ($0.25/$0.50/$1/$2/$5) and \`--sizing-mode depth_cap\`, which selects the largest stake under a specified immediate curve-liquidation-impact cap.
+- Replayed depth caps of 5/10/20/50 bps at 100 bps adverse slippage per side on sessions 4 and 5. The depth cap changes actual stake by entry reserve depth, but the integrated combined exit remains negative in both sessions (about -6.4% to -6.7% session 4; about -4.0% to -4.2% session 5 at the tested caps). It is not an approved sizing rule.
+- Fixed stake has no monotonic relationship with resolved mean. $1 was least negative for the fixed baseline in session 5; session 4 preferred neither the smallest nor largest size. No optimal stake is inferred.
+- Full tables and caveats: \`research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md\`.
+- Depth-cap tests and syntax validation passed in [run 51953049447](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953049447). Session 4/5 sensitivity workflows succeeded in [51953064349](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953064349) and [51953059346](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953059346).
+
+### Creator identity / instruction semantics
+
+- Audited Pump creator instructions and events against the public creator-fee documentation and a published IDL snapshot. Key distinction: \`set_creator\` has a creator argument; \`set_metaplex_creator\` and \`migrate_bonding_curve_creator\` do not. \`SetCreatorEvent\` and \`SetMetaplexCreatorEvent\` carry creator values, but the archived Parsed Streams payload does not contain separate decoded event/log data.
+- Fixed collector observation parsing: mint is now extracted from the named decoded account role (not only args); explicit creator args are distinguished from instructions requiring follow-up TradeEvent/state confirmation; transaction status is recorded; unsupported \`admin_cto\` / \`admin_cto_pool\` names were removed; legacy \`admin_set_creator\` is retained as legacy only.
+- Added \`collector/creator-updates.mjs\` and \`analysis/test-creator-update-parser.mjs\`; CI validates the parser and the collector helper. Relevant successful validation runs: [51952881675](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952881675), [51952931536](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952931536).
+- Full IDL audit and limitation notes: \`research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md\`.
+- Fresh collection is still required to validate actual live payload fields. The sixth session remains reserved as untouched confirmation; no new collection was started in this pass.
+
+### Immediate next tasks
+
+1. Extend portfolio replay: simultaneous positions, same-slot entry/exit ambiguity, available capital, peak-to-trough drawdown and terminal mark-to-market for unresolved positions. Keep missing data distinct from a valid hold.
+2. Make sell-impact estimates path-dependent and position-size-specific; the current depth cap only checks entry-state immediate liquidation impact.
+3. Build creator-state timelines from create arguments, creator-update observations and subsequent TradeEvent creator values, with point-in-time validity intervals and explicit unknown states.
+4. Compare wallet/creator/relationship features against market-only and flow-only baselines; preserve identity ambiguity and prove incremental lift.
+5. Freeze the candidate rules before the sixth untouched session. Do not tune on it.
