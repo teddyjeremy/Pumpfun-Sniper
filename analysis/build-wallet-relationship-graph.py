@@ -267,16 +267,16 @@ def main():
         "native_transfer_edges": native_edge_count,
         "token_transfer_edges": token_edge_count,
         "pre_first_observed_trade_native_transfer_events": len(pretrade_rows),
-        "aggregated_pretrade_funding_edges": len(pretrade_edges),
+        "aggregated_pretrade_direct_transfer_edges": len(pretrade_edges),
         "same_slot_ambiguous_native_transfer_events": len(same_slot_rows),
         "aggregated_same_slot_ambiguous_edges": len(same_slot_edges),
         "post_first_observed_trade_native_transfer_events": len(posttrade_rows),
         "creator_to_trader_pretrade_transfer_events": len(creator_funding_rows),
-        "aggregated_creator_to_trader_edges": len(creator_edges),
+        "aggregated_creator_to_trader_pretrade_edges": len(creator_edges),
         "fee_payer_mismatch_events": len(fee_payer_rows),
         "aggregated_fee_payer_relationships": len(fee_edges),
         "warnings": [
-            "A direct transfer is a flow edge, not proof of common ownership or control.",
+            "A direct transfer is a flow edge, not proof of funding purpose, common ownership or control.",
             "Fee payer mismatch can indicate a relayer or service; it is not automatically funding.",
             "Only successful raw transaction details are used for transfer edges.",
             "Transfers in the same slot as first observed trade are ambiguous without transaction_index.",
@@ -289,7 +289,7 @@ def main():
     write_csv(os.path.join(args.output_dir, "wallet_trade_profiles.csv"), wallet_profiles,
               ["session","wallet","mint_count","trade_event_count","buy_count","sell_count",
                "buy_sol","sell_sol","net_buy_sol","first_trade_slot","last_trade_slot"])
-    write_csv(os.path.join(args.output_dir, "pretrade_native_funding_edges.csv"), pretrade_edges,
+    write_csv(os.path.join(args.output_dir, "pretrade_native_transfer_edges.csv"), pretrade_edges,
               ["session","sender","recipient","transfer_count","distinct_signatures",
                "total_lamports","first_slot","last_slot","signatures_sample"])
     write_csv(os.path.join(args.output_dir, "same_slot_native_transfer_ambiguities.csv"), same_slot_edges,
@@ -298,7 +298,7 @@ def main():
     write_csv(os.path.join(args.output_dir, "posttrade_native_transfer_edges.csv"), posttrade_edges,
               ["session","sender","recipient","transfer_count","distinct_signatures",
                "total_lamports","first_slot","last_slot","signatures_sample"])
-    write_csv(os.path.join(args.output_dir, "creator_to_trader_funding_edges.csv"), creator_edges,
+    write_csv(os.path.join(args.output_dir, "creator_to_trader_pretrade_transfer_edges.csv"), creator_edges,
               ["session","mint","creator_wallet","trader_wallet","creator_evidence_sources",
                "transfer_count","distinct_signatures","total_lamports","first_slot","last_slot","signatures_sample"])
     write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
