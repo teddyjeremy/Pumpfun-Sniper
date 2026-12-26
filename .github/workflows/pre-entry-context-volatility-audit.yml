@@ -1,0 +1,65 @@
+name: Pre-entry volatility and flow context audit on sessions 4-5
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pre-entry-context-volatility-audit.yml"
+      - "analysis/pre_entry_context_volatility_audit.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  pre-entry-context-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download five-session feature snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-dynamic-walkforward-2026-12-22
+          run-id: 51948355510
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download final recovered session-4 outcomes
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51993533764
+          run-id: 51993533764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download archived session-5 v3 outcomes
+        uses: actions/download-artifact@v4
+        with:
+          name: session5-adaptive-v3-latency-51993533726
+          run-id: 51993533726
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate immutable inputs
+        shell: bash
+        run: |
+          test -s imported/s4/2026-12-25T07-51-30-069Z/dynamic_features.jsonl
+          test -s imported/s5/2026-12-26T11-13-48-438Z/dynamic_features.jsonl
+          test -s final-replay/session-risk-budget.json
+          test -s session5-adaptive-v3-delay-0.json
+          mkdir -p audit-output
+      - name: Run point-in-time pre-entry context audit
+        run: |
+          python analysis/pre_entry_context_volatility_audit.py \
+            --session4-features imported/s4/2026-12-25T07-51-30-069Z/dynamic_features.jsonl \
+            --session4-replay final-replay/session-risk-budget.json \
+            --session5-features imported/s5/2026-12-26T11-13-48-438Z/dynamic_features.jsonl \
+            --session5-replay session5-adaptive-v3-delay-0.json \
+            --output audit-output/pre-entry-context-volatility-audit.json
+      - name: Upload pre-entry context audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-entry-context-volatility-audit-${{ github.run_id }}
+          path: audit-output/
+          if-no-files-found: error
+          retention-days: 30
