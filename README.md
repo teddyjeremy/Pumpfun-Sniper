@@ -353,3 +353,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - It resolved via hard-loss cap at -62.89% net after a +10.17% peak; the trigger mark was -62.93%.
 - Session-4 portfolio now has 9 resolved, 3 unresolved/open and 61 abstentions. Resolved mean -20.95%; 7 hard-loss exits and 2 adaptive-trailing exits.
 - Remaining open positions: `A1sZgMdN...`, `HSvYMW6S...`, and `61CF7MHU...`. The next bounded backfill targets A1sZg.
+
+
+### Ninth session-4 portfolio position recovered
+
+- Backfill targeted `A1sZgMdN...`, recovered 28 new unique TradeEvents (17 Helius credits; complete slot window), and expanded the path from zero to 35 post-entry states.
+- It resolved via hard-loss cap at -13.06% net after a -11.73% trigger mark.
+- Session-4 portfolio now has 10 resolved, 3 unresolved/open and 60 abstentions. Resolved mean -20.16%; 8 hard-loss exits and 2 adaptive-trailing exits.
+- Remaining open positions: `Gu9SE4RV...` (trigger but no successor), `HSvYMW6S...` (no exit trigger), and `61CF7MHU...` (no post-entry state). The next bounded backfill targets Gu9SE4RV.
