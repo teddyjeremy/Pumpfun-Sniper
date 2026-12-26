@@ -288,3 +288,18 @@ Creator attribution remains a priority blocker: exact TradeEvent creator-to-laun
 - Full explanation: `research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md`.
 - Validation status: code committed; GitHub syntax/test workflow result still needs confirmation. Do not launch a collection until validation passes.
 - Next: validate source; then run a short collection to confirm new fields and creator-update observation capture. Afterward build as-of wallet/creator profiles with no future leakage.
+
+
+## Five-session participant profile experiment — 2026-12-26
+
+- Added reproducible builder `analysis/build-participant-profiles.py`; included it in the CI Python syntax-check command.
+- Processed five archived sessions: 24,422 TradeEvents and 4,365 launch records.
+- Found 6,364 distinct TradeEvent user wallets; 471 appeared in at least two sessions, 151 in at least three, and 25 in all five.
+- 1,825 wallets traded at least two mints; 378 traded at least five; 140 traded at least ten.
+- Found 1,249 distinct declared launch creator addresses; 124 appeared in at least two sessions, 40 in at least three, and 6 in all five.
+- 32 / 4,365 launches had create payer different from declared creator argument.
+- TradeEvent creator differed from launch creator on 9,149 / 24,422 rows. At mint level, 185 observed mints began with a matching creator then later changed; 186 mints had multiple creator values. This supports time-varying creator-state handling, but does not reconstruct the cause for every mismatch.
+- Outputs include retrospective wallet/creator tables, per-mint creator observations, and a strictly-prior-receipt-time wallet feature table. The latter is not chain-time ordering; transaction_index is null in archived TradeEvents.
+- Full findings: `research/FIVE_SESSION_WALLET_AND_CREATOR_PARTICIPANT_PROFILES_2026-12-26.md`.
+- Creator semantics and collector change: `research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md`.
+- Local verification: profile builder passed `py_compile` and internal count assertions. GitHub Actions validation run has not yet been confirmed; do not treat CI as green until a run is visible.
