@@ -37,8 +37,9 @@ class CreatorStateTimelineTests(unittest.TestCase):
             {"session":"s","mint":"m","received_at":"2026-01-01T00:00:01Z","signature":"c","creator":"C"},
             {"session":"s","mint":"m","received_at":"2026-01-01T00:00:02Z","signature":"d","creator":"D"},
         ]
-        rows = mod.build_asof_features(trades, [], {})
+        rows = mod.build_asof_features(trades, [], {("s","m"):{"creator_arg":"DeclaredA"}})
         self.assertIsNone(rows[0]["prior_confirmed_trade_event_creator"])
+        self.assertEqual(rows[0]["declared_create_creator_arg"],"DeclaredA")
         self.assertEqual(rows[1]["prior_confirmed_trade_event_creator"],"A")
         self.assertEqual(rows[2]["prior_confirmed_trade_event_creator"],"A")
         self.assertIsNone(rows[3]["prior_confirmed_trade_event_creator"])
