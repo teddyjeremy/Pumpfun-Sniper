@@ -196,3 +196,8 @@ The current research programme profiles recurring wallets and declared creators 
 - Reproducible profile builder: [analysis/build-participant-profiles.py](analysis/build-participant-profiles.py)
 
 The profile builder exports retrospective descriptive tables and a receipt-time-as-of wallet feature table. Its warnings about receipt-time ordering, missing transaction indices, selective raw-transaction coverage and non-PnL gross amounts are part of the research contract.
+
+
+### Dynamic rule validation
+
+- [Five-session dynamic rule walk-forward and fee sensitivity](research/FIVE_SESSION_DYNAMIC_RULE_WALKFORWARD_AND_FEE_SENSITIVITY_2026-12-26.md) — 26,212 causal snapshots, five chronological sessions, event-specific fee replay, and the next full-lifecycle dynamic exit experiments.
