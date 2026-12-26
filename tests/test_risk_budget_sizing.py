@@ -97,6 +97,22 @@ class RiskBudgetSizingTests(unittest.TestCase):
         self.assertLess(reduced, full)
         self.assertAlmostEqual(reduced / MODULE.BASE.LAMPORTS * 58, 0.1, places=3)
 
+    def test_portfolio_exposure_sums_each_position_actual_reserved_risk(self):
+        entries = [
+            {"entry":{"_slot":10,"_ms":None},"stake":int(0.2/58*MODULE.BASE.LAMPORTS),
+             "planned_stress_loss_usd":0.333},
+            {"entry":{"_slot":11,"_ms":None},"stake":int(0.3/58*MODULE.BASE.LAMPORTS),
+             "planned_stress_loss_usd":0.333},
+        ]
+        results = [
+            {"status":"unresolved","actual_stake_lamports":entries[0]["stake"],
+             "reserved_stress_loss_usd":0.2,"mark_history":[]},
+            {"status":"unresolved","actual_stake_lamports":entries[1]["stake"],
+             "reserved_stress_loss_usd":0.3,"mark_history":[]},
+        ]
+        exposure = MODULE.portfolio_exposure_summary(entries,results,58,12)
+        self.assertAlmostEqual(exposure["terminal_reserved_stress_loss_usd"],0.5,places=6)
+
     def test_invalid_risk_parameters_rejected(self):
         cap = int(5 / 58 * MODULE.BASE.LAMPORTS)
         for equity, risk, stress in [(0, 0.25, 100), (1000, 0, 100),
