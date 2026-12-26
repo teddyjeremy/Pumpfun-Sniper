@@ -1,0 +1,70 @@
+name: Analyze targeted wallet history follow-up
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/analyze-targeted-wallet-history-followup.yml"
+      - "analysis/build-wallet-history-index.py"
+      - "analysis/analyze-targeted-wallet-history.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: analyze-targeted-wallet-history-followup
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: \${{ github.token }}
+      SOURCE_RUN_ID: "51939600353"
+      BACKFILL_RUN_ID: "51957288145"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download original session and follow-up backfill artifacts
+        run: |
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "pumpfun-raw-51939600353-1" --dir data/source
+          gh run download "$BACKFILL_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "targeted-wallet-history-followup-51957288145-1" --dir data/backfill
+
+      - name: Build first-observed wallet indexes
+        run: |
+          TRADE_EVENTS="$(find data/source -type f -name trade_events.jsonl | head -n 1)"
+          test -n "$TRADE_EVENTS"
+          python analysis/build-wallet-history-index.py \
+            --trade-events "$TRADE_EVENTS" \
+            --output data/wallet-history-index.json
+
+      - name: Decode follow-up wallet transfers
+        run: |
+          python analysis/analyze-targeted-wallet-history.py \
+            --transactions data/backfill/targeted_wallet_transactions.jsonl \
+            --targets research/targeted-wallet-backfill-followup-run12.json \
+            --wallet-index data/wallet-history-index.json \
+            --output-dir data/wallet-transfer-analysis
+
+      - name: Upload follow-up wallet transfer analysis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallet-transfer-followup-analysis-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: |
+            data/wallet-history-index.json
+            data/wallet-transfer-analysis/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
