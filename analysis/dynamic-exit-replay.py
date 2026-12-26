@@ -350,8 +350,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             trigger = {"trigger_index": idx, "trigger_slot": slot,
                        "trigger_ms": event_ms, "trigger_net_pct": net_pct,
                        "reason": reason,
-                       "trailing_boundary_pct": trailing_boundary if policy == "adaptive_trailing_stop" else None,
-                       "trailing_diagnostics": trailing_diagnostics if policy == "adaptive_trailing_stop" else None}
+                       "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None,
+                       "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None}
             break
 
     if trigger is None:
