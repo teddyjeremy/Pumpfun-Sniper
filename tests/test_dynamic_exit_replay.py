@@ -110,6 +110,17 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertEqual(calm_diag["tightening_pct_points"], 0.0)
         self.assertEqual(volatile_diag["base_boundary_pct"], -2.0)
 
+    def test_precise_depth_ratio_does_not_false_tighten_when_impact_improves(self):
+        integer_boundary, integer_diag = mod.adaptive_protective_boundary(
+            0.0, 2.0, 1.0, 100.0, 0, 8.0)
+        precise_boundary, precise_diag = mod.adaptive_protective_boundary(
+            0.0, 0.70, 1.0, 100.0, 0, 8.0)
+        self.assertEqual(integer_diag["depth_deterioration"], 2.0)
+        self.assertEqual(integer_boundary, -6.0)
+        self.assertAlmostEqual(precise_diag["depth_deterioration"], 0.70)
+        self.assertEqual(precise_diag["tightening_pct_points"], 0.0)
+        self.assertEqual(precise_boundary, -8.0)
+
     def test_adaptive_protective_stop_tightens_with_depth_and_sell_pressure(self):
         boundary, diagnostic = mod.adaptive_protective_boundary(
             0.0, 10.0, 5.0, -100.0, 2, 8.0)
