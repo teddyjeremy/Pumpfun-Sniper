@@ -573,3 +573,12 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Triggered 5/35 actual session-4 positions and 12/54 session-5 positions. Creator selling often dominated the trigger-slot sell flow, but the hybrid changed no win counts, unresolved counts, abstentions or worst loss.
 - Mean resolved return improved only +0.29 pp in session 4 and +0.05 pp in session 5; aggregate per-position paper PnL difference was about +$0.018. No edge or rule promotion.
 - Next: full portfolio replay with capacity reallocation and compare depth-normalized creator-sell size, acceleration and confirmation rules. Session 6 remains untouched.
+
+
+### Creator-sell size-threshold audit
+
+- [Exact-chain threshold report](research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md) and [reproducible audit script](analysis/creator_sell_threshold_audit.py).
+- Strictly-before-baseline-exit creator sells were found in 12 matched positions (4 session 4, 8 session 5). First eligible later-slot exit improved modeled return versus v3 in all 12; mean improvement +0.23 pp in session 4, +2.76 pp in session 5.
+- A 0.5%–1% creator SOL sale / pre-sale virtual SOL reserve threshold selected 10 positions; 2% selected 5; 5% selected none. These are exploratory sensitivities on a tiny selected sample, not validated cutoffs.
+- Same-slot creator sales are not ordered against v3 exits; same-slot ambiguity was explicitly flagged. This is a position-level counterfactual without capacity reallocation.
+- Decision: no creator exit threshold promoted. Next test is full chronological portfolio replay with capacity reallocation; session 6 remains untouched.
