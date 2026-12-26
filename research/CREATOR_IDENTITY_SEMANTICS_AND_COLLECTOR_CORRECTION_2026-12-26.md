@@ -95,3 +95,60 @@ Never backfill a later creator value onto earlier trades. Never treat co-trading
 - Creator update instruction capture: implemented, awaiting fresh-run validation.
 - Historical creator transition reconstruction: not yet complete.
 - Creator intelligence model: not yet validated.
+
+
+## Follow-up IDL audit and creator-update parser correction — 2026-12-26
+
+### Current instruction and event semantics checked
+
+The current public Pump creator-fee documentation and a published Pump bonding-curve IDL snapshot (snapshot date 2026-11-17) distinguish the following:
+
+| Instruction / event | IDL evidence | Correct interpretation |
+|---|---|---|
+| set_creator | Instruction has a creator pubkey argument; named mint account | Explicit proposed creator is in instruction args. Confirm transaction success and subsequent state observation. |
+| set_metaplex_creator | No instruction args; named mint, metadata, and bonding_curve accounts | The new creator is not present in instruction args. It is derived from Metaplex metadata; do not invent it from the instruction. |
+| migrate_bonding_curve_creator | No instruction args; mint and sharing_config accounts | Treat as a migration observation; the instruction itself does not disclose the new creator. Confirm from subsequent TradeEvent or decoded state/event evidence. |
+| admin_set_creator | Legacy instruction has a creator argument, but the published program-stream reference marks it no longer used by the program | Keep legacy decoding for historical observations; do not assume it is the current normal update path. |
+| SetCreatorEvent | Event fields: timestamp, mint, bonding_curve, creator | Stronger state-transition evidence when decoded from a successful transaction. |
+| SetMetaplexCreatorEvent | Event fields: timestamp, mint, bonding_curve, metadata, creator | Stronger state-transition evidence for metadata-derived creator updates. |
+| AdminSetCreatorEvent | Event fields include mint, old_creator, new_creator | Historical admin transition evidence. |
+
+The public Pump creator-fee documentation states that the bonding-curve creator may originate from the create instruction argument, Metaplex creator metadata, or a backend/admin set_creator operation. It also explicitly treats BondingCurve::creator as mutable state. See:
+- https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_CREATOR_FEE_README.md
+- https://rugsight.rugsight.workers.dev/instructions/pump-fun/set-creator
+- https://rugsight.rugsight.workers.dev/idl/pump-fun/events/set-creator-event
+- https://rugsight.rugsight.workers.dev/idl/pump-fun/events/set-metaplex-creator-event
+- https://rugsight.rugsight.workers.dev/idl/pump-fun/events/admin-set-creator-event
+- https://radon.sh/products/program-streams/pump-fun
+
+The IDL snapshot is not the deployed program itself and may lag a program upgrade. Re-check the live Helius IDL catalog and decoded names in the next collection before treating this list as exhaustive.
+
+### Collector bug found and fixed
+
+The previous observation code looked for mint only in instruction arguments. For these creator-update instructions, mint is a named account, not an argument. That could leave the observation's mint null even when the decoded instruction included it.
+
+The previous filter also included admin_cto and admin_cto_pool, which are not present in the checked Pump bonding-curve IDL instruction snapshot. They have been removed from the Pump creator-update filter rather than being treated as confirmed Pump instruction names.
+
+New code:
+- collector/creator-updates.mjs extracts mint from the named decoded account role.
+- It records the instruction's transaction status and distinguishes explicit creator arguments from instructions whose creator must be learned from subsequent state.
+- set_metaplex_creator and migrate_bonding_curve_creator are marked as requiring follow-up TradeEvent/state confirmation; no new creator is fabricated.
+- admin_set_creator is retained as a legacy observation only.
+- The collector now writes these observations after transaction status is known.
+- Added analysis/test-creator-update-parser.mjs with fixtures for set_creator, set_metaplex_creator, legacy admin_set_creator, and rejection of unsupported admin_cto.
+
+### Parsed Streams event-data limitation
+
+The archived session-5 raw transaction shape contains decoded instructions, transaction metadata, transfers and matched indexes, but no separate decoded Anchor events object or transaction log messages. The collector therefore cannot claim it captured SetCreatorEvent / SetMetaplexCreatorEvent payloads from those archives. For now:
+- explicit set_creator arguments are recorded as instruction evidence;
+- metadata/migration updates are pending until a subsequent TradeEvent creator value or another state source confirms the new creator;
+- same-slot ordering remains unresolved when no transaction index is supplied.
+
+A later collector enhancement can decode event discriminators from raw transaction logs or inner-instruction data only if Helius exposes those fields in Parsed Streams. Otherwise, use a targeted Parsed Events/RPC backfill for signatures already identified as creator-update candidates; do not pay for broad history scans without a measured need.
+
+### Validation status
+
+- Parser unit fixtures added.
+- validate.yml now runs the parser test and syntax check.
+- collect-data.yml now syntax-checks the new helper.
+- Fresh collection validation is still required to confirm real Parsed Streams payload shapes and decoded account-role names.
