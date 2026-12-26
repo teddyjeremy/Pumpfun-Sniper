@@ -1091,3 +1091,6 @@ Creator-level recurrence check:
 - Of 12 prior-seller entries, 5 had creator selling before entry (1 win/4 losses, mean -4.78%); 7 had no pre-entry creator sale (0 wins/7 losses, mean -17.87%). This suggests remaining inventory / timing matters, but sample is tiny.
 - Session-4 prior-seller entry group had 8 attempts but only one resolved; seven capacity-abstained.
 - Decision: prior creator sell history is a promising risk prior and performs worse on session-5 entry cohorts under both exits, but both cohorts remain negative. Current creator selling alone is not a veto. Combine prior history, pre-entry sells and remaining inventory; no hard rule approved.
+
+
+Important qualification: session-5 entry-return distributions for prior-seller versus first-time creators did not show a statistically clear separation in this small cohort (one-sided Mann–Whitney p=0.232 for v3 and p=0.147 for fixed). The strong result is creator sell propensity, not proven PnL edge. Test whether the creator sale occurs early enough and with enough remaining inventory to be adverse before exit.
