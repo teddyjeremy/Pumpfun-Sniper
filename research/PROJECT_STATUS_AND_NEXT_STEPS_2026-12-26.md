@@ -509,3 +509,26 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 2. Replicate buy-then-transfer-to-seller patterns; quantify transfer-to-first-sell lag and whether recipient sells are profitable after costs.
 3. Collect targeted wallet histories to test pretrade native funding; current raw subset cannot answer it.
 4. Add wallet/creator/fee-payer features to matched ablations against market-only and flow-only baselines.
+
+
+## Targeted wallet funding-network backfill — 2026-12-26
+
+The earlier statement that no pre-first-trade native funding was visible applied only to the partial raw-transaction subset attached to TradeEvent signatures. A separate targeted Helius address-history backfill has now found direct pretrade SOL transfers.
+
+- Backfill and decoder workflows:
+  - Run12 pretrade cohort: [51956407275](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51956407275).
+  - First transfer analysis: [51957055688](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51957055688).
+  - Counterparty follow-up: [51957288145](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51957288145); analysis [51957415130](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51957415130).
+  - Funding-source/recipient follow-up: [51957751573](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51957751573); analysis [51958007588](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51958007588).
+- Five direct pretrade SOL transfers to traders were found in the first cohort: four sender/recipient pairs, 0.050328394 SOL total. Agm→Ded (0.02 SOL) and FHpc→FPr (0.046703075 SOL across three transfers) are especially notable; the table in the full report records all five events.
+- The follow-up established ARu4 received 0.935281886 SOL in 72 transfers from 54 source addresses before its first observed trade. It also revealed large two-way flows with EjaQw8, a transfer chain from Dii6 through E25R3 to ARu4, and four ARu4→8EY transfers totalling 1.482952583 SOL before 8EY's first observed buy.
+- Agm and FHpc appear as non-trader fee-payer/funding participants. ARu4 is a trader and a high-connectivity transfer hub. These patterns do not prove common ownership or intent.
+- The same-transaction ordering check prevented a false pass-through inference: a 6o29→AaVk transfer occurred earlier in the transaction than ARu4→6o29, despite the equal amounts.
+- Full findings and caveats: \`research/TARGETED_WALLET_FUNDING_NETWORK_RUN12_2026-12-26.md\`.
+
+### Next
+
+1. Replicate the Agm/FHpc/ARu4 relationships in an independent session, using only pre-entry information.
+2. Add point-in-time pretrade funding, funder diversity, fee-payer reuse, transfer-to-first-buy lag and token-handoff features.
+3. Test incremental lift against market-only and flow-only baselines. Do not promote from one session.
+4. Keep the sixth session untouched for final confirmation. These are historical backfills, not a sixth-session collection.
