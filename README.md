@@ -1,14 +1,35 @@
 # Pumpfun-Sniper
 
-## Current project status — 2026-12-26
+## Current research status — 2026-12-26
 
-A fresh 15-minute uncapped Parsed Streams collection is running: [GitHub Actions run #12](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600353). It retains compact TradeEvents for each admitted launch through the end of the session. After upload, the next step is metadata/coverage auditing followed by dynamic entry/exit replay. The active rule hypotheses are documented in [the dynamic bot rules research specification](research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md).
+The project now has five chronological collection sessions and a first matched, full-lifecycle dynamic-exit experiment. **No profitable or production-ready strategy has been validated.** This remains offline research and paper-replay only; no wallet signing or live trades.
 
-The four-session chronological walk-forward is complete, but **no validated profitable strategy has been established**. Across 1,206 all-mint diagnostic attempts, strict-chain replay produced only one take-profit at 0.5–1% per-side slippage, zero at 2–3%, and more than 92% unresolved attempts at every setting. The adaptive policy abstained on all 24,002 snapshots. Do not loosen frozen rules or promote a candidate from these samples.
+### Five-session walk-forward
 
-The December 25 full-session reserve audit found 2,023 isolated valid SOL-reserve events and 2,895 discontinuous adjacent event pairs. The collector's known Pump instruction allowlist gap has been corrected for future sessions; old artifacts are not retroactively repaired. Non-SOL quote candidates remain excluded from the SOL strategy replay.
+The five-session walk-forward (run [51948355510](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510), artifact [17912755706](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510/artifacts/17912755706)) processed 26,212 feature snapshots. The adaptive policy abstained on all snapshots across fixed/event fee modes and 50/100/200/300 bps adverse slippage per side. On 1,308 feature-bearing labels, event-fee replay at 100 bps resolved 120 (16 TP, 104 SL) and left 1,188 unresolved. The resolved-only mean was -6.17%; the 90.8% unresolved share prevents treating this as whole-cohort expectancy.
 
-The four-session fixed-versus-event fee comparison is now complete: event fees (95-bps protocol + 30-bps creator on resolved samples) produced 33 additional stop-losses at 1% per-side slippage and no additional take-profit. The adaptive policy still abstained on all 24,002 snapshots. See [the fee comparison report](research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md) and [the current project status and next-step register](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md). The archived metadata audit found 570 quote-only candidates across 246 session-mint appearances, no transaction indexes populated, and no historical quote-mint or outer-instruction-variant fields. See [the archived metadata coverage audit](research/ARCHIVED_TRADEEVENT_METADATA_COVERAGE_2026-12-26.md). The reserve-gap breakdown found 5,170 of 5,921 mismatched adjacent events were cross-slot, confirming that same-slot ordering ambiguity alone cannot explain the fragmentation; see [the slot-distance report](research/RESERVE_GAP_SLOT_BREAKDOWN_2026-12-26.md).
+### First matched dynamic-exit experiment
+
+The preliminary matched replay used 78 exact-linear-chain entries from the two sessions with longer post-entry tapes (24 from Dec 25; 54 from Dec 26). At 100 bps adverse slippage per side:
+- Fixed +8% / -5% baseline: 66 resolved, 12 unresolved; mean resolved net -3.43%.
+- Combined dynamic prototype: 55 resolved, 23 unresolved; mean -8.08%.
+- Peak trailing prototype: 26 resolved, 52 unresolved; mean +7.31%.
+- Flow-exhaustion prototype: 27 resolved, 51 unresolved; mean +13.25%.
+
+The trailing/flow averages are resolved-only and strongly selection-biased; almost all their positive outcomes came from Dec 26, while neither policy resolved an exit in the Dec 25 session. The combined rule underperformed the fixed baseline in this sample. A nominal -8% hard-stop trigger produced a -14.17% mean resolved result because execution occurs at the next observed chain state and can gap beyond the trigger. **No exit policy is promoted.**
+
+Full methodology and sensitivity: [preliminary dynamic-exit replay](research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md). Current ordered work and coverage caveats: [project status and next steps](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md). The broader dynamic TP/SL design is specified in [dynamic TP/SL research](research/DYNAMIC_TAKE_PROFIT_STOP_LOSS_RESEARCH_SPEC_2026-12-26.md).
+
+### Next research priorities
+
+1. Make the dynamic-exit replay reproducible as a committed analysis program, including complete entry/exit coverage and unresolved-reason accounting.
+2. Implement and compare volatility-, depth-, flow- and thesis-invalidation exits on identical entry candidates, with next-state execution and hard risk budgets.
+3. Add position sizing, overlapping-position/capital constraints and portfolio drawdown.
+4. Continue point-in-time wallet and creator intelligence in parallel; prove incremental lift over market/flow baselines and resolve creator-field semantics.
+5. Collect later full-lifecycle sessions only for measured coverage gaps; keep the next later session untouched once candidate rules are frozen.
+
+Do not tune thresholds to force trades, convert unresolved paths into wins/losses, or promote results from resolved-only means. Dynamic rules and participant intelligence are both core workstreams; participant labels are not substitutes for market and execution evidence.
+
 
 A data-collection and replay-research project for studying Pump.fun launches and their first 10 seconds. This repository is research-only: it does not connect a wallet or submit trades.
 
