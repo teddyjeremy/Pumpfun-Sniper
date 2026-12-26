@@ -1,0 +1,100 @@
+# Session 4 three-position historical recovery and dynamic-stop findings — 2026-12-26
+
+## Backfills completed
+
+Three positions that the portfolio replay had actually opened were recovered using finalized Helius Parsed Events Scan history, exact reserve reconstruction, and the same event-specific fee / 100 bps adverse-slippage replay.
+
+| Position | New unique TradeEvents | Helius credits | Continuous post-entry states after recovery |
+|---|---:|---:|---:|
+| D6fMEdyF… (slot 485720427) | 17 | 14 | 32 |
+| DkfzrKAF… (slot 485720466) | 67 | 71 | 522 |
+| SqBriKB6… (slot 485720479) | 29 | 17 | 37 |
+| **Total** | **113** | **102** | — |
+
+The previous raw tape was preserved and recovered events were appended. Exact virtual-reserve continuity, not receipt-time sorting, was required before a new event could extend a chain. The same-slot D6f successor was accepted only because its reconstructed pre-state exactly equalled the entry post-state.
+
+## What the recovered exits show
+
+The portfolio used an illustrative $1,000 account, a 0.10% maximum concurrent open stress budget ($1), three concurrent slots, 100% stake-loss stress, a $5 maximum candidate stake and a 20 bps entry sell-impact cap. Each position therefore had approximately $0.333 of reserved stress capacity.
+
+| Position | Peak net return | Stop boundary / trigger | Next eligible exit | Net dollar loss |
+|---|---:|---:|---:|---:|
+| D6f | -2.30% | Hard cap trigger -69.91% | -69.44% | about -$0.231 |
+| Dkfz | +413.83% | Trailing boundary +351.75%; observed trigger -10.25% | -10.48% | about -$0.035 |
+| SqBri | +4.12% | Trailing boundary +3.12%; trigger +1.19% | -4.28% | about -$0.014 |
+
+### D6f — hard stop breached between observed states
+
+- Previous observed mark: -7.83%.
+- Next trigger observation: -69.91%.
+- Change between observed marks: **-62.08 percentage points**.
+- The -8% hard-loss boundary was not observed until the reserve state had already collapsed.
+- Next successor fill was -69.44%, slightly better than the trigger mark but nowhere near the nominal -8% boundary.
+
+### Dkfz — trailing stop failed to protect a very large peak across a reserve jump
+
+- Peak executable net mark: +413.83%.
+- Adaptive trailing boundary: +351.75%.
+- Previous observed mark: +360.60%, still above the boundary.
+- Next observed mark: -10.25%.
+- Change between observations: **-370.86 percentage points**.
+- Both the trailing boundary and hard-loss cap were breached at that next observation; the replay records the hard-cap reason because it has priority.
+- Next successor fill: -10.48%.
+
+This is the clearest evidence that a trailing stop cannot guarantee protection when price jumps from above its boundary to far below it between observable reserve states.
+
+### SqBri — trailing trigger occurred, but successor execution erased the gain
+
+- Peak: +4.12%.
+- Previous observed mark: +4.12%.
+- Trailing boundary at trigger: +3.12%.
+- Trigger mark: +1.19%.
+- Next eligible successor fill: -4.28%.
+- Trigger-to-fill deterioration: **-5.47 percentage points**.
+
+The adaptive trailing logic did trigger, but the modeled next-state fill turned a small positive trigger mark into a loss.
+
+## Portfolio result after recovery
+
+The three recovered positions are now resolved. The portfolio replay then admitted new candidates only after observed exits released slots.
+
+- 73 total candidate entries.
+- 3 resolved.
+- 3 unresolved/open.
+- 67 abstained because all three concurrent slots remained occupied.
+- Maximum concurrent positions: 3.
+- Mean resolved net return: **-28.07%**.
+- Median resolved net return: -10.48%.
+- Worst resolved net return: -69.44%.
+- Exit reasons: two hard-loss-cap exits and one adaptive trailing-stop exit.
+
+The unresolved positions are:
+- `9sCDPFhE...` — 2 post-entry states, last observed mark -3.74%.
+- `E5vU1XBZ...` — no executable post-entry state.
+- `HSvYMW6S...` — 2 post-entry states, last observed mark -6.49%.
+
+They remain open in the accounting and retain all three portfolio slots. The next bounded backfill is targeting the earliest unresolved position, 9sCDPFhE.
+
+## Risk-budget scope clarification
+
+The 0.10% figure is a **maximum concurrent open stress budget**, divided across three slots. It is not a cumulative daily/session loss limit. When an exit is observed, that slot's capacity is reused for a later entry. The realized losses from the three recovered positions therefore do not consume a separate daily loss allowance.
+
+A separate cumulative session-loss / drawdown circuit breaker is still required before any live deployment. No live trading is enabled.
+
+## Decision
+
+- Keep adaptive trailing and hard stops as decision mechanisms, not guaranteed maximum-loss promises.
+- Keep the 100%-of-stake stress assumption until a larger independent sample supports a lower value.
+- Do not loosen trailing percentages to make these outcomes look better.
+- Add latency-aware exit execution sensitivity: trigger-state quote (optimistic bound), next eligible state (current conservative model), and delayed successor states.
+- Continue targeted historical recovery for the three unresolved positions, but preserve missing data as unresolved.
+
+## Reproduction
+
+- First actual-position backfill: [run 51974351618](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51974351618).
+- Second actual-position backfill: [run 51974647774](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51974647774).
+- Third actual-position backfill: [run 51975105116](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51975105116).
+- Current replay with previous-observation and trailing-boundary diagnostics: [run 51975345063](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51975345063).
+- Code: `analysis/dynamic-exit-replay.py`, `analysis/helius_parsed_events_backfill.py`.
+
+The untouched sixth session remains reserved for independent confirmation after definitions and rules are frozen.
