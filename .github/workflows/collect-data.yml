@@ -1,6 +1,9 @@
 name: Collect Pump.fun data
 
 on:
+  push:
+    paths:
+      - ".github/workflows/collect-data.yml"
   workflow_dispatch:
     inputs:
       duration_minutes:
@@ -36,12 +39,12 @@ jobs:
     timeout-minutes: 360
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
-      COLLECTION_MINUTES: ${{ inputs.duration_minutes }}
-      TRADE_EVENT_CAPTURE_SECONDS: ${{ inputs.trade_event_capture_seconds }}
+      COLLECTION_MINUTES: ${{ github.event.inputs.duration_minutes || '15' }}
+      TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '0' }}
       # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
-      HELIUS_COMMITMENT: ${{ inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
+      HELIUS_COMMITMENT: ${{ github.event.inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
-      COLLECTOR_MODE: ${{ inputs.collector_mode }}
+      COLLECTOR_MODE: ${{ github.event.inputs.collector_mode || 'parsed' }}
 
     steps:
       - name: Check out repository
@@ -87,9 +90,9 @@ jobs:
             node collector/index.mjs
           fi
 
-      - name: Skip automatic RPC recovery in credit-budgeted Parsed mode
-        if: always() && inputs.collector_mode == 'parsed'
-        run: echo "Automatic RPC gap recovery is disabled for this budgeted run to avoid extra, unbounded Helius API usage. Reconnect gaps will be reported for later targeted recovery."
+      - name: Skip automatic RPC recovery in Parsed mode
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: echo "Automatic RPC gap recovery is disabled for Parsed mode. Reconnect gaps will be reported for later targeted recovery."
 
       - name: Upload raw collection
         if: always()
