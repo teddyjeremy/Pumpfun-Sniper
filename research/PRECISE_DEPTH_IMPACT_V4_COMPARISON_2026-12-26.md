@@ -75,3 +75,17 @@ The precise ratio therefore removes false depth-deterioration flags in this samp
 - Network fee assumptions omit priority fees, ATA/rent and some instruction costs.
 - Receipt-time ordering and missing transaction_index remain.
 - No inference about limit-order-book depth from reserve impact alone.
+
+
+## Final recovered session-4 matched comparison
+
+A separate replay used the immutable final session-4 recovery artifact, including the twenty-second backfill, with identical v3/v4 entries and portfolio assumptions:
+- Workflow [51993901922](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922) succeeded; artifact [17928559529](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922/artifacts/17928559529).
+- Inputs: `backfill-twentytwo/combined_trade_events.jsonl` plus `final-replay/reserve_chains.jsonl` from immutable artifact [17929202744](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993533764/artifacts/17929202744).
+- Both v3 and v4: 73 entry attempts, 32 resolved, 3 unresolved, 38 capacity abstentions; mean -8.56%, median -9.11%, P10 -14.69%, worst -17.53%.
+- V3 and v4 had identical resolved exit returns and the same trigger/fill outcomes across the 73 records. The final session-4 sample had 111 diagnostic states; integer ratios were all 1.0, precise ratios ranged 0.272–1.077, and no precise ratio reached 1.5. Thus the rounding defect observed in session 5 did not occur in this session-4 sample.
+- Fixed +8/-5 on the same cohort: 32 resolved, 3 unresolved, 38 capacity abstentions; mean -8.81%, median -8.59%, P10 -13.44%, worst -17.55%.
+- Paired v3 versus fixed on 32 resolved entries: v3 better on 20, worse on 11, equal on one; mean paired difference +0.26 pp, median +0.03 pp. This small, skew-sensitive result is not an edge claim; v3's P10 was worse than fixed.
+- Decision: v4's measurement correction has not improved realized PnL in either session. Keep v3/v4 unapproved; session 6 remains untouched.
+
+This final recovered session-4 result supersedes the earlier twenty-first-recovery session-4 figures in the cross-session diagnostic report. The newer final recovery has 32 resolved, 3 unresolved and 38 capacity abstentions (rather than 29/3/41).
