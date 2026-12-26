@@ -1,0 +1,56 @@
+name: Targeted wallet funding network backfill
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/targeted-wallet-funding-network-backfill.yml"
+      - "analysis/targeted-wallet-history-backfill.py"
+      - "research/targeted-wallet-backfill-funding-network-run12.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: targeted-wallet-funding-network-backfill
+  cancel-in-progress: true
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HELIUS_API_KEY: \${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate API key and script
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::HELIUS_API_KEY secret is missing."
+            exit 1
+          fi
+          python -m py_compile analysis/targeted-wallet-history-backfill.py
+
+      - name: Fetch funding network wallet histories
+        run: |
+          python analysis/targeted-wallet-history-backfill.py \
+            --targets research/targeted-wallet-backfill-funding-network-run12.json \
+            --output-dir data/targeted-wallet-funding-network
+
+      - name: Upload funding network histories
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-wallet-funding-network-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: data/targeted-wallet-funding-network/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
