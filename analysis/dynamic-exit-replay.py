@@ -484,8 +484,10 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         stake_lamports = result.get("actual_stake_lamports", entry["stake"])
         stake_usd = stake_lamports / BASE.LAMPORTS * sol_usd
         entry_slot = entry["entry"]["_slot"]
+        reserved_stress_loss_usd = float(result.get(
+            "reserved_stress_loss_usd", entry.get("planned_stress_loss_usd") or 0.0))
         events.setdefault(entry_slot, {"entries": [], "marks": [], "exits": []})["entries"].append(
-            (index, stake_usd))
+            (index, stake_usd, reserved_stress_loss_usd))
         for mark in result.get("mark_history", []):
             slot = int(mark["slot"])
             events.setdefault(slot, {"entries": [], "marks": [], "exits": []})["marks"].append(
@@ -509,11 +511,10 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         bucket = events[slot]
         # Conservative same-slot ordering: commit new stakes, apply all available
         # marks, then process exits. Cross-mint order within a slot is not guessed.
-        for index, stake_usd in bucket["entries"]:
+        for index, stake_usd, reserved_stress_loss_usd in bucket["entries"]:
             open_positions[index] = {
                 "stake_usd": stake_usd,
-                "reserved_stress_loss_usd": float(result.get("reserved_stress_loss_usd",
-                    entry.get("planned_stress_loss_usd") or 0.0)),
+                "reserved_stress_loss_usd": reserved_stress_loss_usd,
                 "mark_pnl_usd": None, "last_mark_slot": None,
                 "post_entry_mark_count": 0,
             }
