@@ -745,3 +745,11 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - The path expanded from 3 to 678 post-entry states; the previously unresolved hard-stop trigger now has a successor fill at -6.57% net after a -8.70% trigger mark.
 - Session-4 portfolio now has 8 resolved, 3 unresolved/open and 62 abstentions. Resolved mean -15.71%; 6 hard-loss exits and 2 adaptive-trailing exits.
 - Remaining unresolved positions: `3hoWyNoP...`, `A1sZgMdN...`, and `HSvYMW6S...`. The next bounded backfill targets 3hoWy.
+
+
+### Eighth session-4 portfolio position recovered
+
+- Backfill targeted `3hoWyNoP...`, recovered 14 new unique TradeEvents (16 Helius credits; complete slot window), and expanded the path from zero to 42 continuous post-entry states.
+- It resolved via hard-loss cap at -62.89% net after a +10.17% peak; the trigger mark was -62.93%.
+- Session-4 portfolio now has 9 resolved, 3 unresolved/open and 61 abstentions. Resolved mean -20.95%; 7 hard-loss exits and 2 adaptive-trailing exits.
+- Remaining open positions: `A1sZgMdN...`, `HSvYMW6S...`, and `61CF7MHU...`. The next bounded backfill targets A1sZg.
