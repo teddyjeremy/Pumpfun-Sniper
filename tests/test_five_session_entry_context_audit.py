@@ -60,9 +60,9 @@ class FiveSessionEntryContextAuditTests(unittest.TestCase):
                         json.dumps(replay),
                     )
             result = analyse_archive(archive_path, permutations=25)
-            self.assertEqual(result["coverage"]["entry_attempts"], 15)
-            self.assertEqual(result["coverage"]["resolved_attempts"], 10)
-            self.assertEqual(result["coverage"]["unresolved_attempts"], 5)
+            self.assertEqual(result["coverage"]["candidate_rows"], 15)
+            self.assertEqual(result["coverage"]["resolved_entries"], 10)
+            self.assertEqual(result["coverage"]["unresolved_rows"], 5)
             self.assertEqual(result["coverage"]["resolved_joined"], 5)
             self.assertEqual(result["coverage"]["resolved_without_prior_snapshot"], 5)
             self.assertEqual(result["coverage"]["wins_joined"], 0)
