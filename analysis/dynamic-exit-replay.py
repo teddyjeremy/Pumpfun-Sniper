@@ -294,6 +294,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     protective_diagnostics = {}
     last_observed_slot, last_observed_ms, last_mark_net_pct = None, None, None
     mark_history = []
+    adaptive_state_history = []
     entry_fee = position["entry_fee_bps"]
     entry_proceeds = BASE.sell_lamports(tokens, *entry["_post"], entry_fee, slippage_bps)
     previous_observed_slot = entry["_slot"]
@@ -393,6 +394,57 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 peak, volatility, current_impact, position.get("entry_exit_impact_bps"),
                 flow_net, flow_sells, hard_cap_pct, trailing_boundary,
                 activation_pct=4.0, base_giveback_fraction=0.35)
+            protective_crossed = (
+                prior_observed_net_pct is not None
+                and prior_observed_net_pct > protective_boundary
+                and net_pct <= protective_boundary
+            )
+            trailing_crossed = (
+                trailing_diagnostics.get("active", False)
+                and prior_observed_net_pct is not None
+                and prior_observed_net_pct > trailing_boundary
+                and net_pct <= trailing_boundary
+            )
+            impact_ratio = (
+                current_impact / position["entry_exit_impact_bps"]
+                if current_impact is not None
+                and position.get("entry_exit_impact_bps") not in (None, 0)
+                else None
+            )
+            adaptive_state_history.append({
+                "slot": slot,
+                "elapsed_ms": event_ms,
+                "net_pct": net_pct,
+                "previous_net_pct": prior_observed_net_pct,
+                "mark_change_pct_points": (
+                    net_pct - prior_observed_net_pct
+                    if prior_observed_net_pct is not None else None
+                ),
+                "peak_net_pct": peak,
+                "volatility_pct": volatility,
+                "current_exit_impact_bps": current_impact,
+                "entry_exit_impact_bps": position.get("entry_exit_impact_bps"),
+                "exit_impact_ratio": impact_ratio,
+                "external_flow_net_lamports_last_5": flow_net,
+                "external_sell_count_last_5": flow_sells,
+                "protective_boundary_pct": protective_boundary,
+                "previous_protective_boundary_pct": prior_protective_boundary,
+                "protective_boundary_crossed_between_observations": protective_crossed,
+                "protective_crossing_gap_pct_points": (
+                    net_pct - prior_observed_net_pct
+                    if protective_crossed else None
+                ),
+                "trailing_boundary_pct": trailing_boundary,
+                "previous_trailing_boundary_pct": prior_trailing_boundary,
+                "trailing_boundary_crossed_between_observations": trailing_crossed,
+                "trailing_crossing_gap_pct_points": (
+                    net_pct - prior_observed_net_pct
+                    if trailing_crossed else None
+                ),
+                "hard_loss_cap_breached": net_pct <= -hard_cap_pct,
+                "protective_diagnostics": protective_diagnostics,
+                "trailing_diagnostics": trailing_diagnostics,
+            })
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
             elif net_pct <= protective_boundary:
@@ -480,7 +532,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "last_observed_slot": last_observed_slot,
                 "last_observed_ms": last_observed_ms,
                 "last_mark_net_pct": last_mark_net_pct,
-                "mark_history": mark_history}
+                "mark_history": mark_history,
+                "adaptive_state_history": adaptive_state_history}
 
     # Trigger event is not the fill. Execute at the next eligible successor,
     # optionally skipping additional eligible states to model exit latency.
@@ -534,6 +587,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "last_observed_ms": last_observed_ms,
             "last_mark_net_pct": last_mark_net_pct,
             "mark_history": mark_history,
+            "adaptive_state_history": adaptive_state_history,
         }
     return {"status": "unresolved", "reason": "trigger_without_later_executable_state",
             "trigger": trigger, "exit_delay_states": exit_delay_states,
