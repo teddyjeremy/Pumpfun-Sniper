@@ -1,5 +1,8 @@
 import unittest
-from analysis.helius_parsed_events_backfill import event_key, extract_trade_events, select_targets
+from unittest.mock import patch
+from analysis.helius_parsed_events_backfill import (
+    MAX_SCAN_REQUEST_CREDITS, event_key, extract_trade_events, scan_target, select_targets
+)
 
 
 class HeliusParsedEventsBackfillTests(unittest.TestCase):
@@ -37,6 +40,37 @@ class HeliusParsedEventsBackfillTests(unittest.TestCase):
         row={"mint":"mint","signature":"sig","is_buy":True,"sol_amount":"10",
              "token_amount":"20","virtual_sol_reserves":"110","virtual_token_reserves":"90"}
         self.assertEqual(event_key(row),event_key(dict(row)))
+
+
+    def test_priority_selection_chooses_open_unresolved_positions_by_entry_time(self):
+        raw=[
+            {"mint":"mint-a","slot":10,"status":"successful","virtual_sol_reserves":"110",
+             "virtual_token_reserves":"90","sol_amount":"10","token_amount":"10","is_buy":True},
+        ]
+        base={"policies":{"adaptive_trailing_stop_v2":{"trades":[
+            {"mint":"mint-a","entry_slot":10,"entry_source_line":1,"post_entry_chain_states":0}
+        ]}}}
+        priority={"policies":{"adaptive_trailing_stop_v2":{"trades":[
+            {"mint":"mint-later","entry_slot":30,"status":"unresolved","reason":"no_exit_trigger_observed","post_entry_chain_states":2},
+            {"mint":"mint-earlier","entry_slot":20,"status":"unresolved","reason":"no_executable_post_entry_state","post_entry_chain_states":0},
+            {"mint":"mint-skipped","entry_slot":5,"status":"abstained","reason":"portfolio_concurrent_position_cap"},
+        ]}}}
+        selected=select_targets(raw,base,1,priority)
+        self.assertEqual(selected[0]["mint"],"mint-earlier")
+        self.assertEqual(selected[0]["existing_post_entry_chain_states"],0)
+
+    def test_scan_credit_guard_never_issues_request_that_could_exceed_budget(self):
+        page={"data":[],"paginationToken":"cursor","scan":{
+            "creditsCharged":15,"scannedTransactions":1000,
+            "matchedTransactions":100,"stoppedOn":"limit"
+        }}
+        with patch("analysis.helius_parsed_events_backfill.post_scan", return_value=page) as mocked:
+            result=scan_target("key",{"mint":"mint-a","entry_slot":10},20,
+                               10,10000,30,100)
+        self.assertEqual(mocked.call_count,1)
+        self.assertLessEqual(result["credits_charged"],30)
+        self.assertFalse(result["pagination_complete"])
+        self.assertEqual(result["next_pagination_token"],"cursor")
 
     def test_selects_disconnected_mints_with_most_later_raw_events(self):
         raw=[
