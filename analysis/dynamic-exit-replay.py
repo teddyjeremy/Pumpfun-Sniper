@@ -364,6 +364,13 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                            net_pct - prior_observed_net_pct
                            if prior_observed_net_pct is not None else None),
                        "reason": reason,
+                       "hard_loss_cap_breached": net_pct <= -hard_cap_pct,
+                       "trailing_boundary_breached": (
+                           trailing_diagnostics.get("active", False)
+                           and net_pct <= trailing_boundary
+                           if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2")
+                           else False
+                       ),
                        "previous_trailing_boundary_pct": (
                            prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None),
                        "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2") else None,
