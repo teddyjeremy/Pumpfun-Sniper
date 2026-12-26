@@ -318,9 +318,9 @@ def main():
     with combined_path.open("w", encoding="utf-8") as target_handle:
         for row in raw_events:
             clean_row = {key: value for key, value in row.items() if key != "_source_line"}
-            target_handle.write(json.dumps(clean_row, separators=(",", ":")) + "\\n")
+            target_handle.write(json.dumps(clean_row, separators=(",", ":")) + chr(10))
         for row in recovered:
-            target_handle.write(json.dumps(row, separators=(",", ":")) + "\\n")
+            target_handle.write(json.dumps(row, separators=(",", ":")) + chr(10))
 
     summary = {
         "selected_targets": targets,
