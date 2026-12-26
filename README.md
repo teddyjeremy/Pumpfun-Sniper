@@ -21,7 +21,7 @@ Both modes subscribe to Pump.fun (`6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`)
 
 ### Parsed mode data
 
-Parsed mode connects to `wss://beta.helius-rpc.com`. The budgeted collection profile subscribes only to Pump.fun create/create_v2 and buy/sell instruction variants, with CPI matching enabled and failed transactions excluded. PumpSwap is not subscribed in this profile. This is narrower than the historical broad collector: it reduces delivered events and Helius credit use, but it will not capture PumpSwap migration/pool activity or unrelated Pump.fun instructions. Instruction names are based on Helius's current Pump.fun program catalog and should be reviewed when the IDL changes.
+Parsed mode connects to `wss://beta.helius-rpc.com`. The collection profile subscribes to Pump.fun create/create_v2 and buy/sell instruction variants, with CPI matching enabled and failed transactions excluded. PumpSwap is not subscribed in this profile. This is narrower than the historical broad collector: it narrows the subscribed event set, but it will not capture PumpSwap migration/pool activity or unrelated Pump.fun instructions. Instruction names are based on Helius's current Pump.fun program catalog and should be reviewed when the IDL changes.
 
 Each notification is stored in `raw_transactions.jsonl` with:
 - Full transaction account keys, slot, fee payer, fee and status/error.
@@ -105,12 +105,12 @@ That script batches signatures for supplemental decoded transaction data. Keep i
 - Transactions unrelated to those programs are not collected, even if they move the same token.
 - Parsed mode retains transaction-level token/native transfers, but the current schema does not provide pre/post account balance arrays or blockTime.
 - Parsed mode does not currently open per-mint account subscriptions, track every buyer token account, creator wallet, pool/vault, or arbitrary SPL account.
-- Reconnects create possible gaps. The collector records close codes, connection lifetimes, last delivered slots and notification timestamps; it detects stalled delivery and forces a reconnect. Reconnect backoff resets only after a stable connection. Automatic recovery is disabled in the budgeted Parsed profile; reconnect gaps must be recovered later with a separately budgeted job.
+- Reconnects create possible gaps. The collector records close codes, connection lifetimes, last delivered slots and notification timestamps; it detects stalled delivery and forces a reconnect. Reconnect backoff resets only after a stable connection. Automatic recovery is disabled in the Parsed profile; reconnect gaps must be recovered later with a separate recovery job.
 - A local WebSocket receipt timestamp is not a chain execution timestamp. Same-slot transaction ordering also needs a transaction index before it can be treated as exact.
 - Pump.fun bonding-curve and PumpSwap pool activity are different venues; preserve venue identity when reconstructing price and reserves.
 - Never treat a missing notification or failed transaction as a successful trade.
 
-The budgeted Parsed run intentionally collects a narrower event set to control Helius usage. Keep the filter version and coverage limitations with each artifact; do not compare its launch counts directly with the older broad Pump.fun + PumpSwap sessions. The intended research loop is: collect launches → reconstruct their early activity → analyze wallet concentration and liquidity/flow → form entry/exit hypotheses → replay with fees, impact, latency, failures and sellability → test on later unseen sessions.
+The Parsed run intentionally collects a narrower event set focused on Pump.fun launch and curve-trade activity. Keep the filter version and coverage limitations with each artifact; do not compare its launch counts directly with the older broad Pump.fun + PumpSwap sessions. The intended research loop is: collect launches → reconstruct their early activity → analyze wallet concentration and liquidity/flow → form entry/exit hypotheses → replay with fees, impact, latency, failures and sellability → test on later unseen sessions.
 
 
 ## Initial first-10-second research setup
@@ -171,9 +171,9 @@ Parsed Streams remains confirmed-only; the workflow does not pretend that settin
 
 ## Frozen first-10-second holdout workflow
 
-A separate, budgeted holdout workflow has been added so the existing research thresholds are not silently tuned on new data.
+A separate holdout workflow has been added so the existing research thresholds are not silently tuned on new data.
 
-1. Run .github/workflows/collect-frozen-holdout.yml manually. Defaults are 15 minutes and a hard cap of 25,000 delivered Parsed Stream events. It uses confirmed Pump.fun-only Parsed Streams, excludes Mayhem launches and unknown-mode events, disables automatic RPC recovery, and retains the 10-second completion tail.
+1. Run .github/workflows/collect-frozen-holdout.yml manually. The default duration is 15 minutes and collection ends by duration plus the 10-second completion tail. It uses confirmed Pump.fun-only Parsed Streams, excludes Mayhem launches and unknown-mode events, disables automatic RPC recovery, and retains the 10-second completion tail.
 2. Record the collection run ID and exact raw artifact name.
 3. Run .github/workflows/replay-frozen-holdout.yml with the baseline Dec 21 replay artifact run ID/name and the new holdout collection run ID/name. This stage downloads artifacts only; it makes no Helius calls.
 4. Inspect the fixed-dollar curve replay artifact. The Strict Early Impulse v0.3 screen, atomic-batch context and broad external-buy diagnostic remain frozen. Do not tune thresholds after seeing the holdout.
