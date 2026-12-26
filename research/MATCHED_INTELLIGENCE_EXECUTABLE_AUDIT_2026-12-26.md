@@ -29,6 +29,21 @@ This is a diagnostic audit, not a strategy optimization or a promotion of any fe
 
 The session-5 replay has 112 trades but only 109 have the 2-second feature snapshot; those three are not silently imputed. Importantly, the replay labels both no-entry abstentions and entered-but-unresolved paths with status unresolved. Their reason fields separate them: 879 mints had no eligible external buy after the two-slot wait, so no position was opened; 309 mints were entered but had no continuous later reserve-chain state reaching TP or SL. The actual entry-attempt cohort is therefore 429, with 120 resolved and 309 unresolved after entry. The resolved cohort is still a small, highly selected subset.
 
+### Why the 309 entered paths remain unresolved
+
+| Session | Entered, zero later continuous states | Later states observed, but no TP/SL trigger | Total unresolved after entry |
+|---|---:|---:|---:|
+| 1 | 88 | 12 | 100 |
+| 2 | 59 | 3 | 62 |
+| 3 | 87 | 8 | 95 |
+| 4 | 49 | 2 | 51 |
+| 5 | 0 | 1 | 1 |
+| **Total** | **283** | **26** | **309** |
+
+Thus **283/309 (91.6%)** of entered-but-unresolved paths have no later continuous reserve-chain state at all. Only 26 have subsequent continuous states without reaching the fixed TP/SL trigger; their last observed executable-model marks have a median net return of approximately **-3.49%**. These marks are diagnostic only and are not realized exits.
+
+This separates a data-continuity failure from a genuine observed no-trigger path. The 283 cases cannot be interpreted as a strategy failing to exit: the required later state is absent. Session 5's 53 entry attempts are much better covered (52 resolve, one has 14 later states but no trigger), while sessions 1–4 have substantial post-entry chain gaps.
+
 ## Results: resolved-only rank associations
 
 Pooled across all five sessions, the strongest single-feature rank associations with net resolved return were:
