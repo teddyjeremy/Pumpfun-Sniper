@@ -99,7 +99,7 @@ def read_scenarios(source_path, sol_usd=58.0):
     scenarios = {}
     source = Path(source_path)
     if source.is_dir():
-        for file_path in sorted(source.glob("dynamic-exit-*.json")):
+        for file_path in sorted(source.rglob("dynamic-exit-*.json")):
             name = file_path.name
             if (name.startswith("dynamic-exit-riskbudget-")
                     or name.startswith("dynamic-exit-sessionrisk-")) and name.endswith("-100bps.json"):
