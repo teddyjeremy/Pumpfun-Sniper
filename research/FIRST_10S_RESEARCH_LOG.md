@@ -843,3 +843,14 @@ Only 751 mismatches (12.7%) were same-slot; 5,170 (87.3%) crossed slot boundarie
 Conclusion: missing intermediate reserve changes are the main continuity problem; null transaction indexes explain same-slot ordering uncertainty but not the majority of gaps. Possible causes include historical instruction filtering, unsupported variants, delivery gaps, quote-asset transitions and decode limitations. The old artifacts lack metadata to isolate these causes. Keep exact-chain exits and never interpolate.
 
 Full report: `research/RESERVE_GAP_SLOT_BREAKDOWN_2026-12-26.md`. No new collection was started.
+
+
+## 2026-12-26 — Uncapped full-capture collection and dynamic policy research
+
+The Helius delivered-event cap was removed from the Parsed Streams collector and collection workflow at the user's direction. The workflow is manual-only again. A single 15-minute Parsed Streams collection was started with `trade_event_capture_seconds=0`, retaining compact TradeEvents for each admitted launch through the end of the collection session; there is no delivered-event cap. Configuration and syntax passed, and post-removal validation #493 succeeded.
+
+Collection run: [51939600353](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600353). At the time of this log entry, the collector was still running. The run must complete and upload its raw artifact before any new-session results are claimed.
+
+A dynamic entry/exit research specification was added at `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md`. It turns the prior findings into testable hypotheses: demand acceleration and breadth; sell pressure relative to virtual SOL depth; buy-side absorption of sell bursts; higher-low confirmation; creator/early-wallet distribution; causal regime normalization; and exits driven by structural invalidation, flow reversal and dynamic trailing protection. No thresholds were promoted. The existing dynamic walk-forward's zero-candidate result remains a warning that the current expert priors are not yet a usable strategy.
+
+The next analysis must use the new session to audit quote-asset and fee metadata, reserve-chain continuity, and launch coverage; then extend the dynamic replay beyond the first 10 seconds using the longer compact tape. Use actual fixed-stake curve quotes, per-event fees, network costs and signal-to-entry delays. Preserve unresolved paths separately. No live execution.
