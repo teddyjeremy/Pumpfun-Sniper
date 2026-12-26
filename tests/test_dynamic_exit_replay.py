@@ -93,6 +93,7 @@ class DynamicExitReplayTests(unittest.TestCase):
             self.assertEqual(result["status"],"unresolved")
             self.assertEqual(result["reason"],"trigger_without_later_executable_state")
             self.assertEqual(result["eligible_successors_skipped"],1)
+            self.assertAlmostEqual(result["last_mark_net_pct"],-13.0)
         finally:
             mod.BASE.sell_lamports = original
 
