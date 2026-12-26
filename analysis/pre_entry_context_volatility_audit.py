@@ -212,9 +212,9 @@ def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_sna
         for mint, snaps in snapshot_map.items():
             if 2000 not in snaps:
                 continue
-            feats = feature_row(snaps)
+            feats = snaps[2000].get("features") or {}
             order = snaps[2000].get("launch_order")
-            if feats is None or feats.get("net_buy_depth") is None or order is None:
+            if feats.get("net_buy_depth") is None or order is None:
                 continue
             items.append((int(order), mint, float(feats["net_buy_depth"])))
         return sorted(items)
@@ -224,6 +224,8 @@ def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_sna
     s4_index = {mint: i for i, (_, mint, _) in enumerate(s4_ordered)}
     s5_index = {mint: i for i, (_, mint, _) in enumerate(s5_ordered)}
     s4_values = [value for _, _, value in s4_ordered]
+
+    gate_decisions = {"s4": {}, "s5": {}}
 
     def classify_session(session, base_prior, ordered, index_map):
         output = []
@@ -244,6 +246,15 @@ def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_sna
                         if row["features"]["net_buy_depth"] > threshold
                         else "passed_low_net_buy_depth"
                     )
+            gate_decisions[session][mint] = {
+                "decision": category,
+                "net_buy_depth": (
+                    row["features"].get("net_buy_depth")
+                    if row["features"] is not None else None
+                ),
+                "threshold": threshold,
+                "launch_order": row.get("launch_order"),
+            }
             output.append({
                 "status": row["status"],
                 "reason": row["reason"],
@@ -292,6 +303,7 @@ def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_sna
             "median": statistics.median(thresholds) if thresholds else None,
             "max": max(thresholds) if thresholds else None,
         }
+    result["gate_decisions"] = gate_decisions
     result["rule"] = {
         "quantile": quantile,
         "minimum_prior_launches": minimum_prior_launches,
@@ -411,10 +423,10 @@ def main():
     rows.extend(load_session_from_snapshots("s4", session4_snapshots, args.session4_replay))
     rows.extend(load_session_from_snapshots("s5", session5_snapshots, args.session5_replay))
     session4_distribution = [
-        feats["net_buy_depth"]
+        float(snaps[2000]["features"]["net_buy_depth"])
         for snaps in session4_snapshots.values()
-        if (feats := feature_row(snaps)) is not None
-        and feats.get("net_buy_depth") is not None
+        if 2000 in snaps
+        and (snaps[2000].get("features") or {}).get("net_buy_depth") is not None
     ]
     result = summarize(rows, session4_distribution, session4_snapshots, session5_snapshots)
     result["method"] = {
