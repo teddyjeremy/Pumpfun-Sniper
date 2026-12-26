@@ -305,3 +305,36 @@ Creator attribution remains a priority blocker: exact TradeEvent creator-to-laun
 - Local verification: profile builder passed `py_compile` and internal count assertions. GitHub Actions validation run has not yet been confirmed; do not treat CI as green until a run is visible.
 
 - Follow-up source review caught and fixed an initialization-order issue in the new creator-observation block before collection: it now runs after slot is initialized. Fix commit `d1b22def50eb1c243651c725bcfadd015c8ae3dc`. CI for the final collector commit passed: run 51946093172 (success). The participant profile builder also passed CI in run 51946047728 (success). The later documentation-only commits have their own validation runs queued/in progress.
+
+
+## Dynamic rules are a core objective — explicit project correction (2026-12-26)
+
+Participant intelligence is one research input family, not the overall objective. The primary objective is a dynamic, adaptive paper-trading bot with evidence-backed entry, exit, risk, execution, regime adaptation and abstention rules.
+
+New full specification: `research/DYNAMIC_RULES_AND_ADAPTIVE_PAPER_BOT_SPEC_2026-12-26.md`.
+
+### Parallel workstreams that must advance together
+1. Dynamic market regime detection and causal normalization.
+2. Entry/opportunity discovery across market, flow, liquidity and participant features.
+3. Dynamic exits: thesis invalidation, flow deterioration, volatility/depth-aware stops, trailing/profit protection.
+4. Dynamic sizing and portfolio risk: depth, slippage, volatility, drawdown, correlated exposure and uncertainty.
+5. Wallet/creator/relationship intelligence, with point-in-time features and incremental-lift tests.
+6. Execution realism: curve quotes, event-specific fees, latency, slippage, failed/partial fills and sellability.
+7. Adaptive rule lifecycle: shadow, promote, monitor, decay and retire with versioned configurations.
+
+### Existing evidence that must constrain next experiments
+- The earlier dynamic walk-forward abstained on all 24,002 snapshots in run #11. Treat this as a diagnostic: either evidence/coverage and conservative utility justify abstention, or the candidate/label/utility pipeline is too restrictive. Audit which reason dominates before changing thresholds.
+- The three-session dynamic walk-forward produced zero paper candidates. It did not establish a positive strategy; reserve-chain fragmentation and unresolved exit paths limited executable labels.
+- Prior naive early impulse, wallet-copy, co-arrival, post-sell recovery and broad flow rules failed independent replication or execution-cost tests. Preserve them as negative controls; do not rerun unchanged or retune against the same holdout.
+- The existing dynamic regime experts use structural hypothesis weights, not learned coefficients. They must be compared against simple market-only and flow-only baselines, not treated as a validated model.
+- Participant recurrence is descriptive until it proves incremental value over market-only rules.
+
+### Immediate next sequence
+1. Inspect run #11's zero-candidate reasons by stage: no feature coverage, unknown regime, insufficient calibration, non-positive utility, execution constraints, or missing labels. Quantify counts, not just the final abstention total.
+2. Build a broad, reproducible experiment matrix on the same eligible launches: market/curve-only, flow-only, dynamic regime-only, participant-only, creator-only, execution/liquidity-only, and combinations.
+3. For each viable entry family, compare dynamic thesis-invalidation, flow/volatility/depth-aware exits, trailing exits, fixed TP/SL and time-exit baselines with realistic costs.
+4. Add uncertainty-aware sizing and drawdown controls; compare fixed and adaptive sizing.
+5. Test on chronological holdouts and cold-start cohorts. Keep the final holdout untouched.
+6. Only collect more data when a measured gap blocks a specific experiment.
+
+No fixed win rate, trade count or holding duration is a target. The aim is robust net expectancy and controlled tail risk, including abstaining when conditions are poor. No live trading.
