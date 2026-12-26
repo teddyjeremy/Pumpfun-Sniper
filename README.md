@@ -23,7 +23,7 @@ Full entry coverage, per-policy results, slippage sensitivity, limitations and n
 
 1. Reconcile remaining per-mint differences between the original notebook and committed evaluator; keep reproducible outputs as the source of truth.
 2. Add portfolio capital budgets, maximum concurrent positions, correlated exposure and drawdown controls; the slot-bucket mark-to-market and unresolved-position audit is now implemented as a diagnostic, but stale marks prevent treating it as executable account equity.
-3. Continue point-in-time wallet and creator intelligence; the IDL-aware parser and first archived [creator-state timeline](research/CREATOR_STATE_TIMELINE_RUN12_2026-12-26.md) are documented. Prove incremental lift over market/flow baselines and preserve creator identity as a time-varying state.
+3. Continue point-in-time wallet and creator intelligence; see the [creator-state timeline](research/CREATOR_STATE_TIMELINE_RUN12_2026-12-26.md) and [wallet relationship graph](research/WALLET_RELATIONSHIP_GRAPH_RUN12_2026-12-26.md). Validate fee-payer and token-handoff patterns on independent sessions, then prove incremental lift over market/flow baselines.
 4. Freeze a candidate rule family before using the sixth session as untouched confirmation.
 
 Do not tune thresholds to force trades, convert unresolved paths into wins/losses, or promote resolved-only means. Dynamic rules and participant intelligence are both core workstreams.
