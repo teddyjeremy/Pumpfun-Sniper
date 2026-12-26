@@ -18,7 +18,7 @@ SPEC.loader.exec_module(BASE)
 
 POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop",
             "thesis_invalidation", "trailing", "flow_exhaustion",
-            "trailing_with_cap", "flow_with_cap", "combined")
+            "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined")
 
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
@@ -173,6 +173,13 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         elif policy == "flow_with_cap":
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
+            elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
+                reason = "positive_flow_exhaustion"
+        elif policy == "combined_legacy":
+            if net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+            elif peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
+                reason = "peak_giveback"
             elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
                 reason = "positive_flow_exhaustion"
         elif policy == "combined":
