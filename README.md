@@ -579,10 +579,9 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Next: full portfolio replay with capacity reallocation and compare depth-normalized creator-sell size, acceleration and confirmation rules. Session 6 remains untouched.
 
 
-### Creator-sell size-threshold audit
+### Creator-sell size-threshold audit — superseded
 
-- [Exact-chain threshold report](research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md) and [reproducible audit script](analysis/creator_sell_threshold_audit.py).
-- Strictly-before-baseline-exit creator sells were found in 12 matched positions (4 session 4, 8 session 5). First eligible later-slot exit improved modeled return versus v3 in all 12; mean improvement +0.23 pp in session 4, +2.76 pp in session 5.
-- A 0.5%–1% creator SOL sale / pre-sale virtual SOL reserve threshold selected 10 positions; 2% selected 5; 5% selected none. These are exploratory sensitivities on a tiny selected sample, not validated cutoffs.
-- Same-slot creator sales are not ordered against v3 exits; same-slot ambiguity was explicitly flagged. This is a position-level counterfactual without capacity reallocation.
-- Decision: no creator exit threshold promoted. Next test is full chronological portfolio replay with capacity reallocation; session 6 remains untouched.
+- The original exploratory position-level comparison and script are retained for audit history: [superseded report](research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md) and [script](analysis/creator_sell_threshold_audit.py).
+- **Do not use its reported +1.92 pp pooled improvement or its 0.5%/1%/2% thresholds.** The original hypothetical entry quote used pre-state reserves, inconsistent with the actual replay's post-entry execution state.
+- The corrected chronological portfolio replay found no improvement: 0.5%/1% thresholds reduced combined realized PnL by about $0.00149; 2% was neutral. No losses were avoided, one small part of a winner was sacrificed, and no capacity was released to admit another entry.
+- Decision: no creator-sell threshold or automatic creator exit is approved. See [corrected portfolio replay](research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md). Session 6 remains untouched.
