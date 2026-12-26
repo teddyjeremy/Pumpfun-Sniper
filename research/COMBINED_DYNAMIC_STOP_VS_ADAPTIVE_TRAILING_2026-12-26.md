@@ -81,3 +81,33 @@ Keep both existing policies frozen. Test a new adaptive-combined candidate that:
 6. executes only at the next eligible exact-reserve successor, with the 0–3 successor latency sensitivity retained.
 
 Compare it against both frozen baselines on the same sessions, then freeze all rules before session-6 confirmation. No live trading.
+
+
+## Adaptive combined v3 result — completed
+
+The v3 candidate was implemented and replayed on the recovered session-4 tape and archived session 5. It adds a monotonic protective stop from entry, tightened by observed volatility, exit-impact deterioration and negative external sell flow, then uses the v2 adaptive peak-relative trailing boundary after +4% net peak. The -8% hard-loss floor remains a last-resort decision boundary.
+
+| Cohort | Policy | Resolved | Unresolved | Abstained | Mean net % | Worst net % | Realized net PnL |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Session 4 concurrent-risk | Adaptive trailing v2 | 19 | 3 | 51 | -18.00% | -69.44% | -$1.140 |
+| Session 4 concurrent-risk | Combined | 19 | 3 | 51 | -7.03% | -15.99% | -$0.445 |
+| Session 4 concurrent-risk | Adaptive combined v3 | 19 | 3 | 51 | -6.65% | -15.99% | -$0.421 |
+| Session 4 cumulative-risk | Adaptive trailing v2 | 19 | 3 | 51 | -15.81% | -69.44% | -$0.484 |
+| Session 4 cumulative-risk | Combined | 19 | 3 | 51 | -8.02% | -19.83% | -$0.300 |
+| Session 4 cumulative-risk | Adaptive combined v3 | 19 | 3 | 51 | -7.64% | -19.83% | -$0.282 |
+| Session 5 cumulative-risk | Adaptive trailing v2 | 53 | 1 | 0 | -11.32% | -53.84% | -$0.592 |
+| Session 5 cumulative-risk | Combined | 53 | 1 | 0 | -10.59% | -34.74% | -$0.520 |
+| Session 5 cumulative-risk | Adaptive combined v3 | 53 | 1 | 0 | -10.46% | -34.74% | -$0.499 |
+
+### Incremental value of v3 over the existing combined rule
+
+Paired mean return differences (v3 minus combined) were +0.38 pp on session 4 concurrent-risk, +0.38 pp on session 4 cumulative-risk, and +0.12 pp on session 5 cumulative-risk. Only 1 of 19, 1 of 19 and 2 of 53 paired trades improved respectively; most trades were unchanged. Thus the larger improvement is from adding an initial protective/flow stop compared with trailing-only v2. The adaptive depth/flow tightening in v3 adds only a small incremental difference over the existing combined rule in these samples.
+
+V3 exit reasons were:
+- Session 4 concurrent-risk: 5 adaptive protective stops, 3 adaptive trailing stops, 3 flow-thesis invalidations, 8 hard-loss exits.
+- Session 4 cumulative-risk: 5 adaptive protective stops, 2 adaptive trailing stops, 1 flow-thesis invalidation, 11 hard-loss exits.
+- Session 5 cumulative-risk: 5 adaptive protective stops, 9 adaptive trailing stops, 4 flow-thesis invalidations, 35 hard-loss exits.
+
+This is promising downside containment, not a proven profitable strategy. All portfolio mean returns remain negative, unresolved exposure persists, and session 6 remains untouched. Freeze v3 as a candidate; do not optimize its thresholds against sessions 4/5. Validate code and compare on the untouched confirmation session only after the entry, sizing and execution assumptions are frozen.
+
+Implementation: adaptive_protective_boundary() and policy adaptive_combined_v3 in analysis/dynamic-exit-replay.py. Validation: [run 51982140011](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982140011), successful. Session-4 recovered replay: [run 51982387268](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982387268). Session-5 archived replay: [run 51982084914](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982084914).
