@@ -593,3 +593,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Strictly pre-entry snapshots joined to 125/127 attempts; 83 resolved, 4 unresolved and 38 capacity-abstained. The resolved feature-joined cohort was 8W/75L with mean v3 return -9.70%.
 - Effective buyers / unique buyer rate / same-slot breadth had weak positive session-stratified rank associations, but none of 17 features survived multiple-testing correction. Net buy depth and wallet recurrence were not useful standalone associations in this sample.
 - No entry threshold, veto, composite score, or sizing rule is promoted. Session 6 remains untouched.
+
+
+### Prior-wallet behaviour at actual entry vs exact-chain outcomes
+
+- [Full audit](research/PRIOR_WALLET_EXACT_ENTRY_OUTCOME_AUDIT_2026-12-27.md), [analysis script](analysis/prior_wallet_exact_entry_audit.py), and [unit tests](tests/test_prior_wallet_exact_entry_audit.py).
+- The prior-session sell-fraction signal that looked adverse against later spot marks did not replicate against actual session-5 v3 exact-chain exits (rho -0.016 among 26 covered resolved entries).
+- Known-profile wallet share of pre-entry buy SOL had a weak positive association (rho +0.244, n=53), but this is exploratory, not wallet skill or a promoted rule. No entry/exit/sizing logic changes.
