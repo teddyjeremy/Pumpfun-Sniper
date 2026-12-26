@@ -676,8 +676,6 @@ def run(args):
                 by_slot.setdefault(entry["entry"]["_slot"], []).append(entry_index)
             for entry_slot in sorted(by_slot):
                 batch = by_slot[entry_slot]
-                # Only exits strictly before this slot release risk. All same-slot
-                # candidate entries are accepted or abstained as a group.
                 active, slot_available = reserve_portfolio_batch(
                     active, entry_slot, len(batch), args.max_open_positions)
                 if not slot_available:
@@ -695,17 +693,101 @@ def run(args):
                     result = execute_policy(
                         position, policy, args.network_fee_lamports, args.fee_bps,
                         args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                    result["actual_stake_lamports"] = entry["stake"]
+                    result["reserved_stress_loss_usd"] = entry.get("planned_stress_loss_usd") or 0.0
                     results[entry_index] = result
                     active.append({
                         "exit_slot": result.get("exit_slot") if result.get("status") == "resolved" else None
+                    })
+        elif args.sizing_mode == "session_risk_budget":
+            active = []
+            realized_loss_used_usd = 0.0
+            total_session_budget_usd = args.account_equity_usd * args.risk_budget_pct / 100.0
+            by_slot = {}
+            for entry_index, entry in enumerate(entries):
+                by_slot.setdefault(entry["entry"]["_slot"], []).append(entry_index)
+            for entry_slot in sorted(by_slot):
+                batch = by_slot[entry_slot]
+                active, realized_loss_used_usd = release_session_risk(
+                    active, entry_slot, realized_loss_used_usd)
+                active, slot_available = reserve_portfolio_batch(
+                    active, entry_slot, len(batch), args.max_open_positions)
+                if not slot_available:
+                    for entry_index in batch:
+                        results[entry_index] = {
+                            "status": "abstained",
+                            "reason": "portfolio_concurrent_position_cap",
+                            "observed_later_states": 0,
+                        }
+                    continue
+                available_risk_usd = available_session_risk_usd(
+                    total_session_budget_usd, realized_loss_used_usd, active)
+                per_slot_risk_usd = available_risk_usd / args.max_open_positions
+                sized_batch = []
+                sizing_failed = False
+                for entry_index in batch:
+                    entry = entries[entry_index]
+                    max_stake = entry.get("max_stake_lamports", entry["stake"])
+                    target_stake = stake_for_risk_allocation(
+                        max_stake, args.sol_usd, per_slot_risk_usd, args.stress_loss_pct)
+                    sized = depth_capped_entry(
+                        target_stake, *entry["entry"]["_post"], entry["entry_fee_bps"],
+                        args.slippage_bps, args.max_exit_impact_bps)
+                    if sized is None:
+                        sizing_failed = True
+                        break
+                    sized_batch.append((entry_index, sized))
+                if sizing_failed or len(sized_batch) != len(batch):
+                    for entry_index in batch:
+                        results[entry_index] = {
+                            "status": "abstained",
+                            "reason": "session_loss_budget_or_depth_cap",
+                            "observed_later_states": 0,
+                            "session_realized_loss_used_usd_at_entry": realized_loss_used_usd,
+                            "session_available_risk_usd_at_entry": available_risk_usd,
+                        }
+                    continue
+                batch_reserved = sum(
+                    (sized[0] / BASE.LAMPORTS * args.sol_usd) * args.stress_loss_pct / 100.0
+                    for _, sized in sized_batch)
+                for entry_index, sized in sized_batch:
+                    entry = entries[entry_index]
+                    actual_stake, tokens, impact = sized
+                    position = dict(entry)
+                    position["stake"] = actual_stake
+                    position["tokens"] = tokens
+                    position["entry_exit_impact_bps"] = impact
+                    position["exit_horizon_ms"] = args.exit_horizon_ms
+                    result = execute_policy(
+                        position, policy, args.network_fee_lamports, args.fee_bps,
+                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                    stake_usd = actual_stake / BASE.LAMPORTS * args.sol_usd
+                    reserved_risk_usd = stake_usd * args.stress_loss_pct / 100.0
+                    result.update({
+                        "actual_stake_lamports": actual_stake,
+                        "reserved_stress_loss_usd": reserved_risk_usd,
+                        "session_realized_loss_used_usd_at_entry": realized_loss_used_usd,
+                        "session_available_risk_usd_at_entry": available_risk_usd,
+                        "session_reserved_risk_usd_for_batch": batch_reserved,
+                        "session_budget_remaining_after_batch_usd": max(
+                            0.0, available_risk_usd - batch_reserved),
+                    })
+                    results[entry_index] = result
+                    active.append({
+                        "exit_slot": result.get("exit_slot") if result.get("status") == "resolved" else None,
+                        "reserved_risk_usd": reserved_risk_usd,
+                        "stake_usd": stake_usd,
+                        "exit_net_pct": result.get("exit_net_pct", 0.0),
                     })
         else:
             for entry_index, entry in enumerate(entries):
                 position = dict(entry)
                 position["exit_horizon_ms"] = args.exit_horizon_ms
-                results[entry_index] = execute_policy(
+                result = execute_policy(
                     position, policy, args.network_fee_lamports, args.fee_bps,
                     args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                result["actual_stake_lamports"] = entry["stake"]
+                results[entry_index] = result
         output["policies"][policy] = {
             "summary": summarize(results),
             "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd, session_end_slot),
@@ -715,11 +797,12 @@ def run(args):
                         "entry_source_line": entry["entry"]["_line"],
                         "entry_wallet": entry["entry"].get("_wallet"),
                         "entry_fee_bps": entry["entry_fee_bps"],
-                        "stake_lamports": entry["stake"],
+                        "stake_lamports": result.get("actual_stake_lamports", entry["stake"]),
                         "portfolio_risk_budget_usd": entry.get("portfolio_risk_budget_usd"),
                         "max_open_positions": entry.get("max_open_positions"),
                         "stress_loss_pct": entry.get("stress_loss_pct"),
-                        "planned_stress_loss_usd": entry.get("planned_stress_loss_usd"),
+                        "planned_stress_loss_usd": result.get(
+                            "reserved_stress_loss_usd", entry.get("planned_stress_loss_usd")),
                         "entry_exit_impact_bps": entry["entry_exit_impact_bps"],
                         "post_entry_chain_states": entry["post_entry_chain_states"],
                         "post_entry_later_slot_states": entry["post_entry_later_slot_states"],
@@ -736,10 +819,10 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--stake-usd", type=float, default=1.0,
                         help="Fixed stake, or maximum stake when --sizing-mode depth_cap")
-    parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget"), default="fixed")
+    parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget", "session_risk_budget"), default="fixed")
     parser.add_argument("--account-equity-usd", type=float, default=1000.0)
     parser.add_argument("--risk-budget-pct", type=float, default=0.25,
-                        help="Maximum concurrent open stress-loss budget as percent of account equity")
+                        help="Concurrent open-risk budget for risk_budget; cumulative session-loss budget for session_risk_budget")
     parser.add_argument("--stress-loss-pct", type=float, default=100.0,
                         help="Assumed stress loss fraction; 100 means entire stake may be lost")
     parser.add_argument("--max-open-positions", type=int, default=3,
