@@ -508,3 +508,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Session 4: 73 attempts, 32 resolved, 3 unresolved, 38 capacity abstentions; v3 and v4 outcomes were identical (mean -8.56%, median -9.11%, worst -17.53%).
 - Fixed +8/-5 mean was -8.81%; paired v3 vs fixed was only +0.26 pp mean / +0.03 pp median across 32 resolved entries, with a worse P10. No proven edge.
 - Updated [precise-depth v4 report](research/PRECISE_DEPTH_IMPACT_V4_COMPARISON_2026-12-26.md) and [cross-session stop diagnostics](research/CROSS_SESSION_ADAPTIVE_V3_STOP_DIAGNOSTICS_2026-12-26.md). Session 6 remains untouched.
+
+
+### Pre-entry volatility and early-flow context audit
+
+- [Full sessions 4–5 report](research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md).
+- Early two-second price volatility was not useful in this sample (pooled rho -0.064; opposite signs by session); do not use it to tighten initial stops.
+- Early net-buy-depth had a modest adverse association in both sessions (pooled rho -0.228). Keep it as a candidate continuous risk modifier only; no hard veto or approved threshold.
+- Reproducible workflow [51994464745](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51994464745). Session 6 remains untouched.
