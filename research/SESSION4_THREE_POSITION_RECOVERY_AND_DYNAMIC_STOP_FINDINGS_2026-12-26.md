@@ -106,3 +106,11 @@ The untouched sixth session remains reserved for independent confirmation after 
 - The position expanded to 549 continuous post-entry states and resolved via adaptive trailing v2: peak +19.96%, trigger +11.62%, next eligible exit +10.06% net. The trigger-to-fill gap was -1.56 percentage points.
 - The portfolio now has 4 resolved, 3 unresolved/open and 66 abstentions. Resolved mean is -18.53%; the three remaining positions still reserve all concurrent slots.
 - Next backfill targets the earliest unresolved position, `E5vU1XBZ...`. The concurrent risk budget is not a cumulative daily loss cap; a separate session drawdown breaker remains necessary.
+
+
+### Fifth session-4 portfolio position recovered
+
+- The fifth bounded backfill targeted `E5vU1XBZ...`, recovered 16 new unique TradeEvents (15 Helius credits), and expanded the path to 40 continuous post-entry states.
+- It resolved via the hard-loss path: previous observed mark -4.85%, trigger -22.82% (a -17.97 pp gap), next eligible exit -33.84% (another -11.02 pp trigger-to-fill deterioration).
+- Portfolio status after this recovery: 5 resolved, 3 unresolved/open, 65 abstained. Mean resolved return -21.60%; worst -69.44%.
+- The remaining unresolved candidates are `3mQ4gdbN...`, `5suWwwJp...`, and `HSvYMW6S...`. The next workflow reuses the prior broad-gap backfill for 5suW and targets the earliest unresolved position, without repeating that scan.
