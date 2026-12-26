@@ -557,3 +557,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 
 
 **Qualification:** creator prior-sell history strongly predicts repeat creator selling in the observed captures, but session-5 entry-return differences versus first-time creators were not statistically clear (v3 one-sided Mann–Whitney p=0.232; fixed p=0.147). This is a sell-propensity feature, not yet a proven PnL edge.
+
+
+### Creator risk-score and pre-entry selling audit
+
+- [Full sessions 4–5 audit](research/CREATOR_RISK_SCORE_AND_PRE_ENTRY_SELLING_AUDIT_2026-12-26.md). Joined the existing ungated creator-history and sell-pressure artifacts across 127 entry attempts; no new collection was run and session 6 remains untouched.
+- An equal-weight, Beta-smoothed creator score had weak/non-replicating rank association with resolved v3 returns (session 4 rho -0.035, n=32; session 5 rho +0.137, n=53). Current pre-entry sell-share and remaining-inventory proxy correlations reversed sign between sessions.
+- Pre-entry creator selling was not a stable veto: session 5's pre-sell cohort was less negative than its no-pre-sell cohort, while session 4 showed almost no separation. Both cohorts remained negative.
+- Decision: no creator score, veto or sizing rule is promoted. Next test is a creator-sell-aware executable exit on matched entries, measuring later-slot proceeds, trigger-to-fill gap, winners sacrificed and losses avoided.
