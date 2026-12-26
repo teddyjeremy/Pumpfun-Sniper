@@ -70,7 +70,7 @@ jobs:
       - name: Upload fee-floor sensitivity results
         uses: actions/upload-artifact@v4
         with:
-          name: session4-fixed-fee-floor-sensitivity-${{ github.run_id }}
+          name: session4-fixed-fee-floor-sensitivity-v2-${{ github.run_id }}
           path: fee-floor-audit/
           if-no-files-found: error
           retention-days: 30
