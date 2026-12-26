@@ -604,6 +604,6 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 ### Five-session pre-entry context audit against strict-chain outcomes
 
 - [Full five-session report](research/FIVE_SESSION_PRE_ENTRY_CONTEXT_STRICT_CHAIN_AUDIT_2026-12-27.md), [analysis script](analysis/five_session_entry_context_audit.py), and [unit tests](tests/test_five_session_entry_context_audit.py).
-- Joined the latest strictly pre-entry causal snapshot to the all-event strict-chain replay across sessions 1–5: 1,318 attempts, 121 resolved, 1,197 unresolved; 120 resolved entries had a prior feature snapshot (16W/104L).
+- Joined the latest strictly pre-entry causal snapshot to the all-event strict-chain replay across sessions 1–5: 1,318 replay candidates comprised 888 no-entry cases, 309 entered-but-no-continuous-exit cases, and 121 resolved entries; 120 resolved entries had a prior feature snapshot (16W/104L).
 - Buy acceleration had the largest pooled within-session association (rho +0.534; permutation p=0.016), but it reversed sign between sessions 1–2 and 3–5 and failed BH correction (q=0.272). None of the 17 tested features survived multiple-testing correction.
 - No feature threshold, veto, composite score, entry, exit, sizing or trailing rule is promoted. The resolved sample is heavily selected; unresolved positions remain unresolved. Session 6 remains untouched.
