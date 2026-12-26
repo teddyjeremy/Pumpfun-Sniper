@@ -579,3 +579,25 @@ Reproducible script: `analysis/four-session-wallet-intelligence.py`. Full method
 2. Keep unknown-wallet coverage explicit; do not treat unknown wallets as low risk.
 3. Continue creator-history and creator-state research separately from wallet scoring.
 4. Freeze definitions before the sixth untouched session; do not tune on session 5 and call it holdout validation.
+
+
+## Selective entry and abstention audit — 2026-12-26
+
+The user's requirement is explicit: the bot does not need to buy every launch, and passing a screen does not guarantee success. Abstention is a valid action. The objective is robust net expectancy and risk control, not 100% accuracy or maximum trade count.
+
+The existing five first-two-second binary checks were evaluated unchanged against the exact-linear-chain fixed +8%/-5% baseline on sessions 4 and 5 (event-specific protocol + creator fee; 100 bps adverse slippage per side; $1 nominal stake):
+
+- No filter: 127 matched entries, 67 resolved, 60 unresolved, 16 positive / 51 negative resolved, realized paper PnL -$2.21.
+- All 5 checks: 4 matched entries, 2 resolved, 2 unresolved, 1 positive / 1 negative resolved, realized paper PnL +$0.03. Too few resolved observations to infer an edge.
+- At least 4 of 5: 35 matched entries, 25 resolved, 10 unresolved, 6 positive / 19 negative, realized paper PnL -$1.02.
+- At least 3 of 5: 100 matched entries, 56 resolved, 44 unresolved, 13 positive / 43 negative, realized paper PnL -$1.94.
+
+The existing screen can reduce activity but has not demonstrated a robust edge. Do not turn it into a mandatory all-five gate or treat a pass as an automatic buy. The next bot design must separate hard safety vetoes, continuous setup assessment, entry confirmation, adaptive sizing, dynamic position management and abstention. Report accepted opportunities and good opportunities missed, alongside rejected bad outcomes, unresolved exposure, costs and session/regime variation.
+
+Reproducible audit: `analysis/selection-abstention-audit.py`; report: `research/SELECTIVE_ENTRY_AND_ABSTENTION_AUDIT_2026-12-26.md`; tests: `tests/test_selection_abstention_audit.py`.
+
+### Next strategy work
+1. Build a continuous evidence score rather than treating the five checks as five mandatory gates; keep hard execution/data safety conditions separate.
+2. Compare flow-only, market-only, participant-only, creator-only and combined evidence on identical exact-chain entry cohorts.
+3. Include abstention opportunity cost and report coverage/quality curves without selecting thresholds on the sixth untouched session.
+4. Keep dynamic sizing and TP/SL conditional on changing liquidity, flow, volatility, participant distribution and executable liquidation depth.
