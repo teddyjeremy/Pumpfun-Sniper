@@ -246,3 +246,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 
 - [Session-5 creator-flow incremental audit](research/SESSION5_CREATOR_FLOW_INCREMENTAL_AUDIT_2026-12-26.md) — observed first-10-second creator net flow has a raw Spearman association of +0.444 with later reserve-mark return in 86 mints, but only +0.078 after controlling for ranked early external net SOL flow. This does not establish an incremental creator edge or justify a buy/sell rule.
 - Reproducible audit: [analysis/creator_flow_incremental_audit.py](analysis/creator_flow_incremental_audit.py); tests: [tests/test_creator_flow_incremental_audit.py](tests/test_creator_flow_incremental_audit.py).
+
+
+### Matched executable intelligence-layer comparison
+
+- [Matched intelligence vs exact-chain outcomes](research/MATCHED_INTELLIGENCE_EXECUTABLE_AUDIT_2026-12-26.md) compares market/curve, external-flow, wallet-recurrence and creator-flow features using the strictly pre-entry 2-second snapshot and the existing five-session exact-chain replay cohort.
+- 1,308 matched launches: 120 resolved and 1,188 unresolved. The unresolved majority is retained separately.
+- Resolved-only pooled correlations are unstable and selection-biased. Wallet recurrence falls from rho +0.210 to partial rho +0.049 after controlling for basic external flow; creator net sell falls from -0.267 to -0.128. No feature or rule is promoted.
+- Reproduction: `analysis/matched_intelligence_executable_audit.py`; tests: `tests/test_matched_intelligence_executable_audit.py`.
