@@ -939,7 +939,6 @@ def run(args):
                         sizing_failed = True
                         break
                     if sized[0] < fee_floor:
-                        coverage["fixed_fee_share_rejected"] += 1
                         results[entry_index] = {
                             "status": "abstained",
                             "reason": "fixed_fee_share_limit",
@@ -1004,8 +1003,11 @@ def run(args):
                     args.exit_delay_states)
                 result["actual_stake_lamports"] = entry["stake"]
                 results[entry_index] = result
+        policy_summary = summarize(results)
+        policy_summary["fixed_fee_share_rejected"] = sum(
+            result.get("reason") == "fixed_fee_share_limit" for result in results)
         output["policies"][policy] = {
-            "summary": summarize(results),
+            "summary": policy_summary,
             "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd, session_end_slot),
             "trades": [{"mint": entry["mint"], "chain_id": entry["chain_id"],
                         "entry_slot": entry["entry"]["_slot"],
