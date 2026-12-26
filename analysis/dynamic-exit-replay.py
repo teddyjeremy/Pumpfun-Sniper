@@ -399,6 +399,11 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 and prior_observed_net_pct > protective_boundary
                 and net_pct <= protective_boundary
             )
+            protective_boundary_tightened_past_previous_mark = (
+                prior_observed_net_pct is not None
+                and prior_observed_net_pct <= protective_boundary
+                and prior_observed_net_pct > prior_protective_boundary
+            )
             trailing_crossed = (
                 trailing_diagnostics.get("active", False)
                 and prior_observed_net_pct is not None
@@ -430,6 +435,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "protective_boundary_pct": protective_boundary,
                 "previous_protective_boundary_pct": prior_protective_boundary,
                 "protective_boundary_crossed_between_observations": protective_crossed,
+                "protective_boundary_tightened_past_previous_mark": protective_boundary_tightened_past_previous_mark,
                 "protective_crossing_gap_pct_points": (
                     net_pct - prior_observed_net_pct
                     if protective_crossed else None
