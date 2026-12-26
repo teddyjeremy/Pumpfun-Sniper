@@ -453,6 +453,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
         if eligible_successors_skipped < exit_delay_states:
             eligible_successors_skipped += 1
+            last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
+            mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "latency_wait_mark"})
             continue
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
         mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "exit_fill"})
