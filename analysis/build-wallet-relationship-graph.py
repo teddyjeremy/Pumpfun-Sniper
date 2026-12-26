@@ -231,6 +231,8 @@ def main():
                                      "creator_evidence_sources"])
     fee_edges = aggregate_edges(fee_payer_rows,
                                 ["session", "fee_payer", "trader_wallet", "mint"])
+    for edge in fee_edges:
+        edge.pop("total_lamports", None)
 
     wallet_profiles = []
     for (session, wallet), rows in wallet_trade.items():
@@ -301,7 +303,7 @@ def main():
                "transfer_count","distinct_signatures","total_lamports","first_slot","last_slot","signatures_sample"])
     write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
               ["session","fee_payer","trader_wallet","mint","transfer_count","distinct_signatures",
-               "total_lamports","first_slot","last_slot","signatures_sample"])
+               "first_slot","last_slot","signatures_sample"])
     with open(os.path.join(args.output_dir, "wallet_relationship_summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(json.dumps(summary, indent=2))
