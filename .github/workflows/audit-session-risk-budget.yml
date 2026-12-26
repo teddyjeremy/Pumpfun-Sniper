@@ -31,6 +31,7 @@ jobs:
           run-id: 51984476637
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session4
+          merge-multiple: true
       - name: Download matched session-5 v3 risk grid by artifact ID
         uses: actions/download-artifact@v4
         with:
@@ -38,6 +39,7 @@ jobs:
           run-id: 51982084914
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session5
+          merge-multiple: true
       - name: Generate matched session-4 risk grid
         shell: bash
         run: |
