@@ -192,3 +192,25 @@ A per-run `max_helius_events` input is now exposed in `.github/workflows/collect
 Full audit: `research/HELIUS_EVENT_CAP_AUDIT_2026-12-26.md`.
 
 **Next:** request approval for the bounded 15-minute Parsed Streams metadata-validation run with a 5,000-event cap and full compact TradeEvent capture. No new Helius credits have been consumed in this follow-up. Preserve the first-10-second entry horizon, exact-chain exits and paper-only status.
+
+
+## Direction correction — resume core data and dynamic strategy research (2026-12-26)
+
+The user explicitly requested removal of the Helius delivered-event cap and a return to the core work: collect data, review participant behaviour, derive dynamic bot rules, replay, and iterate. The cap was not part of the strategy objective and has been removed from the Parsed Streams collector and collection workflow.
+
+The earlier event-cap audit is superseded. No event-count cap is to be added back unless the user specifically requests one. Keep the normal collection duration and session completion behavior. The collector still requires the configured `HELIUS_API_KEY` secret to connect; that is the API credential, not a cap.
+
+The previous existing-data replay run [#61](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939000045) was cancelled during the reconstruction stage, so it produced no new strategy evidence. It must not be counted as a completed experiment.
+
+## Immediate research sequence
+
+1. Run a fresh 15-minute Parsed Streams collection with `trade_event_capture_seconds=0` so compact TradeEvents are retained for the full cohort; no MAX_HELIUS_EVENTS parameter or stop condition.
+2. Audit actual notification coverage, all instruction variants, quote mints/reserves, fee fields, buyer/seller wallet identities, creator flows, reconnects and slot/time continuity.
+3. Build launch-level outcomes and wallet histories from the collected data. Keep only causally available information at each decision time.
+4. Test dynamic policies: early buyer breadth and persistence, net SOL flow, buy/sell acceleration, creator selling, wallet cohort quality, reserve depth/curve state, and adverse price/flow changes.
+5. Derive exits from observed reserve/price path and changing sell pressure, not a fixed holding-time exit. Model fees and delayed execution; unresolved reserve paths remain unresolved.
+6. Run chronological out-of-sample replay and compare each new policy against frozen baselines. Only promote rules that repeat across sessions.
+
+Do not loosen existing thresholds merely to generate candidates. Report the number of eligible launches, candidates, fills, exits, unresolved outcomes, net returns and drawdowns. Update the research log and status after every completed run.
+
+No live wallet signing or real-money execution.
