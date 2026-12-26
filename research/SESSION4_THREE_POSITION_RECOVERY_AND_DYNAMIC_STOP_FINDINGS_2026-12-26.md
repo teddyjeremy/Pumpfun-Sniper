@@ -98,3 +98,11 @@ A separate cumulative session-loss / drawdown circuit breaker is still required 
 - Code: `analysis/dynamic-exit-replay.py`, `analysis/helius_parsed_events_backfill.py`.
 
 The untouched sixth session remains reserved for independent confirmation after definitions and rules are frozen.
+
+
+### Fourth session-4 portfolio position recovered
+
+- A fourth bounded historical scan recovered 407 new unique TradeEvents for `9sCDPFhE...` (112 Helius credits; pagination remains incomplete, but the position's exit path was fully covered).
+- The position expanded to 549 continuous post-entry states and resolved via adaptive trailing v2: peak +19.96%, trigger +11.62%, next eligible exit +10.06% net. The trigger-to-fill gap was -1.56 percentage points.
+- The portfolio now has 4 resolved, 3 unresolved/open and 66 abstentions. Resolved mean is -18.53%; the three remaining positions still reserve all concurrent slots.
+- Next backfill targets the earliest unresolved position, `E5vU1XBZ...`. The concurrent risk budget is not a cumulative daily loss cap; a separate session drawdown breaker remains necessary.
