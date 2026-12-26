@@ -111,3 +111,10 @@ V3 exit reasons were:
 This is promising downside containment, not a proven profitable strategy. All portfolio mean returns remain negative, unresolved exposure persists, and session 6 remains untouched. Freeze v3 as a candidate; do not optimize its thresholds against sessions 4/5. Validate code and compare on the untouched confirmation session only after the entry, sizing and execution assumptions are frozen.
 
 Implementation: adaptive_protective_boundary() and policy adaptive_combined_v3 in analysis/dynamic-exit-replay.py. Validation: [run 51982140011](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982140011), successful. Session-4 recovered replay: [run 51982387268](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982387268). Session-5 archived replay: [run 51982084914](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982084914).
+
+
+## Updated session-4 v3 result after merged twenty-first recovery
+
+The v3-priority and v2-priority backfills were merged before replay. The adaptive combined v3 portfolio now has 28 resolved, 3 unresolved and 42 abstentions under concurrent-risk sizing (mean -9.04%, median -8.56%, worst -54.07%, realized net PnL about -$0.84), and 29 resolved, 3 unresolved and 41 abstentions under cumulative session-risk sizing (mean -8.30%, median -8.96%, worst -17.53%, realized net PnL about -$0.51). The 21st recovery resolved two additional positions: one by hard-loss cap and one by flow-thesis invalidation.
+
+This remains a negative-expectancy result with three unresolved positions. The worst concurrent-risk loss remains severe; the cumulative risk budget contains dollar loss more effectively but does not establish positive expectancy. The remaining open positions must continue to reserve capacity.
