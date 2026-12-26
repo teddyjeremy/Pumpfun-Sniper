@@ -1,0 +1,61 @@
+name: Prior wallet sell behaviour research
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prior-wallet-sell-behaviour.yml"
+      - "analysis/test-prior-wallet-sell-behaviour.py"
+      - "tests/test_prior_wallet_sell_behaviour.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: prior-wallet-sell-behaviour
+  cancel-in-progress: true
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: \${{ github.token }}
+      PRIOR_RUN_ID: "51750382583"
+      CURRENT_RUN_ID: "51939600353"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download prior and current session archives
+        run: |
+          gh run download "$PRIOR_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "pumpfun-raw-51750382583-1" --dir data/participant-input
+          gh run download "$CURRENT_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "pumpfun-raw-51939600353-1" --dir data/participant-input
+
+      - name: Run chronological prior-wallet behaviour test
+        run: |
+          python -m unittest tests.test_prior_wallet_sell_behaviour -v
+          python analysis/test-prior-wallet-sell-behaviour.py \
+            --input-root data/participant-input \
+            --prior-session 2026-12-25T07-51-30-069Z \
+            --current-session 2026-12-26T11-13-48-438Z \
+            --output-dir data/prior-wallet-sell-behaviour
+
+      - name: Upload participant behaviour results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prior-wallet-sell-behaviour-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: data/prior-wallet-sell-behaviour/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
