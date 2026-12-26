@@ -79,6 +79,15 @@ def adaptive_protective_boundary(volatility_pct, current_impact_bps,
     }
 
 
+def fixed_fee_floor_lamports(network_fee_lamports, max_fixed_fee_share_pct):
+    """Minimum stake keeping round-trip fixed network fees within a configured share."""
+    if max_fixed_fee_share_pct is None:
+        return 0
+    if network_fee_lamports < 0 or max_fixed_fee_share_pct <= 0:
+        raise ValueError("network fee must be non-negative and fixed-fee share percent positive")
+    return int(math.ceil(2 * network_fee_lamports * 100.0 / max_fixed_fee_share_pct))
+
+
 def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
                               risk_budget_pct, stress_loss_pct, max_open_positions):
     """Allocate a portfolio risk budget evenly across its maximum open-position slots."""
@@ -182,7 +191,8 @@ def external_flow(events):
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
-                  stress_loss_pct, max_open_positions):
+                  stress_loss_pct, max_open_positions, network_fee_lamports=65000,
+                  max_fixed_fee_share_pct=None):
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
@@ -198,6 +208,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         "entry_quote_failed": 0,
         "depth_cap_rejected": 0,
         "depth_cap_applied": 0,
+        "fixed_fee_share_rejected": 0,
         "matched_entries": 0,
     }
     for mint, arr in passed.items():
@@ -250,6 +261,10 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             entry_impact_bps = estimate_exit_impact_bps(tokens, y_entry) if tokens else None
         if not tokens:
             coverage["entry_quote_failed"] += 1
+            continue
+        fee_floor = fixed_fee_floor_lamports(network_fee_lamports, max_fixed_fee_share_pct)
+        if actual_stake < fee_floor:
+            coverage["fixed_fee_share_rejected"] += 1
             continue
         post_events = chain[pos + 1:]
         post_later_slot = sum(1 for event in post_events
@@ -802,7 +817,8 @@ def run(args):
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
-        args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions)
+        args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
+        args.network_fee_lamports, args.max_fixed_fee_share_pct)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -826,6 +842,8 @@ def run(args):
             "portfolio_risk_budget_pct": args.risk_budget_pct if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "max_open_positions": args.max_open_positions if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "stress_loss_pct": args.stress_loss_pct if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
+            "max_fixed_fee_share_pct": args.max_fixed_fee_share_pct,
+            "network_fee_lamports": args.network_fee_lamports,
             "risk_budget_scope": ("concurrent_open_stress_budget" if args.sizing_mode == "risk_budget"
                                   else "cumulative_session_loss_plus_open_reserve" if args.sizing_mode == "session_risk_budget"
                                   else None),
@@ -1016,6 +1034,8 @@ def main():
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--network-fee-lamports", type=int, default=65000)
+    parser.add_argument("--max-fixed-fee-share-pct", type=float, default=None,
+                        help="Abstain when round-trip fixed network fees exceed this percent of stake")
     parser.add_argument("--fee-bps", type=int, default=95)
     parser.add_argument("--fee-mode", choices=("fixed", "event"), default="event")
     parser.add_argument("--slippage-bps", type=int, default=100)
@@ -1030,6 +1050,8 @@ def main():
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
     if args.max_exit_impact_bps <= 0:
         parser.error("max exit impact bps must be > 0")
+    if args.max_fixed_fee_share_pct is not None and args.max_fixed_fee_share_pct <= 0:
+        parser.error("max fixed fee share percent must be > 0")
     if args.account_equity_usd <= 0 or not 0 < args.risk_budget_pct <= 100:
         parser.error("account equity must be positive and risk budget percent in (0,100]")
     if not 0 < args.stress_loss_pct <= 100:
