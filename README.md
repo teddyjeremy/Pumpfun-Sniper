@@ -565,3 +565,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - An equal-weight, Beta-smoothed creator score had weak/non-replicating rank association with resolved v3 returns (session 4 rho -0.035, n=32; session 5 rho +0.137, n=53). Current pre-entry sell-share and remaining-inventory proxy correlations reversed sign between sessions.
 - Pre-entry creator selling was not a stable veto: session 5's pre-sell cohort was less negative than its no-pre-sell cohort, while session 4 showed almost no separation. Both cohorts remained negative.
 - Decision: no creator score, veto or sizing rule is promoted. Next test is a creator-sell-aware executable exit on matched entries, measuring later-slot proceeds, trigger-to-fill gap, winners sacrificed and losses avoided.
+
+
+### Creator-sell-aware executable exit replay
+
+- [Full matched sessions 4–5 report](research/CREATOR_SELL_AWARE_EXECUTABLE_EXIT_AUDIT_2026-12-26.md). The rule triggers on the first confirmed launch-creator sell after entry and fills at the next fee-complete later-slot reserve state; v3 is retained if it exited first. Capacity abstentions remain abstentions.
+- Triggered 5/35 actual session-4 positions and 12/54 session-5 positions. Creator selling often dominated the trigger-slot sell flow, but the hybrid changed no win counts, unresolved counts, abstentions or worst loss.
+- Mean resolved return improved only +0.29 pp in session 4 and +0.05 pp in session 5; aggregate per-position paper PnL difference was about +$0.018. No edge or rule promotion.
+- Next: full portfolio replay with capacity reallocation and compare depth-normalized creator-sell size, acceleration and confirmation rules. Session 6 remains untouched.
