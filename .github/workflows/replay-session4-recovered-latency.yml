@@ -1,0 +1,58 @@
+name: Dynamic stop latency replay on recovered session 4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-session4-recovered-latency.yml"
+      - "analysis/dynamic-exit-replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay-recovered-session-4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download latest recovered session-4 paths
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-thirteenth-position-backfill-51979634081
+          run-id: 51979634081
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: recovered
+      - name: Run matched dynamic-stop latency sensitivity
+        shell: bash
+        run: |
+          TRADE_EVENTS="recovered/backfill-thirteenth/combined_trade_events.jsonl"
+          CHAINS="recovered/backfilled-replay/reserve_chains.jsonl"
+          mkdir -p latency-output
+          for MODE in risk_budget session_risk_budget; do
+            for DELAY in 0 1 2 3; do
+              python analysis/dynamic-exit-replay.py \
+                --trade-events "$TRADE_EVENTS" \
+                --reserve-chains "$CHAINS" \
+                --output "latency-output/session4-${MODE}-delay-${DELAY}.json" \
+                --fee-mode event --slippage-bps 100 --screen-mode all \
+                --sizing-mode "$MODE" --stake-usd 5 \
+                --account-equity-usd 1000 --risk-budget-pct 0.1 \
+                --stress-loss-pct 100 --max-exit-impact-bps 20 \
+                --max-open-positions 3 --exit-horizon-ms 0 \
+                --exit-delay-states "$DELAY"
+            done
+          done
+      - name: Upload recovered session-4 latency results
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-recovered-latency-${{ github.run_id }}
+          path: latency-output/
+          if-no-files-found: error
+          retention-days: 30
