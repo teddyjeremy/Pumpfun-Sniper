@@ -17,6 +17,7 @@ on:
       - "collector/parsed-stream.mjs"
       - "collector/creator-updates.mjs"
       - "analysis/build-creator-state-timeline.py"
+      - "analysis/build-wallet-relationship-graph.py"
       - ".github/workflows/replay-existing.yml"
   workflow_dispatch:
     inputs:
@@ -80,6 +81,12 @@ jobs:
             --input-root "$SESSION_DIR/.." \
             --output-dir "$SESSION_DIR/creator-state"
 
+      - name: Build wallet funding and participation relationships
+        run: |
+          python analysis/build-wallet-relationship-graph.py \
+            --input-root "$SESSION_DIR/.." \
+            --output-dir "$SESSION_DIR/wallet-relationships"
+
       - name: Upload reconstructed dataset and audit
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +101,13 @@ jobs:
             ${{ env.SESSION_DIR }}/creator-state/creator_state_intervals_by_slot.csv
             ${{ env.SESSION_DIR }}/creator-state/creator_state_asof_receipt_time.csv
             ${{ env.SESSION_DIR }}/creator-state/creator_state_timeline_summary.json
+            ${{ env.SESSION_DIR }}/wallet-relationships/wallet_trade_profiles.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/pretrade_native_funding_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/same_slot_native_transfer_ambiguities.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/posttrade_native_transfer_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/creator_to_trader_funding_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/fee_payer_relationships.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/wallet_relationship_summary.json
             ${{ env.SESSION_DIR }}/trade_events.jsonl
             ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
             ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
