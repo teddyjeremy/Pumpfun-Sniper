@@ -705,7 +705,8 @@ def run(args):
                     position["exit_horizon_ms"] = args.exit_horizon_ms
                     result = execute_policy(
                         position, policy, args.network_fee_lamports, args.fee_bps,
-                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct,
+                        args.exit_delay_states)
                     result["actual_stake_lamports"] = entry["stake"]
                     result["reserved_stress_loss_usd"] = entry.get("planned_stress_loss_usd") or 0.0
                     results[entry_index] = result
@@ -773,7 +774,8 @@ def run(args):
                     position["exit_horizon_ms"] = args.exit_horizon_ms
                     result = execute_policy(
                         position, policy, args.network_fee_lamports, args.fee_bps,
-                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct,
+                        args.exit_delay_states)
                     stake_usd = actual_stake / BASE.LAMPORTS * args.sol_usd
                     reserved_risk_usd = stake_usd * args.stress_loss_pct / 100.0
                     result.update({
