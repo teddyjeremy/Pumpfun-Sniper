@@ -483,3 +483,12 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - [Session-5 adaptive-v3 latency replication](research/SESSION5_ADAPTIVE_V3_EXIT_LATENCY_REPLICATION_2026-12-26.md): same v3 policy reproduced on session 5 at 0–3 successor-state delays; all mean resolved returns and realized PnL remained negative.
 - [Matched v3 versus fixed exit difference audit](research/MATCHED_V3_VS_FIXED_EXIT_DIFFERENCE_AUDIT_2026-12-26.md): on identical delay-0 entries, v3 was worse on 45/53 paired resolved session-5 trades (mean -5.44 pp versus fixed); the session-4 marginal gain did not replicate.
 - No v3 promotion and no fixed successor-delay rule. Session 6 remains untouched; paper research only.
+
+
+### Cross-session adaptive v3 stop diagnostics
+
+- [Cross-session per-state stop diagnostic report](research/CROSS_SESSION_ADAPTIVE_V3_STOP_DIAGNOSTICS_2026-12-26.md).
+- On latest recovered sessions 4–5, 50/55 hard-cap exits occurred with zero rolling-volatility estimate and only 1–2 post-entry observations; 48/55 remained at the -8% protective floor.
+- Across 11 protective-stop exits, median trigger-to-fill change was -0.85 pp and worst was -16.73 pp. Stops are thresholds, not guaranteed fills.
+- Integer-rounded impact estimates had only two distinct ratios across 298 states, limiting depth sensitivity.
+- v3 remains unapproved; no threshold tuning on sessions 4–5. Session 6 remains untouched.
