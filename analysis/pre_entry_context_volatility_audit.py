@@ -110,8 +110,7 @@ def percentile(values, p):
     return values[max(0, min(len(values) - 1, math.ceil(p * len(values)) - 1))]
 
 
-def load_session(session, feature_path, replay_path):
-    snapshots = load_snapshots(feature_path)
+def load_session_from_snapshots(session, snapshots, replay_path):
     with open(replay_path, encoding="utf-8") as handle:
         replay = json.load(handle)
     trades = replay["policies"]["adaptive_combined_v3"]["trades"]
@@ -148,7 +147,62 @@ def group_tertiles(rows, feature):
     }
 
 
-def summarize(rows):
+def linear_quantile(values, q):
+    ordered = sorted(values)
+    if not ordered:
+        return None
+    position = (len(ordered) - 1) * q
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] * (1.0 - weight) + ordered[upper] * weight
+
+
+def prior_only_threshold_sensitivity(rows, session4_distribution):
+    session5 = [row for row in rows if row["session"] == "s5"]
+    output = []
+    for q in (0.67, 0.80, 0.90):
+        threshold = linear_quantile(session4_distribution, q)
+        flagged = [
+            row for row in session5
+            if row["features"] is not None
+            and row["features"].get("net_buy_depth") is not None
+            and row["features"]["net_buy_depth"] > threshold
+        ]
+        unflagged = [
+            row for row in session5
+            if row["features"] is not None
+            and row["features"].get("net_buy_depth") is not None
+            and row["features"]["net_buy_depth"] <= threshold
+        ]
+        def outcome_stats(group):
+            values = [
+                row["exit_net_pct"] for row in group
+                if row["status"] == "resolved" and row["exit_net_pct"] is not None
+            ]
+            return {
+                "resolved": len(values),
+                "median_net_pct": statistics.median(values) if values else None,
+                "mean_net_pct": statistics.mean(values) if values else None,
+                "wins": sum(value > 0 for value in values),
+                "losses": sum(value < 0 for value in values),
+            }
+        output.append({
+            "session4_prior_quantile": q,
+            "session4_threshold": threshold,
+            "session5_flagged_entries": len(flagged),
+            "session5_unflagged_entries": len(unflagged),
+            "flagged_entered_unresolved": sum(row["status"] == "unresolved" for row in flagged),
+            "unflagged_entered_unresolved": sum(row["status"] == "unresolved" for row in unflagged),
+            "flagged_outcomes": outcome_stats(flagged),
+            "unflagged_outcomes": outcome_stats(unflagged),
+        })
+    return output
+
+
+def summarize(rows, session4_distribution):
     coverage = {}
     for session in sorted({row["session"] for row in rows}):
         group = [row for row in rows if row["session"] == session]
@@ -223,6 +277,9 @@ def summarize(rows):
             )
             for session in sorted(coverage)
         },
+        "session4_prior_only_net_buy_depth_thresholds_tested_on_session5": (
+            prior_only_threshold_sensitivity(rows, session4_distribution)
+        ),
         "limitations": [
             "Only sessions 4 and 5; no independent holdout.",
             "Feature snapshots use local receipt time, not exact transaction time.",
@@ -242,10 +299,18 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
+    session4_snapshots = load_snapshots(args.session4_features)
+    session5_snapshots = load_snapshots(args.session5_features)
     rows = []
-    rows.extend(load_session("s4", args.session4_features, args.session4_replay))
-    rows.extend(load_session("s5", args.session5_features, args.session5_replay))
-    result = summarize(rows)
+    rows.extend(load_session_from_snapshots("s4", session4_snapshots, args.session4_replay))
+    rows.extend(load_session_from_snapshots("s5", session5_snapshots, args.session5_replay))
+    session4_distribution = [
+        feats["net_buy_depth"]
+        for snaps in session4_snapshots.values()
+        if (feats := feature_row(snaps)) is not None
+        and feats.get("net_buy_depth") is not None
+    ]
+    result = summarize(rows, session4_distribution)
     result["method"] = {
         "entry_context_cutoff_ms": 2000,
         "price_snapshots_ms": list(SNAPSHOTS),
