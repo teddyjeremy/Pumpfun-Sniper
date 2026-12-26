@@ -700,3 +700,14 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - A separate broad-gap technical pilot recovered 728 new events for a mint outside the three admitted portfolio positions; it is not a strategy result.
 - The first broad pilot exceeded its 120-credit soft cap (129 charged); the credit guard was fixed to reserve up to 20 credits before each request. The targeted portfolio pilot used 14 credits under the hard cap.
 - A second bounded workflow is recovering the next unresolved portfolio position. No rule promotion and no live trading.
+
+
+### Three session-4 portfolio positions recovered — 2026-12-26
+
+- [Three-position recovery and dynamic-stop findings](research/SESSION4_THREE_POSITION_RECOVERY_AND_DYNAMIC_STOP_FINDINGS_2026-12-26.md) documents 113 newly recovered TradeEvents across the three positions actually opened by the portfolio replay, using 102 Helius credits across three bounded runs.
+- D6f recovered 17 events and exited at -69.44% net; the previous observed mark was -7.83%, then the next observed state was -69.91% (a -62.08 pp jump).
+- Dkfz recovered 67 events and exited at -10.48% after a +413.83% peak. Its trailing boundary was +351.75%, but the next observed mark was already -10.25% (a -370.86 pp jump from the prior mark).
+- SqBri recovered 29 events; adaptive trailing triggered at +1.19% after a +4.12% peak, but next-state execution was -4.28% (a -5.47 pp trigger-to-fill gap).
+- Portfolio replay now has 3 resolved, 3 unresolved/open and 67 abstentions; maximum concurrent positions remained 3. Resolved mean was -28.07%.
+- The risk percentage is a maximum concurrent open stress budget, not a cumulative daily loss limit. A separate cumulative session drawdown circuit breaker remains required.
+- Next historical backfill targets the earliest unresolved position. No live trading or strategy promotion.
