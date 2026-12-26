@@ -89,6 +89,9 @@ def main():
 
     page_limit = min(1000, max(1, int(config.get("page_limit", 1000))))
     max_pages = max(1, int(config.get("max_pages_per_wallet", 3)))
+    sort_order = config.get("sort_order", "desc")
+    if sort_order not in {"asc", "desc"}:
+        raise SystemExit("sort_order must be asc or desc")
     targets = config.get("targets") or []
     if not targets:
         raise SystemExit("Target list is empty")
@@ -123,7 +126,7 @@ def main():
         while pages < max_pages:
             options = {
                 "transactionDetails": "full",
-                "sortOrder": "asc",
+                "sortOrder": sort_order,
                 "limit": page_limit,
                 "commitment": "finalized",
                 "filters": {
@@ -223,6 +226,7 @@ def main():
         "status_filter": "succeeded",
         "page_limit": page_limit,
         "max_pages_per_wallet": max_pages,
+        "sort_order": sort_order,
         "target_count": len(targets),
         "api_requests": api_requests,
         "unique_transactions": len(output_rows),
