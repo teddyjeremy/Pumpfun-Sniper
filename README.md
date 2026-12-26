@@ -2,33 +2,32 @@
 
 ## Current research status — 2026-12-26
 
-The project now has five chronological collection sessions and a first matched, full-lifecycle dynamic-exit experiment. **No profitable or production-ready strategy has been validated.** This remains offline research and paper-replay only; no wallet signing or live trades.
+Five chronological collection sessions are archived. Two sessions (Dec 25 and Dec 26) have longer full-lifecycle tapes and have now been replayed with the committed matched dynamic-exit evaluator. **No profitable or production-ready strategy has been validated.** Research remains offline/paper-replay only; no wallet signing or live trades.
 
 ### Five-session walk-forward
 
-The five-session walk-forward (run [51948355510](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510), artifact [17912755706](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510/artifacts/17912755706)) processed 26,212 feature snapshots. The adaptive policy abstained on all snapshots across fixed/event fee modes and 50/100/200/300 bps adverse slippage per side. On 1,308 feature-bearing labels, event-fee replay at 100 bps resolved 120 (16 TP, 104 SL) and left 1,188 unresolved. The resolved-only mean was -6.17%; the 90.8% unresolved share prevents treating this as whole-cohort expectancy.
+The five-session walk-forward (run [51948355510](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510), artifact [17912755706](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51948355510/artifacts/17912755706)) processed 26,212 feature snapshots. The adaptive policy abstained on all snapshots across fixed/event fee modes and 50/100/200/300 bps adverse slippage per side. On 1,308 feature-bearing labels, event-fee replay at 100 bps resolved 120 (16 TP, 104 SL) and left 1,188 unresolved. The resolved-only mean was -6.17%; 90.8% unresolved prevents interpreting it as whole-cohort expectancy.
 
-### First matched dynamic-exit experiment
+### Reproducible dynamic-exit replay
 
-The preliminary matched replay used 78 exact-linear-chain entries from the two sessions with longer post-entry tapes (24 from Dec 25; 54 from Dec 26). At 100 bps adverse slippage per side:
-- Fixed +8% / -5% baseline: 66 resolved, 12 unresolved; mean resolved net -3.43%.
-- Combined dynamic prototype: 55 resolved, 23 unresolved; mean -8.08%.
-- Peak trailing prototype: 26 resolved, 52 unresolved; mean +7.31%.
-- Flow-exhaustion prototype: 27 resolved, 51 unresolved; mean +13.25%.
+The committed [dynamic-exit evaluator](analysis/dynamic-exit-replay.py) was run on both full-lifecycle sessions at 50/100/200/300 bps with event-specific protocol + creator fees:
+- Session 4: [workflow run 51952482486](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482486), artifact 17912679945. There were 73 chain-mapped entry candidates, but 46 had no post-entry chain states and only 24 had a later-slot successor.
+- Session 5: [workflow run 51952482460](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482460), artifact 17913319900. All 54 matched entries had at least three post-entry states.
+- At 100 bps, fixed +8% / -5% resolved 15/73 in session 4 (mean -5.56%) and 52/54 in session 5 (mean -2.65%).
+- Pure trailing and flow-exhaustion exits resolved 0/73 in session 4. In session 5 they each resolved 27/54 with positive resolved-only means (+7.06% and +14.01%), but half the cohort remained unresolved. These are not proven edges.
+- The integrated dynamic rule resolved 7/73 in session 4 (mean -6.75%) and 50/54 in session 5 (mean -4.33%). It did not show stable improvement over the fixed baseline. A nominal -8% stop can gap to a much larger realized loss.
 
-The trailing/flow averages are resolved-only and strongly selection-biased; almost all their positive outcomes came from Dec 26, while neither policy resolved an exit in the Dec 25 session. The combined rule underperformed the fixed baseline in this sample. A nominal -8% hard-stop trigger produced a -14.17% mean resolved result because execution occurs at the next observed chain state and can gap beyond the trigger. **No exit policy is promoted.**
-
-Full methodology and sensitivity: [preliminary dynamic-exit replay](research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md). Current ordered work and coverage caveats: [project status and next steps](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md). The broader dynamic TP/SL design is specified in [dynamic TP/SL research](research/DYNAMIC_TAKE_PROFIT_STOP_LOSS_RESEARCH_SPEC_2026-12-26.md).
+Full entry coverage, per-policy results, slippage sensitivity, limitations and next experiments: [reproducible session 4/5 replay report](research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md). The original notebook prototype is preserved in [the preliminary report](research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md). Project status and ordered next tasks: [project status and next steps](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md).
 
 ### Next research priorities
 
-1. Run the committed [dynamic-exit replay evaluator](analysis/dynamic-exit-replay.py) on the archived full-lifecycle sessions, reconcile it against the earlier exploratory notebook, and expand entry/exit coverage and unresolved-reason accounting.
-2. Implement and compare volatility-, depth-, flow- and thesis-invalidation exits on identical entry candidates, with next-state execution and hard risk budgets.
-3. Add position sizing, overlapping-position/capital constraints and portfolio drawdown.
-4. Continue point-in-time wallet and creator intelligence in parallel; prove incremental lift over market/flow baselines and resolve creator-field semantics.
-5. Collect later full-lifecycle sessions only for measured coverage gaps; keep the next later session untouched once candidate rules are frozen.
+1. Reconcile remaining per-mint differences between the original notebook and committed evaluator; keep reproducible outputs as the source of truth.
+2. Add position-size-specific sell-depth/impact estimates, portfolio capital constraints, overlapping-position handling and drawdown before dynamic sizing.
+3. Continue point-in-time wallet and creator intelligence; prove incremental lift over market/flow baselines and preserve creator identity as a time-varying state.
+4. Freeze a candidate rule family before using the sixth session as untouched confirmation.
 
-Do not tune thresholds to force trades, convert unresolved paths into wins/losses, or promote results from resolved-only means. Dynamic rules and participant intelligence are both core workstreams; participant labels are not substitutes for market and execution evidence.
+Do not tune thresholds to force trades, convert unresolved paths into wins/losses, or promote resolved-only means. Dynamic rules and participant intelligence are both core workstreams.
+
 
 
 A data-collection and replay-research project for studying Pump.fun launches and their first 10 seconds. This repository is research-only: it does not connect a wallet or submit trades.
