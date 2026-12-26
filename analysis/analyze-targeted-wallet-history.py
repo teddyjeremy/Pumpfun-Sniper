@@ -6,7 +6,6 @@ transfer is evidence of a flow, not proof of ownership or intent. Same-slot
 ordering is resolved only when transactionIndex permits it.
 """
 import argparse
-import base64
 import csv
 import json
 import os
@@ -223,12 +222,15 @@ def main():
     transfer_events=[]
     unresolved_token_owner=0
     transaction_count=0
+    transactions_with_index=0
     with open(args.transactions,encoding="utf-8") as f:
         for line in f:
             if not line.strip():
                 continue
             record=json.loads(line)
             transaction_count+=1
+            if as_int(record.get("transaction_index")) is not None:
+                transactions_with_index+=1
             decoded,unresolved=decode_transaction_transfers(record)
             unresolved_token_owner+=unresolved
             queried=record.get("queried_wallets") or []
@@ -259,7 +261,8 @@ def main():
     pre_token=[r for r in transfer_events if r["kind"]=="token"
                and r["order_vs_recipient_first_trade"] in {
                    "strictly_pre_first_observed_trade","pre_first_trade_same_slot_by_transaction_index"}]
-    same_slot=[r for r in transfer_events if "same_slot" in r["order_vs_recipient_first_trade"]]
+    same_slot=[r for r in transfer_events
+               if r["order_vs_recipient_first_trade"]=="same_slot_order_ambiguous"]
     native_edges=aggregate(pre_native,["sender","recipient"],"amount_lamports")
     token_edges=aggregate(pre_token,["sender","recipient","mint"],"raw_token_amount")
 
@@ -278,7 +281,7 @@ def main():
 
     summary={
         "targeted_history_transactions":transaction_count,
-        "transactions_with_transaction_index":None,
+        "transactions_with_transaction_index":transactions_with_index,
         "decoded_transfer_events_involving_known_traders":len(transfer_events),
         "decoded_native_transfer_events":sum(r["kind"]=="native" for r in transfer_events),
         "decoded_token_transfer_events":sum(r["kind"]=="token" for r in transfer_events),
