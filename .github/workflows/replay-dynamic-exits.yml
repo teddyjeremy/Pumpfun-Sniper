@@ -38,14 +38,17 @@ jobs:
           mkdir -p replay-output
           echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
           python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out replay-output
-      - name: Run matched dynamic exit policies
+      - name: Run matched dynamic exit policies across slippage sensitivity
+        shell: bash
         run: |
-          python analysis/dynamic-exit-replay.py \
-            --trade-events "$TRADE_EVENTS" \
-            --reserve-chains replay-output/reserve_chains.jsonl \
-            --output replay-output/dynamic-exit-results.json \
-            --fee-mode event --slippage-bps 100 --screen-mode all \
-            --exit-horizon-ms 0
+          for SLIPPAGE in 50 100 200 300; do
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$TRADE_EVENTS" \
+              --reserve-chains replay-output/reserve_chains.jsonl \
+              --output "replay-output/dynamic-exit-results-${SLIPPAGE}bps.json" \
+              --fee-mode event --slippage-bps "$SLIPPAGE" --screen-mode all \
+              --exit-horizon-ms 0
+          done
       - name: Upload replay results
         uses: actions/upload-artifact@v4
         with:
