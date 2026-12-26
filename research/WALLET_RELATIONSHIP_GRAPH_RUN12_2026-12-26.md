@@ -91,3 +91,16 @@ The generated \`wallet_token_handoff_patterns.csv\` preserves the pair, mint, to
 ## Next data requirement
 
 The next targeted collection should follow selected fee-payer/trader pairs and the observed token-handoff wallets beyond the existing TradeEvent signatures, retrieving successful transaction history with slot, signature, native/token transfers, fee payer, decoded instruction indexes and account roles. Keep it as a separate relationship-intelligence dataset; do not contaminate the sixth untouched strategy-confirmation session.
+
+## Addendum — targeted address-history backfill supersedes the raw-subset coverage limitation
+
+The earlier zero-pretrade-native-transfer result in this report was specific to the partial raw-transaction subset (31.71% signature coverage). Targeted \`getTransactionsForAddress\` backfills subsequently found pretrade SOL transfers and a wider funding network. See [the full targeted wallet funding-network report](TARGETED_WALLET_FUNDING_NETWORK_RUN12_2026-12-26.md).
+
+Key corrections and extensions:
+- Five direct pretrade SOL transfers to traders were found in the initial targeted cohort (0.050328394 SOL total).
+- ARu4 received 0.935281886 SOL across 72 transfers from 54 source addresses before its first observed trade, while also making large outgoing transfers.
+- ARu4 sent 1.482952583 SOL to 8EY across four transfers before 8EY's first observed buy.
+- ARu4 and EjaQw8 had large two-way flows (32.731119820 SOL from ARu4 to EjaQw8; 0.424047557 SOL returned).
+- Agm and FHpc show both fee-payer and direct-transfer relationships with observed traders.
+
+These remain transfer-flow observations, not proof of ownership or intent. The targeted histories are bounded and selected; they are not complete wallet histories.
