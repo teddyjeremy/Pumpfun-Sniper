@@ -12,8 +12,9 @@ class CreatorFlowAuditTests(unittest.TestCase):
     def test_residualization_removes_linear_rank_relation(self):
         x = [1.0, 2.0, 3.0, 4.0]
         y = [3.0, 5.0, 7.0, 9.0]
-        self.assertAlmostEqual(corr(residualize(y, x), residualize(y, x)), 1.0)
-        self.assertTrue(all(abs(v) < 1e-9 for v in residualize(y, x)))
+        residuals = residualize(y, x)
+        self.assertTrue(all(abs(v) < 1e-9 for v in residuals))
+        self.assertIsNone(corr(residuals, residuals))
 
 
 if __name__ == "__main__":
