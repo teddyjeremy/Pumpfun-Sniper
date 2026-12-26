@@ -238,3 +238,12 @@ The untouched sixth session remains reserved for independent confirmation after 
 - Concurrent-risk portfolio now has 19 resolved, 3 unresolved/open and 51 abstentions; mean resolved return -18.00%, with 16 hard-loss and 3 adaptive-trailing exits. Cumulative session-risk portfolio has 19 resolved, 3 unresolved and 51 abstentions; mean resolved return -15.81%, all hard-loss exits, realized net PnL about -$0.48 and about $0.43 unresolved stake unpriced.
 - Remaining unresolved positions in the concurrent-risk replay: `6jp9eHta...`, `8vp6XgR...`, and `6Fd5qru...`. All three retain the portfolio slots. Next backfill targets `6jp9eHta...`.
 - Recovery run: [run 51981802192](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981802192), artifact 17923894896. No live trading.
+
+
+### Twenty-first merged session-4 recovery and adaptive combined v3 result
+
+The v3-priority backfill, v2-priority batch and D6f pilot were merged deterministically. The original 6,220 TradeEvent rows remain the source base; 2,572 unique historical events were added after deduplication, with 2,431 duplicate rows merged. The twenty-first recovery then added 30 unique events to `8J3CMZS...` (71 continuous states) and 20 to `p2kjBb7...` (48 states). The former exited at -9.86% / -10.76% (concurrent/cumulative risk) via hard-loss cap; the latter at -6.25% / -7.15% via flow invalidation.
+
+Adaptive combined v3 now has 28 resolved, 3 unresolved and 42 abstentions under concurrent-risk sizing (mean -9.04%, worst -54.07%, realized net PnL about -$0.84), and 29 resolved, 3 unresolved and 41 abstentions under cumulative session-risk sizing (mean -8.30%, worst -17.53%, realized net PnL about -$0.51). Three unresolved positions still reserve capacity: `DZwJpvj...`, `AvxNBD...`, `BWMcP6...`. This is still negative expectancy and unresolved exposure, not an approved trading strategy.
+
+[Merge/recovery run 51983880962](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51983880962), artifact 17926231856. No live trading.
