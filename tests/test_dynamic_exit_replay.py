@@ -8,6 +8,45 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 class DynamicExitReplayTests(unittest.TestCase):
+
+    def test_adaptive_trailing_waits_for_net_profit_activation(self):
+        boundary, diagnostic = mod.adaptive_trailing_boundary(
+            3.99, 0.0, 5, 5, 100, 0, 8.0,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        self.assertEqual(boundary, -8.0)
+        self.assertFalse(diagnostic["active"])
+
+    def test_adaptive_trailing_uses_peak_relative_giveback(self):
+        boundary, diagnostic = mod.adaptive_trailing_boundary(
+            10.0, 0.0, 5, 5, 100, 0, 8.0,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        self.assertTrue(diagnostic["active"])
+        self.assertAlmostEqual(diagnostic["giveback_fraction"], 0.35)
+        self.assertAlmostEqual(boundary, 6.5)
+
+    def test_volatility_depth_and_sell_pressure_tighten_trailing_boundary(self):
+        calm, _ = mod.adaptive_trailing_boundary(
+            10.0, 0.0, 5, 5, 100, 0, 8.0,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        stressed, diagnostic = mod.adaptive_trailing_boundary(
+            10.0, 2.0, 10, 5, -100, 2, 8.0,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        self.assertTrue(diagnostic["active"])
+        self.assertLess(diagnostic["giveback_fraction"], 0.35)
+        self.assertGreater(stressed, calm)
+
+    def test_adaptive_trailing_boundary_never_widens_and_respects_hard_floor(self):
+        ratcheted, _ = mod.adaptive_trailing_boundary(
+            10.0, 0.0, 5, 5, 100, 0, 8.0,
+            previous_boundary=7.5, activation_pct=4.0,
+            base_giveback_fraction=0.35)
+        self.assertEqual(ratcheted, 7.5)
+        capped, _ = mod.adaptive_trailing_boundary(
+            1.0, 0.0, 5, 5, 100, 0, 8.0,
+            previous_boundary=-10.0, activation_pct=4.0,
+            base_giveback_fraction=0.35)
+        self.assertEqual(capped, -8.0)
+
     def test_external_flow_ignores_creator_and_counts_sells(self):
         events = [
             {"user":"creator","creator":"creator","is_buy":False,"sol_amount":"90"},
