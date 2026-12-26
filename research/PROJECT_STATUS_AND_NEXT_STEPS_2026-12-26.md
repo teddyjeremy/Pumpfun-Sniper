@@ -1168,3 +1168,12 @@ The prior creator-sell threshold report is superseded. It used entry pre-state r
 - The 50% prior-seller split was descriptive only: 10 trades with such participation averaged -5.70% vs -11.57% for 43 without; not randomized, not a cutoff, and not proof of beneficial effect.
 - Report: research/PRIOR_WALLET_EXACT_ENTRY_OUTCOME_AUDIT_2026-12-27.md. Script: analysis/prior_wallet_exact_entry_audit.py. Four unit tests added; validation workflow updated.
 - Decision: do not use prior sell fraction as an entry veto; unknown wallets remain unknown. Require another independent chronological session before testing known-wallet participation as a continuous risk-context feature. Session 6 remains untouched.
+
+## 2026-12-27 five-session pre-entry context audit
+
+- Extended point-in-time feature/outcome alignment from the session-4/5 adaptive-v3 entry cohort to the all-event strict-chain replay across sessions 1–5. Each resolved replay entry uses the latest receipt-time-causal feature snapshot strictly before entry_ms; the entry-time and future snapshots are excluded.
+- Coverage: 1,318 entry attempts; 121 resolved and 1,197 unresolved. Of the resolved attempts, 120 had a strictly prior feature snapshot (16 wins / 104 losses); one resolved session-5 entry had no prior snapshot. Joined resolved mean net return was -6.17%; median -5.29%.
+- Buy acceleration had pooled within-session rho +0.534 (3,000-stratified-permutation p=0.016), but session correlations reversed from -0.697/-0.656 in sessions 1/2 to +0.130/+0.345/+0.285 in sessions 3/4/5. BH q=0.272 across 17 feature tests. No feature survived correction.
+- Net buy depth, buyer breadth, creator net selling and wallet recurrence also showed unstable session-specific associations. No entry threshold, veto, score, sizing, dynamic TP/SL or trailing rule is promoted.
+- Report: research/FIVE_SESSION_PRE_ENTRY_CONTEXT_STRICT_CHAIN_AUDIT_2026-12-27.md. Script: analysis/five_session_entry_context_audit.py. Three unit tests added.
+- Decision: keep the feature family descriptive only. The 1,197 unresolved attempts are the main coverage limitation; next prioritize later-slot chain-state continuity and sellability evidence before more threshold fitting. Session 6 remains sealed for independent confirmation.
