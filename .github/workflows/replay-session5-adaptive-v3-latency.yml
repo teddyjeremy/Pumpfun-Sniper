@@ -1,0 +1,60 @@
+name: Matched adaptive v3 exit latency on archived session 5
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-session5-adaptive-v3-latency.yml"
+      - "analysis/dynamic-exit-replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay-session-5-v3:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download immutable archived session 5
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reconstruct exact reserve chains
+        shell: bash
+        run: |
+          TRADE_EVENTS="$(find . -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          mkdir -p replay-output
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out replay-output
+      - name: Run cumulative-risk adaptive-v3 latency sensitivity
+        shell: bash
+        run: |
+          for DELAY in 0 1 2 3; do
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$TRADE_EVENTS" \
+              --reserve-chains replay-output/reserve_chains.jsonl \
+              --output "replay-output/session5-adaptive-v3-delay-${DELAY}.json" \
+              --fee-mode event --slippage-bps 100 --screen-mode all \
+              --sizing-mode session_risk_budget --stake-usd 5 \
+              --account-equity-usd 1000 --risk-budget-pct 0.1 \
+              --stress-loss-pct 100 --max-exit-impact-bps 20 \
+              --max-open-positions 3 --exit-horizon-ms 0 \
+              --exit-delay-states "$DELAY"
+          done
+      - name: Upload matched session-5 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: session5-adaptive-v3-latency-${{ github.run_id }}
+          path: replay-output/
+          if-no-files-found: error
+          retention-days: 30
