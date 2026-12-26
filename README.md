@@ -547,3 +547,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - [Full point-in-time creator history report](research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md).
 - Session 5 cross-session test: creators who had sold at least one prior launch sold the current launch in 26/33 cases (78.8%); repeat creators with no prior sells did so in only 2/356 (0.56%). First-time creators sold in 62/139 (44.6%).
 - Treat this as a continuous creator-risk prior, not a hard veto or direct PnL signal. Combine it with current creator sells and remaining inventory; session 6 remains untouched.
+
+
+### Creator history on ungated entries
+
+- The [creator prior-sell report](research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md) now includes all ungated entry attempts.
+- Session 5: 12 entries from prior-seller creators all had a current creator sell; v3 resolved 1 win / 11 losses (mean -12.42%). First-time creator entries resolved 6 wins / 35 losses plus one unresolved (mean -9.89%).
+- The prior-seller group also underperformed the fixed baseline (2 wins / 10 losses, mean -6.90%). Treat prior creator selling as a continuous risk prior, not a hard veto; both groups remain negative.
