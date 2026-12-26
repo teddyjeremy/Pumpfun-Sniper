@@ -2,6 +2,8 @@
 
 ## Current project status — 2026-12-26
 
+A fresh 15-minute uncapped Parsed Streams collection is running: [GitHub Actions run #12](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600353). It retains compact TradeEvents for each admitted launch through the end of the session. After upload, the next step is metadata/coverage auditing followed by dynamic entry/exit replay. The active rule hypotheses are documented in [the dynamic bot rules research specification](research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md).
+
 The four-session chronological walk-forward is complete, but **no validated profitable strategy has been established**. Across 1,206 all-mint diagnostic attempts, strict-chain replay produced only one take-profit at 0.5–1% per-side slippage, zero at 2–3%, and more than 92% unresolved attempts at every setting. The adaptive policy abstained on all 24,002 snapshots. Do not loosen frozen rules or promote a candidate from these samples.
 
 The December 25 full-session reserve audit found 2,023 isolated valid SOL-reserve events and 2,895 discontinuous adjacent event pairs. The collector's known Pump instruction allowlist gap has been corrected for future sessions; old artifacts are not retroactively repaired. Non-SOL quote candidates remain excluded from the SOL strategy replay.
