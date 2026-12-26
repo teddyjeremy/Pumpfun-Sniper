@@ -1050,3 +1050,15 @@ The expanding 67th-percentile / 30-prior-launch gate was applied **before entry 
 3. Keep early volatility unpromoted; it did not show a useful association.
 4. Continue wallet/creator intelligence only where point-in-time incremental value can be demonstrated beyond market/flow baseline.
 5. No live signing or real-money trading.
+
+
+## Creator inventory and sell-pressure audit — gated sessions 4–5
+
+- Workflow [51996822538](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51996822538) succeeded; artifact [17931031920](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51996822538/artifacts/17931031920). Validation [51996822580](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51996822580) passed.
+- Confirmed creator identity only where launch `creator` and `create_user` match: 978/992 session-4 launches and 528/532 session-5 launches.
+- Among gated resolved entries, seven had a creator sell after entry and at/before the adaptive-v3 trigger. In all seven, the trigger event itself was a confirmed creator sell. Six lost and one session-5 case won. Creator accounted for 57%–100% of trigger-slot sell SOL in these cases.
+- Session 4: 5/14 resolved entries had creator sell at/through trigger; all five lost, mean -19.31%, median -10.84%, worst -54.54%. Session 5: 2/4, one win/one loss.
+- Detailed case: creator of mint `6Fd5qru6UkchBHQggaabYDWBy46FNDNz97EtgTBhpump` bought 310.23M tokens for 12.2015 SOL at launch, then sold the same amount for 12.6678 SOL gross. That sale was 99.4% of trigger-slot sell flow and moved reserve price down ~50.11%. Fixed +8/-5 exited earlier around -6.85%; v3 held through the creator sale and exited -54.54%.
+- Creator inventory size alone did not distinguish the seven sell-trigger cases from other entries; the actual creator sell event and its share of contemporaneous sell flow were more directly associated. Keep creator flow separate from external-wallet flow.
+- Full report: `research/CREATOR_INVENTORY_AND_SELL_PRESSURE_AUDIT_2026-12-26.md`; script `analysis/creator_inventory_sell_pressure_audit.py`; tests `tests/test_creator_inventory_sell_pressure_audit.py`.
+- Decision: creator inventory and sell pressure are high-priority research features, not approved hard vetoes. Test creator sell-aware exit and prior-launch creator behaviour with point-in-time features. Session 6 remains untouched.
