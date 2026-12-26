@@ -63,8 +63,18 @@ def audit_gap(raw_events, replay_document):
         entry_post = state_post(entry)
         if entry_post is None:
             continue
-        later = [event for event in by_mint.get(trade["mint"], [])
-                 if int(event.get("slot", -1)) > int(trade["entry_slot"])]
+        same_mint_events = by_mint.get(trade["mint"], [])
+        later_by_slot = [event for event in same_mint_events
+                         if int(event.get("slot", -1)) > int(trade["entry_slot"])]
+        same_slot_direct = [
+            event for event in same_mint_events
+            if int(event.get("slot", -1)) == int(trade["entry_slot"])
+            and event.get("signature") != entry.get("signature")
+            and state_pre(event) == entry_post
+        ]
+        # Same-slot transitions are admitted only when exact reserve continuity
+        # proves the edge. Receipt timestamps are never used to order them.
+        later = later_by_slot + same_slot_direct
         direct = [event for event in later if state_pre(event) == entry_post]
         first_slot = min((int(event["slot"]) for event in later), default=None)
         first_slot_events = [event for event in later if int(event["slot"]) == first_slot]
@@ -77,6 +87,7 @@ def audit_gap(raw_events, replay_document):
             "continuous_post_entry_chain_states": int(trade.get("post_entry_chain_states", 0)),
             "later_raw_trade_events": len(later),
             "direct_successor_candidates": len(direct),
+            "same_slot_direct_successor_candidates": len(same_slot_direct),
             "first_later_slot": first_slot,
             "first_later_slot_delta": first_slot - int(trade["entry_slot"]) if first_slot is not None else None,
             "first_later_pre_state": list(first_pre) if first_pre else None,
