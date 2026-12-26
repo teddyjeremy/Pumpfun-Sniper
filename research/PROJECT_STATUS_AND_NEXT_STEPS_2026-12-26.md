@@ -1129,18 +1129,15 @@ A matched position-level counterfactual was run on the final session-4 v3/v4 rep
 Session 6 remains untouched. No live signing or real-money execution.
 
 
-## Creator-sell size-threshold audit — 2026-12-26
+## Creator-sell size-threshold audit — superseded on 2026-12-27
 
-The new exact-chain audit uses the existing session-4 final recovered chains / session-risk-budget replay and session-5 adaptive-v3 delay-0 replay, plus the corresponding launch metadata. It retains all reserve-chain components per mint and locates the exact entry component, rather than overwriting disconnected components.
+The original exploratory position-level comparison is retained for audit history, but its reported +1.92 pp pooled improvement and threshold sensitivities are invalid. It used entry pre-state reserves for the hypothetical buy, inconsistent with the actual replay's post-entry execution state.
 
-- Confirmed identity: launch `creator == create_user`; creator sell event's `user` must match.
-- Trigger definition: first creator sell strictly after entry and strictly before the baseline v3 exit slot. A creator sell in the same slot as v3 exit is not ordered against that exit. Fill: first fee-complete state in a strictly later slot.
-- Coverage: 12 unambiguous positions (4 session 4, 8 session 5), all resolved with later-slot fills. Mean improvement vs v3: +0.23 pp session 4, +2.76 pp session 5; pooled +1.92 pp; all 12 paired fills were higher than v3.
-- Size threshold sensitivity: >=0.5% of pre-sale virtual SOL reserve selected 10 positions (mean +2.24 pp); >=1% also 10; >=2% selected 5 (mean +2.09 pp); >=5% selected none. Creator >=80% same-slot sell flow selected 11 (mean +1.80 pp). All cutoffs are exploratory, post-hoc and too small to promote.
-- Same-slot creator sells were flagged in 3 session-4 and 8 session-5 paths; no same-slot event ordering was inferred. Counts may overlap paths with an earlier strict trigger.
-- This is a position-level matched counterfactual, not a full portfolio replay with capacity reallocation. It does not yet measure false alarms across the full entry universe, winners sacrificed, or new candidates admitted after exits.
-- Decision: no threshold or exit rule promoted. Next: full chronological portfolio replay with the same queue, concurrent-position cap and risk budget; test no creator rule versus frozen 0.5%, 1% and 2% reserve-relative rules, and measure reallocation, portfolio PnL and unresolved exposure.
-- Report: `research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md`; script: `analysis/creator_sell_threshold_audit.py`; tests: `tests/test_creator_sell_threshold_audit.py`.
+The corrected full chronological portfolio replay found no improvement: 0.5%/1% thresholds reduced combined realized PnL by about $0.00149; 2% was neutral. No losses were avoided, one small part of a winner was sacrificed, and no additional entries were admitted through capacity reallocation. Do not promote any creator-sell threshold or automatic creator exit.
+
+- Superseded source: `research/CREATOR_SELL_SIZE_THRESHOLD_AUDIT_2026-12-26.md`.
+- Corrected result: `research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md`.
+- Implementation: `analysis/corrected_creator_sell_portfolio_audit.py`; tests: `tests/test_corrected_creator_sell_portfolio_audit.py`.
 
 Session 6 remains untouched. No live signing or real-money execution.
 
