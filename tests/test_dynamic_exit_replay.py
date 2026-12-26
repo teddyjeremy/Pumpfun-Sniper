@@ -72,5 +72,18 @@ class DynamicExitReplayTests(unittest.TestCase):
         finally:
             mod.BASE.sell_lamports = original
 
+
+    def test_depth_cap_sizes_by_immediate_sell_impact(self):
+        max_spend = round(5.0 / 58.0 * mod.BASE.LAMPORTS)
+        tight = mod.depth_capped_entry(max_spend, 30_000_000_000,
+                                       1_000_000_000_000_000, 95, 100, 5)
+        loose = mod.depth_capped_entry(max_spend, 30_000_000_000,
+                                       1_000_000_000_000_000, 95, 100, 50)
+        self.assertIsNotNone(tight)
+        self.assertIsNotNone(loose)
+        self.assertLessEqual(tight[0], loose[0])
+        self.assertLessEqual(tight[2], 5)
+        self.assertLessEqual(loose[2], 50)
+
 if __name__ == "__main__":
     unittest.main()
