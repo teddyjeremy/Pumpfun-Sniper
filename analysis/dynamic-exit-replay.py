@@ -140,6 +140,13 @@ def estimate_exit_impact_bps(tokens, token_reserve):
         return None
     return BASE.ceildiv(tokens * 10_000, token_reserve + tokens)
 
+
+def estimate_exit_impact_bps_precise(tokens, token_reserve):
+    """Unrounded reserve-derived sell impact, for diagnostics only."""
+    if tokens <= 0 or token_reserve <= 0:
+        return None
+    return (tokens * 10_000) / (token_reserve + tokens)
+
 def depth_capped_entry(max_spend, x, y, fee, slippage_bps, max_impact_bps):
     """Largest affordable stake whose immediate curve liquidation impact is within cap."""
     low, high = 1, max_spend
@@ -254,6 +261,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "entry_exit_impact_bps": entry_impact_bps,
+            "entry_exit_impact_bps_precise": estimate_exit_impact_bps_precise(tokens, y_entry),
             "max_stake_lamports": stake,
             "portfolio_risk_budget_usd": risk_budget_usd if sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "max_open_positions": max_open_positions if sizing_mode in ("risk_budget", "session_risk_budget") else None,
@@ -410,10 +418,18 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 and prior_observed_net_pct > trailing_boundary
                 and net_pct <= trailing_boundary
             )
+            current_impact_precise = estimate_exit_impact_bps_precise(tokens, y)
+            entry_impact_precise = position.get("entry_exit_impact_bps_precise")
             impact_ratio = (
                 current_impact / position["entry_exit_impact_bps"]
                 if current_impact is not None
                 and position.get("entry_exit_impact_bps") not in (None, 0)
+                else None
+            )
+            impact_ratio_precise = (
+                current_impact_precise / entry_impact_precise
+                if current_impact_precise is not None
+                and entry_impact_precise not in (None, 0)
                 else None
             )
             adaptive_state_history.append({
@@ -430,6 +446,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "current_exit_impact_bps": current_impact,
                 "entry_exit_impact_bps": position.get("entry_exit_impact_bps"),
                 "exit_impact_ratio": impact_ratio,
+                "current_exit_impact_bps_precise": current_impact_precise,
+                "entry_exit_impact_bps_precise": entry_impact_precise,
+                "exit_impact_ratio_precise": impact_ratio_precise,
                 "external_flow_net_lamports_last_5": flow_net,
                 "external_sell_count_last_5": flow_sells,
                 "protective_boundary_pct": protective_boundary,
