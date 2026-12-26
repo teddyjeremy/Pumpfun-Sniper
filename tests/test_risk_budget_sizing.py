@@ -63,6 +63,40 @@ class RiskBudgetSizingTests(unittest.TestCase):
         self.assertEqual(len(remaining), 1)
         self.assertFalse(available)
 
+    def test_session_budget_subtracts_realized_losses_and_open_reserves(self):
+        active = [{"reserved_risk_usd": 0.333},
+                  {"reserved_risk_usd": 0.333}]
+        available = MODULE.available_session_risk_usd(1.0, 0.231, active)
+        self.assertAlmostEqual(available, 0.103, places=6)
+
+    def test_session_budget_releases_exit_only_after_later_slot_and_books_loss(self):
+        active = [
+            {"exit_slot": 10, "stake_usd": 0.333, "exit_net_pct": -69.44,
+             "reserved_risk_usd": 0.333},
+            {"exit_slot": None, "stake_usd": 0.333, "exit_net_pct": 0,
+             "reserved_risk_usd": 0.333},
+        ]
+        remaining, realized = MODULE.release_session_risk(active, 11, 0.0)
+        self.assertEqual(len(remaining), 1)
+        self.assertAlmostEqual(realized, 0.2312352, places=6)
+        self.assertAlmostEqual(
+            MODULE.available_session_risk_usd(1.0, realized, remaining),
+            0.4357648, places=6)
+
+    def test_session_budget_does_not_credit_realized_profits(self):
+        active = [{"exit_slot": 10, "stake_usd": 0.333, "exit_net_pct": 10,
+                   "reserved_risk_usd": 0.333}]
+        remaining, realized = MODULE.release_session_risk(active, 11, 0.0)
+        self.assertEqual(remaining, [])
+        self.assertEqual(realized, 0.0)
+
+    def test_dynamic_stake_uses_remaining_session_budget(self):
+        max_stake = int(5 / 58 * MODULE.BASE.LAMPORTS)
+        full = MODULE.stake_for_risk_allocation(max_stake, 58, 1/3, 100)
+        reduced = MODULE.stake_for_risk_allocation(max_stake, 58, 0.1, 100)
+        self.assertLess(reduced, full)
+        self.assertAlmostEqual(reduced / MODULE.BASE.LAMPORTS * 58, 0.1, places=3)
+
     def test_invalid_risk_parameters_rejected(self):
         cap = int(5 / 58 * MODULE.BASE.LAMPORTS)
         for equity, risk, stress in [(0, 0.25, 100), (1000, 0, 100),
