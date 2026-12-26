@@ -16,9 +16,38 @@ SPEC = importlib.util.spec_from_file_location("strict_chain_curve_replay", BASE_
 BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
-POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop",
+POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop", "adaptive_trailing_stop",
             "thesis_invalidation", "trailing", "flow_exhaustion",
             "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined")
+
+
+def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
+                              entry_impact_bps, flow_net, flow_sells,
+                              hard_cap_pct, previous_boundary=None):
+    """Monotonic peak-relative stop using executable mark, volatility, depth and flow."""
+    hard_floor = -abs(float(hard_cap_pct))
+    previous = hard_floor if previous_boundary is None else max(hard_floor, float(previous_boundary))
+    if peak_pct is None or peak_pct < 2.0:
+        return previous, {"active": False, "giveback_fraction": None,
+                          "depth_deterioration": None}
+    fraction = 0.40 - min(max(float(volatility_pct or 0.0), 0.0) * 0.025, 0.12)
+    deterioration = None
+    if current_impact_bps is not None and entry_impact_bps is not None and entry_impact_bps > 0:
+        deterioration = current_impact_bps / entry_impact_bps
+        if deterioration >= 2.0:
+            fraction -= 0.12
+        elif deterioration >= 1.5:
+            fraction -= 0.08
+    if flow_net is not None and flow_net <= 0 and flow_sells >= 2:
+        fraction -= 0.10
+    fraction = min(0.45, max(0.15, fraction))
+    giveback = max(1.0, float(peak_pct) * fraction)
+    candidate = max(hard_floor, float(peak_pct) - giveback)
+    boundary = max(previous, candidate)
+    return boundary, {"active": True, "giveback_fraction": fraction,
+                      "giveback_pct_points": giveback,
+                      "depth_deterioration": deterioration,
+                      "candidate_boundary_pct": candidate}
 
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
@@ -157,6 +186,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     horizon = position["exit_horizon_ms"]
     history, marks = [], []
     peak, skipped_missing_fee, observations, trigger = None, 0, 0, None
+    trailing_boundary = -abs(hard_cap_pct)
+    trailing_diagnostics = {}
     last_observed_slot, last_observed_ms, last_mark_net_pct = None, None, None
     mark_history = []
     entry_fee = position["entry_fee_bps"]
@@ -221,6 +252,15 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         elif policy == "trailing":
             if peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
                 reason = "peak_giveback"
+        elif policy == "adaptive_trailing_stop":
+            current_impact = estimate_exit_impact_bps(tokens, y)
+            trailing_boundary, trailing_diagnostics = adaptive_trailing_boundary(
+                peak, volatility, current_impact, position.get("entry_exit_impact_bps"),
+                flow_net, flow_sells, hard_cap_pct, trailing_boundary)
+            if net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+            elif trailing_diagnostics.get("active") and net_pct <= trailing_boundary:
+                reason = "adaptive_trailing_stop"
         elif policy == "flow_exhaustion":
             if net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
                 reason = "positive_flow_exhaustion"
@@ -256,7 +296,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if reason:
             trigger = {"trigger_index": idx, "trigger_slot": slot,
                        "trigger_ms": event_ms, "trigger_net_pct": net_pct,
-                       "reason": reason}
+                       "reason": reason,
+                       "trailing_boundary_pct": trailing_boundary if policy == "adaptive_trailing_stop" else None,
+                       "trailing_diagnostics": trailing_diagnostics if policy == "adaptive_trailing_stop" else None}
             break
 
     if trigger is None:
@@ -265,6 +307,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "observed_later_states": observations,
                 "missing_fee_states_skipped": skipped_missing_fee,
                 "peak_net_pct": peak,
+                "final_trailing_boundary_pct": trailing_boundary if policy == "adaptive_trailing_stop" else None,
                 "last_observed_slot": last_observed_slot,
                 "last_observed_ms": last_observed_ms,
                 "last_mark_net_pct": last_mark_net_pct,
@@ -303,7 +346,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "status": "resolved", "reason": trigger["reason"],
             "trigger": trigger, "exit_slot": slot, "exit_ms": event_ms,
             "exit_net_pct": net_pct, "exit_fee_bps": fee,
-            "peak_net_pct": peak, "observed_later_states": observations,
+            "peak_net_pct": peak,
+            "final_trailing_boundary_pct": trailing_boundary if policy == "adaptive_trailing_stop" else None,
+            "observed_later_states": observations,
             "missing_fee_states_skipped": skipped_missing_fee,
             "trigger_to_fill_gap_pct_points": net_pct - trigger["trigger_net_pct"],
             "last_observed_slot": last_observed_slot,
@@ -475,7 +520,7 @@ def run(args):
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
             "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
-            "trailing_rule": "after +4% peak, exit after 35% peak giveback or below +1% floor",
+            "trailing_rule": "legacy comparison after +4% peak, 35% giveback; adaptive_trailing_stop activates after +2% peak and monotonically tightens a peak-relative boundary as volatility, position-specific sell impact and negative external flow deteriorate; hard loss cap is never widened",
             "limitations": [
                 "constant-product reserve quote approximation, not official SDK quote",
                 "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs",
@@ -483,7 +528,8 @@ def run(args):
                 "creator identity mismatch can contaminate external-flow classification",
                 "unresolved paths are not marked flat or counted as wins/losses",
                 "resolved-only summaries are selection-biased when unresolved coverage is material",
-                "volatility stop is an uncalibrated research prototype, not an approved risk rule",
+                "volatility stop and adaptive trailing stop are uncalibrated research prototypes, not approved risk rules",
+                "adaptive trailing boundary uses a fixed research formula; it is not optimized and remains subject to chain gaps and next-state exit slippage",
             ],
         },
         "coverage": coverage, "policies": {},
