@@ -27,6 +27,13 @@ def read_jsonl(path):
     return rows
 
 
+def as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def classify_transfer_order(transfer_slot, first_trade_slot):
     if transfer_slot is None or first_trade_slot is None:
         return "unknown_order"
@@ -35,6 +42,26 @@ def classify_transfer_order(transfer_slot, first_trade_slot):
     if transfer_slot == first_trade_slot:
         return "same_slot_order_ambiguous"
     return "after_first_observed_trade"
+
+
+def aggregate_edges(rows, keys):
+    grouped = defaultdict(list)
+    for row in rows:
+        grouped[tuple(row.get(k) for k in keys)].append(row)
+    output = []
+    for key, arr in grouped.items():
+        slots = [r["slot"] for r in arr if r.get("slot") is not None]
+        signatures = sorted({r["signature"] for r in arr if r.get("signature")})
+        output.append({
+            **dict(zip(keys, key)),
+            "transfer_count": len(arr),
+            "distinct_signatures": len(signatures),
+            "total_lamports": sum(r.get("amount_lamports", 0) for r in arr),
+            "first_slot": min(slots) if slots else None,
+            "last_slot": max(slots) if slots else None,
+            "signatures_sample": "|".join(signatures[:10]),
+        })
+    return output
 
 
 def write_csv(path, rows, fields):
@@ -50,6 +77,7 @@ def main():
     ap.add_argument("--output-dir", required=True)
     args = ap.parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
+
     session_dirs = sorted(d for d in glob.glob(os.path.join(args.input_root, "*"))
                           if os.path.isdir(d) and os.path.exists(os.path.join(d, "trade_events.jsonl")))
     if not session_dirs and os.path.exists(os.path.join(args.input_root, "trade_events.jsonl")):
@@ -57,89 +85,227 @@ def main():
     if not session_dirs:
         raise SystemExit("No session directories with trade_events.jsonl found")
 
+    session_data = []
     wallet_trade = defaultdict(list)
     wallet_mint_trade = defaultdict(list)
-    raw_signatures = set()
-    trade_signatures = {}
-    declared_creators = defaultdict(set)
-    observed_creators = defaultdict(set)
-    all_trades = 0
-    all_launches = 0
-    raw_transactions = 0
-    native_edge_count = 0
-    token_edge_count = 0
-    raw_fee_payers = set()
+    trade_signatures = defaultdict(list)
+    declared_creator_observations = defaultdict(list)
+    trade_creator_observations = defaultdict(list)
+    all_trade_rows = 0
+    all_launch_rows = 0
 
     for session_dir in session_dirs:
         session = os.path.basename(session_dir.rstrip("/"))
         launches = read_jsonl(os.path.join(session_dir, "launches.jsonl"))
         trades = read_jsonl(os.path.join(session_dir, "trade_events.jsonl"))
         raw_rows = read_jsonl(os.path.join(session_dir, "raw_transactions.jsonl"))
-        all_launches += len(launches)
+        all_launch_rows += len(launches)
         for launch in launches:
             mint = launch.get("mint")
             creator = launch.get("creator_arg") or launch.get("creator")
+            slot = as_int(launch.get("slot"))
             if mint and creator:
-                declared_creators[(session, mint)].add(creator)
+                declared_creator_observations[(session, mint)].append({
+                    "creator": creator, "slot": slot, "source": "declared_create_creator_arg"
+                })
         for row in trades:
-            all_trades += 1
+            all_trade_rows += 1
+            if row.get("status") != "successful":
+                continue
             wallet, mint = row.get("user"), row.get("mint")
             if not wallet or not mint:
                 continue
-            try:
-                slot = int(row.get("slot"))
-            except (TypeError, ValueError):
-                slot = None
             item = {
                 "session": session, "wallet": wallet, "mint": mint,
-                "slot": slot, "received_at": row.get("received_at"),
+                "slot": as_int(row.get("slot")), "received_at": row.get("received_at"),
                 "signature": row.get("signature"), "is_buy": bool(row.get("is_buy")),
-                "sol_amount": int(row.get("sol_amount") or 0),
+                "sol_amount": as_int(row.get("sol_amount")) or 0,
                 "creator": row.get("creator"),
             }
             wallet_trade[(session, wallet)].append(item)
             wallet_mint_trade[(session, wallet, mint)].append(item)
+            if item["signature"]:
+                trade_signatures[(session, item["signature"])].append(item)
             if row.get("creator"):
-                observed_creators[(session, mint)].add(row["creator"])
-            if row.get("signature"):
-                trade_signatures.setdefault((session, row["signature"]), []).append(item)
+                trade_creator_observations[(session, mint)].append({
+                    "creator": row["creator"], "slot": item["slot"],
+                    "source": "trade_event_creator"
+                })
+        session_data.append((session, raw_rows))
 
+    wallet_first_trade = {}
+    wallet_mint_first_trade = {}
+    for key, rows in wallet_trade.items():
+        slots = [r["slot"] for r in rows if r["slot"] is not None]
+        wallet_first_trade[key] = min(slots) if slots else None
+    for key, rows in wallet_mint_trade.items():
+        slots = [r["slot"] for r in rows if r["slot"] is not None]
+        wallet_mint_first_trade[key] = min(slots) if slots else None
+
+    transfer_rows = []
+    fee_payer_rows = []
+    creator_funding_rows = []
+    raw_signature_set = set()
+    raw_transactions = 0
+    raw_fee_payers = set()
+    native_edge_count = 0
+    token_edge_count = 0
+    matched_raw_trade_signatures = set()
+
+    for session, raw_rows in session_data:
         for raw in raw_rows:
             raw_transactions += 1
             tx = raw.get("transaction") or {}
             signature = raw.get("signature") or tx.get("signature")
             if not signature:
                 continue
-            raw_signatures.add((session, signature))
-            try:
-                slot = int(raw.get("slot") or tx.get("slot"))
-            except (TypeError, ValueError):
-                slot = None
+            raw_signature_set.add((session, signature))
+            status = raw.get("transaction_status") or tx.get("status")
+            if status != "successful":
+                continue
+            slot = as_int(raw.get("slot") or tx.get("slot"))
             fee_payer = tx.get("feePayer") or raw.get("facts", {}).get("fee_payer")
             if fee_payer:
                 raw_fee_payers.add(fee_payer)
             matching_trades = trade_signatures.get((session, signature), [])
+            if matching_trades:
+                matched_raw_trade_signatures.add((session, signature))
             if matching_trades and fee_payer:
                 for trade in matching_trades:
                     if fee_payer != trade["wallet"]:
-                        # Fee payer is recorded as a separate role, not assumed to fund/own the trader.
-                        fee_payer_edges[(session, fee_payer, trade["wallet"])].append({
-                            "slot": slot, "signature": signature, "mint": trade["mint"]
-                        }) if "fee_payer_edges" in locals() else None
-            for transfer in tx.get("nativeTransfers") or []:
+                        fee_payer_rows.append({
+                            "session": session, "fee_payer": fee_payer,
+                            "trader_wallet": trade["wallet"], "mint": trade["mint"],
+                            "slot": slot, "signature": signature,
+                        })
+
+            for transfer_index, transfer in enumerate(tx.get("nativeTransfers") or []):
                 native_edge_count += 1
                 sender = transfer.get("fromUserAccount")
                 recipient = transfer.get("toUserAccount")
-                amount = transfer.get("amount")
-                if not sender or not recipient or not isinstance(amount, (int, float)):
+                amount = as_int(transfer.get("amount"))
+                if not sender or not recipient or amount is None:
                     continue
-                recipient_first = wallet_first_trade.get((session, recipient))
-                order = classify_transfer_order(slot, recipient_first)
+                order = classify_transfer_order(slot, wallet_first_trade.get((session, recipient)))
                 transfer_rows.append({
                     "session": session, "sender": sender, "recipient": recipient,
-                    "slot": slot, "signature": signature, "amount_lamports": int(amount),
-                    "order_vs_first_trade": order,
+                    "slot": slot, "signature": signature, "transfer_index": transfer_index,
+                    "amount_lamports": amount, "order_vs_first_trade": order,
                 })
+
+                # Attribute a creator-to-trader transfer only when the sender was
+                # already declared or observed as a creator before the transfer.
+                for (s, wallet, mint), trades_for_mint in wallet_mint_trade.items():
+                    if s != session or wallet != recipient:
+                        continue
+                    first_mint_trade = wallet_mint_first_trade.get((session, wallet, mint))
+                    if slot is None or first_mint_trade is None or slot >= first_mint_trade:
+                        continue
+                    creator_sources = []
+                    for obs in declared_creator_observations.get((session, mint), []):
+                        if obs["creator"] == sender and obs["slot"] is not None and obs["slot"] <= slot:
+                            creator_sources.append(obs["source"])
+                    for obs in trade_creator_observations.get((session, mint), []):
+                        if obs["creator"] == sender and obs["slot"] is not None and obs["slot"] < slot:
+                            creator_sources.append(obs["source"])
+                    if creator_sources:
+                        creator_funding_rows.append({
+                            "session": session, "mint": mint, "creator_wallet": sender,
+                            "trader_wallet": recipient, "slot": slot, "signature": signature,
+                            "amount_lamports": amount,
+                            "creator_evidence_sources": "|".join(sorted(set(creator_sources))),
+                        })
             token_edge_count += len(tx.get("tokenTransfers") or [])
 
-    # Initialize aggregation maps after ingestion; build transfer rows from the collected list.
+    pretrade_rows = [r for r in transfer_rows
+                     if r["order_vs_first_trade"] == "strictly_pre_first_observed_trade"]
+    same_slot_rows = [r for r in transfer_rows
+                      if r["order_vs_first_trade"] == "same_slot_order_ambiguous"]
+    posttrade_rows = [r for r in transfer_rows
+                      if r["order_vs_first_trade"] == "after_first_observed_trade"]
+    pretrade_edges = aggregate_edges(pretrade_rows, ["session", "sender", "recipient"])
+    same_slot_edges = aggregate_edges(same_slot_rows, ["session", "sender", "recipient"])
+    posttrade_edges = aggregate_edges(posttrade_rows, ["session", "sender", "recipient"])
+    creator_edges = aggregate_edges(creator_funding_rows,
+                                    ["session", "mint", "creator_wallet", "trader_wallet",
+                                     "creator_evidence_sources"])
+    fee_edges = aggregate_edges(fee_payer_rows,
+                                ["session", "fee_payer", "trader_wallet", "mint"])
+
+    wallet_profiles = []
+    for (session, wallet), rows in wallet_trade.items():
+        buys = [r for r in rows if r["is_buy"]]
+        sells = [r for r in rows if not r["is_buy"]]
+        slots = [r["slot"] for r in rows if r["slot"] is not None]
+        wallet_profiles.append({
+            "session": session, "wallet": wallet,
+            "mint_count": len({r["mint"] for r in rows}),
+            "trade_event_count": len(rows), "buy_count": len(buys), "sell_count": len(sells),
+            "buy_sol": sum(r["sol_amount"] for r in buys) / 1_000_000_000,
+            "sell_sol": sum(r["sol_amount"] for r in sells) / 1_000_000_000,
+            "net_buy_sol": (sum(r["sol_amount"] for r in buys) -
+                            sum(r["sol_amount"] for r in sells)) / 1_000_000_000,
+            "first_trade_slot": min(slots) if slots else None,
+            "last_trade_slot": max(slots) if slots else None,
+        })
+
+    unique_trade_signatures = {key for key in trade_signatures}
+    summary = {
+        "sessions": len(session_dirs), "launch_records": all_launch_rows,
+        "successful_trade_event_rows": sum(len(rows) for rows in wallet_trade.values()),
+        "unique_trade_wallets": len(wallet_trade),
+        "unique_trade_mints": len(wallet_mint_trade),
+        "unique_trade_signatures": len(unique_trade_signatures),
+        "raw_transaction_details": raw_transactions,
+        "unique_raw_signatures": len(raw_signature_set),
+        "matched_raw_trade_signatures": len(matched_raw_trade_signatures),
+        "raw_signature_coverage_pct": (100 * len(matched_raw_trade_signatures) /
+                                       len(unique_trade_signatures) if unique_trade_signatures else 0),
+        "distinct_raw_fee_payers": len(raw_fee_payers),
+        "native_transfer_edges": native_edge_count,
+        "token_transfer_edges": token_edge_count,
+        "pre_first_observed_trade_native_transfer_events": len(pretrade_rows),
+        "aggregated_pretrade_funding_edges": len(pretrade_edges),
+        "same_slot_ambiguous_native_transfer_events": len(same_slot_rows),
+        "aggregated_same_slot_ambiguous_edges": len(same_slot_edges),
+        "post_first_observed_trade_native_transfer_events": len(posttrade_rows),
+        "creator_to_trader_pretrade_transfer_events": len(creator_funding_rows),
+        "aggregated_creator_to_trader_edges": len(creator_edges),
+        "fee_payer_mismatch_events": len(fee_payer_rows),
+        "aggregated_fee_payer_relationships": len(fee_edges),
+        "warnings": [
+            "A direct transfer is a flow edge, not proof of common ownership or control.",
+            "Fee payer mismatch can indicate a relayer or service; it is not automatically funding.",
+            "Only successful raw transaction details are used for transfer edges.",
+            "Transfers in the same slot as first observed trade are ambiguous without transaction_index.",
+            "No edge in the raw subset is not evidence that no transfer occurred; raw signature coverage is partial.",
+            "Creator-to-trader edges use only creator addresses declared or observed before the transfer slot.",
+            "Receipt timestamps are not used to order transfers; slot is used conservatively."
+        ]
+    }
+
+    write_csv(os.path.join(args.output_dir, "wallet_trade_profiles.csv"), wallet_profiles,
+              ["session","wallet","mint_count","trade_event_count","buy_count","sell_count",
+               "buy_sol","sell_sol","net_buy_sol","first_trade_slot","last_trade_slot"])
+    write_csv(os.path.join(args.output_dir, "pretrade_native_funding_edges.csv"), pretrade_edges,
+              ["session","sender","recipient","transfer_count","distinct_signatures",
+               "total_lamports","first_slot","last_slot","signatures_sample"])
+    write_csv(os.path.join(args.output_dir, "same_slot_native_transfer_ambiguities.csv"), same_slot_edges,
+              ["session","sender","recipient","transfer_count","distinct_signatures",
+               "total_lamports","first_slot","last_slot","signatures_sample"])
+    write_csv(os.path.join(args.output_dir, "posttrade_native_transfer_edges.csv"), posttrade_edges,
+              ["session","sender","recipient","transfer_count","distinct_signatures",
+               "total_lamports","first_slot","last_slot","signatures_sample"])
+    write_csv(os.path.join(args.output_dir, "creator_to_trader_funding_edges.csv"), creator_edges,
+              ["session","mint","creator_wallet","trader_wallet","creator_evidence_sources",
+               "transfer_count","distinct_signatures","total_lamports","first_slot","last_slot","signatures_sample"])
+    write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
+              ["session","fee_payer","trader_wallet","mint","transfer_count","distinct_signatures",
+               "total_lamports","first_slot","last_slot","signatures_sample"])
+    with open(os.path.join(args.output_dir, "wallet_relationship_summary.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
