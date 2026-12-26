@@ -277,3 +277,14 @@ Downloaded and combined the five available session artifacts (Dec 22 three sessi
 The latest report is `research/CROSS_SESSION_WALLET_CREATOR_RECURRENCE_2026-12-26.md`. This identifies a real longitudinal research cohort, but frequency and gross SOL flow are not measures of skill, capital or P&L. The five sessions have different capture horizons and selective raw-transaction retention, so all profile outputs must carry coverage flags and be calculated point-in-time to prevent future leakage.
 
 Creator attribution remains a priority blocker: exact TradeEvent creator-to-launch creator equality ranges from 55.5% to 72.2% across the five sessions. Keep these fields separate until IDL semantics are resolved. Next: generate chronological wallet/creator profiles, then reconstruct per-launch executable outcomes where exact reserve paths and fee data support them; compare returning wallets and repeat creators against cold-start baselines.
+
+
+## Creator identity semantics investigation — 2026-12-26
+
+- Confirmed from Pump.fun's official documentation that create/create_v2 separates the `user` transaction signer/payer from the `creator` instruction argument; these may legitimately differ.
+- Confirmed that the creator value on later TradeEvents is time-varying because Pump.fun supports creator-setting / creator migration operations. It must not be treated as the immutable original deployer.
+- The previous 55.5%–72.2% cross-session equality rates between launch creator and TradeEvent creator are therefore not a valid parser-integrity metric. Preserve them as evidence that the old overloaded field was semantically ambiguous.
+- Collector updated in commit `79f5683c9ea18231e98f8a67bea40bd1b2293913`: explicit `creator_arg`, `creator_arg_field`, `create_payer`, `trade_event_creator`; creator-update instruction names added to the filter; observations written to events.jsonl as `creator_update_instruction_observed`.
+- Full explanation: `research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md`.
+- Validation status: code committed; GitHub syntax/test workflow result still needs confirmation. Do not launch a collection until validation passes.
+- Next: validate source; then run a short collection to confirm new fields and creator-update observation capture. Afterward build as-of wallet/creator profiles with no future leakage.
