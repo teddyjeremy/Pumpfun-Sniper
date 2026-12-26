@@ -492,3 +492,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Across 11 protective-stop exits, median trigger-to-fill change was -0.85 pp and worst was -16.73 pp. Stops are thresholds, not guaranteed fills.
 - Integer-rounded impact estimates had only two distinct ratios across 298 states, limiting depth sensitivity.
 - v3 remains unapproved; no threshold tuning on sessions 4–5. Session 6 remains untouched.
+
+
+### Precise reserve-impact correction (adaptive v4)
+
+- [Precise-depth v4 report](research/PRECISE_DEPTH_IMPACT_V4_COMPARISON_2026-12-26.md).
+- Six session-5 states were falsely classified as 2x depth deterioration by integer-rounded impact; precise ratios were only 0.703–0.719, meaning impact had improved.
+- Added `adaptive_combined_v4_precise_depth` while preserving v3 unchanged. On session 5, v4 removed the false tightening but did not change any realized exit PnL or aggregate result.
+- V4 is a measurement correction under research, not an approved strategy. Session 4 recovered-path comparison remains next; session 6 untouched.
