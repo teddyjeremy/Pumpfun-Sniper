@@ -1,0 +1,37 @@
+{
+  "source_session": "2026-12-26T11-13-48-438Z",
+  "source_collection_run_id": 51939600353,
+  "method": "getTransactionsForAddress",
+  "transaction_details": "full",
+  "sort_order": "desc",
+  "status": "succeeded",
+  "token_accounts": "all",
+  "page_limit": 1000,
+  "max_pages_per_wallet": 1,
+  "targets": [
+    {
+      "address": "FPrWHsHS2SVqSpCZrsdqfiND2un8d4rQN1tNQJ8febNs",
+      "role": "recipient_of_fee_payer_transfer",
+      "first_observed_slot": 486179741,
+      "last_observed_slot": 486180040,
+      "slot_gte": 486169741,
+      "slot_lte": 486179740
+    },
+    {
+      "address": "3XtNJqtA5i4xGZeJ1WDVvoaEYwN8EcTZ3mRXjGehDYm4",
+      "role": "recipient_of_fee_payer_transfer",
+      "first_observed_slot": 486177215,
+      "last_observed_slot": 486177305,
+      "slot_gte": 486167215,
+      "slot_lte": 486177214
+    },
+    {
+      "address": "ARu4n5mFdZogZAravu7CcizaojWnS6oqka37gdLT5SZn",
+      "role": "pretrade_transfer_sender",
+      "first_observed_slot": 486177014,
+      "last_observed_slot": 486180410,
+      "slot_gte": 486167014,
+      "slot_lte": 486177013
+    }
+  ]
+}
