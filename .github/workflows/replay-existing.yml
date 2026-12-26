@@ -107,6 +107,7 @@ jobs:
             ${{ env.SESSION_DIR }}/wallet-relationships/posttrade_native_transfer_edges.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/creator_to_trader_pretrade_transfer_edges.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/wallet_token_transfer_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/wallet_token_handoff_patterns.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/fee_payer_relationships.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/wallet_relationship_summary.json
             ${{ env.SESSION_DIR }}/trade_events.jsonl
