@@ -143,6 +143,7 @@ def main():
         wallet_mint_first_trade[key] = min(slots) if slots else None
 
     transfer_rows = []
+    token_transfer_rows = []
     fee_payer_rows = []
     creator_funding_rows = []
     raw_signature_set = set()
@@ -215,7 +216,24 @@ def main():
                             "amount_lamports": amount,
                             "creator_evidence_sources": "|".join(sorted(set(creator_sources))),
                         })
-            token_edge_count += len(tx.get("tokenTransfers") or [])
+            for transfer_index, transfer in enumerate(tx.get("tokenTransfers") or []):
+                token_edge_count += 1
+                sender = transfer.get("fromUserAccount")
+                recipient = transfer.get("toUserAccount")
+                mint = transfer.get("mint")
+                if not sender or not recipient:
+                    continue
+                token_transfer_rows.append({
+                    "session": session, "sender": sender, "recipient": recipient,
+                    "mint": mint, "slot": slot, "signature": signature,
+                    "transfer_index": transfer_index,
+                    "raw_token_amount": (transfer.get("rawTokenAmount") or {}).get("tokenAmount")
+                        if isinstance(transfer.get("rawTokenAmount"), dict) else transfer.get("rawTokenAmount"),
+                    "decimals": transfer.get("decimals"),
+                    "token_standard": transfer.get("tokenStandard"),
+                    "order_vs_recipient_first_trade": classify_transfer_order(
+                        slot, wallet_first_trade.get((session, recipient))),
+                })
 
     pretrade_rows = [r for r in transfer_rows
                      if r["order_vs_first_trade"] == "strictly_pre_first_observed_trade"]
@@ -266,6 +284,9 @@ def main():
         "distinct_raw_fee_payers": len(raw_fee_payers),
         "native_transfer_edges": native_edge_count,
         "token_transfer_edges": token_edge_count,
+        "token_transfer_edges_involving_known_traders": len(token_transfer_rows),
+        "token_transfer_same_slot_ambiguous": sum(
+            r["order_vs_recipient_first_trade"] == "same_slot_order_ambiguous" for r in token_transfer_rows),
         "pre_first_observed_trade_native_transfer_events": len(pretrade_rows),
         "aggregated_pretrade_direct_transfer_edges": len(pretrade_edges),
         "same_slot_ambiguous_native_transfer_events": len(same_slot_rows),
@@ -301,6 +322,9 @@ def main():
     write_csv(os.path.join(args.output_dir, "creator_to_trader_pretrade_transfer_edges.csv"), creator_edges,
               ["session","mint","creator_wallet","trader_wallet","creator_evidence_sources",
                "transfer_count","distinct_signatures","total_lamports","first_slot","last_slot","signatures_sample"])
+    write_csv(os.path.join(args.output_dir, "wallet_token_transfer_edges.csv"), token_transfer_rows,
+              ["session","sender","recipient","mint","slot","signature","transfer_index",
+               "raw_token_amount","decimals","token_standard","order_vs_recipient_first_trade"])
     write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
               ["session","fee_payer","trader_wallet","mint","transfer_count","distinct_signatures",
                "first_slot","last_slot","signatures_sample"])
