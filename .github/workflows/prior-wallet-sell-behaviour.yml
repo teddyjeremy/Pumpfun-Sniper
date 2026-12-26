@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
       PRIOR_RUN_ID: "51750382583"
       CURRENT_RUN_ID: "51939600353"
     steps:
@@ -54,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prior-wallet-sell-behaviour-\${{ github.run_id }}-\${{ github.run_attempt }}
+          name: prior-wallet-sell-behaviour-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/prior-wallet-sell-behaviour/
           if-no-files-found: warn
           retention-days: 30
