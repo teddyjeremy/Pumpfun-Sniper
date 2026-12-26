@@ -115,8 +115,8 @@ def read_scenarios(source_path, sol_usd=58.0):
     if source.is_dir():
         for file_path in sorted(source.rglob("dynamic-exit-*.json")):
             name = file_path.name
-            if (name.startswith(("dynamic-exit-riskbudget-", "dynamic-exit-sessionrisk-",
-                                 "dynamic-exit-risk_budget-", "dynamic-exit-session_risk_budget-"))
+            if name.startswith(("dynamic-exit-riskbudget-", "dynamic-exit-sessionrisk-",
+                                "dynamic-exit-risk_budget-", "dynamic-exit-session_risk_budget-")) \
                     and name.endswith("-100bps.json"):
                 document = json.loads(file_path.read_text(encoding="utf-8"))
                 scenarios[name] = audit_document(document, sol_usd)
