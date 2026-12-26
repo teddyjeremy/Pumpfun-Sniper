@@ -22,8 +22,8 @@ Full entry coverage, per-policy results, slippage sensitivity, limitations and n
 ### Next research priorities
 
 1. Reconcile remaining per-mint differences between the original notebook and committed evaluator; keep reproducible outputs as the source of truth.
-2. Add position-size-specific sell-depth/impact estimates, portfolio capital constraints, overlapping-position handling and drawdown before dynamic sizing.
-3. Continue point-in-time wallet and creator intelligence; prove incremental lift over market/flow baselines and preserve creator identity as a time-varying state.
+2. Extend the initial reserve-depth stake cap into path-dependent sell-impact and portfolio replay with concurrent positions, capital constraints and drawdown; the first fixed-stake and depth-cap experiments are documented in the replay report.
+3. Continue point-in-time wallet and creator intelligence; the IDL-aware creator-update parser is in [creator identity semantics and collector correction](research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md). Prove incremental lift over market/flow baselines and preserve creator identity as a time-varying state.
 4. Freeze a candidate rule family before using the sixth session as untouched confirmation.
 
 Do not tune thresholds to force trades, convert unresolved paths into wins/losses, or promote resolved-only means. Dynamic rules and participant intelligence are both core workstreams.
