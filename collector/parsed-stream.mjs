@@ -193,6 +193,10 @@ function recordNotification(message) {
   stats.unique_signatures += 1;
 
   const instructions = value.instructions ?? [];
+  const labels = classify(instructions);
+  const launch = extractLaunch(instructions);
+  const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
+  const slot = tx.slot ?? result.context?.slot ?? null;
   for (const ix of instructions) {
     if (ix?.programId !== programs.pumpfun) continue;
     const instruction = normalized(ix?.instructionName);
@@ -211,10 +215,6 @@ function recordNotification(message) {
       evidence_scope: "instruction_observed_only; verify instruction semantics and transaction success before applying as a creator-state transition"
     });
   }
-  const labels = classify(instructions);
-  const launch = extractLaunch(instructions);
-  const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
-  const slot = tx.slot ?? result.context?.slot ?? null;
   if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {
     lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
   }
