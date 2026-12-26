@@ -52,7 +52,7 @@ def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
 
 def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
                               risk_budget_pct, stress_loss_pct):
-    """Cap stake so the configured stress loss consumes no more than the risk budget."""
+    """Cap one position so its modeled stress loss stays within its per-position budget."""
     if account_equity_usd <= 0 or sol_usd <= 0:
         raise ValueError("account equity and SOL/USD must be positive")
     if not 0 < risk_budget_pct <= 100:
@@ -621,9 +621,9 @@ def main():
     parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget"), default="fixed")
     parser.add_argument("--account-equity-usd", type=float, default=1000.0)
     parser.add_argument("--risk-budget-pct", type=float, default=0.25,
-                        help="Maximum modeled stress loss as percent of account equity")
+                        help="Per-position modeled stress loss budget as percent of account equity")
     parser.add_argument("--stress-loss-pct", type=float, default=100.0,
-                        help="Conservative assumed loss fraction for risk_budget sizing")
+                        help="Assumed per-position stress loss fraction; 100 means entire stake may be lost")
     parser.add_argument("--max-exit-impact-bps", type=int, default=20,
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
