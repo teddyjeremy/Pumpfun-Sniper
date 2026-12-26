@@ -403,3 +403,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Concurrent-risk replay: 14 resolved, 3 unresolved/open, 56 abstentions; mean resolved -19.86%; 11 hard-loss exits and 3 trailing exits (two profitable, one losing).
 - Cumulative session-risk replay: 14 resolved, 3 unresolved/open, 56 abstentions; mean resolved -13.80%; all 14 hard-loss exits; realized net PnL about -$0.42 and about $0.45 unresolved stake unpriced.
 - Three open positions still reserve the three slots. Next target `61CF7MHU...`. [Recovery run 51979634081](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979634081). No live trading.
+
+
+### Dynamic-stop execution-latency experiment
+
+- [Latency sensitivity report](research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md) compares 0–3 additional eligible reserve-chain successor states after a stop trigger on recovered session 4 and archived session 5.
+- Session 4 paired resolved trades improved on average with later fills (+0.71 to +4.20 pp); session 5 paired trades worsened (-2.39 to -4.67 pp). No universal wait rule is supported.
+- Longer delays can keep slots occupied and increase abstentions. Lower aggregate dollar loss at higher delays is not evidence of improved expectancy because fewer entries were taken.
+- Keep next eligible successor as the baseline until actual submission/confirmation latency is measured. Successor counts are stress tests, not wall-clock estimates. No live trading; sixth session untouched.
