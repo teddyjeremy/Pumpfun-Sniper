@@ -135,6 +135,9 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "post_entry_fee_states": post_fee_events,
         })
     coverage["matched_entries"] = len(entries)
+    coverage["session_end_slot_from_all_linear_chains"] = max(
+        (int(event["slot"]) for _, _, chain in chains.values()
+         for event in chain if event.get("slot") is not None), default=0)
     coverage["actual_stake_lamports"] = {
         "min": min((e["stake"] for e in entries), default=0),
         "median": statistics.median([e["stake"] for e in entries]) if entries else 0,
@@ -485,9 +488,7 @@ def run(args):
         },
         "coverage": coverage, "policies": {},
     }
-    session_end_slot = max((int(event["slot"]) for entry in entries
-                            for event in entry["chain"] if event.get("slot") is not None), default=0)
-    output["coverage"]["session_end_slot_from_entry_chains"] = session_end_slot
+    session_end_slot = coverage["session_end_slot_from_all_linear_chains"]
     for policy in POLICIES:
         results = []
         for entry in entries:
