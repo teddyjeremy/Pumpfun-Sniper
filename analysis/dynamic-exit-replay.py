@@ -2,8 +2,7 @@
 """Matched dynamic-exit replay on exact linear Pump reserve chains.
 
 Research-only. Entry candidates match strict-chain-curve-replay.py. Exit
-triggers are evaluated on a chain state and fills occur only at the next
-eligible later-slot state. Missing/disconnected paths remain unresolved.
+triggers are evaluated on a chain state and fills occur only at the next eligible successor state. Missing/disconnected paths remain unresolved.
 """
 import argparse
 import importlib.util
@@ -191,8 +190,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "missing_fee_states_skipped": skipped_missing_fee,
                 "peak_net_pct": peak}
 
-    # Trigger event is not the fill. Require a later-slot state to avoid
-    # claiming an execution within a slot whose transaction index is unknown.
+    # Trigger event is not the fill. Execute only at its next successor in the
+    # uniquely reconstructed reserve chain; do not use receipt-time ordering.
     for idx in range(trigger["trigger_index"] + 1, len(chain)):
         event = chain[idx]
         try:
