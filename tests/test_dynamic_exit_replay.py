@@ -92,15 +92,23 @@ class DynamicExitReplayTests(unittest.TestCase):
             {"stake":2_000_000_000,"entry":{"_slot":2}},
         ]
         results = [
-            {"status":"resolved","exit_slot":2,"exit_net_pct":-10.0},
-            {"status":"unresolved","observed_later_states":2,"last_mark_net_pct":5.0},
+            {"status":"resolved","exit_slot":2,"exit_net_pct":-10.0,
+             "mark_history":[
+                 {"slot":1,"net_pct":-10.0,"kind":"entry_mark"},
+                 {"slot":2,"net_pct":-10.0,"kind":"exit_fill"}]},
+            {"status":"unresolved","observed_later_states":2,"last_mark_net_pct":5.0,
+             "mark_history":[
+                 {"slot":2,"net_pct":-1.0,"kind":"entry_mark"},
+                 {"slot":3,"net_pct":5.0,"kind":"post_entry_mark"}]},
         ]
-        summary = mod.portfolio_exposure_summary(entries, results, 58.0)
+        summary = mod.portfolio_exposure_summary(entries, results, 58.0, 3)
         self.assertAlmostEqual(summary["peak_committed_stake_usd"],174.0)
         self.assertEqual(summary["peak_concurrent_positions"],2)
         self.assertAlmostEqual(summary["terminal_unresolved_stake_usd"],116.0)
         self.assertAlmostEqual(summary["unresolved_last_mark_pnl_estimate_usd"],5.8)
         self.assertAlmostEqual(summary["realized_net_pnl_usd"],-5.8)
+        self.assertAlmostEqual(summary["terminal_realized_plus_unresolved_mark_pnl_estimate_usd"],0.0)
+        self.assertEqual(summary["unpriced_unresolved_stake_usd"],0.0)
 
 if __name__ == "__main__":
     unittest.main()
