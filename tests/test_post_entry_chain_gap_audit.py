@@ -15,7 +15,7 @@ class PostEntryChainGapAuditTests(unittest.TestCase):
     def test_later_raw_events_do_not_count_as_continuous_successors(self):
         mint="mint-A"
         entry=event(mint,10,110,90,10,10,True,1)
-        later=event(mint,15,130,70,20,20,True,2)
+        later=event(mint,15,140,60,20,20,True,2)
         replay={"policies":{"adaptive_trailing_stop_v2":{"trades":[{
             "mint":mint,"entry_slot":10,"entry_source_line":1,
             "post_entry_chain_states":0
