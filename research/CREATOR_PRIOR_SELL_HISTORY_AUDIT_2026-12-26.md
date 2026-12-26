@@ -126,3 +126,40 @@ The result is not only driven by repeated launches from a few addresses:
 - Session 5: 16/17 prior-seller creators sold at least one current launch (94.1%), versus 2/47 repeat creators with no prior sells (4.3%).
 
 These are creator-level incidence rates across the session capture, not independent launch-level observations. They reinforce the persistent-behaviour hypothesis but remain based on only 15 and 17 prior-seller creators in the two sessions.
+
+
+## Ungated bot-entry cohort: prior creator sellers versus first-time creators
+
+The prior-history feature was also joined to the **ungated** v3 entry attempts, avoiding the small gated cohort:
+
+- Ungated creator-history workflow [51998047473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998047473), artifact [17931775348](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998047473/artifacts/17931775348).
+- Ungated creator sell-pressure workflow [51998169098](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998169098), artifact [17931218034](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998169098/artifacts/17931218034).
+
+### Session 5 entry outcomes
+
+| Creator cohort | Entry attempts | V3 resolved | V3 wins / losses | V3 mean / median | Fixed resolved | Fixed wins / losses | Fixed mean / median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Prior creator seller | 12 | 12 | 1 / 11 | -12.42% / -13.19% | 12 | 2 / 10 | -6.90% / -10.38% |
+| First-time creator | 42 | 41 | 6 / 35 | -9.89% / -10.58% | 42 | 11 / 31 | -4.13% / -6.99% |
+
+All 12 prior-seller creators sold their current launch during the capture window. Five had already sold before bot entry. Among first-time creators, 38/42 sold during the capture window and 12/42 had sold before entry. Current creator selling by itself is therefore not enough to classify a trade as bad.
+
+Within the 12 prior-seller entries:
+- Five with creator sells before entry: 1 win / 4 losses, mean -4.78%, median -7.95%.
+- Seven without a creator sell before entry: 0 wins / 7 losses, mean -17.87%, median -16.29%.
+
+This small split suggests that a prior seller who has already distributed some inventory before entry may be less dangerous than a prior seller who still holds inventory and begins selling only after entry. It is a hypothesis, not a validated rule.
+
+### Session 4 entry limitation
+
+Eight session-4 entries had prior creator-seller history, but only one resolved (a loss); seven were capacity-abstained. This is insufficient to assess PnL in session 4.
+
+### Interpretation
+
+The prior-seller feature is more promising than a generic "creator sold" flag:
+- Prior seller history predicts a current creator sell strongly across all launches.
+- In session 5's actual entry cohort, the prior-seller group performed worse than first-time creators under both fixed and v3 exits.
+- The effect is not a 100% rule: one of the 12 prior-seller v3 trades won, and first-time creators also frequently sold.
+- The current sell's timing and the creator's remaining inventory matter. Do not treat all creator sells as equivalent.
+
+This is an incremental risk hypothesis, not proof of positive strategy expectancy. Both cohorts still lost on average, and session 6 remains untouched.
