@@ -1,0 +1,149 @@
+name: Merge historical session-4 backfills and recover remaining v3 positions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backfill-session4-twentyfirst-merged.yml"
+      - "analysis/merge_recovered_trade_events.py"
+      - "analysis/helius_parsed_events_backfill.py"
+      - "analysis/dynamic-exit-replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  merge-and-backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate API key
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::HELIUS_API_KEY is not configured."
+            exit 1
+          fi
+      - name: Download original session-4 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51750382583-1
+          run-id: 51750382583
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: original
+      - name: Download v3-priority backfill
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-twentieth-position-backfill-51983295377
+          run-id: 51983295377
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior-v3
+      - name: Download remaining v2-priority backfill batch
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-open-positions-batch-51983329547
+          run-id: 51983329547
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior-batch
+      - name: Merge recovered TradeEvents deterministically
+        shell: bash
+        run: |
+          TRADE_EVENTS="$(find original -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          mkdir -p merged
+          python analysis/merge_recovered_trade_events.py \
+            --raw "$TRADE_EVENTS" \
+            --recovered prior-v3/backfill-twentieth/recovered_trade_events.jsonl \
+            --recovered prior-batch/backfill-batch/recovered_trade_events.jsonl \
+            --output merged/combined_trade_events.jsonl \
+            --recovered-output merged/recovered_trade_events.jsonl \
+            --summary merged/merge-summary.json
+          echo "TRADE_EVENTS=merged/combined_trade_events.jsonl" >> "$GITHUB_ENV"
+      - name: Rebuild full reserve paths and v3 priority list
+        run: |
+          mkdir -p merged-replay
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out merged-replay
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains merged-replay/reserve_chains.jsonl \
+            --output merged-replay/dynamic-exit-results-100bps.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
+          python analysis/post_entry_chain_gap_audit.py \
+            --trade-events "$TRADE_EVENTS" \
+            --replay-results merged-replay/dynamic-exit-results-100bps.json \
+            --output merged-replay/post-entry-chain-gap-audit.json
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains merged-replay/reserve_chains.jsonl \
+            --output merged-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains merged-replay/reserve_chains.jsonl \
+            --output merged-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+      - name: Backfill two remaining unresolved v3 positions
+        run: |
+          python analysis/helius_parsed_events_backfill.py \
+            --trade-events "$TRADE_EVENTS" \
+            --replay-results merged-replay/dynamic-exit-results-100bps.json \
+            --priority-results merged-replay/risk-budget-priority.json \
+            --priority-policy adaptive_combined_v3 \
+            --existing-backfill-jsonl merged/recovered_trade_events.jsonl \
+            --output-dir backfill-twentyfirst \
+            --max-mints 2 --max-pages-per-mint 10 \
+            --max-scanned-transactions 10000 --max-credits 120 --limit 100
+      - name: Reconstruct and replay merged twenty-first recovery
+        run: |
+          mkdir -p final-replay
+          python analysis/reserve-transition-reconstruct.py backfill-twentyfirst/combined_trade_events.jsonl --out final-replay
+          python analysis/post_entry_chain_gap_audit.py \
+            --trade-events backfill-twentyfirst/combined_trade_events.jsonl \
+            --replay-results merged-replay/dynamic-exit-results-100bps.json \
+            --output final-replay/post-entry-chain-gap-audit.json
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twentyfirst/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --output final-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twentyfirst/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --output final-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+      - name: Upload merged recovery and replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-merged-twentyfirst-${{ github.run_id }}
+          path: |
+            merged/
+            merged-replay/
+            backfill-twentyfirst/
+            final-replay/
+          if-no-files-found: error
+          retention-days: 30
