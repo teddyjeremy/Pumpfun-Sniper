@@ -85,6 +85,7 @@ jobs:
                 --sizing-mode risk_budget --stake-usd 5 \
                 --account-equity-usd 1000 --risk-budget-pct "$RISK" \
                 --stress-loss-pct "$STRESS" --max-exit-impact-bps 20 \
+                --max-open-positions 3 \
                 --exit-horizon-ms 0
             done
           done
