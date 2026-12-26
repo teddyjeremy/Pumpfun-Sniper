@@ -241,3 +241,13 @@ The latest concurrent-risk portfolio now has 15 resolved, 3 unresolved and 55 ab
 The session-4 latency report was refreshed on the fourteenth-recovery tape. On 15 paired resolved trades, skipping 1, 2 or 3 additional successor states changed mean net return by +0.62, +3.26 and +3.80 percentage points versus next-successor execution; the corresponding counts of better/worse delayed outcomes were 8/7, 9/6 and 8/7. Session 5 showed the opposite sign (-2.51, -2.39 and -4.67 pp). Do not promote a delayed-exit rule: the result is session-dependent and successor counts are not wall-clock latency.
 
 See `research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md`. Keep next eligible successor as baseline pending actual submission/confirmation timing data. No live trading; sixth session untouched.
+
+
+## Addendum — trailing activation threshold comparison
+
+The code contains two frozen variants for comparison: v1 activates at +2% net peak with a 40% base giveback; v2 activates at +4% with a 35% base giveback. Both use the same volatility/depth/flow tightening, monotonic ratchet and -8% hard floor.
+
+- Session 4 concurrent-risk sizing: both variants generated 3 trailing exits; mean resolved net returns were -18.89% (v1) and -18.97% (v2), effectively no demonstrated difference. Under the smaller cumulative session-risk sizing, neither variant activated; all 16 resolved exits were hard-loss exits.
+- Session 5 cumulative session-risk sizing: v1 generated 13 trailing exits and 40 hard-loss exits, mean resolved net -11.25% and realized net PnL -$0.615. v2 generated 10 trailing exits and 43 hard-loss exits, mean resolved net -11.32% and realized net PnL -$0.592.
+
+The tiny mean-return difference and mixed dollar-PnL result do not justify selecting v1 or v2 as a profitable rule. Keep v2 as the conservative research default, retain v1 as a frozen comparison, and do not tune activation thresholds on these same sessions. Sixth-session confirmation remains untouched.
