@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Audit per-position stress budgets, realized losses and concurrent exposure."""
+import argparse
+import json
+import statistics
+import zipfile
+from pathlib import Path
+
+
+def audit_document(document, sol_usd=58.0):
+    block = document["policies"]["adaptive_trailing_stop_v2"]
+    trades = block["trades"]
+    resolved = [t for t in trades if t.get("status") == "resolved"]
+    unresolved = [t for t in trades if t.get("status") != "resolved"]
+    observed_losses = []
+    budget_breaches = []
+    unmarked_unresolved_stake = 0.0
+    planned_budget_sum = 0.0
+    stake_values = []
+    realized_pnl = 0.0
+    for trade in trades:
+        stake = float(trade.get("stake_lamports", 0)) / 1_000_000_000 * sol_usd
+        stake_values.append(stake)
+        planned = trade.get("planned_stress_loss_usd")
+        if planned is not None:
+            planned_budget_sum += float(planned)
+        if trade.get("status") == "resolved":
+            net_pct = float(trade["exit_net_pct"])
+            loss = max(0.0, -net_pct / 100.0 * stake)
+            realized_pnl += net_pct / 100.0 * stake
+        else:
+            mark = trade.get("last_mark_net_pct")
+            if mark is None:
+                unmarked_unresolved_stake += stake
+                continue
+            loss = max(0.0, -float(mark) / 100.0 * stake)
+        observed_losses.append(loss)
+        if planned is not None and loss > float(planned) + 1e-8:
+            budget_breaches.append({
+                "mint": trade.get("mint"),
+                "observed_loss_usd": loss,
+                "planned_stress_loss_usd": float(planned),
+                "multiple": loss / float(planned) if planned else None,
+                "status": trade.get("status"),
+            })
+    exposure = block.get("portfolio_exposure", {})
+    return {
+        "entries": len(trades),
+        "resolved": len(resolved),
+        "unresolved": len(unresolved),
+        "stake_usd": {
+            "min": min(stake_values) if stake_values else None,
+            "median": statistics.median(stake_values) if stake_values else None,
+            "max": max(stake_values) if stake_values else None,
+        },
+        "per_trade_planned_stress_budget_sum_usd": planned_budget_sum,
+        "max_observed_loss_per_position_usd": max(observed_losses) if observed_losses else None,
+        "sum_observed_position_losses_usd": sum(observed_losses),
+        "positions_exceeding_planned_stress_budget": len(budget_breaches),
+        "largest_budget_breach_multiple": max((x["multiple"] for x in budget_breaches), default=0),
+        "budget_breach_examples": sorted(budget_breaches, key=lambda x: x["multiple"], reverse=True)[:5],
+        "unresolved_without_post_entry_mark": sum(
+            1 for t in unresolved if t.get("last_mark_net_pct") is None),
+        "unmarked_unresolved_stake_usd": unmarked_unresolved_stake,
+        "realized_net_pnl_usd": realized_pnl,
+        "peak_concurrent_positions": exposure.get("peak_concurrent_positions"),
+        "peak_committed_stake_usd": exposure.get("peak_committed_stake_usd"),
+        "terminal_unresolved_stake_usd": exposure.get("terminal_unresolved_stake_usd"),
+        "drawdown_estimate_usd": exposure.get("max_mark_to_market_drawdown_estimate_usd"),
+    }
+
+
+def read_scenarios(zip_path, sol_usd=58.0):
+    scenarios = {}
+    with zipfile.ZipFile(zip_path) as archive:
+        for name in sorted(n for n in archive.namelist()
+                           if n.startswith("dynamic-exit-riskbudget-") and n.endswith("-100bps.json")):
+            document = json.loads(archive.read(name))
+            scenarios[name] = audit_document(document, sol_usd)
+    if not scenarios:
+        raise ValueError(f"{zip_path}: no risk-budget scenario files found")
+    return scenarios
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--session4-zip", required=True)
+    parser.add_argument("--session5-zip", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--sol-usd", type=float, default=58.0)
+    args = parser.parse_args()
+    result = {
+        "sol_usd": args.sol_usd,
+        "risk_budget_scope": "per position; this is not a portfolio-wide concurrent risk cap",
+        "session4": read_scenarios(args.session4_zip, args.sol_usd),
+        "session5": read_scenarios(args.session5_zip, args.sol_usd),
+        "interpretation_limits": [
+            "resolved losses are executable successor-state outcomes; unresolved last marks are not fills",
+            "unresolved positions without a post-entry mark are unpriced, not zero-loss",
+            "the sum of per-trade budgets is not simultaneous portfolio risk",
+            "the replay assumes a constant SOL/USD conversion and excludes some network/priority costs",
+            "a 100 percent stress assumption protects only against losing the modeled stake; fees and gaps can still create excess loss",
+        ],
+    }
+    Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    for session in ("session4", "session5"):
+        print(session, json.dumps(result[session], indent=2))
+
+
+if __name__ == "__main__":
+    main()
