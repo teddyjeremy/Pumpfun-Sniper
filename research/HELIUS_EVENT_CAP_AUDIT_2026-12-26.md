@@ -1,31 +1,9 @@
-# Parsed Streams Helius event-cap audit and fix — 2026-12-26
+# Superseded: Helius event-cap experiment — 2026-12-26
 
-## Finding
+This report documents an event-cap implementation that was subsequently removed at the user's explicit direction. It is retained only as an audit trail and must not be treated as current collector configuration or project priority.
 
-A static review found that `.github/workflows/collect-data.yml` set `MAX_HELIUS_EVENTS=100000`, and the README described a hard client-side cap, but `collector/parsed-stream.mjs` did not read that environment variable or stop on a delivered-event threshold. It only incremented `helius_delivered_events` and `estimated_helius_credits`.
+The Parsed Streams collector and collection workflow no longer enforce or request a MAX_HELIUS_EVENTS cap. Do not reintroduce the cap. The project priority is data collection, participant-behaviour analysis, dynamic entry/exit rule research, and chronological paper replay.
 
-This was a real cost-control gap: the configured value was descriptive environment state, not an enforced limit. No new Helius collection was run during this audit.
+The historical implementation was tested in GitHub Actions runs [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672) and [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244), but those tests only validated the now-removed cap feature. They do not represent a strategy experiment and should not be cited as strategy progress.
 
-## Correction
-
-- Added `collector/event-cap.mjs` with a default of 100,000 delivered events.
-- The cap parser rejects zero, negative, fractional, malformed and unsafe-integer values rather than silently disabling the cap.
-- Parsed Streams now processes the notification that reaches the cap, records a `helius_event_cap_reached` event, marks `helius_event_cap_reached=true` in status, and shuts down with stop reason `helius_event_cap_reached`.
-- The configured cap is included in the collector start event and periodic/final `collector_status.json`.
-- README wording now describes the configurable enforced cap and clarifies that the client-side estimate is not a substitute for checking Helius dashboard billing.
-- Added Node tests for the default, configured value, invalid values and exact threshold behavior; wired them into the validation workflow.
-
-## Validation
-
-- The collector change passed syntax validation in run [#473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939000012).
-- The first run including the new tests exposed an over-escaped digit matcher in the helper. That failure was corrected; it was caught by the new test rather than reaching a collection.
-- Corrected validation run [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672) completed successfully, including the new Node tests and the existing Python reconstruction suite.
-
-## Operational decision
-
-Do not start the pending metadata-validation collection until run #476 is green. The manual collection workflow now exposes `max_helius_events` as an input. For the first budgeted test, set it to 5,000 delivered events rather than the 100,000 default, and record the actual delivered-event count/estimated credits. The cap limits delivered notifications; it does not guarantee a fixed duration or an exact bill.
-
-No strategy rules, thresholds, wallet behavior or execution permissions were changed. The repository remains paper/research-only; no wallet signing or live trading.
-
-
-The collection workflow's new `max_helius_events` input and positive-integer validation were added after the initial helper test passed. Its validation run [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244) completed successfully, confirming the workflow input and positive-integer guard.
+See [the current project status](PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md) for the active research plan.
