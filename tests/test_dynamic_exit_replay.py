@@ -240,6 +240,13 @@ class DynamicExitReplayTests(unittest.TestCase):
             mod.BASE.sell_lamports = original
 
 
+    def test_precise_exit_impact_retains_sub_basis_point_resolution(self):
+        precise = mod.estimate_exit_impact_bps_precise(100, 1_000_000)
+        rounded = mod.estimate_exit_impact_bps(100, 1_000_000)
+        self.assertAlmostEqual(precise, (100 * 10_000) / 1_000_100)
+        self.assertEqual(rounded, 1)
+        self.assertNotEqual(precise, float(rounded))
+
     def test_depth_cap_sizes_by_immediate_sell_impact(self):
         max_spend = round(5.0 / 58.0 * mod.BASE.LAMPORTS)
         tight = mod.depth_capped_entry(max_spend, 30_000_000_000,
