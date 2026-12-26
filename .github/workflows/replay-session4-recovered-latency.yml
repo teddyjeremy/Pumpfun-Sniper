@@ -22,17 +22,16 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Download latest recovered session-4 paths
+      - name: Download latest recovered session-4 paths by immutable artifact ID
         uses: actions/download-artifact@v4
         with:
-          name: session4-twentythree-recovery-51984476637
-          run-id: 51984476637
+          artifact-ids: 17926641197
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: recovered
       - name: Run matched dynamic-stop latency sensitivity
         shell: bash
         run: |
-          TRADE_EVENTS="recovered/backfill-twentyfirst/combined_trade_events.jsonl"
+          TRADE_EVENTS="recovered/backfill-twentythree/combined_trade_events.jsonl"
           CHAINS="recovered/final-replay/reserve_chains.jsonl"
           mkdir -p latency-output
           for MODE in risk_budget session_risk_budget; do
