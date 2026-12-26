@@ -228,33 +228,41 @@ def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_sna
     gate_decisions = {"s4": {}, "s5": {}}
 
     def classify_session(session, base_prior, ordered, index_map):
+        for index, (launch_order, mint, value) in enumerate(ordered):
+            prior = base_prior + [previous for _, _, previous in ordered[:index]]
+            if len(prior) < minimum_prior_launches:
+                category, threshold = "unknown_insufficient_history", None
+            else:
+                threshold = linear_quantile(prior, quantile)
+                category = (
+                    "flagged_high_net_buy_depth"
+                    if value > threshold
+                    else "passed_low_net_buy_depth"
+                )
+            gate_decisions[session][mint] = {
+                "decision": category,
+                "net_buy_depth": value,
+                "threshold": threshold,
+                "launch_order": launch_order,
+            }
+
         output = []
         for row in [item for item in rows if item["session"] == session]:
             mint = row["mint"]
-            if row["features"] is None or row["features"].get("net_buy_depth") is None:
+            decision = gate_decisions[session].get(mint)
+            if decision is None:
                 category, threshold = "unknown_missing_feature", None
-            elif mint not in index_map:
-                category, threshold = "unknown_missing_launch_order", None
+                gate_decisions[session][mint] = {
+                    "decision": category,
+                    "net_buy_depth": (
+                        row["features"].get("net_buy_depth")
+                        if row["features"] is not None else None
+                    ),
+                    "threshold": None,
+                    "launch_order": row.get("launch_order"),
+                }
             else:
-                prior = base_prior + [value for _, _, value in ordered[:index_map[mint]]]
-                if len(prior) < minimum_prior_launches:
-                    category, threshold = "unknown_insufficient_history", None
-                else:
-                    threshold = linear_quantile(prior, quantile)
-                    category = (
-                        "flagged_high_net_buy_depth"
-                        if row["features"]["net_buy_depth"] > threshold
-                        else "passed_low_net_buy_depth"
-                    )
-            gate_decisions[session][mint] = {
-                "decision": category,
-                "net_buy_depth": (
-                    row["features"].get("net_buy_depth")
-                    if row["features"] is not None else None
-                ),
-                "threshold": threshold,
-                "launch_order": row.get("launch_order"),
-            }
+                category, threshold = decision["decision"], decision["threshold"]
             output.append({
                 "status": row["status"],
                 "reason": row["reason"],
