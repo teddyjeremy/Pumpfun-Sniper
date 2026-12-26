@@ -909,3 +909,15 @@ The session-5 replication completed successfully with the exact `adaptive_combin
 2. Audit the specific entries whose v3 exit triggers differ from fixed +8/-5; test trigger value separately from fill delay.
 3. Report robust distribution diagnostics and inspect extreme winners so arithmetic means cannot conceal a predominantly losing cohort.
 4. Keep the sixth session untouched until hypotheses, metrics and comparison rules are frozen.
+
+
+## Matched-entry v3 versus fixed exit difference audit — 2026-12-26
+
+A follow-up paired audit compared `adaptive_combined_v3` with fixed +8%/-5% on identical entries and the same delay-0 next-successor execution rule. This isolates exit-policy differences from entry selection and delay-induced capacity changes.
+
+- Session 4: 37 paired resolved entries; v3 better on 24, worse on 12, equal on 1; mean paired difference +0.14 pp, median +0.03 pp.
+- Session 5: 53 paired resolved entries; v3 better on 8, worse on 45; mean paired difference -5.44 pp, median -4.38 pp.
+- In session 5, v3 hard-loss-cap exits (35 trades) averaged -5.97 pp versus fixed, with 33/35 worse; adaptive protective-stop exits (5) averaged -8.44 pp versus fixed, with 4/5 worse; trailing exits (9) averaged -3.10 pp, with 6/9 worse.
+- Session 4's small positive paired mean was driven mainly by two trailing-stop improvements; hard-cap and protective-stop groups did not show a consistent advantage.
+- Decision: v3 remains unapproved. Do not simply tighten thresholds on sessions 4–5. Next audit should inspect each protective boundary's previous mark, boundary value, trigger mark, next executable fill and gap, then keep session 6 untouched for independent confirmation.
+- Full report: `research/MATCHED_V3_VS_FIXED_EXIT_DIFFERENCE_AUDIT_2026-12-26.md`. No live trading.
