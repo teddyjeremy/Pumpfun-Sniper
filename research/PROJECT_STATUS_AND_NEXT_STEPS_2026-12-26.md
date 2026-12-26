@@ -356,3 +356,16 @@ No fixed win rate, trade count or holding duration is a target. The aim is robus
 The current evaluator is a regime classifier, not yet the complete adaptive trading policy. It still evaluates one entry family (first external buy after the 2-second checkpoint and two-slot wait), fixed +8% TP / -5% SL, and fixed stake. It has not yet tested dynamic thesis-invalidation exits, flow-exhaustion exits, volatility/depth-aware trailing stops, adaptive position sizing, or portfolio exposure controls.
 
 Next core experiment is full-lifecycle causal features on exact linear reserve chains, followed by a matched replay of multiple dynamic exit families and risk-sizing policies with event-specific fees and realistic slippage. Do not loosen the abstention threshold or tune against the five sessions. Use a later sixth session as untouched confirmation.
+
+
+## Follow-up completed — preliminary dynamic exit replay (2026-12-26)
+
+A matched exploratory replay used the two sessions with longer full-lifecycle tapes (December 25 and December 26). It compared the historical fixed +8% / -5% baseline with a hard-cap prototype, peak trailing protection, flow-exhaustion exit, and a combined dynamic rule. All policies used the same 78 exact-linear-chain entry candidates, event-specific protocol + creator fees, and next-observed-chain-state execution at 50/100/200/300 bps adverse slippage per side.
+
+At 100 bps, fixed baseline resolved 66/78 (mean resolved net -3.43%); combined dynamic resolved 55/78 (mean -8.08%); trailing resolved 26/78 (mean +7.31%); flow exhaustion resolved 27/78 (mean +13.25%). Trailing/flow resolved-only means are selection-biased because 52 and 51 entries respectively remained unresolved. The Dec 25 session had no trailing or flow exits; most positive trailing/flow outcomes came from Dec 26. No policy is promoted.
+
+The -8% hard-cap prototype had a mean resolved outcome of -14.17% at 100 bps because the next executable chain event can gap beyond the trigger. A stop boundary is not a guaranteed fill price.
+
+Full methods, per-session results, slippage sensitivity and limitations: [PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md](PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md).
+
+**Next:** improve matched cohort coverage accounting; implement volatility/depth-aware stops, thesis invalidation, dynamic trailing/flow exits with a hard risk budget; add portfolio drawdown and overlapping-position simulation. Keep the next later full-tape session untouched for confirmation. The first three shorter sessions are not equivalent full-lifecycle exit datasets.
