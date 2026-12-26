@@ -303,3 +303,5 @@ Creator attribution remains a priority blocker: exact TradeEvent creator-to-laun
 - Full findings: `research/FIVE_SESSION_WALLET_AND_CREATOR_PARTICIPANT_PROFILES_2026-12-26.md`.
 - Creator semantics and collector change: `research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md`.
 - Local verification: profile builder passed `py_compile` and internal count assertions. GitHub Actions validation run has not yet been confirmed; do not treat CI as green until a run is visible.
+
+- Follow-up source review caught and fixed an initialization-order issue in the new creator-observation block before collection: it now runs after slot is initialized. Fix commit `d1b22def50eb1c243651c725bcfadd015c8ae3dc`. CI for this final collector commit is in progress.
