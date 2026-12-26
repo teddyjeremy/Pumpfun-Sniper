@@ -1,3 +1,5 @@
+> **Reproducible follow-up:** The committed evaluator has since been run across sessions 4 and 5 at 50/100/200/300 bps. The full coverage-aware results and cohort reconciliation are in [REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md](REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md). Use that report for the latest reproducible results; this document preserves the original exploratory notebook results and assumptions for audit history.
+
 # Preliminary dynamic exit replay on existing full-lifecycle data — 2026-12-26
 
 ## Executive result
