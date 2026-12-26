@@ -1,0 +1,76 @@
+name: Point-in-time creator prior-sell history audit sessions 4-5
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/creator-prior-sell-history-audit.yml"
+      - "analysis/creator_prior_sell_history_audit.py"
+      - "tests/test_creator_prior_sell_history_audit.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  creator-prior-history:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download session-4 launch metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51750382583-1
+          run-id: 51750382583
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download final recovered session-4 trade events
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51993533764
+          run-id: 51993533764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download session-5 launch and trade events
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download gated portfolio outcomes
+        uses: actions/download-artifact@v4
+        with:
+          name: prior-only-net-buy-depth-gated-replay-51995660818
+          run-id: 51995660818
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate immutable inputs
+        shell: bash
+        run: |
+          test -s 2026-12-25T07-51-30-069Z/launches.jsonl
+          test -s 2026-12-26T11-13-48-438Z/launches.jsonl
+          test -s 2026-12-26T11-13-48-438Z/trade_events.jsonl
+          test -s backfill-twentytwo/combined_trade_events.jsonl
+          test -s replay-output/session4-prior-only-gated.json
+          test -s replay-output/session5-prior-only-gated.json
+          mkdir -p audit-output
+      - name: Run point-in-time creator history audit
+        run: |
+          python analysis/creator_prior_sell_history_audit.py \
+            --session4-launches 2026-12-25T07-51-30-069Z/launches.jsonl \
+            --session4-events backfill-twentytwo/combined_trade_events.jsonl \
+            --session5-launches 2026-12-26T11-13-48-438Z/launches.jsonl \
+            --session5-events 2026-12-26T11-13-48-438Z/trade_events.jsonl \
+            --session4-gated-replay replay-output/session4-prior-only-gated.json \
+            --session5-gated-replay replay-output/session5-prior-only-gated.json \
+            --output audit-output/creator-prior-sell-history.json
+      - name: Upload creator prior-history results
+        uses: actions/upload-artifact@v4
+        with:
+          name: creator-prior-sell-history-audit-${{ github.run_id }}
+          path: audit-output/
+          if-no-files-found: error
+          retention-days: 30
