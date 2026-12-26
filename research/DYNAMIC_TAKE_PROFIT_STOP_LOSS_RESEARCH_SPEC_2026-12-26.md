@@ -157,3 +157,16 @@ See `research/PORTFOLIO_RISK_BUDGET_AND_ABSTENTION_EXPERIMENT_2026-12-26.md`. Th
 The first targeted Helius Parsed Events backfill expanded the earliest session-4 portfolio position from 2 to 32 continuous post-entry states. This changed it from unresolved to a hard-loss exit at approximately -69.44% net on the small risk-budget stake (about -$0.231 on a $0.333 stake). The -8% nominal hard stop had already been breached by the time the loss became observable. This is a concrete demonstration that dynamic trailing and hard stops are decision boundaries, not guaranteed fill limits.
 
 The portfolio cap released the slot only after the observed successor-state exit and admitted one further candidate; three positions remain unresolved. The next historical backfill is focused on the next actually opened unresolved position. See `research/SESSION4_TARGETED_HISTORICAL_TRADEEVENT_BACKFILL_2026-12-26.md`.
+
+
+## Addendum — recovered session-4 stop boundary versus observed gap
+
+After backfilling three actually opened portfolio positions, the dynamic stop replay recorded the previous observed mark and the gap to the trigger mark:
+
+- D6f: previous mark -7.83%, next trigger mark -69.91% (62.08 percentage-point gap); successor fill -69.44%.
+- Dkfz: previous mark +360.60%, trailing boundary +351.75%, next trigger mark -10.25% (370.86 percentage-point gap); successor fill -10.48%.
+- SqBri: trailing trigger +1.19% after +4.12% peak; successor fill -4.28%, 5.47 percentage points worse than trigger.
+
+These are not merely stop-percentage calibration problems. They are state-observation and execution-gap problems. The trailing boundary can be crossed between observed states, and even when the trigger is observed, successor-state execution can give back the remaining gain. The next test must compare trigger-state executable quote, next eligible state, and delayed successor states without assuming the trigger quote is guaranteed.
+
+The configured risk percentage is a maximum concurrent open stress budget, not a cumulative daily/session loss cap. A separate cumulative drawdown circuit breaker is required.
