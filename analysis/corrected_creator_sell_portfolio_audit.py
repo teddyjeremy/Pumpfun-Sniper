@@ -208,7 +208,7 @@ def analyze_session(name, replay_path, chains_path, launches_path):
             "earlier_fill_than_baseline": earlier_fills,
             "same_slot_as_baseline_fill": same_slot_fills,
             "winners_sacrificed_by_earlier_fill": winners_sacrificed,
-            "losses_avoided_by_earlier_fill": losses_avoided,
+            "losses_avoided_by_earlier_fill": losses_avoided,\n            "additional_entries_admitted_by_capacity_reallocation": (\n                0 if earlier_fills == 0 or output["baseline_capacity_abstentions"] == 0 else None\n            ),
         }
     return output
 
@@ -229,7 +229,7 @@ def main():
             "same_slot": "same-slot order against baseline exit is not inferred",
             "fill": "first fee-complete reserve state in a strictly later slot",
             "fees": "event protocol + creator fee; 100 bps slippage each side; 65,000 lamports network fee each side",
-            "portfolio": "replay existing chronological admitted-entry queue under the same 3-slot and cumulative 0.1%-of-$1,000 session risk budget; unresolved positions retain slots",
+            "portfolio": "check earlier fills against the baseline chronological admission queue; if the capacity-constrained session has no earlier fills, no abstained candidate can be admitted; a session with no capacity abstentions has no reallocation candidates",
             "limitations": [
                 "only entries admitted by the matched baseline are assigned a stake and replayed",
                 "capacity-abstained entries are not assigned hypothetical fills",
