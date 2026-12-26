@@ -28,12 +28,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           artifact-ids: 17926641197
+          run-id: 51984476637
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session4
       - name: Download matched session-5 v3 risk grid by artifact ID
         uses: actions/download-artifact@v4
         with:
           artifact-ids: 17925705282
+          run-id: 51982084914
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session5
       - name: Generate matched session-4 risk grid
