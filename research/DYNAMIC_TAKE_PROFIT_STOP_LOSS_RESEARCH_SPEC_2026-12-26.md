@@ -130,3 +130,12 @@ As of 2026-12-26:
 - Therefore no dynamic exit family has been empirically evaluated or approved yet.
 
 This document defines the experiment contract. It does not claim that dynamic exits are profitable or that the candidate signals are predictive.
+
+
+## Addendum — adaptive trailing stop prototype (2026-12-26)
+
+The replay now includes `adaptive_trailing_stop` and `adaptive_trailing_stop_v2`. Both maintain a monotonic peak-relative boundary, use the position's executable net liquidation mark, recent volatility, estimated sell impact for the actual token size and external flow deterioration, and retain the hard loss floor. V1 activates after a +2% peak with a 40% base giveback; v2 activates after +4% with a 35% base giveback.
+
+The two-session test did not validate either variant. At 100 bps, pooled v2 resolved mean was -7.32% across 55 resolved entries, with 72 unresolved and a -52.58% worst resolved successor-state exit. The legacy pure trailing positive mean is dominated by unresolved paths. The stop is therefore research-only, not approved.
+
+The next work is execution-gap and depth-constrained position-risk analysis, not more trailing-threshold tuning. See `research/ADAPTIVE_TRAILING_STOP_LOSS_EXPERIMENT_2026-12-26.md`.
