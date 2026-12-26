@@ -1,0 +1,56 @@
+name: Targeted wallet history follow-up
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/targeted-wallet-history-followup.yml"
+      - "analysis/targeted-wallet-history-backfill.py"
+      - "research/targeted-wallet-backfill-followup-run12.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: targeted-wallet-history-followup
+  cancel-in-progress: true
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HELIUS_API_KEY: \${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate API key and script
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::HELIUS_API_KEY secret is missing."
+            exit 1
+          fi
+          python -m py_compile analysis/targeted-wallet-history-backfill.py
+
+      - name: Fetch follow-up wallet histories
+        run: |
+          python analysis/targeted-wallet-history-backfill.py \
+            --targets research/targeted-wallet-backfill-followup-run12.json \
+            --output-dir data/targeted-wallet-backfill-followup
+
+      - name: Upload follow-up wallet history
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-wallet-history-followup-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: data/targeted-wallet-backfill-followup/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
