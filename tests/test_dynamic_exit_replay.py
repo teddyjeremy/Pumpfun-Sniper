@@ -27,7 +27,7 @@ class DynamicExitReplayTests(unittest.TestCase):
 
     def test_hard_stop_executes_only_at_later_slot(self):
         original = mod.BASE.sell_lamports
-        values = iter([910_000, 870_000])
+        values = iter([1_000_000, 910_000, 870_000])
         mod.BASE.sell_lamports = lambda *args: next(values)
         try:
             entry = {"_slot": 1, "_ms": 1000}
@@ -39,7 +39,7 @@ class DynamicExitReplayTests(unittest.TestCase):
                  "fee_basis_points":95,"creator_fee_basis_points":0},
             ]
             position = {"chain":chain,"entry":entry,"entry_pos":0,
-                        "tokens":10,"stake":1_000_000,"exit_horizon_ms":0}
+                        "tokens":10,"stake":1_000_000,"entry_fee_bps":95,"exit_horizon_ms":0}
             result = mod.execute_policy(position,"hard_cap_8",0,95,0,"event",8.0)
             self.assertEqual(result["status"],"resolved")
             self.assertEqual(result["trigger"]["trigger_slot"],2)
@@ -51,7 +51,7 @@ class DynamicExitReplayTests(unittest.TestCase):
 
     def test_exact_chain_successor_can_be_same_slot(self):
         original = mod.BASE.sell_lamports
-        values = iter([910_000, 880_000])
+        values = iter([1_000_000, 910_000, 880_000])
         mod.BASE.sell_lamports = lambda *args: next(values)
         try:
             entry = {"_slot": 1, "_ms": 1000}
@@ -105,7 +105,7 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertAlmostEqual(summary["peak_committed_stake_usd"],174.0)
         self.assertEqual(summary["peak_concurrent_positions"],2)
         self.assertAlmostEqual(summary["terminal_unresolved_stake_usd"],116.0)
-        self.assertAlmostEqual(summary["unresolved_last_mark_pnl_estimate_usd"],5.8)
+        self.assertAlmostEqual(summary["unresolved_last_post_entry_mark_pnl_estimate_usd"],5.8)
         self.assertAlmostEqual(summary["realized_net_pnl_usd"],-5.8)
         self.assertAlmostEqual(summary["terminal_realized_plus_post_entry_mark_pnl_estimate_usd"],0.0)
         self.assertEqual(summary["unpriced_unresolved_stake_usd"],0.0)
