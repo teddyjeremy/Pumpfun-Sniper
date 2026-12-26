@@ -28,4 +28,4 @@ Do not start the pending metadata-validation collection until run #476 is green.
 No strategy rules, thresholds, wallet behavior or execution permissions were changed. The repository remains paper/research-only; no wallet signing or live trading.
 
 
-The collection workflow's new `max_helius_events` input and positive-integer validation were added after the initial helper test passed. Its validation run [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244) is the final workflow-configuration gate.
+The collection workflow's new `max_helius_events` input and positive-integer validation were added after the initial helper test passed. Its validation run [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244) completed successfully, confirming the workflow input and positive-integer guard.
