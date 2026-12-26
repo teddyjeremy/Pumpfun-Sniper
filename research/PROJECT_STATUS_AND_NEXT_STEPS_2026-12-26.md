@@ -558,3 +558,24 @@ Full method and caveats: \`research/PRIOR_SESSION_WALLET_SELL_BEHAVIOUR_2026-12-
 3. Re-test on the same exact-chain executable cohort as the market/flow baseline; report coverage, unresolved exits and downside-tail changes.
 4. Add creator-history and creator-state features separately; do not merge declared creator, create payer and TradeEvent creator into one identity.
 5. Freeze the candidate feature definitions before the sixth untouched confirmation session.
+
+
+## Expanded wallet intelligence — four prior sessions (2026-12-26)
+
+The missing raw archives for the December 22 16:19 and 17:19 sessions were recovered, and the December 22 14:35 archive was re-used. A chronological historical profile was built from the first 10 seconds of sessions 1–4, then evaluated against first-10-second features and later receipt-time marks in session 5. No new Helius collection calls were made.
+
+- Prior first-10-second TradeEvent rows: 9,048 (2,757 + 1,981 + 2,895 + 1,415).
+- Historical wallets with usable profiles: 1,387.
+- Session 5 mints with a later mark: 86; those with at least one prior-profiled wallet: 52.
+- Spearman association with later receipt-time reserve-mark return: current early net SOL -0.773; prior wallet sell fraction -0.404; prior first-sell latency -0.247; prior re-buy-after-sell share -0.234; high-prior-seller SOL-volume share -0.190.
+- Fourteen mints had a prior high-sell-fraction participant (>=50%); median later mark return -39.78%, versus -7.19% for the other 72.
+
+The adverse wallet-history association persists but is weaker than the early net-flow association. The data does not yet establish incremental lift, executable PnL, causality or statistical significance. The 50% grouping is descriptive only, not an approved veto. Session 5 is not the untouched sixth-session confirmation.
+
+Reproducible script: `analysis/four-session-wallet-intelligence.py`. Full method and limitations: `research/FOUR_SESSION_WALLET_INTELLIGENCE_2026-12-26.md`.
+
+### Next
+1. Run a matched exact-reserve-chain executable-outcome comparison for market/flow-only, wallet-only and combined features, retaining unresolved outcomes.
+2. Keep unknown-wallet coverage explicit; do not treat unknown wallets as low risk.
+3. Continue creator-history and creator-state research separately from wallet scoring.
+4. Freeze definitions before the sixth untouched session; do not tune on session 5 and call it holdout validation.
