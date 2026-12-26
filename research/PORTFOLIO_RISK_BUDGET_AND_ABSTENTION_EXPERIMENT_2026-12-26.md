@@ -144,3 +144,12 @@ The seventeenth recovery targeted `3fnzcEs3...`, adding 39 unique TradeEvents an
 The concurrent-risk replay now has 18 resolved, 3 unresolved and 52 abstentions; mean resolved return -18.52% (15 hard-loss and 3 adaptive-trailing exits). The cumulative session-risk replay has 18 resolved, 3 unresolved and 52 abstentions; mean resolved return -15.46%, all hard-loss exits, realized net PnL about -$0.47 and about $0.43 terminal unresolved stake still unpriced. No positive edge has been established.
 
 Recovery: [run 51981447285](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981447285). Three open positions remain and retain all concurrent slots.
+
+
+### Updated session-4 result after eighteenth recovery
+
+The eighteenth recovery targeted `EdgeViyr...`, adding four unique TradeEvents and extending its path from zero to eight continuous post-entry states. It resolved via the hard-loss cap at -8.56% under concurrent-risk sizing and -22.11% under cumulative session-risk sizing.
+
+The concurrent-risk replay now has 19 resolved, 3 unresolved and 51 abstentions; mean resolved return -18.00% (16 hard-loss and 3 adaptive-trailing exits). The cumulative session-risk replay has 19 resolved, 3 unresolved and 51 abstentions; mean resolved return -15.81%, all hard-loss exits, realized net PnL about -$0.48 and about $0.43 terminal unresolved stake still unpriced. No positive edge has been established.
+
+Recovery: [run 51981802192](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981802192). Three open positions remain and retain all concurrent slots.
