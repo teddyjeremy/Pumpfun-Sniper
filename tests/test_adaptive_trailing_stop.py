@@ -32,6 +32,16 @@ class AdaptiveTrailingStopTests(unittest.TestCase):
         self.assertGreater(deteriorating, healthy)
         self.assertGreaterEqual(diagnostics["depth_deterioration"], 2)
 
+    def test_v2_delays_activation_until_four_percent_peak(self):
+        _, inactive = MODULE.adaptive_trailing_boundary(
+            3.9, 0.2, 20, 20, 1000, 0, 8, -8,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        _, active = MODULE.adaptive_trailing_boundary(
+            4.0, 0.2, 20, 20, 1000, 0, 8, -8,
+            activation_pct=4.0, base_giveback_fraction=0.35)
+        self.assertFalse(inactive["active"])
+        self.assertTrue(active["active"])
+
     def test_hard_loss_floor_is_never_relaxed(self):
         boundary, _ = MODULE.adaptive_trailing_boundary(
             20, 5, 200, 20, -1000, 5, 8, -9)
