@@ -99,3 +99,12 @@ Do not tune the risk percentages to improve these same sessions. Next fix the se
 - Concurrent-risk replay: 13 resolved, 3 unresolved/open, 57 abstentions; mean resolved return -22.10%; 11 hard-loss exits and 2 adaptive-trailing exits.
 - Cumulative session-risk replay: 13 resolved, 3 unresolved/open, 57 abstentions; mean resolved return -14.23%; all exits hard-loss; realized net PnL about -$0.41; about $0.46 unresolved stake remains unpriced.
 - The three unresolved positions continue to reserve all three slots. Next recovery must target only an actually opened unresolved position, not an abstained candidate. [Recovery run 51979244024](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979244024). No live trading.
+
+
+### Updated result after thirteenth session-4 backfill
+
+The next actually opened unresolved position (`7y4wYK3n...`) was recovered with 32 unique TradeEvents. The concurrent-risk configuration exited it using adaptive trailing v2 at +9.34% net after a +17.95% peak; trigger +12.41%, boundary +13.49%, and trigger-to-fill deterioration -3.07 percentage points. This raises the concurrent-risk portfolio to 14 resolved, 3 unresolved and 56 abstentions, with mean resolved return -19.86% (11 hard-loss and 3 adaptive-trailing exits; two trailing exits positive and one negative).
+
+The cumulative session-risk configuration now has 14 resolved, 3 unresolved and 56 abstentions, mean resolved return -13.80%, all 14 exits via hard-loss cap, realized net PnL about -$0.42 and about $0.45 terminal unresolved stake still unpriced. Thus the cumulative risk cap controls dollar exposure but at these smaller stakes the +4% trailing activation was never reached. Neither configuration has demonstrated positive expectancy.
+
+Recovery: [run 51979634081](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979634081). Three positions remain open and retain all concurrent slots.
