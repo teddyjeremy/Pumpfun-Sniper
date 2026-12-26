@@ -265,3 +265,15 @@ Important blockers discovered:
 - 359 Mayhem launches were excluded by current collector policy; 97 of 118 launches evaluated by the existing cohort filter were rejected.
 
 **Next work is now participant intelligence, not threshold tuning:** (1) resolve creator identity-field mismatches per mint; (2) build wallet event histories and cross-session recurrence with point-in-time cutoffs; (3) build creator/deployer launch histories; (4) construct a typed time-aware funding/transfer/participation graph using direct evidence; (5) label historical wallet/creator outcomes only where executable paths and fee coverage support them; (6) test incremental out-of-sample value of wallet-only, creator-only, graph-only and combined features against market-flow-only baselines. No strategy or wallet reputation is promoted from this one short session.
+
+
+## Cross-session wallet and creator recurrence (2026-12-26)
+
+Downloaded and combined the five available session artifacts (Dec 22 three sessions, Dec 25, and Dec 26 run #12) for an offline recurrence audit. Across 24,422 compact TradeEvent rows and 4,365 launch records:
+- 6,364 unique trader wallets; 471 appear in at least two sessions, 151 in at least three, and 25 in all five.
+- 1,825 wallets appear on at least two distinct mints, 378 on at least five and 140 on at least ten.
+- 1,249 unique launch creator values; 124 appear in at least two sessions, 40 in at least three and six in all five.
+
+The latest report is `research/CROSS_SESSION_WALLET_CREATOR_RECURRENCE_2026-12-26.md`. This identifies a real longitudinal research cohort, but frequency and gross SOL flow are not measures of skill, capital or P&L. The five sessions have different capture horizons and selective raw-transaction retention, so all profile outputs must carry coverage flags and be calculated point-in-time to prevent future leakage.
+
+Creator attribution remains a priority blocker: exact TradeEvent creator-to-launch creator equality ranges from 55.5% to 72.2% across the five sessions. Keep these fields separate until IDL semantics are resolved. Next: generate chronological wallet/creator profiles, then reconstruct per-launch executable outcomes where exact reserve paths and fee data support them; compare returning wallets and repeat creators against cold-start baselines.
