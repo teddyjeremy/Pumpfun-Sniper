@@ -451,3 +451,21 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 2. Add capital budget, max concurrent positions, correlated exposure and portfolio stop rules; do not confuse a per-position loss trigger with a portfolio loss guarantee.
 3. Carry unresolved positions to the end of each tape with explicit last-mark age and unpriced-state accounting.
 4. Use the sixth session only after freezing the full candidate policy; no tuning against it.
+
+
+## Global slot-bucket mark-to-market extension — 2026-12-26
+
+- The evaluator now stores entry liquidation marks and subsequent per-position reserve marks internally, aggregates them by global slot, then processes exits. Same-slot convention is entries first, marks second, exits last; cross-mint ordering inside a slot is not invented.
+- Session end for mark-age calculations is now the maximum slot across all linear reserve chains, not just chains containing selected entries.
+- At 100 bps, session-5 pure trailing realizes +$1.91 but its 27 unresolved positions carry -$8.00 in last-mark PnL, giving an estimated realized-plus-open-mark result of -$6.09. Pure flow realizes +$3.78 but unresolved marks are -$7.92, giving -$4.14. Both policies have median unresolved mark age of 701 slots and maximum 2,906.
+- Integrated combined session-5 result is -$2.21 including unresolved marks; fixed baseline is -$1.48. Integrated combined still does not beat the fixed baseline.
+- Session 4 remains unidentifiable at portfolio level: 46 positions have no post-entry marks and $46 of unpriced post-entry stake. Their entry marks are carried only as stale placeholders; median age for unresolved marks is roughly 4,916–5,094 slots and maximum 8,325.
+- Full results: \`research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md\`; replay artifacts from [session 4 run 51953785134](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953785134) and [session 5 run 51953785148](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953785148).
+- Test suite and syntax validation passed in [run 51953823194](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953823194).
+- The mark-to-market curve remains a diagnostic, not executable account equity: it carries last observed quotes, can be stale, and has no guaranteed fill. Same-slot ordering across different mints remains ambiguous.
+
+### Next
+1. Add path-dependent executable sell-impact and stale-mark decay/stress tests.
+2. Add portfolio capital budgets, maximum concurrent positions, correlated exposure and drawdown stop controls.
+3. Continue creator-state timeline construction from create args, creator-update instruction observations and subsequent TradeEvent creator values.
+4. Preserve session six as untouched confirmation after the complete candidate policy is frozen.
