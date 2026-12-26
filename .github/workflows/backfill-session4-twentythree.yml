@@ -1,0 +1,112 @@
+name: Backfill next opened session-4 positions under cumulative v3 risk
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backfill-session4-twentythree.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  backfill-open-positions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate API key
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::HELIUS_API_KEY is not configured."
+            exit 1
+          fi
+      - name: Download final twenty-second recovery
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-final-recovery-51984077563
+          run-id: 51984077563
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior
+      - name: Rebuild current v3 and cumulative-risk priority
+        run: |
+          TRADE_EVENTS="prior/backfill-twentytwo/combined_trade_events.jsonl"
+          mkdir -p current-replay
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out current-replay
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains current-replay/reserve_chains.jsonl \
+            --output current-replay/dynamic-exit-results-100bps.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains current-replay/reserve_chains.jsonl \
+            --output current-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+      - name: Backfill up to three actually opened unresolved v3 positions
+        run: |
+          python analysis/helius_parsed_events_backfill.py \
+            --trade-events "$TRADE_EVENTS" \
+            --replay-results current-replay/dynamic-exit-results-100bps.json \
+            --priority-results current-replay/session-risk-budget.json \
+            --priority-policy adaptive_combined_v3 \
+            --existing-backfill-jsonl prior/backfill-twentytwo/recovered_trade_events.jsonl \
+            --output-dir backfill-twentythree \
+            --max-mints 3 --max-pages-per-mint 10 \
+            --max-scanned-transactions 10000 --max-credits 120 --limit 100
+          cat backfill-twentythree/parsed_events_backfill_summary.json
+      - name: Reconstruct and replay after recovery
+        run: |
+          mkdir -p final-replay
+          python analysis/reserve-transition-reconstruct.py backfill-twentythree/combined_trade_events.jsonl --out final-replay
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twentythree/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --output final-replay/dynamic-exit-results-100bps.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
+          python analysis/post_entry_chain_gap_audit.py \
+            --trade-events backfill-twentythree/combined_trade_events.jsonl \
+            --replay-results final-replay/dynamic-exit-results-100bps.json \
+            --output final-replay/post-entry-chain-gap-audit.json
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twentythree/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --output final-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-twentythree/combined_trade_events.jsonl \
+            --reserve-chains final-replay/reserve_chains.jsonl \
+            --output final-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+      - name: Upload twenty-third recovery and final replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-twentythird-recovery-${{ github.run_id }}
+          path: |
+            current-replay/
+            backfill-twentythree/
+            final-replay/
+          if-no-files-found: error
+          retention-days: 30
