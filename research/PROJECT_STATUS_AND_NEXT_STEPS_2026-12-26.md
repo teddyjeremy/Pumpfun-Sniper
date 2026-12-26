@@ -601,3 +601,24 @@ Reproducible audit: `analysis/selection-abstention-audit.py`; report: `research/
 2. Compare flow-only, market-only, participant-only, creator-only and combined evidence on identical exact-chain entry cohorts.
 3. Include abstention opportunity cost and report coverage/quality curves without selecting thresholds on the sixth untouched session.
 4. Keep dynamic sizing and TP/SL conditional on changing liquidity, flow, volatility, participant distribution and executable liquidation depth.
+
+
+## Session-5 creator-flow incremental-value audit — 2026-12-26
+
+A new matched 86-mint analysis joined the session-5 10,000 ms dynamic-feature snapshot to the existing later receipt-time reserve-mark outcome cohort.
+
+- Creator net sell (positive means creator sells exceed buys) vs later mark return: Spearman **+0.444**, n=86.
+- Early external net SOL vs later mark return: Spearman **-0.818**, n=86.
+- Creator net sell controlling for ranked early external net SOL: partial rank correlation **+0.078**, n=86.
+- Prior-session wallet sell fraction vs later mark return: Spearman **-0.399**, n=52.
+- Creator-flow groups are small/unbalanced: 10 net-selling mints (median return -0.97%), 65 net-buying mints (median -17.17%), 11 with no net flow (median -8.47%).
+
+**Conclusion:** the raw creator-flow relationship is largely redundant with early external flow in this one-session cohort. It is not evidence that creator selling is bullish, and it is not an approved entry/exit signal or hard veto. Creator identity is still provisional because TradeEvent creator semantics are not fully reconciled. This is a reserve-mark association, not executable PnL; no independent holdout was used.
+
+Reproduction: `analysis/creator_flow_incremental_audit.py`; report: `research/SESSION5_CREATOR_FLOW_INCREMENTAL_AUDIT_2026-12-26.md`; tests: `tests/test_creator_flow_incremental_audit.py`.
+
+### Updated next strategy work
+1. Extend the matched market/flow vs wallet vs creator comparison to exact-chain executable outcomes, retaining every unresolved entry.
+2. Test creator history, funding/fee-payer relationships and observed creator state separately; do not collapse them into one identity score.
+3. Preserve the sixth session as untouched confirmation. The current creator-flow analysis is exploratory and must not be used to tune a sixth-session threshold.
+4. Continue dynamic TP/SL and sizing only against executable successor states, with hard loss budgets and explicit unresolved exposure.
