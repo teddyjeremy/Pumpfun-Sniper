@@ -22,7 +22,7 @@ Full methodology and sensitivity: [preliminary dynamic-exit replay](research/PRE
 
 ### Next research priorities
 
-1. Make the dynamic-exit replay reproducible as a committed analysis program, including complete entry/exit coverage and unresolved-reason accounting.
+1. Run the committed [dynamic-exit replay evaluator](analysis/dynamic-exit-replay.py) on the archived full-lifecycle sessions, reconcile it against the earlier exploratory notebook, and expand entry/exit coverage and unresolved-reason accounting.
 2. Implement and compare volatility-, depth-, flow- and thesis-invalidation exits on identical entry candidates, with next-state execution and hard risk budgets.
 3. Add position sizing, overlapping-position/capital constraints and portfolio drawdown.
 4. Continue point-in-time wallet and creator intelligence in parallel; prove incremental lift over market/flow baselines and resolve creator-field semantics.
