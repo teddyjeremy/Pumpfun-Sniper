@@ -585,3 +585,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - **Do not use its reported +1.92 pp pooled improvement or its 0.5%/1%/2% thresholds.** The original hypothetical entry quote used pre-state reserves, inconsistent with the actual replay's post-entry execution state.
 - The corrected chronological portfolio replay found no improvement: 0.5%/1% thresholds reduced combined realized PnL by about $0.00149; 2% was neutral. No losses were avoided, one small part of a winner was sacrificed, and no capacity was released to admit another entry.
 - Decision: no creator-sell threshold or automatic creator exit is approved. See [corrected portfolio replay](research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md). Session 6 remains untouched.
+
+
+### Entry-time market / participant context alignment
+
+- [Full session-4/5 audit](research/ENTRY_TIME_CONTEXT_ALIGNMENT_AUDIT_2026-12-27.md), [reproducible script](analysis/entry_context_incremental_audit.py), and [unit tests](tests/test_entry_context_incremental_audit.py).
+- Strictly pre-entry snapshots joined to 125/127 attempts; 83 resolved, 4 unresolved and 38 capacity-abstained. The resolved feature-joined cohort was 8W/75L with mean v3 return -9.70%.
+- Effective buyers / unique buyer rate / same-slot breadth had weak positive session-stratified rank associations, but none of 17 features survived multiple-testing correction. Net buy depth and wallet recurrence were not useful standalone associations in this sample.
+- No entry threshold, veto, composite score, or sizing rule is promoted. Session 6 remains untouched.
