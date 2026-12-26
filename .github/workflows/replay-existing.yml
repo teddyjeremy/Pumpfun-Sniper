@@ -102,10 +102,10 @@ jobs:
             ${{ env.SESSION_DIR }}/creator-state/creator_state_asof_receipt_time.csv
             ${{ env.SESSION_DIR }}/creator-state/creator_state_timeline_summary.json
             ${{ env.SESSION_DIR }}/wallet-relationships/wallet_trade_profiles.csv
-            ${{ env.SESSION_DIR }}/wallet-relationships/pretrade_native_funding_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/pretrade_native_transfer_edges.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/same_slot_native_transfer_ambiguities.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/posttrade_native_transfer_edges.csv
-            ${{ env.SESSION_DIR }}/wallet-relationships/creator_to_trader_funding_edges.csv
+            ${{ env.SESSION_DIR }}/wallet-relationships/creator_to_trader_pretrade_transfer_edges.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/fee_payer_relationships.csv
             ${{ env.SESSION_DIR }}/wallet-relationships/wallet_relationship_summary.json
             ${{ env.SESSION_DIR }}/trade_events.jsonl
