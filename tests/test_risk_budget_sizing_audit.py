@@ -17,7 +17,8 @@ class RiskBudgetAuditTests(unittest.TestCase):
         result = audit_document(document, 58)
         self.assertEqual(result["unresolved_without_post_entry_mark"], 1)
         self.assertAlmostEqual(result["unmarked_unresolved_stake_usd"], 116.0)
-        self.assertEqual(result["positions_exceeding_planned_stress_budget"], 0)
+        self.assertEqual(result["positions_exceeding_planned_stress_budget"], 1)
+        self.assertAlmostEqual(result["largest_budget_breach_multiple"], 1.16)
 
     def test_loss_exceeding_per_position_budget_is_flagged(self):
         document = {"policies": {"adaptive_trailing_stop_v2": {
