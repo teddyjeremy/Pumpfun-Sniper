@@ -1,0 +1,132 @@
+# Dynamic take-profit and stop-loss research specification — 2026-12-26
+
+## Decision
+
+The final paper-trading policy must not use a single fixed take-profit percentage or a single fixed stop-loss percentage. The historical +8% / -5% pair is retained only as a reproducible baseline label. It is not a proposed production rule.
+
+Both exits are state-dependent and are recomputed from information observable at each decision point. The policy is long-only for the current Pump.fun replay work; a future short policy would need separate mechanics and evidence.
+
+## 1. Dynamic stop-loss
+
+The stop is a risk boundary, not a target price. At entry, initialize a maximum-loss budget using the executable quote, all known fees, adverse slippage assumptions, and a hard risk cap. Recompute the protective exit boundary after each newly observed, causally ordered reserve transition.
+
+Inputs:
+- Short-horizon realized volatility from consecutive valid reserve-chain prices.
+- Executable sell depth / estimated price impact for the actual position size.
+- Net external buy/sell flow and its acceleration over rolling event/slot windows.
+- Buyer breadth, repeat-buyer persistence, and concentration.
+- Creator-associated or historically risky participant selling, only when identity semantics are sufficiently resolved and the feature is point-in-time.
+- Reserve-chain continuity and uncertainty. Missing or ambiguous chain segments must not be converted into synthetic prices.
+
+Behaviour:
+- Tighten the stop when volatility rises, executable depth deteriorates, sell pressure accelerates, buyer breadth collapses, or the entry thesis is invalidated.
+- Do not widen the stop merely because price is approaching it, because the trade is losing, or to avoid realizing a loss.
+- A volatility/depth stop may allow normal noise when depth is strong, but it must remain inside the hard loss budget after fees and realistic slippage.
+- If the sell quote is no longer reliable or the reserve path is disconnected, mark the position as unpriceable/unresolved for research; do not pretend a stop was filled at a stale mark.
+- Model stop execution using the next eligible observed chain state after the decision, not the same event that generated the signal. Include event-specific fees and adverse execution assumptions.
+
+Candidate boundary families to compare:
+1. Hard maximum-loss cap only (safety baseline).
+2. Volatility-scaled stop, bounded by the hard cap.
+3. Position-size / sell-depth impact stop, bounded by the hard cap.
+4. Thesis-invalidation stop based on deterioration in the entry's causal flow conditions.
+5. Combined volatility + depth + flow stop, bounded by the hard cap.
+
+## 2. Dynamic take-profit and profit protection
+
+There is no mandatory fixed upside target. The policy should allow a strong trade to continue while the evidence supporting continuation remains intact.
+
+Inputs:
+- Peak executable net liquidation value since entry, not merely last trade price.
+- Giveback from that peak, scaled by current volatility and sell depth.
+- Change in net external flow, buyer breadth, and buy/sell acceleration.
+- Whether price progress is being achieved with expanding or shrinking participation.
+- Evidence of absorption versus distribution, without assuming that one large trade proves intent.
+
+Behaviour:
+- Before meaningful profit exists, use thesis invalidation and the hard loss boundary; do not force a premature profit target.
+- Once the trade has positive net profit after fees and execution costs, activate peak-relative profit protection.
+- Let the permitted giveback expand modestly when flow remains strong and depth is healthy; tighten it when flow decays, sell pressure rises, or executable depth weakens.
+- Exit when the dynamic giveback boundary is crossed on an executable chain state, or when a high-confidence flow-exhaustion / distribution condition invalidates continuation.
+- Never calculate trailing protection from an unexecutable mid/mark price when the position's actual sell quote is materially worse.
+
+Candidate take-profit families:
+1. Peak-relative trailing exit with volatility/depth-scaled giveback.
+2. Flow-exhaustion exit (buyer breadth/flow deterioration).
+3. Distribution/absorption-failure exit.
+4. Combined trailing + flow exit.
+5. Partial profit-taking only as a separately tested variant; do not assume partial exits are beneficial after fees.
+
+## 3. Dynamic exit state machine
+
+Each position maintains:
+- Entry quote, entry slot, entry event and entry thesis snapshot.
+- Current executable net liquidation estimate and its data-quality status.
+- Best observed executable net value since entry.
+- Current volatility and depth estimates with sample counts.
+- Flow/breadth state and its observation window.
+- Current protective boundary and reason for the latest change.
+- Hard maximum-loss boundary, which may never be relaxed.
+- Exit trigger time/slot, decision event, execution event, fees, slippage and realized net outcome.
+
+State transitions:
+- `INITIAL_PROTECTION`: hard loss boundary active immediately.
+- `THESIS_VALID`: continuation evidence remains sufficient; no fixed TP required.
+- `PROFIT_PROTECTION`: positive net profit has occurred; peak-relative protection active.
+- `THESIS_INVALIDATED`: causal entry conditions fail; submit a simulated exit at the next eligible state.
+- `PROTECTIVE_EXIT`: hard cap or dynamic stop crossed.
+- `TRAILING_EXIT`: peak giveback boundary crossed.
+- `UNRESOLVED`: no trustworthy executable exit state is available. Keep this outcome separate; do not count it as a win, loss, or flat trade.
+
+## 4. Causal and execution rules
+
+- Compute features only from events that precede the decision event in the exact reserve chain. Do not use future events, full-launch summaries, or later wallet outcomes.
+- A trigger observed on event N can only execute on a later eligible event, with the actual chain ordering and slot constraints respected.
+- Never interpolate reserve gaps, carry stale prices forward as fills, or assume an exit can occur merely because a threshold was crossed in an unobserved interval.
+- Use protocol + creator fee metadata from the execution event, plus separately itemized costs. Unknown fee components remain explicit assumptions.
+- Run 50/100/200/300 bps adverse slippage per side as sensitivity, not as a claim that one is the true fill.
+- Preserve missing-fee, ambiguous-chain, disconnected-path and unpriceable outcomes as distinct unresolved reasons.
+- Apply the same entry candidates to every exit policy. This isolates exit quality from entry selection.
+- Use identical entry size and costs initially. Dynamic sizing is a later, separate ablation.
+
+## 5. Required matched replay matrix
+
+On the same frozen entry candidates, compare:
+- B0: historical fixed +8% / -5% baseline.
+- S1: hard maximum-loss cap only.
+- S2: volatility-scaled stop + hard cap.
+- S3: depth/position-impact stop + hard cap.
+- S4: thesis-invalidation stop + hard cap.
+- T1: peak-relative trailing protection + hard cap.
+- T2: flow-exhaustion take-profit + hard cap.
+- T3: combined trailing + flow take-profit + hard cap.
+- C1: combined dynamic stop and dynamic profit protection.
+
+Report for every policy and slippage/fee setting:
+- Number of common entry candidates, resolved exits and unresolved exits by reason.
+- Net return distribution including all resolved trades, not only win rate.
+- Median, mean, lower-tail outcomes, worst loss and maximum drawdown on chronological portfolio equity.
+- Peak profit reached versus profit actually retained (giveback).
+- Exit reason, time/slot held, and whether the exit was executable on a later chain state.
+- Coverage and selection bias: resolved-only performance must never be presented as whole-cohort expectancy.
+- Per-session results and leave-one-session-out stability; do not tune and validate on the same session.
+- Ablations showing the incremental contribution of market, flow, participant and creator information.
+
+## 6. Anti-overfit and promotion rules
+
+- Freeze the policy definitions before running the five existing sessions.
+- The five sessions may be used for development and comparative validation, but not repeated parameter tuning until a preferred result appears.
+- Prefer small, interpretable rule families and broad parameter bands. Do not optimize one threshold to the best observed backtest.
+- A dynamic policy is not promoted because it improves resolved-only mean, win rate, or one session. It must improve conservative net outcomes while retaining coverage and controlling the unresolved tail.
+- Reserve the sixth genuinely later session as untouched confirmation after the policy and parameters are frozen.
+- If no policy survives costs and session variation, record the negative result and continue researching entry quality/data coverage rather than loosening exits.
+
+## 7. Current implementation status
+
+As of 2026-12-26:
+- Implemented: exact linear reserve-chain replay, hypothetical constant-product curve quotes, event-specific protocol + creator fee lookup, adverse slippage sensitivity, unresolved-path accounting.
+- Baseline only: fixed +8% / -5% exit thresholds.
+- Not yet implemented: dynamic stop updates, volatility/depth-aware stop boundaries, thesis invalidation, peak-relative trailing protection, flow-exhaustion exits, partial exits, chronological portfolio drawdown accounting.
+- Therefore no dynamic exit family has been empirically evaluated or approved yet.
+
+This document defines the experiment contract. It does not claim that dynamic exits are profitable or that the candidate signals are predictive.
