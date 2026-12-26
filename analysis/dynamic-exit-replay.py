@@ -52,7 +52,7 @@ def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
 
 def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
                               risk_budget_pct, stress_loss_pct, max_open_positions):
-    """Cap one position so its modeled stress loss stays within its per-position budget."""
+    """Allocate a portfolio risk budget evenly across its maximum open-position slots."""
     if account_equity_usd <= 0 or sol_usd <= 0:
         raise ValueError("account equity and SOL/USD must be positive")
     if not 0 < risk_budget_pct <= 100:
@@ -65,6 +65,12 @@ def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
     stake_usd = min(max_stake_lamports / BASE.LAMPORTS * sol_usd,
                     risk_dollars / (stress_loss_pct / 100.0))
     return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
+
+def reserve_portfolio_slot(active, entry_slot, max_open_positions):
+    """Release only positions exited before this slot; unresolved positions stay reserved."""
+    remaining = [item for item in active
+                 if item["exit_slot"] is None or item["exit_slot"] >= entry_slot]
+    return remaining, len(remaining) < max_open_positions
 
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
@@ -603,9 +609,9 @@ def run(args):
                 entry = entries[entry_index]
                 entry_slot = entry["entry"]["_slot"]
                 # Only a fully observed exit before this entry slot releases risk.
-                active = [a for a in active if a["exit_slot"] is None
-                          or a["exit_slot"] >= entry_slot]
-                if len(active) >= args.max_open_positions:
+                active, slot_available = reserve_portfolio_slot(
+                    active, entry_slot, args.max_open_positions)
+                if not slot_available:
                     results[entry_index] = {
                         "status": "abstained",
                         "reason": "portfolio_concurrent_position_cap",
@@ -661,7 +667,7 @@ def main():
     parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget"), default="fixed")
     parser.add_argument("--account-equity-usd", type=float, default=1000.0)
     parser.add_argument("--risk-budget-pct", type=float, default=0.25,
-                        help="Per-position modeled stress loss budget as percent of account equity")
+                        help="Portfolio-wide modeled stress loss budget as percent of account equity")
     parser.add_argument("--stress-loss-pct", type=float, default=100.0,
                         help="Assumed stress loss fraction; 100 means entire stake may be lost")
     parser.add_argument("--max-open-positions", type=int, default=3,
