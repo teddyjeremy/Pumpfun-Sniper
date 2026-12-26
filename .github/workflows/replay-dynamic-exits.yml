@@ -60,6 +60,18 @@ jobs:
               --fee-mode event --slippage-bps 100 --screen-mode all \
               --stake-usd "$STAKE" --exit-horizon-ms 0
           done
+      - name: Run depth-constrained dynamic sizing at 100 bps
+        shell: bash
+        run: |
+          for IMPACT in 5 10 20 50; do
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$TRADE_EVENTS" \
+              --reserve-chains replay-output/reserve_chains.jsonl \
+              --output "replay-output/dynamic-exit-depthcap-${IMPACT}bps-100bps.json" \
+              --fee-mode event --slippage-bps 100 --screen-mode all \
+              --sizing-mode depth_cap --stake-usd 5 \
+              --max-exit-impact-bps "$IMPACT" --exit-horizon-ms 0
+          done
       - name: Upload replay results
         uses: actions/upload-artifact@v4
         with:
