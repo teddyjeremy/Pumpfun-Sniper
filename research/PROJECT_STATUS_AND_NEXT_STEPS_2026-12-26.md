@@ -387,3 +387,21 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 3. Add position-level depth/impact estimates and test stop boundaries against actual executable sell quotes for the position size.
 4. Add portfolio-level overlapping-position, capital, and drawdown replay; only then evaluate adaptive sizing.
 5. Resolve creator identity semantics before relying on creator-filtered flow or creator intelligence.
+
+
+## Reproducible dynamic-exit replay across sessions 4 and 5 — 2026-12-26
+
+- Committed evaluator: `analysis/dynamic-exit-replay.py`; it compares fixed, hard-cap, volatility stop, thesis invalidation, pure trailing, pure flow exhaustion, capped trailing/flow, legacy combined and integrated combined policies on matched entries.
+- Replayed both full-lifecycle archives at 50/100/200/300 bps adverse slippage per side with event-specific protocol + creator fees. Session 4 workflow: [51952482486](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482486), artifact `17912679945`. Session 5: [51952482460](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482460), artifact `17913319900`. Latest syntax and unit-test validation: [51952482537](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952482537), success.
+- Session 4: 73 all-mint entry candidates map to a linear chain, but 46 have no post-entry chain states, 15 have only 1–2 states, and 12 have at least 3. Only 24 have a later-slot successor. The earlier 78-entry notebook cohort's 24 session-4 entries correspond to this later-slot-covered subset.
+- Session 5: 54 matched entries; all have at least 3 post-entry chain states (median 52.5; max 1,035), and all have a later-slot successor.
+- At 100 bps, fixed baseline was negative in both sessions: session 4 resolved 15/73 (mean -5.56%); session 5 resolved 52/54 (mean -2.65%). Pure trailing and flow exhaustion each resolved 0/73 in session 4. In session 5 they resolved 27/54 each, with positive resolved-only means (+7.06% and +14.01%) but 50% unresolved coverage; do not treat these as expectancy.
+- At 100 bps, integrated combined (hard cap + volatility + trailing + flow + thesis) resolved 7/73 in session 4 (mean -6.75%) and 50/54 in session 5 (mean -4.33%). It did not establish a stable edge or beat the fixed baseline consistently. The nominal -8% hard cap reached a worst resolved net loss of -52.58% in session 5 because execution can gap through the trigger.
+- Across all four slippage settings, pure trailing/flow still had no session-4 triggers; session-5 resolved-only means stayed positive but unresolved exposure remained about half. The integrated combined policy remained negative in both sessions. No policy is promoted.
+- Full methodology, entry coverage, all policy results, sensitivity tables and limitations: `research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md`. Original notebook results are preserved separately in `research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md`.
+
+### Next
+1. Reconcile remaining differences between the original notebook prototype and committed evaluator at the per-mint level; retain the reproducible evaluator as the source of truth after reconciliation.
+2. Add executable sell-depth/position-impact measures and portfolio capital, overlapping-position and drawdown replay before dynamic sizing.
+3. Continue creator/payer/trade-event identity timeline work; do not use mutable TradeEvent creator as an immutable launch creator. Prove wallet/creator features add incremental value over market/flow baselines.
+4. Freeze a candidate rule family before using the sixth session as untouched confirmation. Do not tune on that holdout.
