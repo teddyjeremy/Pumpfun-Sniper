@@ -1,0 +1,83 @@
+name: Audit fixed-fee sizing floor on archived session 5
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-session5-fixed-fee-floor.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare-fee-floors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download archived session 5 raw TradeEvents
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior
+      - name: Reconstruct exact session-5 reserve chains
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          mkdir -p replay-output fee-floor-audit
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out replay-output
+      - name: Run baseline and fixed-fee share sensitivities
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          CHAINS="replay-output/reserve_chains.jsonl"
+          for POLICY in baseline 10pct 5pct 2pct; do
+            EXTRA=()
+            case "$POLICY" in
+              10pct) EXTRA=(--max-fixed-fee-share-pct 10) ;;
+              5pct) EXTRA=(--max-fixed-fee-share-pct 5) ;;
+              2pct) EXTRA=(--max-fixed-fee-share-pct 2) ;;
+            esac
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$TRADE_EVENTS" \
+              --reserve-chains "$CHAINS" \
+              --output "fee-floor-audit/session-risk-$POLICY.json" \
+              --fee-mode event --slippage-bps 100 --screen-mode all \
+              --sizing-mode session_risk_budget --stake-usd 5 \
+              --account-equity-usd 1000 --risk-budget-pct 0.1 \
+              --stress-loss-pct 100 --max-exit-impact-bps 20 \
+              --max-open-positions 3 --exit-horizon-ms 0 \
+              "${EXTRA[@]}"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = {}
+          for name in ("baseline", "10pct", "5pct", "2pct"):
+              doc = json.loads(Path(f"fee-floor-audit/session-risk-{name}.json").read_text())
+              p = doc["policies"]["adaptive_combined_v3"]
+              out[name] = {
+                  "coverage": doc["coverage"],
+                  "summary": p["summary"],
+                  "portfolio_exposure": p["portfolio_exposure"],
+              }
+          Path("fee-floor-audit/comparison.json").write_text(json.dumps(out, indent=2) + "\n")
+          print(json.dumps({k: v["summary"] for k, v in out.items()}, indent=2))
+          PY
+      - name: Upload session-5 fee-floor sensitivity
+        uses: actions/upload-artifact@v4
+        with:
+          name: session5-fixed-fee-floor-sensitivity-${{ github.run_id }}
+          path: |
+            replay-output/
+            fee-floor-audit/
+          if-no-files-found: error
+          retention-days: 30
