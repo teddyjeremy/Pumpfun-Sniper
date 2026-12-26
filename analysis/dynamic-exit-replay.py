@@ -66,11 +66,12 @@ def risk_budget_stake_lamports(max_stake_lamports, sol_usd, account_equity_usd,
                     risk_dollars / (stress_loss_pct / 100.0))
     return max(0, int(stake_usd / sol_usd * BASE.LAMPORTS))
 
-def reserve_portfolio_slot(active, entry_slot, max_open_positions):
-    """Release only positions exited before this slot; unresolved positions stay reserved."""
+def reserve_portfolio_batch(active, entry_slot, batch_size, max_open_positions):
+    """Reserve same-slot entries atomically; do not invent cross-mint transaction order."""
     remaining = [item for item in active
                  if item["exit_slot"] is None or item["exit_slot"] >= entry_slot]
-    return remaining, len(remaining) < max_open_positions
+    available = len(remaining) + batch_size <= max_open_positions
+    return remaining, available
 
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
@@ -538,6 +539,9 @@ def summarize(results):
                                for k in sorted({r.get("reason") for r in abstained})},
         "resolved_pct": 100 * len(resolved) / len(results) if results else 0,
         "unresolved_pct": 100 * len(unresolved) / len(results) if results else 0,
+        "abstained_pct": 100 * len(abstained) / len(results) if results else 0,
+        "resolved_of_attempted_pct": 100 * len(resolved) / (len(resolved) + len(unresolved))
+                                     if (len(resolved) + len(unresolved)) else 0,
         "unresolved_reasons": unresolved_reasons,
         "resolved_mean_net_pct": statistics.mean(values) if values else None,
         "resolved_median_net_pct": statistics.median(values) if values else None,
@@ -601,32 +605,34 @@ def run(args):
         results = [None] * len(entries)
         if args.sizing_mode == "risk_budget":
             active = []
-            order = sorted(range(len(entries)),
-                           key=lambda i: (entries[i]["entry"]["_slot"],
-                                          entries[i]["entry"]["_ms"],
-                                          entries[i]["entry"]["_line"]))
-            for entry_index in order:
-                entry = entries[entry_index]
-                entry_slot = entry["entry"]["_slot"]
-                # Only a fully observed exit before this entry slot releases risk.
-                active, slot_available = reserve_portfolio_slot(
-                    active, entry_slot, args.max_open_positions)
+            by_slot = {}
+            for entry_index, entry in enumerate(entries):
+                by_slot.setdefault(entry["entry"]["_slot"], []).append(entry_index)
+            for entry_slot in sorted(by_slot):
+                batch = by_slot[entry_slot]
+                # Only exits strictly before this slot release risk. All same-slot
+                # candidate entries are accepted or abstained as a group.
+                active, slot_available = reserve_portfolio_batch(
+                    active, entry_slot, len(batch), args.max_open_positions)
                 if not slot_available:
-                    results[entry_index] = {
-                        "status": "abstained",
-                        "reason": "portfolio_concurrent_position_cap",
-                        "observed_later_states": 0,
-                    }
+                    for entry_index in batch:
+                        results[entry_index] = {
+                            "status": "abstained",
+                            "reason": "portfolio_concurrent_position_cap",
+                            "observed_later_states": 0,
+                        }
                     continue
-                position = dict(entry)
-                position["exit_horizon_ms"] = args.exit_horizon_ms
-                result = execute_policy(
-                    position, policy, args.network_fee_lamports, args.fee_bps,
-                    args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
-                results[entry_index] = result
-                active.append({
-                    "exit_slot": result.get("exit_slot") if result.get("status") == "resolved" else None
-                })
+                for entry_index in batch:
+                    entry = entries[entry_index]
+                    position = dict(entry)
+                    position["exit_horizon_ms"] = args.exit_horizon_ms
+                    result = execute_policy(
+                        position, policy, args.network_fee_lamports, args.fee_bps,
+                        args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct)
+                    results[entry_index] = result
+                    active.append({
+                        "exit_slot": result.get("exit_slot") if result.get("status") == "resolved" else None
+                    })
         else:
             for entry_index, entry in enumerate(entries):
                 position = dict(entry)
