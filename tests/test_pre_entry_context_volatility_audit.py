@@ -55,6 +55,35 @@ class PreEntryContextVolatilityAuditTests(unittest.TestCase):
         self.assertEqual(result[0]["flagged_outcomes"]["resolved"], 1)
         self.assertEqual(result[0]["unflagged_outcomes"]["wins"], 1)
 
+    def test_expanding_threshold_excludes_current_launch_and_uses_prior_session(self):
+        def snapshots(mint, order, net_buy_depth):
+            result = {}
+            for ms in mod.SNAPSHOTS:
+                result[ms] = {
+                    "mint": mint,
+                    "snapshot_ms": ms,
+                    "launch_order": order,
+                    "features": {"price_impact": 0.0, "net_buy_depth": net_buy_depth},
+                }
+            return result
+        s4 = {
+            "a": snapshots("a", 0, 0.1),
+            "b": snapshots("b", 1, 0.2),
+            "c": snapshots("c", 2, 0.3),
+        }
+        s5 = {"d": snapshots("d", 0, 0.15)}
+        rows = [
+            {"session":"s4","mint":"c","status":"resolved","reason":"hard_loss_cap",
+             "exit_net_pct":-10.0,"features":{"net_buy_depth":0.3},"launch_order":2},
+            {"session":"s5","mint":"d","status":"resolved","reason":"hard_loss_cap",
+             "exit_net_pct":2.0,"features":{"net_buy_depth":0.15},"launch_order":0},
+        ]
+        result = mod.expanding_prior_threshold_sensitivity(
+            rows, s4, s5, quantile=0.5, minimum_prior_launches=1)
+        self.assertEqual(result["s4"]["flagged_high_net_buy_depth"]["resolved"], 1)
+        self.assertEqual(result["s5"]["passed_low_net_buy_depth"]["resolved"], 1)
+        self.assertTrue(result["rule"]["current_launch_excluded_from_its_own_threshold"])
+
     def test_bh_adjustment_preserves_ordered_monotonicity(self):
         adjusted = mod.bh_adjust([0.01, 0.04, 0.03])
         self.assertEqual(len(adjusted), 3)
