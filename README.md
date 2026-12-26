@@ -32,6 +32,10 @@ Do not tune thresholds to force trades, convert unresolved paths into wins/losse
 
 A data-collection and replay-research project for studying Pump.fun launches and their first 10 seconds. This repository is research-only: it does not connect a wallet or submit trades.
 
+### Corrected creator-sell exit test — 2026-12-27
+
+The earlier creator-sell threshold audit used the reserve state before the entry TradeEvent to price its hypothetical buy; the actual replay enters against the post-entry state. That mismatch invalidates the previously reported return advantage. The corrected post-state comparison finds no profitable creator-sell exit edge: 0.5%/1% thresholds slightly reduce combined session PnL (-$0.00149), while 2% is neutral. No earlier exit releases a slot in the capacity-constrained session, and no additional candidates are admitted. The earlier positive return claim is withdrawn. See [corrected replay](research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md) and [audit implementation](analysis/corrected_creator_sell_portfolio_audit.py). Session 6 remains untouched.
+
 ## Collector modes
 
 The GitHub Actions workflow has two modes:
