@@ -154,6 +154,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     horizon = position["exit_horizon_ms"]
     history, marks = [], []
     peak, skipped_missing_fee, observations, trigger = None, 0, 0, None
+    last_observed_slot, last_observed_ms, last_mark_net_pct = None, None, None
 
     for idx in range(position["entry_pos"] + 1, len(chain)):
         event = chain[idx]
@@ -181,6 +182,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             continue
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
         observations += 1
+        last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
         marks.append(net_pct)
         if len(marks) > 6:
             marks.pop(0)
@@ -252,7 +254,10 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         return {"status": "unresolved", "reason": reason,
                 "observed_later_states": observations,
                 "missing_fee_states_skipped": skipped_missing_fee,
-                "peak_net_pct": peak}
+                "peak_net_pct": peak,
+                "last_observed_slot": last_observed_slot,
+                "last_observed_ms": last_observed_ms,
+                "last_mark_net_pct": last_mark_net_pct}
 
     # Trigger event is not the fill. Execute only at its next successor in the
     # uniquely reconstructed reserve chain; do not use receipt-time ordering.
@@ -281,6 +286,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
+        last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
         return {
             "status": "resolved", "reason": trigger["reason"],
             "trigger": trigger, "exit_slot": slot, "exit_ms": event_ms,
@@ -288,11 +294,76 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "peak_net_pct": peak, "observed_later_states": observations,
             "missing_fee_states_skipped": skipped_missing_fee,
             "trigger_to_fill_gap_pct_points": net_pct - trigger["trigger_net_pct"],
+            "last_observed_slot": last_observed_slot,
+            "last_observed_ms": last_observed_ms,
+            "last_mark_net_pct": last_mark_net_pct,
         }
     return {"status": "unresolved", "reason": "trigger_without_later_executable_state",
             "trigger": trigger, "peak_net_pct": peak,
             "observed_later_states": observations,
-            "missing_fee_states_skipped": skipped_missing_fee}
+            "missing_fee_states_skipped": skipped_missing_fee,
+            "last_observed_slot": last_observed_slot,
+            "last_observed_ms": last_observed_ms,
+            "last_mark_net_pct": last_mark_net_pct}
+
+def portfolio_exposure_summary(entries, results, sol_usd):
+    """Exposure and realized PnL audit; not a full mark-to-market equity curve."""
+    events = {}
+    resolved = []
+    unresolved_stake = 0
+    unpriced_stake = 0
+    unresolved_mark_pnl = 0.0
+    for entry, result in zip(entries, results):
+        stake_usd = entry["stake"] / BASE.LAMPORTS * sol_usd
+        entry_slot = entry["entry"]["_slot"]
+        bucket = events.setdefault(entry_slot, {"entries": [], "exits": []})
+        bucket["entries"].append(stake_usd)
+        if result["status"] == "resolved":
+            exit_slot = result["exit_slot"]
+            events.setdefault(exit_slot, {"entries": [], "exits": []})["exits"].append(stake_usd)
+            resolved.append((exit_slot, stake_usd * result["exit_net_pct"] / 100))
+        else:
+            unresolved_stake += stake_usd
+            if result.get("last_mark_net_pct") is None:
+                unpriced_stake += stake_usd
+            else:
+                unresolved_mark_pnl += stake_usd * result["last_mark_net_pct"] / 100
+
+    open_stake = 0.0
+    open_positions = 0
+    peak_open_stake = 0.0
+    peak_open_positions = 0
+    for slot in sorted(events):
+        bucket = events[slot]
+        # Conservative same-slot convention: new entries are committed before exits.
+        open_stake += sum(bucket["entries"])
+        open_positions += len(bucket["entries"])
+        peak_open_stake = max(peak_open_stake, open_stake)
+        peak_open_positions = max(peak_open_positions, open_positions)
+        open_stake -= sum(bucket["exits"])
+        open_positions -= len(bucket["exits"])
+
+    cumulative = 0.0
+    high_water = 0.0
+    max_realized_pnl_drawdown = 0.0
+    for _, pnl in sorted(resolved):
+        cumulative += pnl
+        high_water = max(high_water, cumulative)
+        max_realized_pnl_drawdown = max(max_realized_pnl_drawdown, high_water - cumulative)
+
+    realized_pnl = sum(pnl for _, pnl in resolved)
+    return {
+        "peak_concurrent_positions": peak_open_positions,
+        "peak_committed_stake_usd": peak_open_stake,
+        "terminal_unresolved_positions": len(entries) - len(resolved),
+        "terminal_unresolved_stake_usd": unresolved_stake,
+        "unpriced_unresolved_stake_usd": unpriced_stake,
+        "unresolved_last_mark_pnl_estimate_usd": unresolved_mark_pnl,
+        "realized_net_pnl_usd": realized_pnl,
+        "realized_only_pnl_drawdown_usd": max_realized_pnl_drawdown,
+        "drawdown_warning": "realized-only path excludes open-position mark-to-market and is selection-biased; not portfolio max drawdown",
+        "same_slot_convention": "entries are added before exits within a slot to conservatively estimate peak committed capital",
+    }
 
 def summarize(results):
     resolved = [r for r in results if r["status"] == "resolved"]
@@ -361,6 +432,9 @@ def run(args):
         },
         "coverage": coverage, "policies": {},
     }
+    session_end_slot = max((int(event["slot"]) for entry in entries
+                            for event in entry["chain"] if event.get("slot") is not None), default=0)
+    output["coverage"]["session_end_slot_from_entry_chains"] = session_end_slot
     for policy in POLICIES:
         results = []
         for entry in entries:
@@ -371,6 +445,7 @@ def run(args):
                 args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
         output["policies"][policy] = {
             "summary": summarize(results),
+            "portfolio_exposure": portfolio_exposure_summary(entries, results, args.sol_usd),
             "trades": [{"mint": entry["mint"], "chain_id": entry["chain_id"],
                         "entry_slot": entry["entry"]["_slot"],
                         "entry_ms": entry["entry"]["_ms"],
