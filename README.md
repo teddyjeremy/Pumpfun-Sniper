@@ -500,3 +500,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Six session-5 states were falsely classified as 2x depth deterioration by integer-rounded impact; precise ratios were only 0.703–0.719, meaning impact had improved.
 - Added `adaptive_combined_v4_precise_depth` while preserving v3 unchanged. On session 5, v4 removed the false tightening but did not change any realized exit PnL or aggregate result.
 - V4 is a measurement correction under research, not an approved strategy. Session 4 recovered-path comparison remains next; session 6 untouched.
+
+
+### Final recovered session-4 v3/v4 comparison
+
+- Workflow [51993901922](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922) replayed the final twenty-second recovery artifact with identical v3/v4 entries and risk assumptions.
+- Session 4: 73 attempts, 32 resolved, 3 unresolved, 38 capacity abstentions; v3 and v4 outcomes were identical (mean -8.56%, median -9.11%, worst -17.53%).
+- Fixed +8/-5 mean was -8.81%; paired v3 vs fixed was only +0.26 pp mean / +0.03 pp median across 32 resolved entries, with a worse P10. No proven edge.
+- Updated [precise-depth v4 report](research/PRECISE_DEPTH_IMPACT_V4_COMPARISON_2026-12-26.md) and [cross-session stop diagnostics](research/CROSS_SESSION_ADAPTIVE_V3_STOP_DIAGNOSTICS_2026-12-26.md). Session 6 remains untouched.
