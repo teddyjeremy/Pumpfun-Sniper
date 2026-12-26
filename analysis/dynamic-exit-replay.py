@@ -378,7 +378,12 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
     terminal_unresolved_stake = sum(p["stake_usd"] for p in open_positions.values())
     terminal_unpriced_stake = sum(p["stake_usd"] for p in open_positions.values()
                                   if p["post_entry_mark_count"] == 0)
-    terminal_unresolved_mark_pnl = sum(p["mark_pnl_usd"] or 0.0 for p in open_positions.values())
+    terminal_unresolved_mark_pnl = sum(
+        (p["mark_pnl_usd"] or 0.0) for p in open_positions.values()
+        if p["post_entry_mark_count"] > 0)
+    terminal_entry_only_mark_pnl = sum(
+        (p["mark_pnl_usd"] or 0.0) for p in open_positions.values()
+        if p["post_entry_mark_count"] == 0)
     mark_ages = [max(0, session_end_slot - p["last_mark_slot"])
                  for p in open_positions.values() if p["last_mark_slot"] is not None]
     realized_by_slot = {}
@@ -398,9 +403,11 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         "terminal_unresolved_positions": len(open_positions),
         "terminal_unresolved_stake_usd": terminal_unresolved_stake,
         "unpriced_unresolved_stake_usd": terminal_unpriced_stake,
-        "unresolved_last_mark_pnl_estimate_usd": terminal_unresolved_mark_pnl,
+        "unresolved_last_post_entry_mark_pnl_estimate_usd": terminal_unresolved_mark_pnl,
+        "entry_only_stale_mark_pnl_estimate_usd": terminal_entry_only_mark_pnl,
         "realized_net_pnl_usd": realized_pnl,
-        "terminal_realized_plus_unresolved_mark_pnl_estimate_usd": realized_pnl + terminal_unresolved_mark_pnl,
+        "terminal_realized_plus_post_entry_mark_pnl_estimate_usd": realized_pnl + terminal_unresolved_mark_pnl,
+        "terminal_realized_plus_all_available_marks_estimate_usd": realized_pnl + terminal_unresolved_mark_pnl + terminal_entry_only_mark_pnl,
         "max_mark_to_market_drawdown_estimate_usd": max_mark_to_market_drawdown,
         "realized_only_pnl_drawdown_usd": realized_only_drawdown,
         "unresolved_mark_age_median_slots": statistics.median(mark_ages) if mark_ages else None,
