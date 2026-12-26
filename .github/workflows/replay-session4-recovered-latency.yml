@@ -25,15 +25,15 @@ jobs:
       - name: Download latest recovered session-4 paths
         uses: actions/download-artifact@v4
         with:
-          name: session4-eighteenth-position-backfill-51981802192
-          run-id: 51981802192
+          name: session4-merged-twentyfirst-51983880962
+          run-id: 51983880962
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: recovered
       - name: Run matched dynamic-stop latency sensitivity
         shell: bash
         run: |
-          TRADE_EVENTS="recovered/backfill-eighteenth/combined_trade_events.jsonl"
-          CHAINS="recovered/backfilled-replay/reserve_chains.jsonl"
+          TRADE_EVENTS="recovered/backfill-twentyfirst/combined_trade_events.jsonl"
+          CHAINS="recovered/final-replay/reserve_chains.jsonl"
           mkdir -p latency-output
           for MODE in risk_budget session_risk_budget; do
             for DELAY in 0 1 2 3; do
