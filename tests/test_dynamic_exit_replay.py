@@ -107,7 +107,7 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertAlmostEqual(summary["terminal_unresolved_stake_usd"],116.0)
         self.assertAlmostEqual(summary["unresolved_last_mark_pnl_estimate_usd"],5.8)
         self.assertAlmostEqual(summary["realized_net_pnl_usd"],-5.8)
-        self.assertAlmostEqual(summary["terminal_realized_plus_unresolved_mark_pnl_estimate_usd"],0.0)
+        self.assertAlmostEqual(summary["terminal_realized_plus_post_entry_mark_pnl_estimate_usd"],0.0)
         self.assertEqual(summary["unpriced_unresolved_stake_usd"],0.0)
 
 if __name__ == "__main__":
