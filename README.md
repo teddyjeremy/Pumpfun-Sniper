@@ -1,5 +1,13 @@
 # Pumpfun-Sniper
 
+## Current project status — 2026-12-26
+
+The four-session chronological walk-forward is complete, but **no validated profitable strategy has been established**. Across 1,206 all-mint diagnostic attempts, strict-chain replay produced only one take-profit at 0.5–1% per-side slippage, zero at 2–3%, and more than 92% unresolved attempts at every setting. The adaptive policy abstained on all 24,002 snapshots. Do not loosen frozen rules or promote a candidate from these samples.
+
+The December 25 full-session reserve audit found 2,023 isolated valid SOL-reserve events and 2,895 discontinuous adjacent event pairs. The collector's known Pump instruction allowlist gap has been corrected for future sessions; old artifacts are not retroactively repaired. Non-SOL quote candidates remain excluded from the SOL strategy replay.
+
+The next experiment compares fixed 95-bps fees with per-event protocol + creator fees on the same four archived sessions. It requires no new Helius collection. See [the current project status and next-step register](research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md) for results, limitations and the ordered research queue.
+
 A data-collection and replay-research project for studying Pump.fun launches and their first 10 seconds. This repository is research-only: it does not connect a wallet or submit trades.
 
 ## Collector modes
