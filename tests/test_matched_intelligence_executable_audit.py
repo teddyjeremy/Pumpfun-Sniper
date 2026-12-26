@@ -22,12 +22,15 @@ class MatchedIntelligenceAuditTests(unittest.TestCase):
              "top_buyer_share": 0.5, "buy_acceleration": 0.0, "sell_acceleration": 0.0,
              "buy_flow_decay": 0.0, "late_net_flow": 0.0, "negative_net_flow": 0.0,
              "same_slot_buyer_breadth": 2.0},
-            {"session": 1, "status": "unresolved", "exit": None, "exit_net_pct": None},
+            {"session": 1, "status": "unresolved", "reason": "no_continuous_later_slot_TP_or_SL", "exit": None, "exit_net_pct": None},
+            {"session": 1, "status": "unresolved", "reason": "no_external_buy_after_two_slot_wait", "exit": None, "exit_net_pct": None},
         ]
         result = summarize(rows, [{"session": 1, "matched": 2}])
-        self.assertEqual(result["matched_cohort"], 2)
+        self.assertEqual(result["matched_cohort"], 3)
         self.assertEqual(result["resolved"], 1)
-        self.assertEqual(result["unresolved"], 1)
+        self.assertEqual(result["no_entry_abstentions"], 1)
+        self.assertEqual(result["entry_attempts"], 2)
+        self.assertEqual(result["unresolved_after_entry"], 1)
 
 
 if __name__ == "__main__":
