@@ -489,3 +489,23 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 2. Build wallet-to-creator and payer-to-creator point-in-time relationship features without assuming common ownership.
 3. Test creator-state and wallet features against market-only and flow-only baselines for incremental lift.
 4. Preserve same-slot unknown states and no-TradeEvent mints as missing evidence, not negative evidence.
+
+
+## Wallet relationship graph and token handoff research — 2026-12-26
+
+- Added \`analysis/build-wallet-relationship-graph.py\` and integrated it into archived dataset replay. It emits wallet trade profiles, native/token transfer edges, fee-payer relationships and verified same-transaction buy-then-token-handoff candidates.
+- Offline replay of run12 archive: [workflow 51955532722](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51955532722), artifact \`17915017452\`. Validation: [run 51955546475](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51955546475), successful.
+- Raw coverage remains 3,312 / 10,444 TradeEvent signatures (31.71%); 3,372 raw transaction details, 928 fee payers, 8,808 native transfers and 4,402 token transfers.
+- No strictly pre-first-trade native transfer was found in the raw subset; 93 same-slot native transfers remain ambiguous, 632 were post-first-trade. No pretrade creator-to-trader native transfer was found. This is a coverage limitation, not proof that funding relationships do not exist.
+- Fee-payer mismatches: 364 events, 178 payer/trader/mint groups, 81 unique payer/trader pairs, 29 fee payers and 79 trader wallets. 42 pairs repeat across at least two signatures; nine repeat across at least five. Several payers serve many trader wallets, making fee-payer identity a strong execution-infrastructure feature candidate, not proof of common ownership.
+- Token transfer edges involving known traders: 4,113; only 24 have both endpoints known traders, nine are non-self transfers. One clear pre-first-trade handoff pattern was found: wallet 7JCe…TBgd8k transferred 535,726.755799 tokens to 8zk…Ui4wF in three transactions after its own buys; the recipient's first observed action was a sell 199 slots after the last transfer. Raw instruction order confirms buy_v3 before the matching transfer_checked in all three transactions.
+- This is one candidate distribution/delegated-wallet pattern, not proof of common ownership or a validated trading edge. Replication is required.
+- Full report: \`research/WALLET_RELATIONSHIP_GRAPH_RUN12_2026-12-26.md\`.
+- Next data requirement: targeted wallet-history backfill for selected repeated fee-payer/trader pairs and the handoff wallets, including transaction ordering, native/token transfers, fee payer and instruction/account roles. Keep this separate from the sixth untouched strategy holdout. No new collection was started in this pass.
+
+### Next wallet-intelligence tasks
+
+1. Track the repeated fee-payer pairs across a second independent session; compare instruction mix, entry timing and subsequent outcomes.
+2. Replicate buy-then-transfer-to-seller patterns; quantify transfer-to-first-sell lag and whether recipient sells are profitable after costs.
+3. Collect targeted wallet histories to test pretrade native funding; current raw subset cannot answer it.
+4. Add wallet/creator/fee-payer features to matched ablations against market-only and flow-only baselines.
