@@ -643,11 +643,14 @@ def run(args):
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
             "sizing_mode": args.sizing_mode,
             "max_stake_usd": args.stake_usd,
-            "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget") else None,
-            "account_equity_usd": args.account_equity_usd if args.sizing_mode == "risk_budget" else None,
+            "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget", "session_risk_budget") else None,
+            "account_equity_usd": args.account_equity_usd if args.sizing_mode in ("risk_budget", "session_risk_budget") else None,
             "portfolio_risk_budget_pct": args.risk_budget_pct if args.sizing_mode == "risk_budget" else None,
             "max_open_positions": args.max_open_positions if args.sizing_mode == "risk_budget" else None,
             "stress_loss_pct": args.stress_loss_pct if args.sizing_mode == "risk_budget" else None,
+            "risk_budget_scope": ("concurrent_open_stress_budget" if args.sizing_mode == "risk_budget"
+                                  else "cumulative_session_loss_plus_open_reserve" if args.sizing_mode == "session_risk_budget"
+                                  else None),
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
