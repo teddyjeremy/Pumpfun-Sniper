@@ -188,6 +188,7 @@ def main():
 
     all_observations, all_trades, all_updates = [], [], []
     declared_by_mint = {}
+    all_launch_mints = set()
     launches_count = 0
     for session_dir in session_dirs:
         session = os.path.basename(session_dir.rstrip("/"))
@@ -197,6 +198,8 @@ def main():
         for launch in launches:
             launches_count += 1
             mint = launch.get("mint")
+            if mint:
+                all_launch_mints.add((session, mint))
             declared = launch.get("creator_arg") or launch.get("creator")
             if mint and declared:
                 declared_by_mint[(session, mint)] = launch
@@ -296,7 +299,9 @@ def main():
         "trade_event_creator_observations": sum(r["source"] == "trade_event_creator" for r in all_observations),
         "session_mints_with_declared_creator_arg": len(declared_by_mint),
         "session_mints_with_trade_event_creator_value": len(trade_creator_by_mint),
-        "session_mints_without_trade_event_creator_value": max(0, len(declared_by_mint) - len(trade_creator_by_mint)),
+        "launch_mints_with_any_creator_observation": len(set(declared_by_mint) | set(trade_creator_by_mint)),
+        "launch_mints_without_trade_event_creator_value": len(all_launch_mints - set(trade_creator_by_mint)),
+        "declared_creator_mints_without_trade_event_creator_value": len(set(declared_by_mint) - set(trade_creator_by_mint)),
         "first_trade_event_creator_matches_declared_arg": first_creator_matches,
         "first_trade_event_creator_mismatches_declared_arg": first_creator_mismatches,
         "mints_with_multiple_trade_event_creator_values": mints_with_multiple_values,
