@@ -96,11 +96,16 @@ def main():
 
     correlations = {}
     for field in ("creator_net_sell", "early_net_sol", "unique_buyer_rate",
-                  "effective_buyers", "price_impact", "wallet_recurrence"):
-        correlations[field] = {
-            "n": len(rows),
-            "spearman": spearman([float(r[field]) for r in rows], outcome),
-        }
+                  "effective_buyers", "price_impact", "wallet_recurrence",
+                  "prior_sell_fraction"):
+        valid = [r for r in rows if r.get(field) not in (None, "") and
+                 str(r.get(field)).lower() != "nan"]
+        if len(valid) >= 3:
+            correlations[field] = {
+                "n": len(valid),
+                "spearman": spearman([float(r[field]) for r in valid],
+                                     [float(r["return_pct"]) for r in valid]),
+            }
 
     groups = {}
     for label, selected in (
