@@ -15,17 +15,19 @@ on:
       - "analysis/time-dependent-wallet-strategy.mjs"
       - "strategy/initial-10s-v1.json"
       - "collector/parsed-stream.mjs"
+      - "collector/creator-updates.mjs"
+      - "analysis/build-creator-state-timeline.py"
       - ".github/workflows/replay-existing.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
         description: "Completed collection run ID"
         required: true
-        default: "50854477593"
+        default: "51939600353"
       artifact_name:
         description: "Exact collection artifact name"
         required: true
-        default: "pumpfun-raw-50854477593-1"
+        default: "pumpfun-raw-51939600353-1"
 
 permissions:
   actions: read
@@ -42,8 +44,8 @@ jobs:
       - name: Download existing collection artifact (no Helius calls)
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id || '50854477593' }}
-          ARTIFACT_NAME: ${{ inputs.artifact_name || 'pumpfun-raw-50854477593-1' }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '51939600353' }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name || 'pumpfun-raw-51939600353-1' }}
         run: |
           mkdir -p imported
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir imported
@@ -72,6 +74,12 @@ jobs:
       - name: Analyze time-dependent wallet coordination
         run: node analysis/time-dependent-wallet-strategy.mjs "$SESSION_DIR"
 
+      - name: Build creator state timeline and receipt-time as-of features
+        run: |
+          python analysis/build-creator-state-timeline.py \
+            --input-root "$SESSION_DIR/.." \
+            --output-dir "$SESSION_DIR/creator-state"
+
       - name: Upload reconstructed dataset and audit
         uses: actions/upload-artifact@v4
         with:
@@ -82,6 +90,10 @@ jobs:
             ${{ env.SESSION_DIR }}/price_movement_profile.json
             ${{ env.SESSION_DIR }}/wallet_cluster_analysis.json
             ${{ env.SESSION_DIR }}/time_dependent_wallet_strategy.json
+            ${{ env.SESSION_DIR }}/creator-state/creator_state_observations.csv
+            ${{ env.SESSION_DIR }}/creator-state/creator_state_intervals_by_slot.csv
+            ${{ env.SESSION_DIR }}/creator-state/creator_state_asof_receipt_time.csv
+            ${{ env.SESSION_DIR }}/creator-state/creator_state_timeline_summary.json
             ${{ env.SESSION_DIR }}/trade_events.jsonl
             ${{ env.SESSION_DIR }}/coin_windows_10s.jsonl
             ${{ env.SESSION_DIR }}/reconstructed_tape.jsonl
