@@ -91,3 +91,11 @@ Do not tune the risk percentages to improve these same sessions. Next fix the se
 - Portfolio replay now has 3 resolved, 3 unresolved/open and 67 abstentions; maximum concurrent positions remained 3. Resolved mean was -28.07%.
 - The risk percentage is a maximum concurrent open stress budget, not a cumulative daily loss limit. A separate cumulative session drawdown circuit breaker remains required.
 - Next historical backfill targets the earliest unresolved position. No live trading or strategy promotion.
+
+
+### Twelfth session-4 recovery update
+
+- `HSvYMW6S...` was backfilled with 24 new unique TradeEvents (14 Helius credits), expanding the path from 2 to 55 continuous post-entry states. It resolved at -60.04% net after a -60.12% hard-loss trigger.
+- Concurrent-risk replay: 13 resolved, 3 unresolved/open, 57 abstentions; mean resolved return -22.10%; 11 hard-loss exits and 2 adaptive-trailing exits.
+- Cumulative session-risk replay: 13 resolved, 3 unresolved/open, 57 abstentions; mean resolved return -14.23%; all exits hard-loss; realized net PnL about -$0.41; about $0.46 unresolved stake remains unpriced.
+- The three unresolved positions continue to reserve all three slots. Next recovery must target only an actually opened unresolved position, not an abstained candidate. [Recovery run 51979244024](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979244024). No live trading.
