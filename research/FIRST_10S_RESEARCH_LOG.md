@@ -798,3 +798,22 @@ The Parsed Streams allowlist was updated for the current Pump curve trade and mi
 A new archived-data workflow compares fixed 95-bps and per-event protocol-plus-creator fee modes over the same four sessions and 50/100/200/300-bps slippage settings. Run 51933795662 was in progress at this checkpoint; its result must be verified before any conclusion is added. The first event-fee test run failed because the fixture omitted fee fields from its reserve-chain event objects; the fixture was corrected in commit a068f41 and validation was queued. This was a fixture defect, not a strategy result.
 
 **Next:** finish the fee comparison, then diagnose reserve-chain fragmentation by instruction variant, quote denomination and slot interval. Keep first-10s entries, strict-chain exits, no live execution, no threshold tuning on these four sessions, and no promotion of any current candidate. Full checkpoint: `research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md`.
+
+
+## 2026-12-26 — Corrected event-specific fee walk-forward
+
+The first fee-mode run (#12) exposed a real data-join defect: reserve-chain event records contain source `input_line` but do not copy fee fields. The replay was incorrectly looking for exit fee fields on the chain record, so all event-fee exits were skipped. Fixed by joining the chain event's source line back to the original TradeEvent row. Added a regression test where the chain fixture intentionally has no fee metadata. Validation #456 passed.
+
+Corrected four-session run #13 completed successfully: [workflow 51934093250](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51934093250), artifact [17906449102](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51934093250/artifacts/17906449102). It re-used the same four archived sessions and made no Helius requests.
+
+All-mint strict-chain replay (1,206 attempts):
+- Fixed 95 bps per side: 1 TP / 32 SL / 1,173 unresolved at 0.5%; 1 / 34 / 1,171 at 1%; 0 / 85 / 1,121 at 2%; 0 / 86 / 1,120 at 3%.
+- Event-specific protocol + creator fee: 1 / 33 / 1,172 at 0.5%; 1 / 67 / 1,138 at 1%; 0 / 85 / 1,121 at 2%; 0 / 87 / 1,119 at 3%.
+- At 1% slippage, event mode resolves 68 attempts (1 TP, 67 SL) versus 35 (1 TP, 34 SL) under fixed 95 bps. The extra 30 bps creator fee per side moves 33 more paths through the modeled stop threshold; it creates no additional TP.
+- All 68 event-mode resolved attempts at 1% used 125 bps on both entry and exit (95 protocol + 30 creator). The single TP is still from the earliest Dec 22 session.
+- Frozen screen: 26 attempts; no TP at any setting; at 2–3% five SL and 21 unresolved.
+- Adaptive model: zero candidates and 24,002 abstentions in every configuration.
+
+The less-negative mean among the event-mode resolved subset is not an improvement; the set contains 33 additional near-stop cases that remain unresolved under the lower fixed fee. Most attempts remain unresolved and cannot be treated as neutral outcomes.
+
+**Decision:** no approved strategy; preserve frozen rules and abstention. Next: add explicit missing-exit-fee diagnostics, then analyze reserve-chain fragmentation by instruction variant, quote mint and slot distance. Full report: `research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md`.
