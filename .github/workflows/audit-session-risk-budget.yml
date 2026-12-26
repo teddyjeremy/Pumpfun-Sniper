@@ -1,0 +1,44 @@
+name: Audit concurrent versus cumulative session risk budgets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-session-risk-budget.yml"
+      - "analysis/risk_budget_sizing_audit.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download original session-4 risk grid
+        uses: actions/download-artifact@v4
+        with:
+          name: dynamic-exit-session4-51976636066
+          run-id: 51976636066
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: session4
+      - name: Download original session-5 risk grid
+        uses: actions/download-artifact@v4
+        with:
+          name: dynamic-exit-session5-51976629560
+          run-id: 51976629560
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: session5
+      - name: Produce risk budget audit
+        run: |
+          python analysis/risk_budget_sizing_audit.py \
+            --session4-zip session4.zip \
+            --session5-zip session5.zip \
+            --output risk-budget-audit.json
