@@ -73,3 +73,13 @@ No rule is promoted from one backfilled mint. The sixth session remains untouche
 - Backfill implementation: `analysis/helius_parsed_events_backfill.py`.
 - Exact reserve-gap audit: `analysis/post_entry_chain_gap_audit.py`.
 - Helius API reference: https://www.helius.dev/docs/api-reference/parsed-events/scan
+
+
+### Sixth session-4 backfill pass
+
+- Backfill targeted `3mQ4gdbN...`, recovered 42 new unique TradeEvents for 21 Helius credits, and completed the requested slot window.
+- The recovered position exited via hard-loss cap at -11.04% net.
+- The earlier broad-gap technical backfill for `5suWwwJp...` was merged into the same tape; its portfolio-sized replay resolved near breakeven at -0.06% (the separate $1 fixed-stake technical pilot had a different +53.70% result due to stake-dependent fees/impact and must not be conflated).
+- Session-4 portfolio now has 7 resolved, 3 unresolved/open, and 63 abstentions. Resolved mean is -17.01%; five hard-loss exits and two adaptive-trailing exits.
+- Remaining open positions: `8MVJ7JMV...` (trigger observed but no successor fill), `3hoWyNoP...` (no post-entry state), and `HSvYMW6S...` (no exit trigger observed). The next bounded recovery targets 8MVJ.
+- A scan charged 21 credits at the 10,000-transaction budget despite the previous 20-credit request reserve. The per-request reserve is now 25 credits; total run caps remain 120.
