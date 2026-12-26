@@ -251,6 +251,6 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 ### Matched executable intelligence-layer comparison
 
 - [Matched intelligence vs exact-chain outcomes](research/MATCHED_INTELLIGENCE_EXECUTABLE_AUDIT_2026-12-26.md) compares market/curve, external-flow, wallet-recurrence and creator-flow features using the strictly pre-entry 2-second snapshot and the existing five-session exact-chain replay cohort.
-- 1,308 matched launches: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry. No-entry abstentions are not open positions.
+- 1,308 matched launches: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry. No-entry abstentions are not open positions. Of the 309 entered-but-unresolved paths, 283 have zero later continuous reserve states; 26 have later states but no TP/SL trigger.
 - Resolved-only pooled correlations are unstable and selection-biased. Wallet recurrence falls from rho +0.210 to partial rho +0.049 after controlling for basic external flow; creator net sell falls from -0.267 to -0.128. No feature or rule is promoted.
 - Reproduction: `analysis/matched_intelligence_executable_audit.py`; tests: `tests/test_matched_intelligence_executable_audit.py`.
