@@ -1,0 +1,110 @@
+name: Backfill fifteenth unresolved session-4 portfolio position
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backfill-session4-fifteenth-position.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  backfill-fifteenth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate API key
+        run: |
+          if [ -z "$HELIUS_API_KEY" ]; then
+            echo "::error::HELIUS_API_KEY is not configured."
+            exit 1
+          fi
+      - name: Download original session-4 data
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51750382583-1
+          run-id: 51750382583
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download previous fourteen historical backfills
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-fourteenth-position-backfill-51980329089
+          run-id: 51980329089
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior-backfill
+      - name: Rebuild original replay inputs
+        shell: bash
+        run: |
+          TRADE_EVENTS="$(find . -path './prior-backfill' -prune -o -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          mkdir -p original-replay
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out original-replay
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains original-replay/reserve_chains.jsonl \
+            --output original-replay/dynamic-exit-results-100bps.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
+      - name: Backfill next unresolved position (maximum 120 Helius credits)
+        run: |
+          python analysis/helius_parsed_events_backfill.py \
+            --trade-events "$TRADE_EVENTS" \
+            --replay-results original-replay/dynamic-exit-results-100bps.json \
+            --priority-results prior-backfill/backfilled-replay/risk-budget-priority.json \
+            --existing-backfill-jsonl prior-backfill/backfill-fourteenth/recovered_trade_events.jsonl \
+            --output-dir backfill-fifteenth \
+            --max-mints 1 --max-pages-per-mint 10 \
+            --max-scanned-transactions 10000 --max-credits 120 --limit 100
+      - name: Reconstruct, replay and recompute portfolio
+        run: |
+          mkdir -p backfilled-replay
+          python analysis/reserve-transition-reconstruct.py backfill-fifteenth/combined_trade_events.jsonl --out backfilled-replay
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-fifteenth/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/dynamic-exit-results-100bps.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
+          python analysis/post_entry_chain_gap_audit.py \
+            --trade-events backfill-fifteenth/combined_trade_events.jsonl \
+            --replay-results backfilled-replay/dynamic-exit-results-100bps.json \
+            --output backfilled-replay/post-entry-chain-gap-audit.json
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-fifteenth/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-fifteenth/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+      - name: Upload fifteenth backfill and portfolio replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-fifteenth-position-backfill-${{ github.run_id }}
+          path: |
+            original-replay/
+            prior-backfill/
+            backfill-fifteenth/
+            backfilled-replay/
+          if-no-files-found: error
+          retention-days: 30
