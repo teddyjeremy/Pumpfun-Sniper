@@ -600,3 +600,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - [Full audit](research/PRIOR_WALLET_EXACT_ENTRY_OUTCOME_AUDIT_2026-12-27.md), [analysis script](analysis/prior_wallet_exact_entry_audit.py), and [unit tests](tests/test_prior_wallet_exact_entry_audit.py).
 - The prior-session sell-fraction signal that looked adverse against later spot marks did not replicate against actual session-5 v3 exact-chain exits (rho -0.016 among 26 covered resolved entries).
 - Known-profile wallet share of pre-entry buy SOL had a weak positive association (rho +0.244, n=53), but this is exploratory, not wallet skill or a promoted rule. No entry/exit/sizing logic changes.
+
+### Five-session pre-entry context audit against strict-chain outcomes
+
+- [Full five-session report](research/FIVE_SESSION_PRE_ENTRY_CONTEXT_STRICT_CHAIN_AUDIT_2026-12-27.md), [analysis script](analysis/five_session_entry_context_audit.py), and [unit tests](tests/test_five_session_entry_context_audit.py).
+- Joined the latest strictly pre-entry causal snapshot to the all-event strict-chain replay across sessions 1–5: 1,318 attempts, 121 resolved, 1,197 unresolved; 120 resolved entries had a prior feature snapshot (16W/104L).
+- Buy acceleration had the largest pooled within-session association (rho +0.534; permutation p=0.016), but it reversed sign between sessions 1–2 and 3–5 and failed BH correction (q=0.272). None of the 17 tested features survived multiple-testing correction.
+- No feature threshold, veto, composite score, entry, exit, sizing or trailing rule is promoted. The resolved sample is heavily selected; unresolved positions remain unresolved. Session 6 remains untouched.
