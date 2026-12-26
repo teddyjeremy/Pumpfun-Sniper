@@ -982,3 +982,26 @@ Found and corrected a v3 measurement defect without altering v3:
 2. Compare changed boundaries, trigger/fill slots, exits and tail outcomes—not just mean PnL.
 3. Test pre-entry volatility/context as an early risk input; current rolling volatility is unavailable in most first/second-state losses.
 4. Do not tune thresholds on sessions 4–5. Keep session 6 untouched. No live trading.
+
+
+## Final recovered session-4 v3/v4 comparison — 2026-12-26
+
+The final twenty-second recovery was replayed directly from immutable artifact 17929202744; no new collection was performed in this matched replay. Workflow [51993901922](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922) succeeded, artifact [17928559529](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922/artifacts/17928559529). Validation [51993901925](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901925) passed.
+
+Latest final session-4 v3 and v4 outcomes (supersede earlier twenty-first recovery counts):
+- 73 attempts, 32 resolved, 3 entered unresolved, 38 capacity abstentions.
+- Mean resolved -8.56%, median -9.11%, P10 -14.69%, worst -17.53%.
+- 23 hard-cap, 6 protective-stop, 2 trailing-stop and 1 thesis-invalidation exits.
+- v3 and v4 outcomes were identical across all 73 records. Across 111 diagnostic states, integer impact ratios were all 1.0 and precise ratios ranged 0.272–1.077; no 1.5x deterioration case existed.
+- Fixed +8/-5 on the same cohort: 32 resolved, 3 unresolved, 38 abstentions; mean -8.81%, median -8.59%, P10 -13.44%, worst -17.55%.
+- Paired v3 versus fixed: v3 better on 20, worse on 11, equal on one; mean paired difference +0.26 pp, median +0.03 pp. Small and skew-sensitive; P10 was worse than fixed. No edge claim.
+- Session 4 confirms v4's correction did not change outcomes there. Session 5 also showed identical aggregate realized outcomes; only one same-slot mint's boundary changed, without changing its fill result.
+- Full report: `research/PRECISE_DEPTH_IMPACT_V4_COMPARISON_2026-12-26.md`.
+
+### Updated next queue
+
+1. Freeze v3 and v4; do not tune thresholds from sessions 4–5.
+2. Investigate early entry-time risk context: rolling post-entry volatility is zero/unavailable in many first/second-state hard-cap losses. Build point-in-time pre-entry volatility/flow/depth context and count false alarms and missed winners.
+3. Test this context against a simple market/flow baseline on identical entries.
+4. Preserve session 6 untouched for independent confirmation.
+5. No live signing or trading.
