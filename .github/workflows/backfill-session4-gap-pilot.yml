@@ -90,6 +90,15 @@ jobs:
             --trade-events backfill/combined_trade_events.jsonl \
             --replay-results backfilled-replay/dynamic-exit-results-100bps.json \
             --output backfilled-replay/post-entry-chain-gap-audit.json
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
       - name: Upload bounded historical backfill and comparison
         uses: actions/upload-artifact@v4
         with:
