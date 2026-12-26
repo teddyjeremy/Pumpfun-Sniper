@@ -638,3 +638,20 @@ The five-session archive was re-joined by mint/session using the **2,000 ms pre-
 Reproduction: `analysis/matched_intelligence_executable_audit.py --archive five-session-walkforward-data.zip --output matched-intelligence-audit.json`; tests: `tests/test_matched_intelligence_executable_audit.py`.
 
 Next: improve exact-chain exit coverage and classify unresolved reasons; then compare dynamic exit and sizing methods on identical entry cohorts with unresolved exposure retained. Keep the sixth session untouched for independent confirmation.
+
+
+## Adaptive trailing stop-loss experiment — 2026-12-26
+
+Added and replayed two adaptive trailing stop-loss variants on the same session-4/5 entry cohorts, at 50/100/200/300 bps adverse slippage per side. The stop is monotonic and can only tighten; it uses peak executable net liquidation, recent mark volatility, estimated position-specific sell impact deterioration and negative external sell flow, with an -8% nominal hard floor.
+
+At 100 bps:
+- Fixed +8/-5: 67 resolved / 60 unresolved, resolved mean -3.30%, worst -25.85%.
+- Legacy pure trailing: 27 resolved / 100 unresolved, resolved mean +7.06%; session 4 had zero exits, and session-5 unresolved positions had median last mark -30.27%.
+- Adaptive v1: 55 resolved / 72 unresolved, pooled resolved mean approximately -7.32%, worst -52.58%.
+- Adaptive v2 (activation delayed to +4%): 55 resolved / 72 unresolved, pooled resolved mean -7.32%, worst -52.58%.
+
+**Decision:** neither adaptive variant is an edge; later activation did not improve the main 100 bps result. The legacy trailing positive mean is selection-biased by the large unresolved cohort. A stop trigger cannot guarantee a fill inside its boundary: the next eligible reserve-chain state can gap materially. Do not promote or enable these rules.
+
+Research report: `research/ADAPTIVE_TRAILING_STOP_LOSS_EXPERIMENT_2026-12-26.md`; code: `analysis/dynamic-exit-replay.py`; tests: `tests/test_adaptive_trailing_stop.py`.
+
+Next: measure trigger-to-successor loss-gap distributions and test depth-constrained position sizes under explicit portfolio risk budgets. Do not tune the trailing percentages further on sessions 4/5. Keep session 6 untouched for confirmation.
