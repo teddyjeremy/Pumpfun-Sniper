@@ -18,7 +18,8 @@ BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
 POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop",
-            "thesis_invalidation", "trailing", "flow_exhaustion", "combined")
+            "thesis_invalidation", "trailing", "flow_exhaustion",
+            "trailing_with_cap", "flow_with_cap", "combined")
 
 def event_fee_bps(event, fallback):
     value = BASE.event_fee_bps(event)
@@ -106,9 +107,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             event_ms = int(event["elapsed_ms"]) if event.get("elapsed_ms") is not None else None
         except (KeyError, TypeError, ValueError):
             continue
-        if slot <= entry["_slot"]:
-            continue
-        if event_ms is not None and event_ms < entry["_ms"]:
+        # Chain position, not receipt timestamp, orders post-entry events.
+        # The chain is included only when reserve reconstruction marked it linear.
+        if slot < entry["_slot"]:
             continue
         if horizon and event_ms is not None and event_ms >= horizon:
             continue
@@ -151,11 +152,17 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             elif net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
         elif policy == "trailing":
+            if peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
+                reason = "peak_giveback"
+        elif policy == "flow_exhaustion":
+            if net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
+                reason = "positive_flow_exhaustion"
+        elif policy == "trailing_with_cap":
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
             elif peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
                 reason = "peak_giveback"
-        elif policy == "flow_exhaustion":
+        elif policy == "flow_with_cap":
             if net_pct <= -hard_cap_pct:
                 reason = "hard_loss_cap"
             elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
@@ -193,7 +200,9 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             event_ms = int(event["elapsed_ms"]) if event.get("elapsed_ms") is not None else None
         except (KeyError, TypeError, ValueError):
             continue
-        if slot <= trigger["trigger_slot"]:
+        # Use the next state in the unique exact-reserve chain. A same-slot
+        # successor is ordered by reserve continuity, not by receipt timestamp.
+        if slot < trigger["trigger_slot"]:
             continue
         if horizon and event_ms is not None and event_ms >= horizon:
             continue
@@ -255,7 +264,7 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
-            "execution": "trigger on one chain event; fill at next eligible later-slot event",
+            "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
             "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
             "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
