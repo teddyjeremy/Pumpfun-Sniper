@@ -25,13 +25,11 @@ One first-500ms transaction containing at least two distinct external buyers. Th
 
 Every eligible external buy is evaluated as a diagnostic control. It is not a proposed strategy.
 
-## Collection budget
+## Collection duration
 
 Run .github/workflows/collect-frozen-holdout.yml manually:
 - Default duration: 15 minutes.
 - Allowed duration: 10–30 minutes.
-- Default hard cap: 25,000 Helius Parsed Stream notifications/events.
-- Allowed cap: 10,000–30,000.
 - Parsed Streams only, confirmed commitment.
 - Pump.fun only.
 - Mayhem mode excluded fail-closed; unknown mode skipped.
@@ -39,7 +37,7 @@ Run .github/workflows/collect-frozen-holdout.yml manually:
 - Ten-second completion tail after the collection duration.
 - No wallet connection, signing, or live trading.
 
-The collector stops at the first of the duration plus tail or the hard event cap. Estimated Helius credits are recorded from delivered notifications; actual billing should still be checked in the Helius dashboard.
+The collector runs for the configured duration and a ten-second completion tail. It does not enforce a delivered-event cap.
 
 ## Replay procedure
 
