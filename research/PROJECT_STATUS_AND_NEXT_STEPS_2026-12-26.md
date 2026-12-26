@@ -469,3 +469,23 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 2. Add portfolio capital budgets, maximum concurrent positions, correlated exposure and drawdown stop controls.
 3. Continue creator-state timeline construction from create args, creator-update instruction observations and subsequent TradeEvent creator values.
 4. Preserve session six as untouched confirmation after the complete candidate policy is frozen.
+
+
+## Creator-state timeline built from archived session 5 — 2026-12-26
+
+- Added \`analysis/build-creator-state-timeline.py\` and tests. The replay-existing workflow now produces creator observations, slot-bucket intervals and strict-prior receipt-time features from launches, TradeEvents and creator-update instruction observations.
+- Replayed the existing session-5 archive without Helius calls: [workflow 51954491227](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51954491227), artifact \`17914642404\`.
+- 532 launch records and 10,569 TradeEvents. 135 launch mints have TradeEvent rows carrying creator values; 397 launch mints have no TradeEvent rows in this archive.
+- On the 135 mints with TradeEvent rows, the first observed TradeEvent creator matched the declared create creator on 119 and differed on 16. This is ordered by slot then receipt time, not proven within-slot execution order.
+- 26 mints have multiple TradeEvent creator values; 23 have multiple distinct known creator-state intervals; four same-slot intervals remain ambiguous. Do not collapse these into one immutable creator label.
+- 10,569 strict-prior receipt-time as-of rows were generated; 10,367 have a prior creator state, two are same-receipt-time ambiguous, and the remainder have no prior state. Receipt time is not block time.
+- The archive has zero creator-update instruction observations because it predates the new parser. The new collector parser is implemented and CI-tested, but needs a future collection to validate actual live decoded payloads.
+- Full results: \`research/CREATOR_STATE_TIMELINE_RUN12_2026-12-26.md\`.
+- Keep the sixth session as untouched strategy confirmation. Do not collect/use it for threshold tuning; the next collection after candidate freeze should validate the creator-update parser as well.
+
+### Next creator-intelligence tasks
+
+1. Merge future successful creator-update instruction observations with subsequent TradeEvent creator values; keep explicit candidates unconfirmed until state evidence arrives.
+2. Build wallet-to-creator and payer-to-creator point-in-time relationship features without assuming common ownership.
+3. Test creator-state and wallet features against market-only and flow-only baselines for incremental lift.
+4. Preserve same-slot unknown states and no-TradeEvent mints as missing evidence, not negative evidence.
