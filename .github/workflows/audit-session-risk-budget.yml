@@ -25,8 +25,8 @@ jobs:
       - name: Download original session-4 risk grid
         uses: actions/download-artifact@v4
         with:
-          name: dynamic-exit-session4-51977928999
-          run-id: 51977928999
+          name: session4-concurrent-vs-cumulative-risk-51977929034
+          run-id: 51977929034
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session4
       - name: Download original session-5 risk grid
