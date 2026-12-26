@@ -26,7 +26,7 @@ Illustrative $1,000 account, 0.10% risk budget, 100% stake-loss stress, three ma
 
 All 16 resolved exits at delay 0 and delay 1, and 15 at delays 2 and 3, were hard-loss-cap exits in this small-stake cumulative-budget configuration; the +4% trailing activation was never reached. Paired resolved-trade deltas versus delay 0 were +0.26, +3.26 and +3.80 percentage points for delays 1, 2 and 3. The paired means use 16, 15 and 15 common resolved trades; more delayed fills were better/worse in 8/8, 9/6 and 8/7 cases.
 
-This is not evidence that waiting is safer. A later reserve state sometimes rebounded after a stop trigger, but a later state can also deteriorate. The 14-trade sample is small and session-specific.
+This is not evidence that waiting is safer. A later reserve state sometimes rebounded after a stop trigger, but a later state can also deteriorate. The 15–16-trade paired sample is small and session-specific.
 
 ### Concurrent open-risk budget
 
