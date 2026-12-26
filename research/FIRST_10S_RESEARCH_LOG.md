@@ -783,3 +783,18 @@ The generic >=3-buyer same-slot/within-10ms cluster at or after 2s had 109 usabl
 Corrected the candidate wallet funding-history config: the old global end time preceded the first candidate launch and missed later candidate launch windows. The new script computes 1/3/7-day windows separately for each candidate launch, uses direct-address successful transactions only, defaults to one page per wallet (maximum 3,000 full transactions / approximately 300 Helius credits), and flags truncation. It has **not** been run; no Helius credits were spent.
 
 Full report: research/REPEATED_WALLET_COHORT_FINGERPRINT_AUDIT_FIRST_10S_2026-12-22.md. Status remains zero approved strategies.
+
+
+---
+
+## 2026-12-26 — Project status checkpoint and event-fee comparison
+
+The four-session chronological walk-forward remains negative/inconclusive: 1,206 all-mint diagnostic attempts produced 1 TP at 0.5–1% per-side slippage, 0 TPs at 2–3%, 32–86 SLs and 1,120–1,173 unresolved attempts. The adaptive policy abstained on all 24,002 snapshots at all tested slippage settings. No strategy is approved.
+
+The December 25 full-session reserve audit found 6,169 valid SOL-reserve events, 3,023 exact edges, 2,023 isolated events and 2,895 discontinuous adjacent pairs. Median absolute implied gap movement was 172.05 bps and p90 was 979.30 bps. Do not interpolate or treat the next observed event as a continuous executable path. Fifty-one rows across 27 mints are non-SOL quote candidates and remain outside the SOL replay; only three could be directly checked in retained raw payloads.
+
+The Parsed Streams allowlist was updated for the current Pump curve trade and migration variants, and compact TradeEvents now retain instruction-name, quote-mint, quote-reserve and additional fee metadata. This improves future capture but does not repair old sessions.
+
+A new archived-data workflow compares fixed 95-bps and per-event protocol-plus-creator fee modes over the same four sessions and 50/100/200/300-bps slippage settings. Run 51933795662 was in progress at this checkpoint; its result must be verified before any conclusion is added. The first event-fee test run failed because the fixture omitted fee fields from its reserve-chain event objects; the fixture was corrected in commit a068f41 and validation was queued. This was a fixture defect, not a strategy result.
+
+**Next:** finish the fee comparison, then diagnose reserve-chain fragmentation by instruction variant, quote denomination and slot interval. Keep first-10s entries, strict-chain exits, no live execution, no threshold tuning on these four sessions, and no promotion of any current candidate. Full checkpoint: `research/PROJECT_STATUS_AND_NEXT_STEPS_2026-12-26.md`.
