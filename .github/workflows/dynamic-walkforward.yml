@@ -10,6 +10,7 @@ on:
       - "analysis/dynamic_walkforward.py"
       - "analysis/dynamic_regime_experts.py"
       - "analysis/dynamic_first10_features.py"
+      - "analysis/strict-chain-curve-replay.py"
 
 permissions:
   actions: read
