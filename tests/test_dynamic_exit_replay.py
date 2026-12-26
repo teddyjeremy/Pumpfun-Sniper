@@ -48,5 +48,29 @@ class DynamicExitReplayTests(unittest.TestCase):
         finally:
             mod.BASE.sell_lamports = original
 
+
+    def test_exact_chain_successor_can_be_same_slot(self):
+        original = mod.BASE.sell_lamports
+        values = iter([910_000, 880_000])
+        mod.BASE.sell_lamports = lambda *args: next(values)
+        try:
+            entry = {"_slot": 1, "_ms": 1000}
+            chain = [
+                {"slot": 1, "elapsed_ms": 1000, "post_state":[1,1]},
+                {"slot": 2, "elapsed_ms": 2000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+                {"slot": 2, "elapsed_ms": 2100, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+            ]
+            position = {"chain":chain,"entry":entry,"entry_pos":0,
+                        "tokens":10,"stake":1_000_000,"exit_horizon_ms":0}
+            result = mod.execute_policy(position,"hard_cap_8",0,95,0,"event",8.0)
+            self.assertEqual(result["status"],"resolved")
+            self.assertEqual(result["trigger"]["trigger_slot"],2)
+            self.assertEqual(result["exit_slot"],2)
+            self.assertEqual(result["exit_net_pct"],-12.0)
+        finally:
+            mod.BASE.sell_lamports = original
+
 if __name__ == "__main__":
     unittest.main()
