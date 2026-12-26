@@ -963,3 +963,22 @@ Full report: `research/CROSS_SESSION_ADAPTIVE_V3_STOP_DIAGNOSTICS_2026-12-26.md`
 3. Compare added early context against market/flow baseline on identical entries.
 4. Do not retune v3 thresholds on sessions 4–5; keep session 6 untouched.
 5. No live trading or wallet signing.
+
+
+## Precise reserve-impact correction and adaptive v4 — 2026-12-26
+
+Found and corrected a v3 measurement defect without altering v3:
+- In six of 190 session-5 diagnostic states, integer-rounded reserve impact reported a 2.0x current/entry ratio, which triggered two percentage points of depth-based stop tightening.
+- The precise unrounded ratios in those same states were 0.703–0.719: impact had improved to roughly 70–72% of entry, not deteriorated.
+- Added `estimate_exit_impact_bps_precise()` and research policy `adaptive_combined_v4_precise_depth`; v3 remains unchanged. V4 uses precise impact ratios for both protective and trailing calculations.
+- Session-5 matched comparison: v3 and v4 both had 54 attempts, 53 resolved, one unresolved, mean -10.46%, median -10.94%, P10 -23.94%, worst -34.74%; all realized exit PnL was identical. One mint's stop boundaries changed but its trigger/fill outcome did not. This fixes the measurement direction but provides no performance improvement.
+- Validation [run 51993554448](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993554448) passed. Session-5 v3/v4 replay [run 51993533726](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993533726) succeeded.
+- Original archived session-4 replay [run 51993533824](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993533824) is not suitable for performance comparison: its first three entries remained unresolved and 70 subsequent candidates were capacity-abstained. Test the final merged session-4 recovered paths separately.
+- Full report: `research/PRECISE_DEPTH_IMPACT_V4_COMPARISON_2026-12-26.md`.
+
+### Next queue
+
+1. Run v3 and v4 on the final merged session-4 reserve paths with identical entry and portfolio assumptions.
+2. Compare changed boundaries, trigger/fill slots, exits and tail outcomes—not just mean PnL.
+3. Test pre-entry volatility/context as an early risk input; current rolling volatility is unavailable in most first/second-state losses.
+4. Do not tune thresholds on sessions 4–5. Keep session 6 untouched. No live trading.
