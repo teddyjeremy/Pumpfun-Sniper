@@ -176,7 +176,7 @@ def select_targets(raw_events, replay, max_mints, priority_replay=None):
                   key=lambda x: x["later_raw_trade_events"], reverse=True)[:max_mints]
 
 
-MAX_SCAN_REQUEST_CREDITS = 20  # 10 base + up to 10 history-page credits at a 10,000-tx scan budget
+MAX_SCAN_REQUEST_CREDITS = 25  # Conservative headroom: observed scan request charged 21 credits at a 10,000-tx budget
 
 
 def scan_target(api_key, target, end_slot, max_pages, max_scanned, max_credits,
