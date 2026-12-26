@@ -362,13 +362,14 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
             position["last_mark_slot"] = slot
             if kind == "post_entry_mark":
                 position["post_entry_mark_count"] += 1
+        # Record peak exposure before same-slot exits are released.
+        open_stake = sum(p["stake_usd"] for p in open_positions.values())
+        peak_open_stake = max(peak_open_stake, open_stake)
+        peak_open_positions = max(peak_open_positions, len(open_positions))
         for index, stake_usd, pnl in bucket["exits"]:
             realized_pnl += pnl
             open_positions.pop(index, None)
 
-        open_stake = sum(p["stake_usd"] for p in open_positions.values())
-        peak_open_stake = max(peak_open_stake, open_stake)
-        peak_open_positions = max(peak_open_positions, len(open_positions))
         unrealized = sum(p["mark_pnl_usd"] or 0.0 for p in open_positions.values())
         known_pnl = realized_pnl + unrealized
         high_water = max(high_water, known_pnl)
