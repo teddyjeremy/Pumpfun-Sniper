@@ -11,7 +11,8 @@ def audit_document(document, sol_usd=58.0):
     block = document["policies"]["adaptive_trailing_stop_v2"]
     trades = block["trades"]
     resolved = [t for t in trades if t.get("status") == "resolved"]
-    unresolved = [t for t in trades if t.get("status") != "resolved"]
+    unresolved = [t for t in trades if t.get("status") not in ("resolved", "abstained")]
+    abstained = [t for t in trades if t.get("status") == "abstained"]
     observed_losses = []
     budget_breaches = []
     unmarked_unresolved_stake = 0.0
@@ -19,6 +20,8 @@ def audit_document(document, sol_usd=58.0):
     stake_values = []
     realized_pnl = 0.0
     for trade in trades:
+        if trade.get("status") == "abstained":
+            continue
         stake = float(trade.get("stake_lamports", 0)) / 1_000_000_000 * sol_usd
         stake_values.append(stake)
         planned = trade.get("planned_stress_loss_usd")
@@ -48,6 +51,11 @@ def audit_document(document, sol_usd=58.0):
         "entries": len(trades),
         "resolved": len(resolved),
         "unresolved": len(unresolved),
+        "abstained": len(abstained),
+        "abstention_reasons": {
+            key: sum(t.get("reason") == key for t in abstained)
+            for key in sorted({t.get("reason") for t in abstained})
+        },
         "stake_usd": {
             "min": min(stake_values) if stake_values else None,
             "median": statistics.median(stake_values) if stake_values else None,
@@ -91,13 +99,13 @@ def main():
     args = parser.parse_args()
     result = {
         "sol_usd": args.sol_usd,
-        "risk_budget_scope": "per position; this is not a portfolio-wide concurrent risk cap",
+        "risk_budget_scope": "portfolio-wide stress budget divided across max_open_positions; unresolved positions retain slots; abstentions do not consume stake",
         "session4": read_scenarios(args.session4_zip, args.sol_usd),
         "session5": read_scenarios(args.session5_zip, args.sol_usd),
         "interpretation_limits": [
             "resolved losses are executable successor-state outcomes; unresolved last marks are not fills",
             "unresolved positions without a post-entry mark are unpriced, not zero-loss",
-            "the sum of per-trade budgets is not simultaneous portfolio risk",
+            "the portfolio budget is divided by max_open_positions; realized concurrency and abstentions are reported separately",
             "the replay assumes a constant SOL/USD conversion and excludes some network/priority costs",
             "a 100 percent stress assumption protects only against losing the modeled stake; fees and gaps can still create excess loss",
         ],
