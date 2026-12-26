@@ -1,10 +1,12 @@
-import math
-import sys
+import importlib.util
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-from dynamic_exit_replay import fixed_fee_floor_lamports
+MODULE = Path(__file__).resolve().parents[1] / "analysis" / "dynamic-exit-replay.py"
+spec = importlib.util.spec_from_file_location("dynamic_exit_replay", MODULE)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+fixed_fee_floor_lamports = mod.fixed_fee_floor_lamports
 
 
 class FixedFeeFloorTests(unittest.TestCase):
