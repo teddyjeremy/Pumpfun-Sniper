@@ -71,6 +71,23 @@ def audit_document(document, sol_usd=58.0):
             1 for t in unresolved if t.get("last_mark_net_pct") is None),
         "unmarked_unresolved_stake_usd": unmarked_unresolved_stake,
         "realized_net_pnl_usd": realized_pnl,
+        "realized_loss_usd": exposure.get("realized_loss_usd"),
+        "terminal_reserved_stress_loss_usd": exposure.get("terminal_reserved_stress_loss_usd"),
+        "realized_loss_plus_terminal_reserved_risk_usd": exposure.get("realized_loss_plus_terminal_reserved_risk_usd"),
+        "session_loss_budget_usage": {
+            "max_realized_loss_used_at_entry_usd": max(
+                (float(t.get("session_realized_loss_used_usd_at_entry", 0.0))
+                 for t in trades if t.get("session_realized_loss_used_usd_at_entry") is not None),
+                default=None),
+            "min_available_risk_at_entry_usd": min(
+                (float(t.get("session_available_risk_usd_at_entry"))
+                 for t in trades if t.get("session_available_risk_usd_at_entry") is not None),
+                default=None),
+            "min_remaining_after_batch_usd": min(
+                (float(t.get("session_budget_remaining_after_batch_usd"))
+                 for t in trades if t.get("session_budget_remaining_after_batch_usd") is not None),
+                default=None),
+        },
         "peak_concurrent_positions": exposure.get("peak_concurrent_positions"),
         "peak_committed_stake_usd": exposure.get("peak_committed_stake_usd"),
         "terminal_unresolved_stake_usd": exposure.get("terminal_unresolved_stake_usd"),
@@ -82,7 +99,7 @@ def read_scenarios(zip_path, sol_usd=58.0):
     scenarios = {}
     with zipfile.ZipFile(zip_path) as archive:
         for name in sorted(n for n in archive.namelist()
-                           if n.startswith("dynamic-exit-riskbudget-") and n.endswith("-100bps.json")):
+                           if (n.startswith("dynamic-exit-riskbudget-") or n.startswith("dynamic-exit-sessionrisk-")) and n.endswith("-100bps.json")):
             document = json.loads(archive.read(name))
             scenarios[name] = audit_document(document, sol_usd)
     if not scenarios:
@@ -99,13 +116,17 @@ def main():
     args = parser.parse_args()
     result = {
         "sol_usd": args.sol_usd,
-        "risk_budget_scope": "portfolio-wide stress budget divided across max_open_positions; unresolved positions retain slots; abstentions do not consume stake",
+        "risk_budget_scope": {
+            "risk_budget": "maximum concurrent open stress budget divided across max_open_positions; realized losses do not reduce future allocations",
+            "session_risk_budget": "cumulative session loss budget; realized losses and active open reserves reduce remaining capacity; realized profits do not replenish it",
+        },
         "session4": read_scenarios(args.session4_zip, args.sol_usd),
         "session5": read_scenarios(args.session5_zip, args.sol_usd),
         "interpretation_limits": [
             "resolved losses are executable successor-state outcomes; unresolved last marks are not fills",
             "unresolved positions without a post-entry mark are unpriced, not zero-loss",
-            "the portfolio budget is divided by max_open_positions; realized concurrency and abstentions are reported separately",
+            "the concurrent-open budget is divided by max_open_positions and is reused after an observed exit",
+            "the cumulative session mode subtracts realized losses and active open reserves before sizing later entries; it is not a guarantee against losses beyond the modeled stress fraction",
             "the replay assumes a constant SOL/USD conversion and excludes some network/priority costs",
             "a 100 percent stress assumption protects only against losing the modeled stake; fees and gaps can still create excess loss",
         ],
