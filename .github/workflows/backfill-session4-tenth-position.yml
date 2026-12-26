@@ -64,7 +64,7 @@ jobs:
             --priority-results prior-backfill/backfilled-replay/risk-budget-priority.json \
             --existing-backfill-jsonl prior-backfill/backfill-ninth/recovered_trade_events.jsonl \
             --output-dir backfill-tenth \
-            --max-mints 3 --max-pages-per-mint 10 \
+            --max-mints 1 --max-pages-per-mint 10 \
             --max-scanned-transactions 10000 --max-credits 120 --limit 100
       - name: Reconstruct, replay and recompute portfolio
         run: |
