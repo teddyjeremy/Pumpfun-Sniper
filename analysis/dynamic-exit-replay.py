@@ -481,7 +481,8 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
     for index, (entry, result) in enumerate(zip(entries, results)):
         if result.get("status") == "abstained":
             continue
-        stake_usd = entry["stake"] / BASE.LAMPORTS * sol_usd
+        stake_lamports = result.get("actual_stake_lamports", entry["stake"])
+        stake_usd = stake_lamports / BASE.LAMPORTS * sol_usd
         entry_slot = entry["entry"]["_slot"]
         events.setdefault(entry_slot, {"entries": [], "marks": [], "exits": []})["entries"].append(
             (index, stake_usd))
@@ -510,8 +511,11 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         # marks, then process exits. Cross-mint order within a slot is not guessed.
         for index, stake_usd in bucket["entries"]:
             open_positions[index] = {
-                "stake_usd": stake_usd, "mark_pnl_usd": None,
-                "last_mark_slot": None, "post_entry_mark_count": 0,
+                "stake_usd": stake_usd,
+                "reserved_stress_loss_usd": float(result.get("reserved_stress_loss_usd",
+                    entry.get("planned_stress_loss_usd") or 0.0)),
+                "mark_pnl_usd": None, "last_mark_slot": None,
+                "post_entry_mark_count": 0,
             }
         for index, net_pct, kind in bucket["marks"]:
             position = open_positions.get(index)
@@ -536,6 +540,9 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         curve_points += 1
 
     terminal_unresolved_stake = sum(p["stake_usd"] for p in open_positions.values())
+    terminal_reserved_stress_loss = sum(
+        p.get("reserved_stress_loss_usd", 0.0) for p in open_positions.values())
+    realized_loss_usd = sum(max(0.0, -pnl) for _, pnl in resolved)
     terminal_unpriced_stake = sum(p["stake_usd"] for p in open_positions.values()
                                   if p["post_entry_mark_count"] == 0)
     terminal_unresolved_mark_pnl = sum(
@@ -562,6 +569,9 @@ def portfolio_exposure_summary(entries, results, sol_usd, session_end_slot):
         "peak_committed_stake_usd": peak_open_stake,
         "terminal_unresolved_positions": len(open_positions),
         "terminal_unresolved_stake_usd": terminal_unresolved_stake,
+        "terminal_reserved_stress_loss_usd": terminal_reserved_stress_loss,
+        "realized_loss_usd": realized_loss_usd,
+        "realized_loss_plus_terminal_reserved_risk_usd": realized_loss_usd + terminal_reserved_stress_loss,
         "unpriced_unresolved_stake_usd": terminal_unpriced_stake,
         "unresolved_last_post_entry_mark_pnl_estimate_usd": terminal_unresolved_mark_pnl,
         "entry_only_stale_mark_pnl_estimate_usd": terminal_entry_only_mark_pnl,
