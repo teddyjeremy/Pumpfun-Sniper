@@ -161,6 +161,15 @@ class DynamicExitReplayTests(unittest.TestCase):
             self.assertGreater(result["trigger"]["protective_boundary_pct"],-8.0)
             self.assertFalse(result["trigger"]["trailing_diagnostics"]["active"])
             self.assertEqual(result["exit_slot"],5)
+            state_rows = result["adaptive_state_history"]
+            self.assertEqual(len(state_rows), 3)
+            self.assertIn("volatility_pct", state_rows[-1])
+            self.assertIn("current_exit_impact_bps", state_rows[-1])
+            self.assertIn("exit_impact_ratio", state_rows[-1])
+            self.assertIn("external_flow_net_lamports_last_5", state_rows[-1])
+            self.assertIn("protective_boundary_pct", state_rows[-1])
+            self.assertTrue(state_rows[-1]["protective_boundary_crossed_between_observations"])
+            self.assertIsNotNone(state_rows[-1]["protective_crossing_gap_pct_points"])
         finally:
             mod.BASE.sell_lamports = original_sell
             mod.estimate_exit_impact_bps = original_impact
