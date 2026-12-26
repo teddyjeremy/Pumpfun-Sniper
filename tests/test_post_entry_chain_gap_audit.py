@@ -37,6 +37,18 @@ class PostEntryChainGapAuditTests(unittest.TestCase):
         result=audit_gap([entry,later],replay)
         self.assertEqual(result["zero_chain_with_direct_successor_candidate"],1)
 
+    def test_same_slot_exact_reserve_successor_is_accepted(self):
+        mint="mint-D"
+        entry=event(mint,10,110,90,10,10,True,1)
+        successor=event(mint,10,120,80,10,10,True,2)
+        replay={"policies":{"adaptive_trailing_stop_v2":{"trades":[{
+            "mint":mint,"entry_slot":10,"entry_source_line":1,
+            "post_entry_chain_states":0
+        }]}}}
+        result=audit_gap([entry,successor],replay)
+        self.assertEqual(result["zero_chain_with_direct_successor_candidate"],1)
+        self.assertEqual(result["rows"][0]["same_slot_direct_successor_candidates"],1)
+
     def test_same_slot_event_is_not_ordered_as_successor(self):
         mint="mint-C"
         entry=event(mint,10,110,90,10,10,True,1)
