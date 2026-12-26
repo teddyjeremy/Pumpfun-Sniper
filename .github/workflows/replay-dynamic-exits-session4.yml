@@ -1,0 +1,55 @@
+name: Dynamic exit replay on archived session 4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-dynamic-exits-session4.yml"
+      - "analysis/dynamic-exit-replay.py"
+      - "analysis/reserve-transition-reconstruct.py"
+      - "analysis/strict-chain-curve-replay.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay-session-4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download archived session 4
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51750382583-1
+          run-id: 51750382583
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reconstruct exact reserve chains
+        shell: bash
+        run: |
+          TRADE_EVENTS="$(find . -type f -name trade_events.jsonl -print -quit)"
+          test -n "$TRADE_EVENTS"
+          mkdir -p replay-output
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out replay-output
+      - name: Run matched dynamic exit policies
+        run: |
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains replay-output/reserve_chains.jsonl \
+            --output replay-output/dynamic-exit-results.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --exit-horizon-ms 0
+      - name: Upload replay results
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynamic-exit-session4-${{ github.run_id }}
+          path: replay-output/
+          if-no-files-found: error
+          retention-days: 30
