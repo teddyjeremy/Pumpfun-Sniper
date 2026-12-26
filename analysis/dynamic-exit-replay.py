@@ -343,11 +343,14 @@ def portfolio_exposure_summary(entries, results, sol_usd):
         open_stake -= sum(bucket["exits"])
         open_positions -= len(bucket["exits"])
 
+    realized_by_slot = {}
+    for slot, pnl in resolved:
+        realized_by_slot[slot] = realized_by_slot.get(slot, 0.0) + pnl
     cumulative = 0.0
     high_water = 0.0
     max_realized_pnl_drawdown = 0.0
-    for _, pnl in sorted(resolved):
-        cumulative += pnl
+    for slot in sorted(realized_by_slot):
+        cumulative += realized_by_slot[slot]
         high_water = max(high_water, cumulative)
         max_realized_pnl_drawdown = max(max_realized_pnl_drawdown, high_water - cumulative)
 
