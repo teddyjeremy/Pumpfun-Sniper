@@ -1172,7 +1172,7 @@ The prior creator-sell threshold report is superseded. It used entry pre-state r
 ## 2026-12-27 five-session pre-entry context audit
 
 - Extended point-in-time feature/outcome alignment from the session-4/5 adaptive-v3 entry cohort to the all-event strict-chain replay across sessions 1–5. Each resolved replay entry uses the latest receipt-time-causal feature snapshot strictly before entry_ms; the entry-time and future snapshots are excluded.
-- Coverage: 1,318 entry attempts; 121 resolved and 1,197 unresolved. Of the resolved attempts, 120 had a strictly prior feature snapshot (16 wins / 104 losses); one resolved session-5 entry had no prior snapshot. Joined resolved mean net return was -6.17%; median -5.29%.
+- Coverage: 1,318 replay candidate rows: 888 had no external buy after the two-slot wait, 309 had an entry attempt but no continuous later-slot TP/SL state, and 121 resolved. Of the resolved entries, 120 had a strictly prior feature snapshot (16 wins / 104 losses); one resolved session-5 entry had no prior snapshot. Joined resolved mean net return was -6.17%; median -5.29%.
 - Buy acceleration had pooled within-session rho +0.534 (3,000-stratified-permutation p=0.016), but session correlations reversed from -0.697/-0.656 in sessions 1/2 to +0.130/+0.345/+0.285 in sessions 3/4/5. BH q=0.272 across 17 feature tests. No feature survived correction.
 - Net buy depth, buyer breadth, creator net selling and wallet recurrence also showed unstable session-specific associations. No entry threshold, veto, score, sizing, dynamic TP/SL or trailing rule is promoted.
 - Report: research/FIVE_SESSION_PRE_ENTRY_CONTEXT_STRICT_CHAIN_AUDIT_2026-12-27.md. Script: analysis/five_session_entry_context_audit.py. Three unit tests added.
