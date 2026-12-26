@@ -240,3 +240,9 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 
 - [Selective entry and abstention audit](research/SELECTIVE_ENTRY_AND_ABSTENTION_AUDIT_2026-12-26.md) — tests the current five binary checks against sessions 4–5 and documents why passing a filter is not an automatic buy.
 - Reproducible analysis: [analysis/selection-abstention-audit.py](analysis/selection-abstention-audit.py).
+
+
+### Creator-flow incremental-value audit
+
+- [Session-5 creator-flow incremental audit](research/SESSION5_CREATOR_FLOW_INCREMENTAL_AUDIT_2026-12-26.md) — observed first-10-second creator net flow has a raw Spearman association of +0.444 with later reserve-mark return in 86 mints, but only +0.078 after controlling for ranked early external net SOL flow. This does not establish an incremental creator edge or justify a buy/sell rule.
+- Reproducible audit: [analysis/creator_flow_incremental_audit.py](analysis/creator_flow_incremental_audit.py); tests: [tests/test_creator_flow_incremental_audit.py](tests/test_creator_flow_incremental_audit.py).
