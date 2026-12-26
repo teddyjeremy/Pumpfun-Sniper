@@ -30,7 +30,7 @@ jobs:
             echo "::error::HELIUS_API_KEY is not configured."
             exit 1
           fi
-      - name: Download final twenty-second recovery
+      - name: Download final twenty-third recovery
         uses: actions/download-artifact@v4
         with:
           name: session4-twentythird-recovery-52017599603
@@ -39,7 +39,7 @@ jobs:
           path: prior
       - name: Rebuild current v3 and cumulative-risk priority
         run: |
-          TRADE_EVENTS="prior/backfill-twentyfour/combined_trade_events.jsonl"
+          TRADE_EVENTS="prior/backfill-twentythree/combined_trade_events.jsonl"
           mkdir -p current-replay
           python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out current-replay
           python analysis/dynamic-exit-replay.py \
@@ -64,7 +64,7 @@ jobs:
             --replay-results current-replay/dynamic-exit-results-100bps.json \
             --priority-results current-replay/session-risk-budget.json \
             --priority-policy adaptive_combined_v3 \
-            --existing-backfill-jsonl prior/backfill-twentyfour/recovered_trade_events.jsonl \
+            --existing-backfill-jsonl prior/backfill-twentythree/recovered_trade_events.jsonl \
             --output-dir backfill-twentyfour \
             --max-mints 3 --max-pages-per-mint 10 \
             --max-scanned-transactions 10000 --max-credits 120 --limit 100
@@ -100,7 +100,7 @@ jobs:
             --account-equity-usd 1000 --risk-budget-pct 0.1 \
             --stress-loss-pct 100 --max-exit-impact-bps 20 \
             --max-open-positions 3 --exit-horizon-ms 0
-      - name: Upload twenty-third recovery and final replay
+      - name: Upload twenty-fourth recovery and final replay
         uses: actions/upload-artifact@v4
         with:
           name: session4-twentyfourth-recovery-${{ github.run_id }}
