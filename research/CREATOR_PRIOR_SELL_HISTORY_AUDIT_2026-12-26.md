@@ -117,3 +117,12 @@ Keep creator flow separate from external-wallet flow. The creator's own sells ar
 - A creator sale can be profitable and need not imply adverse price movement.
 - This is a behaviour association, not causal proof or realized strategy expectancy.
 - No live signing or real-money trading.
+
+
+## Creator-level recurrence check
+
+The result is not only driven by repeated launches from a few addresses:
+- Session 4: 9/15 creators with prior sell history sold at least one current launch (60.0%), versus 2/72 repeat creators with no prior sells (2.8%).
+- Session 5: 16/17 prior-seller creators sold at least one current launch (94.1%), versus 2/47 repeat creators with no prior sells (4.3%).
+
+These are creator-level incidence rates across the session capture, not independent launch-level observations. They reinforce the persistent-behaviour hypothesis but remain based on only 15 and 17 prior-seller creators in the two sessions.
