@@ -540,3 +540,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Across gated sessions 4–5, seven resolved entries had a confirmed creator sell at/through the v3 trigger; six lost and one won. Creator represented 57%–100% of sell SOL in the trigger slot.
 - One session-4 creator sold 310.23M tokens for 12.67 SOL after buying them for 12.20 SOL at launch; this accounted for 99.4% of trigger-slot sell flow and caused an approximately 50.1% reserve-price drop.
 - Creator inventory size alone was not predictive in this small sample. Keep creator flow separate from external-wallet flow; test creator sell-aware exits and prior-launch creator history. No hard veto approved.
+
+
+### Creator prior-sell history intelligence
+
+- [Full point-in-time creator history report](research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md).
+- Session 5 cross-session test: creators who had sold at least one prior launch sold the current launch in 26/33 cases (78.8%); repeat creators with no prior sells did so in only 2/356 (0.56%). First-time creators sold in 62/139 (44.6%).
+- Treat this as a continuous creator-risk prior, not a hard veto or direct PnL signal. Combine it with current creator sells and remaining inventory; session 6 remains untouched.
