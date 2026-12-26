@@ -16,7 +16,8 @@ const setCreator = creatorUpdateObservation({
 assert.equal(setCreator.mint, "Mint111");
 assert.equal(setCreator.new_creator, "NewCreator111");
 assert.equal(setCreator.new_creator_source, "decoded_instruction_argument");
-assert.equal(setCreator.requires_followup_trade_confirmation, false);
+assert.equal(setCreator.has_explicit_new_creator_argument, true);
+assert.equal(setCreator.requires_followup_trade_confirmation, true);
 
 const setMetaplex = creatorUpdateObservation({
   instructionName: "set_metaplex_creator",
