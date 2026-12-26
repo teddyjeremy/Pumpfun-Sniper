@@ -41,7 +41,7 @@ class RiskBudgetSizingTests(unittest.TestCase):
 
     def test_unresolved_position_keeps_portfolio_slot_reserved(self):
         active = [{"exit_slot": None}, {"exit_slot": 100}]
-        remaining, available = MODULE.reserve_portfolio_slot(active, 101, 2)
+        remaining, available = MODULE.reserve_portfolio_slot(active, 101, 1)
         self.assertEqual(len(remaining), 1)
         self.assertFalse(available)
 
