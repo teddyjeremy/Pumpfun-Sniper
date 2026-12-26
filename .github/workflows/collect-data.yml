@@ -75,6 +75,7 @@ jobs:
         run: |
           node --check collector/index.mjs
           node --check collector/parsed-stream.mjs
+          node --check collector/creator-updates.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
