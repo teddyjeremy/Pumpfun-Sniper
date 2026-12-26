@@ -148,3 +148,13 @@ The untouched sixth session remains reserved for independent confirmation after 
 - It resolved via hard-loss cap at -13.06% net after a -11.73% trigger mark.
 - Session-4 portfolio now has 10 resolved, 3 unresolved/open and 60 abstentions. Resolved mean -20.16%; 8 hard-loss exits and 2 adaptive-trailing exits.
 - Remaining open positions: `Gu9SE4RV...` (trigger but no successor), `HSvYMW6S...` (no exit trigger), and `61CF7MHU...` (no post-entry state). The next bounded backfill targets Gu9SE4RV.
+
+
+### Tenth session-4 portfolio position recovered
+
+- Backfill targeted `Gu9SE4RV...`, recovered 276 new unique TradeEvents (108 Helius credits; complete slot window), and expanded its path to 331 states.
+- It resolved via hard-loss cap at -12.83% net after a -15.19% trigger mark.
+- Session-4 portfolio now has 11 resolved, 3 unresolved/open and 59 abstentions. Resolved mean -19.49%; 9 hard-loss exits and 2 adaptive-trailing exits.
+- The three unresolved positions are now `ADdFeM7m...`, `HSvYMW6S...`, and `61CF7MHU...`.
+- The tenth workflow selected three targets while only one could fit inside the 120-credit cap; the first used 108 credits and the other two were not scanned. The zero-page status is now explicitly reported as credit-guard stopped, and future runs are limited to one target per cap.
+- The next bounded backfill targets ADdFeM7m.
