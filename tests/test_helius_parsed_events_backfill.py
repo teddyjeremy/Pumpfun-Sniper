@@ -80,7 +80,7 @@ class HeliusParsedEventsBackfillTests(unittest.TestCase):
 
     def test_priority_selection_rejects_unknown_policy(self):
         with self.assertRaises(ValueError):
-            select_targets([],{"policies":{}},1,{"policies":{}},"not-a-policy")
+            select_targets([],{"policies":{"adaptive_trailing_stop_v2":{"trades":[]}}},1,{"policies":{}},"not-a-policy")
 
     def test_scan_credit_guard_never_issues_request_that_could_exceed_budget(self):
         page={"data":[],"paginationToken":"cursor","scan":{
