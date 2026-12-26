@@ -22,7 +22,7 @@ Full entry coverage, per-policy results, slippage sensitivity, limitations and n
 ### Next research priorities
 
 1. Reconcile remaining per-mint differences between the original notebook and committed evaluator; keep reproducible outputs as the source of truth.
-2. Extend the initial concurrent-position exposure audit into a global mark-to-market portfolio curve, with capital limits, same-slot ordering stress tests, path-dependent sell impact and full drawdown. The first fixed-stake/depth-cap and unresolved-exposure results are documented in the replay report.
+2. Add portfolio capital budgets, maximum concurrent positions, correlated exposure and drawdown controls; the slot-bucket mark-to-market and unresolved-position audit is now implemented as a diagnostic, but stale marks prevent treating it as executable account equity.
 3. Continue point-in-time wallet and creator intelligence; the IDL-aware creator-update parser is in [creator identity semantics and collector correction](research/CREATOR_IDENTITY_SEMANTICS_AND_COLLECTOR_CORRECTION_2026-12-26.md). Prove incremental lift over market/flow baselines and preserve creator identity as a time-varying state.
 4. Freeze a candidate rule family before using the sixth session as untouched confirmation.
 
