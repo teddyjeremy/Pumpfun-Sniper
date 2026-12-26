@@ -21,6 +21,11 @@ on:
         required: true
         default: "0"
         type: string
+      max_helius_events:
+        description: "Parsed Streams delivered-event cap (approx. one Helius credit per event); use a low value for budgeted tests."
+        required: true
+        default: "100000"
+        type: string
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
       HELIUS_COMMITMENT: ${{ inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
       COLLECTOR_MODE: ${{ inputs.collector_mode }}
-      MAX_HELIUS_EVENTS: "100000"
+      MAX_HELIUS_EVENTS: ${{ inputs.max_helius_events }}
 
     steps:
       - name: Check out repository
@@ -61,6 +66,10 @@ jobs:
           fi
           if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 1 ] || [ "$COLLECTION_MINUTES" -gt 180 ]; then
             echo "::error::duration_minutes must be between 1 and 180."
+            exit 1
+          fi
+          if ! [[ "$MAX_HELIUS_EVENTS" =~ ^[0-9]+$ ]] || [ "$MAX_HELIUS_EVENTS" -lt 1 ]; then
+            echo "::error::max_helius_events must be a positive whole number."
             exit 1
           fi
           if ! [[ "$TRADE_EVENT_CAPTURE_SECONDS" =~ ^[0-9]+$ ]]; then
