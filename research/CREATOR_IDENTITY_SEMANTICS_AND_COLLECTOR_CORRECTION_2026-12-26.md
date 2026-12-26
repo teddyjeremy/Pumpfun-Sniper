@@ -38,7 +38,9 @@ The historical percentages remain useful as an alert that a single overloaded cr
 
 File: collector/parsed-stream.mjs
 
-Commit: 79f5683c9ea18231e98f8a67bea40bd1b2293913
+Initial collector changes: 79f5683c9ea18231e98f8a67bea40bd1b2293913
+
+Follow-up fix: d1b22def50eb1c243651c725bcfadd015c8ae3dc (moves the observation block below slot initialization; avoids a temporal-dead-zone runtime error).
 
 Changes:
 - Preserve the legacy creator launch field for compatibility.
