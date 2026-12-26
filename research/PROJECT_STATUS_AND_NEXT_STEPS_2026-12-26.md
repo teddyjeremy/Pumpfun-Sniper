@@ -1110,3 +1110,20 @@ The existing ungated creator-history output (artifact 17931775348, run 519980474
 - Full report: `research/CREATOR_RISK_SCORE_AND_PRE_ENTRY_SELLING_AUDIT_2026-12-26.md`.
 
 Session 6 remains untouched. No live signing or real-money execution.
+
+
+## Creator-sell-aware executable exit replay — sessions 4–5 (2026-12-26)
+
+A matched position-level counterfactual was run on the final session-4 v3/v4 replay and session-5 adaptive-v3 delay-0 replay, using exact reserve chains and confirmed launch creator identity (`creator == create_user`). It triggers on the first creator sell after entry and fills at the first fee-complete strictly later-slot state. If v3 exited first, v3 is retained. Capacity-abstained launches are not treated as positions.
+
+- Inputs: session-4 final replay run 51993901922 / artifact 17928559529 plus final recovered chain artifact 17929202744; session-5 v3 delay-0 replay and chain artifact 17929278445; launch metadata from raw artifacts 17836143698 and 17908963578.
+- Assumptions: 100 bps slippage each side, event-specific protocol + creator fees, 65,000 lamports network fee each side, constant-product reserve quote. This is position-level only; no portfolio capacity reallocation.
+- First confirmed creator sell preceded v3 exit for 5/35 entered session-4 positions and 12/54 session-5 positions. The other positions retained v3 or had no observed creator sell.
+- Session 4 creator-aware hybrid: 32 resolved, 3 unresolved, 38 capacity abstentions; 2 wins/30 losses; mean -8.27%, versus v3 -8.56%. Session 5: 53 resolved, 1 unresolved; 7 wins/46 losses; mean -10.42%, versus v3 -10.46%.
+- The hybrid did not change resolved/unresolved/abstention counts, win counts or worst loss in either session. Mean improvement was only +0.29 pp and +0.05 pp. Per-position PnL difference at the replayed risk-budget stakes was approximately +$0.01794 total.
+- On the 17 creator-triggered paired resolved positions, mean difference was +0.68 pp but median difference was 0; 4 trades improved, 3 worsened and 10 were identical. This is too small and inconsistent to promote.
+- Creator sells often dominated same-slot sell flow (median share 100%); median creator-event reserve-price change was -3.17% in session4 and -3.94% in session5. The next later-slot fill was 1–8 slots later in session4 and 1–14 in session5.
+- Decision: preserve creator sell as a separate risk-state event, but no automatic exit, veto or sizing change is approved. Next experiment must replay full portfolio scheduling with capacity reallocation and compare depth-normalized sell size, sell acceleration and confirmation variants.
+- Full report: `research/CREATOR_SELL_AWARE_EXECUTABLE_EXIT_AUDIT_2026-12-26.md`.
+
+Session 6 remains untouched. No live signing or real-money execution.
