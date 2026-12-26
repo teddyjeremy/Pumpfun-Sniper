@@ -42,3 +42,11 @@ jobs:
             --session4-zip session4 \
             --session5-zip session5 \
             --output risk-budget-audit.json
+
+      - name: Upload risk-budget audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: concurrent-vs-cumulative-risk-audit-${{ github.run_id }}
+          path: risk-budget-audit.json
+          if-no-files-found: error
+          retention-days: 30
