@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Matched dynamic-exit replay on exact linear Pump reserve chains.
+
+Research-only. Entry candidates match strict-chain-curve-replay.py. Exit
+triggers are evaluated on a chain state and fills occur only at the next
+eligible later-slot state. Missing/disconnected paths remain unresolved.
+"""
+import argparse
+import importlib.util
+import json
+import math
+import statistics
+from pathlib import Path
+
+BASE_PATH = Path(__file__).with_name("strict-chain-curve-replay.py")
+SPEC = importlib.util.spec_from_file_location("strict_chain_curve_replay", BASE_PATH)
+BASE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BASE)
+
+POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop",
+            "thesis_invalidation", "trailing", "flow_exhaustion", "combined")
+
+def event_fee_bps(event, fallback):
+    value = BASE.event_fee_bps(event)
+    return fallback if value is None else value
+
+def external_flow(events):
+    net, sells = 0, 0
+    for event in events:
+        user, creator = event.get("user"), event.get("creator")
+        if not user or user == creator:
+            continue
+        try:
+            amount = int(event.get("sol_amount", 0))
+        except (TypeError, ValueError):
+            continue
+        if event.get("is_buy"):
+            net += amount
+        else:
+            net -= amount
+            sells += 1
+    return net, sells
+
+def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
+                  slippage_bps, screen_mode, fee_mode):
+    rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
+    chains = BASE.load_chains(chain_path)
+    passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
+    stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
+    entries = []
+    coverage = {
+        "successful_sol_trade_rows": len(rows),
+        "screen_passes": len(passed),
+        "no_entry_candidate": 0,
+        "entry_not_in_linear_chain": 0,
+        "entry_fee_missing": 0,
+        "entry_quote_failed": 0,
+        "matched_entries": 0,
+    }
+    for mint, arr in passed.items():
+        early = [r for r in arr if r["_ms"] <= 2000]
+        if not early:
+            coverage["no_entry_candidate"] += 1
+            continue
+        screen_slot = max(r["_slot"] for r in early)
+        candidates = [r for r in arr if r["_external"] and r.get("is_buy")
+                      and 2000 < r["_ms"] < 10_000
+                      and r["_slot"] >= screen_slot + 2]
+        if not candidates:
+            coverage["no_entry_candidate"] += 1
+            continue
+        entry = min(candidates, key=lambda r: (r["_ms"], r["_slot"], r["_line"]))
+        chain_info = chains.get(entry["_line"])
+        if chain_info is None:
+            coverage["entry_not_in_linear_chain"] += 1
+            continue
+        chain_id, pos, chain = chain_info
+        entry_fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(entry, None)
+        if entry_fee is None:
+            coverage["entry_fee_missing"] += 1
+            continue
+        tokens = BASE.buy_tokens(stake, *entry["_post"], entry_fee, slippage_bps)
+        if not tokens:
+            coverage["entry_quote_failed"] += 1
+            continue
+        entries.append({
+            "mint": mint, "chain_id": chain_id, "entry": entry,
+            "entry_pos": pos, "chain": chain, "tokens": tokens,
+            "stake": stake, "screen_metrics": screen_metrics.get(mint, {}),
+        })
+    coverage["matched_entries"] = len(entries)
+    return entries, coverage
+
+def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
+                   fee_mode, hard_cap_pct=8.0):
+    chain, entry = position["chain"], position["entry"]
+    tokens, stake = position["tokens"], position["stake"]
+    horizon = position["exit_horizon_ms"]
+    history, marks = [], []
+    peak, skipped_missing_fee, observations, trigger = None, 0, 0, None
+
+    for idx in range(position["entry_pos"] + 1, len(chain)):
+        event = chain[idx]
+        try:
+            slot = int(event["slot"])
+            event_ms = int(event["elapsed_ms"]) if event.get("elapsed_ms") is not None else None
+        except (KeyError, TypeError, ValueError):
+            continue
+        if slot <= entry["_slot"]:
+            continue
+        if event_ms is not None and event_ms < entry["_ms"]:
+            continue
+        if horizon and event_ms is not None and event_ms >= horizon:
+            continue
+        fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(event, None)
+        if fee is None:
+            skipped_missing_fee += 1
+            continue
+        try:
+            x, y = map(int, event["post_state"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        proceeds = BASE.sell_lamports(tokens, x, y, fee, slippage_bps)
+        if proceeds is None:
+            continue
+        net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
+        observations += 1
+        marks.append(net_pct)
+        if len(marks) > 6:
+            marks.pop(0)
+        peak = net_pct if peak is None else max(peak, net_pct)
+        history.append(event)
+        flow_net, flow_sells = external_flow(history[-5:])
+        mark_changes = [marks[i] - marks[i - 1] for i in range(1, len(marks))]
+        volatility = statistics.pstdev(mark_changes) if len(mark_changes) >= 2 else 0.0
+
+        reason = None
+        if policy == "fixed_8_5":
+            if net_pct >= 8: reason = "fixed_take_profit"
+            elif net_pct <= -5: reason = "fixed_stop_loss"
+        elif policy == "hard_cap_8":
+            if net_pct <= -hard_cap_pct: reason = "hard_loss_cap"
+        elif policy == "volatility_stop":
+            # Higher observed volatility tightens the boundary toward -2%.
+            boundary = -max(2.0, hard_cap_pct - 1.5 * volatility)
+            if net_pct <= boundary: reason = "volatility_scaled_stop"
+        elif policy == "thesis_invalidation":
+            if flow_net <= 0 and flow_sells >= 2:
+                reason = "entry_flow_thesis_invalidated"
+            elif net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+        elif policy == "trailing":
+            if net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+            elif peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
+                reason = "peak_giveback"
+        elif policy == "flow_exhaustion":
+            if net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+            elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
+                reason = "positive_flow_exhaustion"
+        elif policy == "combined":
+            if net_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap"
+            elif peak >= 4.0 and net_pct <= max(1.0, peak * 0.65):
+                reason = "peak_giveback"
+            elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
+                reason = "positive_flow_exhaustion"
+            elif flow_net <= 0 and flow_sells >= 2:
+                reason = "entry_flow_thesis_invalidated"
+        if reason:
+            trigger = {"trigger_index": idx, "trigger_slot": slot,
+                       "trigger_ms": event_ms, "trigger_net_pct": net_pct,
+                       "reason": reason}
+            break
+
+    if trigger is None:
+        return {"status": "unresolved", "reason": "no_exit_trigger_observed",
+                "observed_later_states": observations,
+                "missing_fee_states_skipped": skipped_missing_fee,
+                "peak_net_pct": peak}
+
+    # Trigger event is not the fill. Require a later-slot state to avoid
+    # claiming an execution within a slot whose transaction index is unknown.
+    for idx in range(trigger["trigger_index"] + 1, len(chain)):
+        event = chain[idx]
+        try:
+            slot = int(event["slot"])
+            event_ms = int(event["elapsed_ms"]) if event.get("elapsed_ms") is not None else None
+        except (KeyError, TypeError, ValueError):
+            continue
+        if slot <= trigger["trigger_slot"]:
+            continue
+        if horizon and event_ms is not None and event_ms >= horizon:
+            continue
+        fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(event, None)
+        if fee is None:
+            skipped_missing_fee += 1
+            continue
+        try:
+            x, y = map(int, event["post_state"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        proceeds = BASE.sell_lamports(tokens, x, y, fee, slippage_bps)
+        if proceeds is None:
+            continue
+        net_pct = ((proceeds - 2 * network_fee) / stake - 1) * 100
+        return {
+            "status": "resolved", "reason": trigger["reason"],
+            "trigger": trigger, "exit_slot": slot, "exit_ms": event_ms,
+            "exit_net_pct": net_pct, "exit_fee_bps": fee,
+            "peak_net_pct": peak, "observed_later_states": observations,
+            "missing_fee_states_skipped": skipped_missing_fee,
+            "trigger_to_fill_gap_pct_points": net_pct - trigger["trigger_net_pct"],
+        }
+    return {"status": "unresolved", "reason": "trigger_without_later_executable_state",
+            "trigger": trigger, "peak_net_pct": peak,
+            "observed_later_states": observations,
+            "missing_fee_states_skipped": skipped_missing_fee}
+
+def summarize(results):
+    resolved = [r for r in results if r["status"] == "resolved"]
+    unresolved = [r for r in results if r["status"] != "resolved"]
+    values = [r["exit_net_pct"] for r in resolved]
+    unresolved_reasons = {}
+    for row in unresolved:
+        key = row["reason"]
+        unresolved_reasons[key] = unresolved_reasons.get(key, 0) + 1
+    sorted_values = sorted(values)
+    p10 = sorted_values[max(0, math.ceil(0.10 * len(values)) - 1)] if values else None
+    return {
+        "entries": len(results), "resolved": len(resolved),
+        "unresolved": len(unresolved), "unresolved_reasons": unresolved_reasons,
+        "resolved_mean_net_pct": statistics.mean(values) if values else None,
+        "resolved_median_net_pct": statistics.median(values) if values else None,
+        "resolved_p10_net_pct": p10,
+        "worst_resolved_net_pct": min(values) if values else None,
+        "exit_reasons": {k: sum(r.get("reason") == k for r in resolved)
+                         for k in sorted({r.get("reason") for r in resolved})},
+        "mean_trigger_to_fill_gap_pct_points": statistics.mean(
+            [r["trigger_to_fill_gap_pct_points"] for r in resolved]) if resolved else None,
+    }
+
+def run(args):
+    entries, coverage = build_entries(
+        args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
+        args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode)
+    output = {
+        "metadata": {
+            "research_only": True, "fee_mode": args.fee_mode,
+            "slippage_bps_each_side": args.slippage_bps,
+            "hard_loss_cap_pct": args.hard_loss_cap_pct,
+            "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "execution": "trigger on one chain event; fill at next eligible later-slot event",
+            "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
+            "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
+            "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
+            "trailing_rule": "after +4% peak, exit after 35% peak giveback or below +1% floor",
+            "limitations": [
+                "constant-product reserve quote approximation, not official SDK quote",
+                "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs",
+                "receipt-time and missing transaction-index limitations remain",
+                "creator identity mismatch can contaminate external-flow classification",
+                "unresolved paths are not marked flat or counted as wins/losses",
+                "resolved-only summaries are selection-biased when unresolved coverage is material",
+                "volatility stop is an uncalibrated research prototype, not an approved risk rule",
+            ],
+        },
+        "coverage": coverage, "policies": {},
+    }
+    for policy in POLICIES:
+        results = []
+        for entry in entries:
+            position = dict(entry)
+            position["exit_horizon_ms"] = args.exit_horizon_ms
+            results.append(execute_policy(
+                position, policy, args.network_fee_lamports, args.fee_bps,
+                args.slippage_bps, args.fee_mode, args.hard_loss_cap_pct))
+        output["policies"][policy] = {
+            "summary": summarize(results),
+            "trades": [{"mint": entry["mint"], **result}
+                       for entry, result in zip(entries, results)],
+        }
+    return output
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--trade-events", required=True)
+    parser.add_argument("--reserve-chains", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--stake-usd", type=float, default=1.0)
+    parser.add_argument("--sol-usd", type=float, default=58.0)
+    parser.add_argument("--network-fee-lamports", type=int, default=65000)
+    parser.add_argument("--fee-bps", type=int, default=95)
+    parser.add_argument("--fee-mode", choices=("fixed", "event"), default="event")
+    parser.add_argument("--slippage-bps", type=int, default=100)
+    parser.add_argument("--screen-mode", choices=("frozen", "all"), default="frozen")
+    parser.add_argument("--exit-horizon-ms", type=int, default=0,
+                        help="0 uses all available post-entry chain events")
+    parser.add_argument("--hard-loss-cap-pct", type=float, default=8.0)
+    args = parser.parse_args()
+    if args.exit_horizon_ms < 0 or args.hard_loss_cap_pct <= 0:
+        parser.error("exit horizon must be >= 0 and hard loss cap > 0")
+    result = run(args)
+    Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"coverage": result["coverage"],
+                      "policies": {k: v["summary"] for k, v in result["policies"].items()}},
+                     indent=2))
+
+if __name__ == "__main__":
+    main()
