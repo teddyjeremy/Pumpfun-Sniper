@@ -1075,3 +1075,9 @@ The expanding 67th-percentile / 30-prior-launch gate was applied **before entry 
 - Decision: creator prior-sell history is a promising continuous risk prior, not a hard veto or direct PnL signal. First-time creators remain a separate high-uncertainty cohort. Combine prior history with current creator sell flow and remaining inventory.
 - Full report: `research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md`; script `analysis/creator_prior_sell_history_audit.py`; tests `tests/test_creator_prior_sell_history_audit.py`.
 - Keep session 6 untouched for independent confirmation.
+
+
+Creator-level recurrence check:
+- Session 4: 9/15 creators with prior sell history sold a current launch (60.0%), versus 2/72 repeat creators with no prior sells (2.8%).
+- Session 5: 16/17 prior-seller creators sold a current launch (94.1%), versus 2/47 repeat never-sellers (4.3%).
+- This supports a persistent creator-behaviour phenotype across addresses, but the prior-seller creator cohorts are only 15 and 17 unique creators. It remains a sell-propensity feature, not a PnL predictor or hard veto.
