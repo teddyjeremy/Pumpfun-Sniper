@@ -21,9 +21,9 @@ The workflow reconstructed exact reserve transitions, generated causal first-10-
 ## Five-session coverage and decisions
 
 Across the five sessions:
-- 1,617 launches in collector records.
+- 1,817 launches in collector records.
 - 1,312 launches had first-10-second dynamic features.
-- 305 launches had no feature rows.
+- 505 launches had no feature rows.
 - 26,212 feature snapshots were evaluated at each fee/slippage configuration.
 - The policy emitted zero paper candidates and abstained on all 26,212 snapshots at all eight configurations (fixed/event fee mode × four slippage levels).
 
