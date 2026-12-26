@@ -39,7 +39,7 @@ jobs:
       - name: Download previous ten historical backfills
         uses: actions/download-artifact@v4
         with:
-          name: session4-ninth-position-backfill-51978296394
+          name: session4-tenth-position-backfill-51978296394
           run-id: 51978296394
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: prior-backfill
@@ -62,7 +62,7 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --replay-results original-replay/dynamic-exit-results-100bps.json \
             --priority-results prior-backfill/backfilled-replay/risk-budget-priority.json \
-            --existing-backfill-jsonl prior-backfill/backfill-ninth/recovered_trade_events.jsonl \
+            --existing-backfill-jsonl prior-backfill/backfill-tenth/recovered_trade_events.jsonl \
             --output-dir backfill-eleventh \
             --max-mints 1 --max-pages-per-mint 10 \
             --max-scanned-transactions 10000 --max-credits 120 --limit 100
