@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/audit-session-risk-budget.yml"
       - "analysis/risk_budget_sizing_audit.py"
+      - "analysis/dynamic-exit-replay.py"
   workflow_dispatch:
 
 permissions:
@@ -15,6 +16,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Check out research code
         uses: actions/checkout@v4
@@ -22,31 +24,52 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Download original session-4 risk grid
+      - name: Download latest session-4 recovery by artifact ID
         uses: actions/download-artifact@v4
         with:
-          name: session4-concurrent-vs-cumulative-risk-51977929034
-          run-id: 51977929034
+          artifact-ids: 17926641197
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session4
-      - name: Download original session-5 risk grid
+      - name: Download matched session-5 v3 risk grid by artifact ID
         uses: actions/download-artifact@v4
         with:
-          name: dynamic-exit-session5-51977929012
-          run-id: 51977929012
+          artifact-ids: 17925705282
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: session5
-      - name: Produce risk budget audit
+      - name: Generate matched session-4 risk grid
+        shell: bash
+        run: |
+          TRADE_EVENTS="session4/backfill-twentythree/combined_trade_events.jsonl"
+          CHAINS="session4/final-replay/reserve_chains.jsonl"
+          mkdir -p session4/risk-grid
+          for PCT in 0.1 0.25 0.5; do
+            for STRESS in 25 50 100; do
+              for MODE in risk_budget session_risk_budget; do
+                python analysis/dynamic-exit-replay.py \
+                  --trade-events "$TRADE_EVENTS" \
+                  --reserve-chains "$CHAINS" \
+                  --output "session4/risk-grid/dynamic-exit-${MODE}-${PCT}pct-stress-${STRESS}pct-100bps.json" \
+                  --fee-mode event --slippage-bps 100 --screen-mode all \
+                  --sizing-mode "$MODE" --stake-usd 5 \
+                  --account-equity-usd 1000 --risk-budget-pct "$PCT" \
+                  --stress-loss-pct "$STRESS" --max-exit-impact-bps 20 \
+                  --max-open-positions 3 --exit-horizon-ms 0
+              done
+            done
+          done
+      - name: Produce matched v3 risk-budget audit
         run: |
           python analysis/risk_budget_sizing_audit.py \
-            --session4-zip session4 \
+            --session4-zip session4/risk-grid \
             --session5-zip session5 \
+            --policy adaptive_combined_v3 \
             --output risk-budget-audit.json
-
       - name: Upload risk-budget audit report
         uses: actions/upload-artifact@v4
         with:
           name: concurrent-vs-cumulative-risk-audit-${{ github.run_id }}
-          path: risk-budget-audit.json
+          path: |
+            risk-budget-audit.json
+            session4/risk-grid/
           if-no-files-found: error
           retention-days: 30
