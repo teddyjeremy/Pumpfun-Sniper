@@ -229,3 +229,12 @@ The untouched sixth session remains reserved for independent confirmation after 
 - Concurrent-risk portfolio now has 18 resolved, 3 unresolved/open and 52 abstentions; mean resolved return -18.52%, with 15 hard-loss and 3 adaptive-trailing exits. Cumulative session-risk portfolio has 18 resolved, 3 unresolved and 52 abstentions; mean resolved return -15.46%, all hard-loss exits, realized net PnL about -$0.47 and about $0.43 unresolved stake unpriced.
 - Remaining unresolved positions in the concurrent-risk replay: `EdgeViyr...`, `6jp9eHta...`, and `8vp9eH...`. All three retain the portfolio slots. Next backfill targets `EdgeViyr...`.
 - Recovery run: [run 51981447285](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981447285), artifact 17925106507. No live trading.
+
+
+### Eighteenth session-4 portfolio position recovered
+
+- Backfill targeted `EdgeViyr...`, recovered 4 new unique TradeEvents (13 Helius credits; complete slot window), and expanded the path from zero to 8 continuous post-entry states.
+- It resolved via hard-loss cap at -8.56% net under concurrent-risk sizing and -22.11% under cumulative session-risk sizing; the difference is stake-dependent fee/impact.
+- Concurrent-risk portfolio now has 19 resolved, 3 unresolved/open and 51 abstentions; mean resolved return -18.00%, with 16 hard-loss and 3 adaptive-trailing exits. Cumulative session-risk portfolio has 19 resolved, 3 unresolved and 51 abstentions; mean resolved return -15.81%, all hard-loss exits, realized net PnL about -$0.48 and about $0.43 unresolved stake unpriced.
+- Remaining unresolved positions in the concurrent-risk replay: `6jp9eHta...`, `8vp6XgR...`, and `6Fd5qru...`. All three retain the portfolio slots. Next backfill targets `6jp9eHta...`.
+- Recovery run: [run 51981802192](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981802192), artifact 17923894896. No live trading.
