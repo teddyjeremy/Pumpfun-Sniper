@@ -57,11 +57,23 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --replay-results original-replay/dynamic-exit-results-100bps.json \
             --output original-replay/post-entry-chain-gap-audit.json
-      - name: Backfill the single highest-gap mint (maximum 120 Helius credits)
+      - name: Identify the three actually opened unresolved portfolio positions
+        run: |
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains original-replay/reserve_chains.jsonl \
+            --output original-replay/risk-budget-priority.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+      - name: Backfill the earliest opened unresolved position (hard maximum 120 Helius credits)
         run: |
           python analysis/helius_parsed_events_backfill.py \
             --trade-events "$TRADE_EVENTS" \
             --replay-results original-replay/dynamic-exit-results-100bps.json \
+            --priority-results original-replay/risk-budget-priority.json \
             --output-dir backfill \
             --max-mints 1 --max-pages-per-mint 10 \
             --max-scanned-transactions 10000 --max-credits 120 --limit 100
