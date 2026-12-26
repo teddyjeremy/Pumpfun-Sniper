@@ -607,3 +607,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Joined the latest strictly pre-entry causal snapshot to the all-event strict-chain replay across sessions 1–5: 1,318 replay candidates comprised 888 no-entry cases, 309 entered-but-no-continuous-exit cases, and 121 resolved entries; 120 resolved entries had a prior feature snapshot (16W/104L).
 - Buy acceleration had the largest pooled within-session association (rho +0.534; permutation p=0.016), but it reversed sign between sessions 1–2 and 3–5 and failed BH correction (q=0.272). None of the 17 tested features survived multiple-testing correction.
 - No feature threshold, veto, composite score, entry, exit, sizing or trailing rule is promoted. The resolved sample is heavily selected; unresolved positions remain unresolved. Session 6 remains untouched.
+
+### Session-4 reserve-chain recovery and fixed-fee sizing audit
+
+- [Full report](research/SESSION4_CHAIN_RECOVERY_AND_FIXED_FEE_FLOOR_AUDIT_2026-12-27.md).
+- Thirty-fourth recovery archive: [workflow run 52019208374](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52019208374). 5,552 unique historical TradeEvents recovered; all 73 matched session-4 entries now have continuous later-slot, fee-complete reserve chains. No session-6 data was read.
+- With continuity closed, cumulative session-risk replay resolves 73/73 but returns 3 wins / 70 losses, mean -32.45%, and realized net PnL -$0.9469 on the illustrative $1 risk budget. The concurrent-risk replay remains a separate view (47 resolved, 23 capacity abstentions, 3 no-exit-trigger unresolved).
+- Added optional dynamic --max-fixed-fee-share-pct sizing floor. On session 4, 10% floor: 49 resolved / 24 fee-floor abstentions, PnL -$0.719; 5%: 29 resolved / 44 abstentions, PnL -$0.505; 2% rejects all entries as infeasible. These are still losing results; no threshold is promoted.
+- [Sensitivity workflow run 52020006861](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52020006861). The floor defaults off, preserving existing replay behavior.
