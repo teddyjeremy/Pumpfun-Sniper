@@ -36,6 +36,25 @@ class PreEntryContextVolatilityAuditTests(unittest.TestCase):
         }
         self.assertIsNone(mod.feature_row(snapshots))
 
+    def test_linear_quantile_interpolates(self):
+        self.assertAlmostEqual(mod.linear_quantile([0.0, 10.0], 0.75), 7.5)
+
+    def test_prior_only_threshold_separates_flagged_and_unflagged_outcomes(self):
+        rows = [
+            {"session":"s5","status":"resolved","exit_net_pct":-10.0,
+             "features":{"net_buy_depth":0.8}},
+            {"session":"s5","status":"resolved","exit_net_pct":5.0,
+             "features":{"net_buy_depth":0.2}},
+            {"session":"s5","status":"unresolved","exit_net_pct":None,
+             "features":{"net_buy_depth":0.9}},
+        ]
+        result = mod.prior_only_threshold_sensitivity(rows, [0.0, 0.5, 1.0])
+        self.assertEqual(result[0]["session5_flagged_entries"], 2)
+        self.assertEqual(result[0]["session5_unflagged_entries"], 1)
+        self.assertEqual(result[0]["flagged_entered_unresolved"], 1)
+        self.assertEqual(result[0]["flagged_outcomes"]["resolved"], 1)
+        self.assertEqual(result[0]["unflagged_outcomes"]["wins"], 1)
+
     def test_bh_adjustment_preserves_ordered_monotonicity(self):
         adjusted = mod.bh_adjust([0.01, 0.04, 0.03])
         self.assertEqual(len(adjusted), 3)
