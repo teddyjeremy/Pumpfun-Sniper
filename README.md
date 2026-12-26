@@ -311,3 +311,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Portfolio replay now has 3 resolved, 3 unresolved/open and 67 abstentions; maximum concurrent positions remained 3. Resolved mean was -28.07%.
 - The risk percentage is a maximum concurrent open stress budget, not a cumulative daily loss limit. A separate cumulative session drawdown circuit breaker remains required.
 - Next historical backfill targets the earliest unresolved position. No live trading or strategy promotion.
+
+
+### Fourth session-4 portfolio position recovered
+
+- A fourth bounded historical scan recovered 407 new unique TradeEvents for `9sCDPFhE...` (112 Helius credits; pagination remains incomplete, but the position's exit path was fully covered).
+- The position expanded to 549 continuous post-entry states and resolved via adaptive trailing v2: peak +19.96%, trigger +11.62%, next eligible exit +10.06% net. The trigger-to-fill gap was -1.56 percentage points.
+- The portfolio now has 4 resolved, 3 unresolved/open and 66 abstentions. Resolved mean is -18.53%; the three remaining positions still reserve all concurrent slots.
+- Next backfill targets the earliest unresolved position, `E5vU1XBZ...`. The concurrent risk budget is not a cumulative daily loss cap; a separate session drawdown breaker remains necessary.
