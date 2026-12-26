@@ -1,0 +1,76 @@
+name: Audit dynamic fixed-fee floor on recovered session 4
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-session4-fixed-fee-floor.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare-fee-floors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download fully recovered session-4 reserve chains
+        uses: actions/download-artifact@v4
+        with:
+          name: session4-thirty-fourth-recovery-52019208374
+          run-id: 52019208374
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: prior
+      - name: Run baseline and fixed-fee share sensitivities
+        run: |
+          TRADE_EVENTS="prior/backfill-thirtyfour/combined_trade_events.jsonl"
+          CHAINS="prior/final-replay/reserve_chains.jsonl"
+          mkdir -p fee-floor-audit
+          for POLICY in baseline 10pct 5pct 2pct; do
+            EXTRA=()
+            case "$POLICY" in
+              10pct) EXTRA=(--max-fixed-fee-share-pct 10) ;;
+              5pct) EXTRA=(--max-fixed-fee-share-pct 5) ;;
+              2pct) EXTRA=(--max-fixed-fee-share-pct 2) ;;
+            esac
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$TRADE_EVENTS" \
+              --reserve-chains "$CHAINS" \
+              --output "fee-floor-audit/session-risk-$POLICY.json" \
+              --fee-mode event --slippage-bps 100 --screen-mode all \
+              --sizing-mode session_risk_budget --stake-usd 5 \
+              --account-equity-usd 1000 --risk-budget-pct 0.1 \
+              --stress-loss-pct 100 --max-exit-impact-bps 20 \
+              --max-open-positions 3 --exit-horizon-ms 0 \
+              "\${EXTRA[@]}"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = {}
+          for name in ("baseline", "10pct", "5pct", "2pct"):
+              doc = json.loads(Path(f"fee-floor-audit/session-risk-{name}.json").read_text())
+              p = doc["policies"]["adaptive_combined_v3"]
+              out[name] = {
+                  "coverage": doc["coverage"],
+                  "summary": p["summary"],
+                  "portfolio_exposure": p["portfolio_exposure"],
+              }
+          Path("fee-floor-audit/comparison.json").write_text(json.dumps(out, indent=2) + "\n")
+          print(json.dumps({k: v["summary"] for k, v in out.items()}, indent=2))
+          PY
+      - name: Upload fee-floor sensitivity results
+        uses: actions/upload-artifact@v4
+        with:
+          name: session4-fixed-fee-floor-sensitivity-\${{ github.run_id }}
+          path: fee-floor-audit/
+          if-no-files-found: error
+          retention-days: 30
