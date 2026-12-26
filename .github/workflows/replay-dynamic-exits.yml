@@ -29,7 +29,7 @@ jobs:
         with:
           name: pumpfun-raw-51939600353-1
           run-id: 51939600353
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Reconstruct exact reserve chains
         shell: bash
         run: |
@@ -49,7 +49,7 @@ jobs:
       - name: Upload replay results
         uses: actions/upload-artifact@v4
         with:
-          name: dynamic-exit-session5-\${{ github.run_id }}
+          name: dynamic-exit-session5-${{ github.run_id }}
           path: replay-output/
           if-no-files-found: error
           retention-days: 30
