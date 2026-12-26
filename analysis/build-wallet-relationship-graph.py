@@ -135,12 +135,14 @@ def main():
 
     wallet_first_trade = {}
     wallet_mint_first_trade = {}
+    wallet_mints_by_wallet = defaultdict(list)
     for key, rows in wallet_trade.items():
         slots = [r["slot"] for r in rows if r["slot"] is not None]
         wallet_first_trade[key] = min(slots) if slots else None
     for key, rows in wallet_mint_trade.items():
         slots = [r["slot"] for r in rows if r["slot"] is not None]
         wallet_mint_first_trade[key] = min(slots) if slots else None
+        wallet_mints_by_wallet[(key[0], key[1])].append(key[2])
 
     transfer_rows = []
     token_transfer_rows = []
@@ -196,10 +198,8 @@ def main():
 
                 # Attribute a creator-to-trader transfer only when the sender was
                 # already declared or observed as a creator before the transfer.
-                for (s, wallet, mint), trades_for_mint in wallet_mint_trade.items():
-                    if s != session or wallet != recipient:
-                        continue
-                    first_mint_trade = wallet_mint_first_trade.get((session, wallet, mint))
+                for mint in wallet_mints_by_wallet.get((session, recipient), []):
+                    first_mint_trade = wallet_mint_first_trade.get((session, recipient, mint))
                     if slot is None or first_mint_trade is None or slot >= first_mint_trade:
                         continue
                     creator_sources = []
