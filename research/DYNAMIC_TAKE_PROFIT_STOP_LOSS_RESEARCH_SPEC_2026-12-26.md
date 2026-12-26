@@ -219,3 +219,14 @@ Therefore:
 - Session-4 historical backfill chain: [eleventh recovery run 51978607138](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51978607138).
 
 The sixth session remains untouched. Research only; no live trading.
+
+
+## Addendum — trailing-stop success case and execution-latency sensitivity (2026-12-26)
+
+The thirteenth recovered session-4 position (`7y4wYK3n...`) is a clear example where adaptive trailing v2 protected a gain: peak net mark +17.95%, stop trigger +12.41%, boundary +13.49%, next eligible successor fill +9.34%. The trigger-to-fill gap was -3.07 percentage points. This is one successful trade, not evidence of positive portfolio expectancy: the concurrent-risk portfolio still had 14 resolved, 3 unresolved and 56 abstentions, with mean resolved net return -19.86%; 11 exits were hard-loss caps and 3 were trailing exits (two positive, one negative).
+
+The cumulative session-risk configuration at smaller stake sizes had 14 resolved, 3 unresolved and 56 abstentions, mean resolved return -13.80%, all hard-loss exits, realized net PnL about -$0.42 and about $0.45 unresolved stake still unpriced. At these smaller sizes, the +4% trailing activation was never reached.
+
+A new latency sensitivity skips 0–3 additional eligible exact-reserve successor states after a trigger. Session 4's 14 paired resolved trades improved by +0.71 to +4.20 pp on average as later states were used; session 5's paired resolved trades worsened by -2.39 to -4.67 pp. The sign reversal means no universal wait rule is justified. Delays also retain portfolio slots and increase abstentions. These are successor-count stress tests, not wall-clock latency estimates. Keep next eligible successor as the baseline until actual submission/confirmation latency is measured.
+
+Full results: `research/DYNAMIC_STOP_EXECUTION_LATENCY_SENSITIVITY_2026-12-26.md`. Implementation: `--exit-delay-states` in `analysis/dynamic-exit-replay.py`; tests verify delayed fills, unresolved states and latest-mark preservation. The sixth session remains untouched.
