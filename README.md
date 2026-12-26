@@ -523,3 +523,12 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - A session-4 historical 67th-percentile threshold flagged 48/53 session-5 entries with features; 47 resolved (4 wins, 43 losses). Five passed (3 wins, 2 losses; mean +1.73%), while one feature-missing resolved loss must remain abstained.
 - This is a highly selective, tiny candidate group and the session-5 distribution shifted sharply. 80th/90th percentile cutoffs did not yield positive pass groups.
 - Keep the 67th-percentile rule as a hypothesis only; no tuning on sessions 4–5. Full data and limitations in [the pre-entry context report](research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md).
+
+
+### Portfolio-level early net-buy-depth gate replay
+
+- [Full portfolio replay report](research/PRIOR_ONLY_NET_BUY_DEPTH_GATE_PORTFOLIO_REPLAY_2026-12-26.md).
+- The expanding 67th-percentile / 30-prior-launch gate was applied before portfolio capacity, so later passing entries could use freed slots.
+- Session 4 did not validate the edge: v3 mean -11.00%, worst -54.54%, worse than fixed on 10/14 paired resolved trades.
+- Session 5 retained only six entries; v3 resolved four (3 wins/1 loss) and left two unresolved. Resolved mean +6.86% is too small/incomplete to promote.
+- Gate remains frozen and unapproved; session 6 remains untouched.
