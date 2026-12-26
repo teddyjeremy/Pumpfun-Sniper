@@ -120,3 +120,16 @@ The 67th-percentile cutoff is the most selective and gives a positive five-trade
 Applying the same 67th-percentile threshold to session-4 entry records is in-sample: 40 flagged entries included 17 resolved trades, all losses, one unresolved and 22 capacity abstentions; 33 unflagged entries included 15 resolved trades (2 wins / 13 losses), two unresolved and 16 capacity abstentions. It is descriptive only.
 
 **Decision:** freeze the 67th-percentile prior-distribution cutoff as a candidate for a later independent test, with missing features treated as abstentions. Do not optimize it further on sessions 4–5. The cutoff is highly regime-sensitive: the session-4 distribution flagged 91% of session-5 entry attempts. A future online expanding threshold may adapt, but must be specified before any holdout is opened.
+
+
+## Portfolio-level replay of the expanding gate
+
+The 67th-percentile / 30-prior-launch rule was then applied before entry construction and portfolio capacity, with missing feature/history abstained. This is the more meaningful test because freed slots can be used by later passing launches.
+
+- Workflow [51995660818](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51995660818) succeeded; artifact [17929079997](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51995660818/artifacts/17929079997).
+- Session 4: 246 screen passes → 148 passed gate; 68 high net-buy-depth and 30 unknown abstained; 28 entry attempts; 14 resolved, 3 entered unresolved, 11 capacity abstentions. V3 mean -11.00%, median -9.14%, worst -54.54%. Fixed baseline mean -8.01%, worst -11.81%. V3 was worse on 10/14 paired resolved exits.
+- Session 5: 112 screen passes → 42 passed gate; 67 high and 3 unknown abstained; 6 entry attempts; 4 v3 resolved, 2 unresolved, no capacity abstentions. V3 resolved mean +6.86%, but only four exits resolved and $0.543 illustrative stress remained reserved on the two unresolved positions. Fixed baseline resolved all six with +1.06% mean.
+- V4 and v3 outcomes were identical on both gated cohorts.
+- The session-5 result is promising but tiny and incomplete; session 4 did not replicate. The gate is not approved.
+
+Full portfolio-level accounting, paired results and limitations: `research/PRIOR_ONLY_NET_BUY_DEPTH_GATE_PORTFOLIO_REPLAY_2026-12-26.md`.
