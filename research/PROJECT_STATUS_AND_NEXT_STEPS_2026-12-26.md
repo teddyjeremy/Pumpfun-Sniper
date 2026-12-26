@@ -933,3 +933,33 @@ The session-5 delay-0 artifact shows why v3 failed to beat the fixed baseline:
 - Likely contributors include volatility history not becoming informative until multiple marks exist, integer impact-ratio quantization, and a flow condition that may arrive after deterioration. The saved output has trigger-time diagnostics, not full per-state boundary history; these mechanisms are hypotheses, not individually proven causes.
 - Decision: no threshold tuning on sessions 4–5. Next engineering step is per-state diagnostic logging (volatility, impact ratio, flow, protective/trailing boundaries, previous/current marks) and explicit classification of gradual versus single-jump boundary breaches. Keep session 6 untouched.
 - Full report: `research/SESSION5_ADAPTIVE_V3_PROTECTIVE_STOP_FAILURE_MODE_AUDIT_2026-12-26.md`. No live trading.
+
+
+## Cross-session adaptive-v3 per-state diagnostics — 2026-12-26
+
+Per-state diagnostic history is now emitted for every observed v3 post-entry reserve state. Validation passed (run 51992761558; 125 tests). Replays passed for session 4 (run 51992750620) and session 5 (run 51992750545); session-4 merged twenty-first recovery also completed (run 51992750654).
+
+Important: session-4 metrics below use the latest **final merged recovery** artifact, which supersedes the earlier session-4 summary for this diagnostic:
+- Session 4: 73 attempts, 29 resolved, 3 entered unresolved, 41 capacity abstentions; mean resolved -8.30%, median -8.96%, worst -17.53%.
+- Session 5: 54 attempts, 53 resolved, 1 entered unresolved, no capacity abstentions; mean resolved -10.46%, median -10.94%, worst -34.74%.
+
+Across both sessions' 55 hard-cap exits:
+- 48 still had protective boundary at -8%.
+- 50 had zero volatility estimate at trigger.
+- 50 had only one or two post-entry observations before the trigger.
+- 7 had the boundary tighten past the previous observed mark; 9 had a price cross the protective boundary between observations.
+This indicates early volatility is unavailable in most hard-cap paths; increasing the volatility multiplier alone cannot fix zero information.
+
+Across 11 explicit protective-stop exits, mean trigger-to-fill change was -3.35 pp, median -0.85 pp, worst -16.73 pp. Session-5 protective-stop fills were particularly poor. A stop threshold is not a guaranteed fill.
+
+Across 298 adaptive-v3 diagnostic states, 292 impact ratios were 1.0 and six were 2.0. Integer-rounded impact estimation masks small depth changes; this is a diagnostic-resolution issue, not proof of stable depth. Last-five external sell count reached two in only 48 states.
+
+Full report: `research/CROSS_SESSION_ADAPTIVE_V3_STOP_DIAGNOSTICS_2026-12-26.md`.
+
+### Next queue
+
+1. Add higher-precision reserve-derived exit-impact diagnostics without changing v3 behavior.
+2. Test point-in-time entry-time volatility/context from pre-entry observations for early-loss paths; explicitly count false alarms and missed winners.
+3. Compare added early context against market/flow baseline on identical entries.
+4. Do not retune v3 thresholds on sessions 4–5; keep session 6 untouched.
+5. No live trading or wallet signing.
