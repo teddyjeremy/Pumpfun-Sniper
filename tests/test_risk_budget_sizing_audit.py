@@ -68,5 +68,25 @@ class RiskBudgetAuditTests(unittest.TestCase):
         self.assertAlmostEqual(result["sum_observed_position_losses_usd"], 17.4)
 
 
+    def test_audit_uses_requested_adaptive_policy(self):
+        trade = {"status":"resolved","stake_lamports":10000000,
+                 "exit_net_pct":-5,"planned_stress_loss_usd":0.58}
+        document = {"policies": {
+            "adaptive_trailing_stop_v2": {"trades":[trade],
+                "portfolio_exposure":{"realized_net_pnl_usd":-0.029}},
+            "adaptive_combined_v3": {"trades":[
+                {"status":"resolved","stake_lamports":10000000,
+                 "exit_net_pct":-2,"planned_stress_loss_usd":0.58}],
+                "portfolio_exposure":{"realized_net_pnl_usd":-0.012}}
+        }}
+        result = audit_document(document, 58, "adaptive_combined_v3")
+        self.assertEqual(result["policy"], "adaptive_combined_v3")
+        self.assertEqual(result["resolved_mean_net_pct"], -2)
+
+    def test_audit_rejects_missing_policy(self):
+        with self.assertRaises(ValueError):
+            audit_document({"policies": {}}, 58, "adaptive_combined_v3")
+
+
 if __name__ == "__main__":
     unittest.main()
