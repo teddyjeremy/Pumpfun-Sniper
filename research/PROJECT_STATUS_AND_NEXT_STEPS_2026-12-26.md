@@ -857,3 +857,11 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Concurrent-risk replay now has 19 resolved, 3 unresolved/open and 51 abstentions; mean resolved -18.00%; 16 hard-loss exits and 3 adaptive-trailing exits.
 - Cumulative session-risk replay has 19 resolved, 3 unresolved/open and 51 abstentions; mean resolved -15.81%; all 19 exits hard-loss; realized net PnL about -$0.48 and about $0.43 unresolved stake unpriced.
 - Remaining concurrent-risk unresolved positions: `6jp9eHta...`, `8vp6XgR...`, `6Fd5qru...`. Next backfill targets `6jp9eHta...`. [Run 51981802192](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51981802192). No live trading.
+
+
+### Adaptive combined dynamic stop v3
+
+- New candidate `adaptive_combined_v3` adds a monotonic initial protective stop from entry, tightened by observed volatility, exit-impact deterioration and external sell pressure; after +4% net peak it uses the adaptive trailing boundary. The -8% hard-loss floor remains a backstop, not a guaranteed fill.
+- Matched replay report: [Combined dynamic stop vs adaptive trailing v2](research/COMBINED_DYNAMIC_STOP_VS_ADAPTIVE_TRAILING_2026-12-26.md).
+- On session 4/5, v3 reduced mean losses and worst resolved losses versus trailing-only v2, but still had negative mean expectancy. Incremental improvement over the existing combined rule was small (+0.12 to +0.38 pp paired mean; only 1–2 trades changed positively), so freeze v3 rather than tune it on the same sessions.
+- Validation [run 51982140011](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982140011) passed. No live trading; session 6 remains untouched.
