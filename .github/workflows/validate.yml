@@ -29,6 +29,8 @@ jobs:
           python -m py_compile analysis/build-participant-profiles.py analysis/dynamic_regime_adaptation.py analysis/dynamic_regime_experts.py analysis/dynamic_first10_features.py analysis/dynamic_walkforward.py analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/reserve-gap-audit.py analysis/strict-chain-curve-replay.py analysis/dynamic-exit-replay.py
           python -m unittest discover -s tests -v
           node --check collector/parsed-stream.mjs
+          node --check collector/creator-updates.mjs
+          node analysis/test-creator-update-parser.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/decode-account-updates.mjs
           node --check analysis/test-account-decoder.mjs
