@@ -1081,3 +1081,13 @@ Creator-level recurrence check:
 - Session 4: 9/15 creators with prior sell history sold a current launch (60.0%), versus 2/72 repeat creators with no prior sells (2.8%).
 - Session 5: 16/17 prior-seller creators sold a current launch (94.1%), versus 2/47 repeat never-sellers (4.3%).
 - This supports a persistent creator-behaviour phenotype across addresses, but the prior-seller creator cohorts are only 15 and 17 unique creators. It remains a sell-propensity feature, not a PnL predictor or hard veto.
+
+
+### Prior creator-seller history on ungated entry cohorts
+
+- Ungated history workflow [51998047473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998047473), artifact [17931775348](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998047473/artifacts/17931775348); ungated sell-pressure workflow [51998169098](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998169098), artifact [17931218034](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51998169098/artifacts/17931218034).
+- Session-5 ungated entry cohort: 12 prior-seller creators, all 12 sold current launch; v3 1 win/11 losses, mean -12.42%, median -13.19%; fixed 2 wins/10 losses, mean -6.90%, median -10.38%.
+- First-time creators: 42 entries; v3 6 wins/35 losses and one unresolved, mean -9.89%; fixed 11 wins/31 losses, mean -4.13%.
+- Of 12 prior-seller entries, 5 had creator selling before entry (1 win/4 losses, mean -4.78%); 7 had no pre-entry creator sale (0 wins/7 losses, mean -17.87%). This suggests remaining inventory / timing matters, but sample is tiny.
+- Session-4 prior-seller entry group had 8 attempts but only one resolved; seven capacity-abstained.
+- Decision: prior creator sell history is a promising risk prior and performs worse on session-5 entry cohorts under both exits, but both cohorts remain negative. Current creator selling alone is not a veto. Combine prior history, pre-entry sells and remaining inventory; no hard rule approved.
