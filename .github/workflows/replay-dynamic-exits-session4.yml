@@ -49,6 +49,12 @@ jobs:
               --fee-mode event --slippage-bps "$SLIPPAGE" --screen-mode all \
               --exit-horizon-ms 0
           done
+      - name: Audit later raw trades versus continuous post-entry reserve paths
+        run: |
+          python analysis/post_entry_chain_gap_audit.py \
+            --trade-events "$TRADE_EVENTS" \
+            --replay-results replay-output/dynamic-exit-results-100bps.json \
+            --output replay-output/post-entry-chain-gap-audit.json
       - name: Run position-size sensitivity at 100 bps
         shell: bash
         run: |
