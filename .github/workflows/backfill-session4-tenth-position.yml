@@ -56,7 +56,7 @@ jobs:
             --reserve-chains original-replay/reserve_chains.jsonl \
             --output original-replay/dynamic-exit-results-100bps.json \
             --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
-      - name: Backfill next unresolved position (maximum 120 Helius credits)
+      - name: Backfill up to three unresolved positions (maximum 120 Helius credits)
         run: |
           python analysis/helius_parsed_events_backfill.py \
             --trade-events "$TRADE_EVENTS" \
@@ -64,7 +64,7 @@ jobs:
             --priority-results prior-backfill/backfilled-replay/risk-budget-priority.json \
             --existing-backfill-jsonl prior-backfill/backfill-ninth/recovered_trade_events.jsonl \
             --output-dir backfill-tenth \
-            --max-mints 1 --max-pages-per-mint 10 \
+            --max-mints 3 --max-pages-per-mint 10 \
             --max-scanned-transactions 10000 --max-credits 120 --limit 100
       - name: Reconstruct, replay and recompute portfolio
         run: |
@@ -85,6 +85,15 @@ jobs:
             --output backfilled-replay/risk-budget-priority.json \
             --fee-mode event --slippage-bps 100 --screen-mode all \
             --sizing-mode risk_budget --stake-usd 5 \
+            --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0
+          python analysis/dynamic-exit-replay.py \
+            --trade-events backfill-tenth/combined_trade_events.jsonl \
+            --reserve-chains backfilled-replay/reserve_chains.jsonl \
+            --output backfilled-replay/session-risk-budget.json \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --sizing-mode session_risk_budget --stake-usd 5 \
             --account-equity-usd 1000 --risk-budget-pct 0.1 \
             --stress-loss-pct 100 --max-exit-impact-bps 20 \
             --max-open-positions 3 --exit-horizon-ms 0
