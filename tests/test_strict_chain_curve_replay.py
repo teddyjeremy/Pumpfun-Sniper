@@ -20,7 +20,8 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
         "fee_basis_points":95,"creator_fee_basis_points":0
     }, {"signature":sig,"slot":slot,"elapsed_ms":ms,"is_buy":buy,
          "user":wallet,"creator":creator,"sol_amount":str(sol),"token_amount":str(tok),
-         "pre_state":[xpre,ypre],"post_state":[xpost,ypost]}
+         "pre_state":[xpre,ypre],"post_state":[xpost,ypost],
+         "fee_basis_points":95,"creator_fee_basis_points":0}
 
 class StrictChainReplayTests(unittest.TestCase):
     def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed"):
@@ -57,6 +58,18 @@ class StrictChainReplayTests(unittest.TestCase):
         # Reserve-chain rows omit fee fields; exit fees must join the raw TradeEvent by input_line.
         result=self.run_fixture(trades,chain,"all",10_000,"event")
         self.assertEqual(result["summary"]["fee_mode"],"event")
+        self.assertEqual(result["summary"]["resolved_TP_SL"],1)
+        self.assertEqual(result["trades"][0]["entry_fee_bps"],125)
+        self.assertEqual(result["trades"][0]["exit_fee_bps"],125)
+
+    def test_event_fee_mode_uses_embedded_chain_fee_when_line_join_misses(self):
+        trades,chain=self.fixture(True)
+        for row in trades:
+            row["creator_fee_basis_points"]=30
+        for event in chain:
+            event["creator_fee_basis_points"]=30
+            event["input_line"]=999999
+        result=self.run_fixture(trades,chain,"all",10_000,"event")
         self.assertEqual(result["summary"]["resolved_TP_SL"],1)
         self.assertEqual(result["trades"][0]["entry_fee_bps"],125)
         self.assertEqual(result["trades"][0]["exit_fee_bps"],125)
