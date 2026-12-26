@@ -118,6 +118,7 @@ def main():
         max_slot = None
         wallet_signatures = set()
         page_error = None
+        auth_failed = False
 
         while pages < max_pages:
             options = {
@@ -133,12 +134,13 @@ def main():
             }
             if pagination_token:
                 options["paginationToken"] = pagination_token
+            api_requests += 1
             try:
                 result = request_page(api_key, address, options)
-                api_requests += 1
             except Exception as exc:
                 page_error = str(exc)
                 errors.append({"address": address, "role": target.get("role"), "page": pages + 1, "error": page_error})
+                auth_failed = "HTTP 401" in page_error or "HTTP 403" in page_error
                 break
 
             pages += 1
@@ -201,6 +203,8 @@ def main():
             "max_returned_slot": max_slot,
             "error": page_error,
         })
+        if auth_failed:
+            break
 
     output_rows = list(transactions.values())
     output_rows.sort(key=lambda r: (
