@@ -206,3 +206,6 @@ The profile builder exports retrospective descriptive tables and a receipt-time-
 ## Dynamic exit research
 
 See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_TAKE_PROFIT_STOP_LOSS_RESEARCH_SPEC_2026-12-26.md) for the planned state-dependent exit framework and matched replay tests.
+
+
+- [Preliminary dynamic exit replay](research/PRELIMINARY_DYNAMIC_EXIT_REPLAY_2026-12-26.md).
