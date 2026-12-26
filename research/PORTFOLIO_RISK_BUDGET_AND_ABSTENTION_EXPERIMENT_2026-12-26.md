@@ -80,3 +80,14 @@ This is not evidence that the strategy lost zero or that the three open position
 ## Next
 
 Do not tune the risk percentages to improve these same sessions. Next fix the session-4 post-entry capture gap and validate portfolio admission on the next untouched session with all rules frozen. Continue wallet and creator intelligence in parallel, but do not allow unverified identity or missing chain coverage to relax risk limits. No live trading.
+
+
+### Three session-4 portfolio positions recovered — 2026-12-26
+
+- [Three-position recovery and dynamic-stop findings](research/SESSION4_THREE_POSITION_RECOVERY_AND_DYNAMIC_STOP_FINDINGS_2026-12-26.md) documents 113 newly recovered TradeEvents across the three positions actually opened by the portfolio replay, using 102 Helius credits across three bounded runs.
+- D6f recovered 17 events and exited at -69.44% net; the previous observed mark was -7.83%, then the next observed state was -69.91% (a -62.08 pp jump).
+- Dkfz recovered 67 events and exited at -10.48% after a +413.83% peak. Its trailing boundary was +351.75%, but the next observed mark was already -10.25% (a -370.86 pp jump from the prior mark).
+- SqBri recovered 29 events; adaptive trailing triggered at +1.19% after a +4.12% peak, but next-state execution was -4.28% (a -5.47 pp trigger-to-fill gap).
+- Portfolio replay now has 3 resolved, 3 unresolved/open and 67 abstentions; maximum concurrent positions remained 3. Resolved mean was -28.07%.
+- The risk percentage is a maximum concurrent open stress budget, not a cumulative daily loss limit. A separate cumulative session drawdown circuit breaker remains required.
+- Next historical backfill targets the earliest unresolved position. No live trading or strategy promotion.
