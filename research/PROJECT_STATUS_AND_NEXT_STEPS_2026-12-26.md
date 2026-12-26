@@ -812,3 +812,12 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Session 4 paired resolved trades improved on average with later fills (+0.71 to +4.20 pp); session 5 paired trades worsened (-2.39 to -4.67 pp). No universal wait rule is supported.
 - Longer delays can keep slots occupied and increase abstentions. Lower aggregate dollar loss at higher delays is not evidence of improved expectancy because fewer entries were taken.
 - Keep next eligible successor as the baseline until actual submission/confirmation latency is measured. Successor counts are stress tests, not wall-clock estimates. No live trading; sixth session untouched.
+
+
+### Fourteenth session-4 portfolio position recovered
+
+- Backfill targeted `61CF7MHU...`, recovered 4 new unique TradeEvents (17 Helius credits; complete slot window), expanding its path from zero to 6 continuous post-entry states.
+- It resolved via hard-loss cap: -9.84% net under concurrent-risk sizing and -18.44% under cumulative session-risk sizing (stake-dependent fees/impact).
+- Concurrent-risk replay now has 15 resolved, 3 unresolved/open and 55 abstentions; mean resolved -19.19%; 12 hard-loss exits and 3 adaptive-trailing exits.
+- Cumulative session-risk replay has 15 resolved, 3 unresolved/open and 55 abstentions; mean resolved -14.11%; all 15 exits hard-loss; realized net PnL about -$0.44 and about $0.44 unresolved stake unpriced.
+- Remaining concurrent-risk unresolved positions: `HavEyyvK...`, `AU35oSA...`, `3fnzcEs3...`. Next backfill targets `HavEyyvK...`. [Run 51980329089](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51980329089). No live trading.
