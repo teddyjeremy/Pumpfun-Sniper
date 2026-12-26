@@ -133,12 +133,14 @@ def post_scan(api_key, payload, retries=5):
     raise last_error or RuntimeError("Helius scan failed without a response")
 
 
-def select_targets(raw_events, replay, max_mints, priority_replay=None):
+def select_targets(raw_events, replay, max_mints, priority_replay=None, priority_policy="adaptive_trailing_stop_v2"):
     gap = audit_gap(raw_events, replay)
     gap_by_mint = {row["mint"]: row for row in gap["rows"]}
     by_mint = {}
     if priority_replay is not None:
-        priority_trades = priority_replay["policies"]["adaptive_trailing_stop_v2"]["trades"]
+        if priority_policy not in priority_replay.get("policies", {}):
+            raise ValueError(f"priority policy not found in replay: {priority_policy}")
+        priority_trades = priority_replay["policies"][priority_policy]["trades"]
         for trade in priority_trades:
             if trade.get("status") != "unresolved":
                 continue
@@ -246,6 +248,8 @@ def main():
     parser.add_argument("--trade-events", required=True)
     parser.add_argument("--replay-results", required=True)
     parser.add_argument("--priority-results")
+    parser.add_argument("--priority-policy", default="adaptive_trailing_stop_v2",
+                        help="Policy key used to choose unresolved positions from --priority-results")
     parser.add_argument("--existing-backfill-jsonl")
     parser.add_argument("--after-signature")
     parser.add_argument("--output-dir", required=True)
@@ -267,7 +271,7 @@ def main():
     replay = json.loads(Path(args.replay_results).read_text(encoding="utf-8"))
     priority_replay = (json.loads(Path(args.priority_results).read_text(encoding="utf-8"))
                        if args.priority_results else None)
-    targets = select_targets(raw_events, replay, args.max_mints, priority_replay)
+    targets = select_targets(raw_events, replay, args.max_mints, priority_replay, args.priority_policy)
     if not targets:
         raise SystemExit("No disconnected post-entry reserve paths with later raw TradeEvents were selected.")
     end_slot = max(int(row["slot"]) for row in raw_events)
