@@ -628,12 +628,12 @@ Reproduction: `analysis/creator_flow_incremental_audit.py`; report: `research/SE
 
 The five-session archive was re-joined by mint/session using the **2,000 ms pre-entry feature snapshot** and the existing event-fee, 100 bps-per-side strict exact-linear-reserve-chain replay. Later snapshots were excluded to avoid post-entry leakage.
 
-- Matched: **1,308**; resolved: **120**; unresolved: **1,188**.
+- Matched: **1,308**; no-entry abstentions: **879**; actual entry attempts: **429**; resolved: **120**; unresolved after entry: **309**.
 - Resolved-only pooled Spearman: creator net sell **-0.267**, wallet recurrence **+0.210**, unique buyer rate **+0.206**, same-slot buyer breadth **+0.193**, effective buyers **+0.188**, net buy depth **-0.065**, price impact **+0.008**.
 - Partial rank correlation controlling for net buy depth + unique buyer rate: creator net sell **-0.128**, wallet recurrence **+0.049**, price impact **-0.075**, price reclaim **-0.045**, sell depth **-0.209**, top-buyer share **+0.136**.
 - Creator and flow correlations change direction by session; session sample sizes are small. These are resolved-only associations, not whole-cohort expectancy or causal effects.
 
-**Decision:** no market, flow, wallet or creator feature is promoted to a buy rule, veto or fixed score. The 1,188 unresolved outcomes prevent a robust whole-cohort edge claim. The matched comparison is useful as a diagnostic, not a production decision policy.
+**Decision:** no market, flow, wallet or creator feature is promoted to a buy rule, veto or fixed score. The 309 unresolved entered paths prevent a robust whole-entry-cohort edge claim; the other 879 records are no-entry abstentions, not unresolved positions. The matched comparison is useful as a diagnostic, not a production decision policy.
 
 Reproduction: `analysis/matched_intelligence_executable_audit.py --archive five-session-walkforward-data.zip --output matched-intelligence-audit.json`; tests: `tests/test_matched_intelligence_executable_audit.py`.
 
