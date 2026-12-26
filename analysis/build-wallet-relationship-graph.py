@@ -44,6 +44,63 @@ def classify_transfer_order(transfer_slot, first_trade_slot):
     return "after_first_observed_trade"
 
 
+def decoded_account(ix, role):
+    for account in (ix.get("decoded") or {}).get("accounts") or []:
+        if account.get("name") == role:
+            return account.get("pubkey")
+    return None
+
+
+def instruction_position(ix):
+    outer = as_int(ix.get("instructionIndex"))
+    inner = as_int(ix.get("innerInstructionIndex"))
+    return (outer if outer is not None else -1, inner if inner is not None else -1)
+
+
+def buy_before_token_transfer(parsed_instructions, transfer):
+    """Confirm same-tx buy_v3 precedes the exact wallet-to-wallet transfer_checked."""
+    amount = str(transfer.get("rawTokenAmount"))
+    transfer_ix = None
+    for ix in parsed_instructions or []:
+        if ix.get("instructionName") != "transfer_checked":
+            continue
+        args = (ix.get("decoded") or {}).get("args") or {}
+        if str(args.get("amount")) != amount:
+            continue
+        if decoded_account(ix, "source_account") != transfer.get("fromTokenAccount"):
+            continue
+        if decoded_account(ix, "destination_account") != transfer.get("toTokenAccount"):
+            continue
+        if decoded_account(ix, "mint") != transfer.get("mint"):
+            continue
+        transfer_ix = ix
+        break
+    if transfer_ix is None:
+        return {"matched_transfer_instruction": False,
+                "transfer_instruction_index": None,
+                "buy_instruction_index": None,
+                "same_transaction_buy_before_transfer": None}
+    transfer_pos = instruction_position(transfer_ix)
+    candidates = []
+    for ix in parsed_instructions or []:
+        if ix.get("instructionName") not in {"buy", "buy_v3", "buy_exact_sol_in"}:
+            continue
+        if decoded_account(ix, "base_mint") not in {None, transfer.get("mint")}:
+            continue
+        if decoded_account(ix, "user") not in {None, transfer.get("fromUserAccount")}:
+            continue
+        pos = instruction_position(ix)
+        if pos < transfer_pos:
+            candidates.append(pos)
+    buy_pos = max(candidates) if candidates else None
+    return {
+        "matched_transfer_instruction": True,
+        "transfer_instruction_index": transfer_pos[1],
+        "buy_instruction_index": buy_pos[1] if buy_pos else None,
+        "same_transaction_buy_before_transfer": buy_pos is not None,
+    }
+
+
 def aggregate_edges(rows, keys):
     grouped = defaultdict(list)
     for row in rows:
@@ -216,6 +273,7 @@ def main():
                             "amount_lamports": amount,
                             "creator_evidence_sources": "|".join(sorted(set(creator_sources))),
                         })
+            parsed_instructions = raw.get("parsed_instructions") or []
             for transfer_index, transfer in enumerate(tx.get("tokenTransfers") or []):
                 token_edge_count += 1
                 sender = transfer.get("fromUserAccount")
@@ -235,6 +293,7 @@ def main():
                     "token_standard": transfer.get("tokenStandard"),
                     "order_vs_recipient_first_trade": classify_transfer_order(
                         slot, wallet_first_trade.get((session, recipient))),
+                    **buy_before_token_transfer(parsed_instructions, transfer),
                 })
 
     pretrade_rows = [r for r in transfer_rows
@@ -299,6 +358,10 @@ def main():
                 r["sol_amount"] for r in sender_before_or_same if r["is_buy"]) / 1_000_000_000,
             "sender_same_slot_order_ambiguous": any(
                 r["slot"] == last_transfer_slot for r in sender_before_or_same),
+            "same_transaction_buy_before_transfer_count": sum(
+                r.get("same_transaction_buy_before_transfer") is True for r in transfers),
+            "same_transaction_transfer_instruction_matched_count": sum(
+                r.get("matched_transfer_instruction") is True for r in transfers),
             "interpretation": "observed token handoff before recipient's first observed trade; not proof of common ownership or intent",
         })
 
@@ -384,7 +447,9 @@ def main():
                "last_transfer_slot","recipient_first_trade_slot","recipient_first_trade_action",
                "recipient_first_trade_lag_slots","sender_trade_count_before_or_same_slot",
                "sender_buy_count_before_or_same_slot","sender_sell_count_before_or_same_slot",
-               "sender_buy_sol_before_or_same_slot","sender_same_slot_order_ambiguous","interpretation"])
+               "sender_buy_sol_before_or_same_slot","sender_same_slot_order_ambiguous",
+               "same_transaction_buy_before_transfer_count",
+               "same_transaction_transfer_instruction_matched_count","interpretation"])
     write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
               ["session","fee_payer","trader_wallet","mint","transfer_count","distinct_signatures",
                "first_slot","last_slot","signatures_sample"])
