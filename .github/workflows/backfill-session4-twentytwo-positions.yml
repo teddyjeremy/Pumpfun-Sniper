@@ -6,7 +6,6 @@ on:
     paths:
       - ".github/workflows/backfill-session4-twentytwo-positions.yml"
       - "analysis/helius_parsed_events_backfill.py"
-      - "analysis/dynamic-exit-replay.py"
   workflow_dispatch:
 
 permissions:
