@@ -72,4 +72,3 @@ The sharp difference between sessions is a warning against treating a profitable
 - Add portfolio-level equity and drawdown reconstruction, including unresolved positions and overlapping launches.
 - Preserve the five existing sessions for development/validation; collect later full-lifecycle sessions for out-of-sample confirmation. The next genuinely later session should be held untouched once the candidate rules are frozen.
 
-Machine-readable output: `dynamic_exit_preliminary_results.json`.
