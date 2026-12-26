@@ -108,3 +108,18 @@ Do not infer that order-book depth was stable: the replay uses reserve-derived s
 - Creator identity mismatch may contaminate external-flow labels.
 - The chain only exposes observed reserve states; unobserved intra-gap prices cannot be reconstructed from these artifacts.
 - No live signing or real-money execution.
+
+
+## Session-4 final-recovery correction
+
+The subsequent twenty-second backfill and final matched replay supersede the earlier twenty-first-recovery session-4 cohort figures in this report. The latest final session-4 tape is from artifact 17929202744 and was replayed in workflow [51993901922](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51993901922).
+
+Latest session-4 cumulative-risk v3/v4 cohort:
+- 73 entry attempts, 32 resolved, 3 entered unresolved, 38 capacity abstentions.
+- Mean resolved -8.56%, median -9.11%, P10 -14.69%, worst -17.53%.
+- 23 hard-cap exits, 6 adaptive protective exits, 2 adaptive trailing exits, 1 thesis-invalidation exit.
+- v3 and v4 produced identical outcomes on all 73 records.
+- 111 observed v3 diagnostic states; integer impact ratios all 1.0, precise ratios 0.272–1.077. No 1.5x depth deterioration state was present.
+- The earlier 29 resolved / 3 unresolved / 41 abstained values were from the prior twenty-first recovery and are superseded for current session-4 reporting.
+
+The original cross-session per-state findings remain valid for their exact prior artifacts; use the final-recovery figures above when discussing the current session-4 cohort.
