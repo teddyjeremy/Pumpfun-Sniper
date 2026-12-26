@@ -134,12 +134,12 @@ def post_scan(api_key, payload, retries=5):
 
 
 def select_targets(raw_events, replay, max_mints, priority_replay=None, priority_policy="adaptive_trailing_stop_v2"):
+    if priority_replay is not None and priority_policy not in priority_replay.get("policies", {}):
+        raise ValueError(f"priority policy not found in replay: {priority_policy}")
     gap = audit_gap(raw_events, replay)
     gap_by_mint = {row["mint"]: row for row in gap["rows"]}
     by_mint = {}
     if priority_replay is not None:
-        if priority_policy not in priority_replay.get("policies", {}):
-            raise ValueError(f"priority policy not found in replay: {priority_policy}")
         priority_trades = priority_replay["policies"][priority_policy]["trades"]
         for trade in priority_trades:
             if trade.get("status") != "unresolved":
