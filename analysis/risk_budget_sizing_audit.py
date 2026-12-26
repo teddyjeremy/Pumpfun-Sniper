@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit per-position stress budgets, realized losses and concurrent exposure."""
+"""Audit portfolio stress budgets, realized losses, abstentions and concurrent exposure."""
 import argparse
 import json
 import statistics
