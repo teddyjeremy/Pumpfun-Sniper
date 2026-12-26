@@ -93,13 +93,30 @@ All 49 entries under the 10% floor and all 29 entries under the 5% floor resolve
 
 Sensitivity artifact: [run 52020006861](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52020006861), artifact session4-fixed-fee-floor-sensitivity-v3-52020006861.
 
-## 5. Code and decision
+## 5. Cross-session check on archived session 5
+
+The same unmodified 10%, 5%, and 2% fee-share settings were then applied to the archived session-5 raw TradeEvents with the same $1 cumulative risk budget, event fees, 100 bps slippage per side, 65,000-lamport network fee per side, and adaptive-v3 exits. No threshold was retuned between sessions.
+
+| Maximum round-trip fixed-fee share | Resolved | Unresolved | Fee-floor abstentions | Mean net return | Median net return | Worst return | Realized net PnL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| No floor | 53 | 1 | 0 | -10.46% | -10.94% | -34.74% | -$0.498614 |
+| 10% | 37 | 1 | 16 | -6.82% | -8.72% | -25.68% | -$0.364115 |
+| 5% | 25 | 1 | 28 | -3.57% | -6.16% | -23.94% | -$0.205043 |
+| 2% | 0 | 0 | 54 pre-entry sizing rejections | n/a | n/a | n/a | $0 |
+
+The unresolved session-5 position remains unresolved and is not counted as a win or loss. Both 5% and 10% again reduce absolute losses by abstaining from small positions, but the retained cohorts remain negative. The 2% floor again rejects every entry because its minimum stake exceeds the available initial per-slot budget.
+
+Session-5 sensitivity artifact: [run 52020387047](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52020387047), artifact session5-fixed-fee-floor-sensitivity-52020387047.
+
+This is a useful cross-session consistency check, but session 5 has already been used in earlier research and is not a pristine holdout. The result is not proof of positive edge or an approved threshold. Session 6 remains sealed.
+
+## 6. Code and decision
 
 - analysis/dynamic-exit-replay.py now supports optional --max-fixed-fee-share-pct. The default is None, preserving existing replay behavior.
 - When enabled, the replay abstains if the actual dynamically sized stake would make round-trip fixed network fees exceed the configured share. The session-risk path applies the floor after cumulative risk allocation, not just at initial sizing.
 - tests/test_fixed_fee_floor.py covers fee-floor arithmetic and invalid inputs.
 - The per-policy summary reports fee-floor abstentions separately; the common coverage counter is not multiplied by the number of exit policies.
 
-**Decision:** keep the floor as a research-only operational guard, not an approved strategy parameter. The 5% and 10% sensitivities still have negative PnL, and the threshold has only been tested on session 4. Before any use, apply a frozen fee-share setting to a separate untouched session and include priority fees, ATA/rent, instruction-specific costs, actual execution, and wallet-level capital constraints. Session 6 remains sealed.
+**Decision:** keep the floor as a research-only operational guard, not an approved strategy parameter. The 5% and 10% sensitivities still have negative PnL in both sessions 4 and 5. Session 5 is not an untouched holdout. Before any use, apply a frozen fee-share setting to a separate untouched session and include priority fees, ATA/rent, instruction-specific costs, actual execution, and wallet-level capital constraints. Session 6 remains sealed.
 
 No live signing or real-money execution is enabled.
