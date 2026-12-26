@@ -44,7 +44,7 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --reserve-chains replay-output/reserve_chains.jsonl \
             --output replay-output/dynamic-exit-results.json \
-            --fee-mode event --slippage-bps 100 --screen-mode frozen \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
             --exit-horizon-ms 0
       - name: Upload replay results
         uses: actions/upload-artifact@v4
