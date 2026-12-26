@@ -337,3 +337,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Session-4 portfolio now has 7 resolved, 3 unresolved/open, and 63 abstentions. Resolved mean is -17.01%; five hard-loss exits and two adaptive-trailing exits.
 - Remaining open positions: `8MVJ7JMV...` (trigger observed but no successor fill), `3hoWyNoP...` (no post-entry state), and `HSvYMW6S...` (no exit trigger observed). The next bounded recovery targets 8MVJ.
 - A scan charged 21 credits at the 10,000-transaction budget despite the previous 20-credit request reserve. The per-request reserve is now 25 credits; total run caps remain 120.
+
+
+### Seventh session-4 portfolio position recovered
+
+- Backfill targeted `8MVJ7JMV...`, recovered 384 new unique TradeEvents (106 Helius credits; pagination incomplete but the exit path was covered).
+- The path expanded from 3 to 678 post-entry states; the previously unresolved hard-stop trigger now has a successor fill at -6.57% net after a -8.70% trigger mark.
+- Session-4 portfolio now has 8 resolved, 3 unresolved/open and 62 abstentions. Resolved mean -15.71%; 6 hard-loss exits and 2 adaptive-trailing exits.
+- Remaining unresolved positions: `3hoWyNoP...`, `A1sZgMdN...`, and `HSvYMW6S...`. The next bounded backfill targets 3hoWy.
