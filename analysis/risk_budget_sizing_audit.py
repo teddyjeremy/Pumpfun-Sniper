@@ -95,17 +95,27 @@ def audit_document(document, sol_usd=58.0):
     }
 
 
-def read_scenarios(zip_path, sol_usd=58.0):
+def read_scenarios(source_path, sol_usd=58.0):
     scenarios = {}
-    with zipfile.ZipFile(zip_path) as archive:
-        for name in sorted(n for n in archive.namelist()
-                           if (n.startswith("dynamic-exit-riskbudget-") or n.startswith("dynamic-exit-sessionrisk-")) and n.endswith("-100bps.json")):
-            document = json.loads(archive.read(name))
-            scenarios[name] = audit_document(document, sol_usd)
+    source = Path(source_path)
+    if source.is_dir():
+        for file_path in sorted(source.glob("dynamic-exit-*.json")):
+            name = file_path.name
+            if (name.startswith("dynamic-exit-riskbudget-")
+                    or name.startswith("dynamic-exit-sessionrisk-")) and name.endswith("-100bps.json"):
+                document = json.loads(file_path.read_text(encoding="utf-8"))
+                scenarios[name] = audit_document(document, sol_usd)
+    else:
+        with zipfile.ZipFile(source_path) as archive:
+            for name in sorted(n for n in archive.namelist()
+                               if (n.startswith("dynamic-exit-riskbudget-")
+                                   or n.startswith("dynamic-exit-sessionrisk-"))
+                               and n.endswith("-100bps.json")):
+                document = json.loads(archive.read(name))
+                scenarios[name] = audit_document(document, sol_usd)
     if not scenarios:
-        raise ValueError(f"{zip_path}: no risk-budget scenario files found")
+        raise ValueError(f"{source_path}: no risk-budget scenario files found")
     return scenarios
-
 
 def main():
     parser = argparse.ArgumentParser()
