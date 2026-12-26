@@ -138,6 +138,8 @@ def main():
                     "inner_instruction_index":e.get("inner_instruction_index"),
                     "is_buy":e.get("is_buy"),"user":e.get("user"),"creator":e.get("creator"),
                     "sol_amount":e.get("sol_amount"),"token_amount":e.get("token_amount"),
+                    "fee_basis_points":e.get("fee_basis_points"),"creator_fee_basis_points":e.get("creator_fee_basis_points"),
+                    "buyback_fee_basis_points":e.get("buyback_fee_basis_points"),"quote_transfer_fee":e.get("quote_transfer_fee"),
                     "pre_state":list(e["_pre"]),"post_state":list(e["_post"])}
             with open(args.out/"reserve_chains.jsonl","w",encoding="utf-8") as f:
                 for comp in components:
