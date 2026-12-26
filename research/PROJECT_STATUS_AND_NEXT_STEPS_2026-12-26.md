@@ -187,8 +187,8 @@ A per-run `max_helius_events` input is now exposed in `.github/workflows/collect
 - Collector syntax passed in validation [#473](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939000012).
 - The first new test run exposed an over-escaped digit matcher; the new test caught it before any collection. The helper was corrected.
 - Corrected helper and full existing test suite passed in [#476](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939063672).
-- Workflow input/validation changes are being checked by [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244); verify it succeeds before collection.
+- Workflow input/validation changes passed in [#478](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939123244).
 
 Full audit: `research/HELIUS_EVENT_CAP_AUDIT_2026-12-26.md`.
 
-**Next:** after run #478 is green, request approval for the bounded 15-minute Parsed Streams metadata-validation run with a 5,000-event cap and full compact TradeEvent capture. No new Helius credits have been consumed in this follow-up. Preserve the first-10-second entry horizon, exact-chain exits and paper-only status.
+**Next:** request approval for the bounded 15-minute Parsed Streams metadata-validation run with a 5,000-event cap and full compact TradeEvent capture. No new Helius credits have been consumed in this follow-up. Preserve the first-10-second entry horizon, exact-chain exits and paper-only status.
