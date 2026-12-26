@@ -142,3 +142,21 @@ Do not interpret the less-negative event-mode resolved mean as improved performa
 Full results and assumptions: `research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md`.
 
 **Next work:** add explicit counts for later chain events skipped due to missing fee metadata, then audit reserve-chain fragmentation by instruction variant, quote mint and slot distance. Preserve frozen entry rules and no live execution.
+
+
+## Follow-up completed — archived metadata coverage audit (2026-12-26)
+
+The four original raw collection artifacts were downloaded and audited offline. No new Helius requests were made. Across 13,853 TradeEvent rows:
+- Protocol/creator/buyback fee fields and quote_transfer_fee were non-null on all rows.
+- transaction_index was null on all rows.
+- trade_instruction_name, quote_mint, virtual/real quote reserves, block0_fee, cashback and holder_rewards were absent.
+- generic instruction_name was `TradeEvent` on every row.
+- 570 quote-only candidates occurred across 246 session-mint appearances; none of those mints had a valid SOL-reserve transition in the same session. Without quote_mint, these remain candidates, not confirmed quote-asset classifications.
+- The selected raw transaction subset matched 5,109/13,853 TradeEvent rows (36.9%), so its instruction variant counts are not representative of the full stream.
+- 943 events (6.8%) had combined protocol + creator fee schedules above 125 bps.
+
+The current collector already attempts to retain transaction_index when supplied, trade_instruction_name, quote_mint, quote reserves and additional fee fields. These additions cannot repair historical artifacts. A future bounded session is needed to validate actual non-null coverage.
+
+Full report: `research/ARCHIVED_TRADEEVENT_METADATA_COVERAGE_2026-12-26.md`. Reproducible script: `analysis/archived_tradeevent_metadata_audit.py`.
+
+**Next:** plan a bounded parsed-stream metadata-validation collection only when collection budget is acceptable. Do not treat raw subset instruction counts as full-session prevalence; do not infer transaction ordering if transaction_index remains null.
