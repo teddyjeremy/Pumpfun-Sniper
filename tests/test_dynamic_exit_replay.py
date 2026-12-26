@@ -47,6 +47,55 @@ class DynamicExitReplayTests(unittest.TestCase):
             base_giveback_fraction=0.35)
         self.assertEqual(capped, -8.0)
 
+
+    def test_exit_delay_skips_additional_eligible_successor_states(self):
+        original = mod.BASE.sell_lamports
+        values = iter([1_000_000, 910_000, 870_000, 800_000])
+        mod.BASE.sell_lamports = lambda *args: next(values)
+        try:
+            entry = {"_slot": 1, "_ms": 1000, "_post": (30_000_000_000, 1_000_000_000_000_000)}
+            chain = [
+                {"slot": 1, "elapsed_ms": 1000, "post_state":[1,1]},
+                {"slot": 2, "elapsed_ms": 2000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+                {"slot": 3, "elapsed_ms": 3000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+                {"slot": 4, "elapsed_ms": 4000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+            ]
+            position = {"chain":chain,"entry":entry,"entry_pos":0,
+                        "tokens":10,"stake":1_000_000,"entry_fee_bps":95,"exit_horizon_ms":0}
+            result = mod.execute_policy(position,"hard_cap_8",0,95,0,"event",8.0,1)
+            self.assertEqual(result["status"],"resolved")
+            self.assertEqual(result["trigger"]["trigger_slot"],2)
+            self.assertEqual(result["eligible_successors_skipped"],1)
+            self.assertEqual(result["exit_slot"],4)
+            self.assertEqual(result["exit_net_pct"],-20.0)
+        finally:
+            mod.BASE.sell_lamports = original
+
+    def test_delayed_exit_remains_unresolved_without_enough_successors(self):
+        original = mod.BASE.sell_lamports
+        values = iter([1_000_000, 910_000, 870_000])
+        mod.BASE.sell_lamports = lambda *args: next(values)
+        try:
+            entry = {"_slot": 1, "_ms": 1000, "_post": (30_000_000_000, 1_000_000_000_000_000)}
+            chain = [
+                {"slot": 1, "elapsed_ms": 1000, "post_state":[1,1]},
+                {"slot": 2, "elapsed_ms": 2000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+                {"slot": 3, "elapsed_ms": 3000, "post_state":[1,1],
+                 "fee_basis_points":95,"creator_fee_basis_points":0},
+            ]
+            position = {"chain":chain,"entry":entry,"entry_pos":0,
+                        "tokens":10,"stake":1_000_000,"entry_fee_bps":95,"exit_horizon_ms":0}
+            result = mod.execute_policy(position,"hard_cap_8",0,95,0,"event",8.0,1)
+            self.assertEqual(result["status"],"unresolved")
+            self.assertEqual(result["reason"],"trigger_without_later_executable_state")
+            self.assertEqual(result["eligible_successors_skipped"],1)
+        finally:
+            mod.BASE.sell_lamports = original
+
     def test_external_flow_ignores_creator_and_counts_sells(self):
         events = [
             {"user":"creator","creator":"creator","is_buy":False,"sol_amount":"90"},
