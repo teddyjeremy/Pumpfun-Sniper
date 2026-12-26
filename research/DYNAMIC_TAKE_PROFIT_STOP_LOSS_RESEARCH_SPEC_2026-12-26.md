@@ -139,3 +139,14 @@ The replay now includes `adaptive_trailing_stop` and `adaptive_trailing_stop_v2`
 The two-session test did not validate either variant. At 100 bps, pooled v2 resolved mean was -7.32% across 55 resolved entries, with 72 unresolved and a -52.58% worst resolved successor-state exit. The legacy pure trailing positive mean is dominated by unresolved paths. The stop is therefore research-only, not approved.
 
 The next work is execution-gap and depth-constrained position-risk analysis, not more trailing-threshold tuning. See `research/ADAPTIVE_TRAILING_STOP_LOSS_EXPERIMENT_2026-12-26.md`.
+
+
+## Addendum — portfolio-wide risk reservation and abstention (2026-12-26)
+
+The replay's risk-budget mode now treats the configured percentage as a **portfolio-wide stress-loss budget**, divides it by the maximum number of simultaneous positions, and enforces a strict maximum of three open positions in the experiment. Unresolved positions keep their slots; exits release a slot only when the successor-state exit is observed strictly before a later entry slot. Same-slot candidate groups are admitted or abstained atomically because cross-mint transaction ordering is unavailable.
+
+The sizing sensitivity used illustrative $1,000 equity, $5 maximum stake, 20 bps entry sell-impact cap, and 0.10%, 0.25%, 0.50% portfolio stress budgets. A 100% stake-loss assumption was the only tested stress assumption with no observed budget breaches in session 5; 25% and 50% assumptions were breached by losses reaching roughly 52–54% of stake.
+
+Session 4 produced 3 unresolved positions and 70 abstentions, with no resolved exits due to missing post-entry coverage. Session 5 produced 43–44 resolved, 3 unresolved and 7–8 abstentions depending on budget. Session-5 resolved returns remained negative; the sizing mechanism limits exposure and does not create an edge.
+
+See `research/PORTFOLIO_RISK_BUDGET_AND_ABSTENTION_EXPERIMENT_2026-12-26.md`. This remains research-only. The sixth session remains untouched.
