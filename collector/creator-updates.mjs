@@ -39,7 +39,8 @@ export function creatorUpdateObservation(instruction, context) {
     old_creator: oldCreator,
     new_creator: hasExplicitNewCreator ? newCreator : null,
     new_creator_source: hasExplicitNewCreator ? "decoded_instruction_argument" : "not_present_in_instruction_arguments",
-    requires_followup_trade_confirmation: !hasExplicitNewCreator,
+    has_explicit_new_creator_argument: hasExplicitNewCreator,
+    requires_followup_trade_confirmation: true,
     decoded_args: args,
     evidence_scope: "instruction observation only; do not apply a canonical creator-state transition without successful transaction status and follow-up TradeEvent or decoded event confirmation"
   };
