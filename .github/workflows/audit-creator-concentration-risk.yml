@@ -1,0 +1,60 @@
+name: Audit declared-creator concentration and sell pressure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-creator-concentration-risk.yml"
+      - "analysis/creator_concentration_risk_audit.py"
+      - "tests/test_creator_concentration_risk_audit.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  creator-risk-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out research code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download session-5 v3 replay
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17925705282
+          run-id: 51982084914
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: session5
+          merge-multiple: true
+      - name: Download declared creator observations
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17914642404
+          run-id: 51954491227
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: creator
+          merge-multiple: true
+      - name: Run declared-creator concentration audit
+        run: |
+          python analysis/creator_concentration_risk_audit.py \
+            --replay session5/dynamic-exit-results-100bps.json \
+            --sessionrisk session5/dynamic-exit-sessionrisk-0.1pct-stress-100pct-100bps.json \
+            --reserve-chains session5/reserve_chains.jsonl \
+            --creator-observations creator/creator-state/creator_state_observations.csv \
+            --policy adaptive_combined_v3 \
+            --thresholds 10,15,20,25 \
+            --output-json creator-audit/creator-concentration-risk-audit.json \
+            --output-csv creator-audit/creator-concentration-risk-audit.csv
+      - name: Upload creator concentration audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: creator-concentration-risk-audit-${{ github.run_id }}
+          path: creator-audit/
+          if-no-files-found: error
+          retention-days: 30
