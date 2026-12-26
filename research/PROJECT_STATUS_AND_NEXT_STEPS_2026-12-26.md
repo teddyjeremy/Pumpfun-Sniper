@@ -1148,3 +1148,15 @@ Session 6 remains untouched. No live signing or real-money execution.
 ## 2026-12-27 correction: creator-sell exit threshold
 
 The prior creator-sell threshold report is superseded. It used entry pre-state reserves for the hypothetical buy, inconsistent with the dynamic replay's post-entry execution state. Corrected replay on sessions 4–5 found no improvement: 0.5%/1% thresholds reduced combined realized PnL by about $0.00149; 2% was neutral. No losses were avoided, one small part of a profitable trade was sacrificed, and no additional entries were admitted through capacity reallocation. Do not promote creator-sell thresholds. See `research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md`. Session 6 remains untouched.
+
+
+
+## 2026-12-27 entry-time market / participant context alignment
+
+- Added a strict pre-entry join of 17 receipt-time causal dynamic features to the actual session-4 and session-5 adaptive-v3 entry attempts. Each entry uses only the latest 500-ms feature snapshot with timestamp strictly earlier than entry_ms.
+- Coverage: 125/127 entries had a prior feature snapshot; 83 resolved, 4 unresolved and 38 capacity-abstained. Two entries had no eligible feature snapshot. Among the 83 resolved joined entries, only 8 were wins and weighted mean v3 return was -9.70%.
+- Effective buyer count, unique buyer rate and same-slot buyer breadth showed weak positive session-stratified rank associations (+0.240, +0.208, +0.207). Net buy depth was effectively zero (-0.016); wallet recurrence was weak (+0.087). No association survived correction across 17 feature tests (smallest adjusted q about 0.223).
+- Single-session relationships were unstable: top-buyer share and sell acceleration looked adverse in session 4 but not session 5; buy-flow decay was most adverse in session 5. Do not promote thresholds, vetoes, or a composite score.
+- Creator prior-seller cohort in session 5 was 1W/11L (mean -12.42%); first-time creator cohort among feature-joined resolved entries was 6W/34L (mean -9.30%), with one additional unresolved first-time entry. Session 4 had only one resolved prior-seller entry. No stable creator-history PnL edge.
+- Report: research/ENTRY_TIME_CONTEXT_ALIGNMENT_AUDIT_2026-12-27.md. Reproducible script: analysis/entry_context_incremental_audit.py. Three unit tests added. Validation workflow updated to compile the script and run the tests.
+- Decision: retain broader buyer participation as a candidate continuous context feature only; no change to entry rules, sizing, dynamic TP/SL, or trailing logic. Next, test one frozen feature family at a time against the same exact-chain portfolio baseline with abstentions and unresolved paths retained. Session 6 remains untouched.
