@@ -865,3 +865,13 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Matched replay report: [Combined dynamic stop vs adaptive trailing v2](research/COMBINED_DYNAMIC_STOP_VS_ADAPTIVE_TRAILING_2026-12-26.md).
 - On session 4/5, v3 reduced mean losses and worst resolved losses versus trailing-only v2, but still had negative mean expectancy. Incremental improvement over the existing combined rule was small (+0.12 to +0.38 pp paired mean; only 1–2 trades changed positively), so freeze v3 rather than tune it on the same sessions.
 - Validation [run 51982140011](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51982140011) passed. No live trading; session 6 remains untouched.
+
+
+### Merged recovery and v3 portfolio replay (twenty-first pass)
+
+- Merged the independent adaptive-combined-v3 backfill, the three-position v2 backfill batch, and the additional D6f pilot into one deterministic tape. Original 6,220 rows were preserved; 2,572 unique historical events were added after deduplication (2,431 duplicate rows merged). The combined tape now contains 8,792 rows before the next recovery batch.
+- The twenty-first pass recovered `8J3CMZS...` (30 unique events, 71 continuous post-entry states) and `p2kjBb7...` (20 unique events, 48 states). Under adaptive combined v3, the first exited via hard loss (-9.86% concurrent-risk; -10.76% session-risk) and the second via flow-thesis invalidation (-6.25%; -7.15%).
+- Current v3 concurrent-risk replay: 28 resolved, 3 unresolved, 42 abstentions; mean -9.04%, median -8.56%, worst -54.07%; realized net PnL about -$0.84; 7 protective-stop, 3 trailing, 5 flow-invalidation and 13 hard-loss exits.
+- Current v3 cumulative session-risk replay: 29 resolved, 3 unresolved, 41 abstentions; mean -8.30%, median -8.96%, worst -17.53%; realized net PnL about -$0.51; 6 protective-stop, 2 trailing, 1 flow-invalidation and 20 hard-loss exits. Unresolved positions still consume capacity; no positive expectancy is established.
+- Remaining concurrent-risk unresolved positions: `DZwJpvj...` (2 continuous states, no trigger), `AvxNBD...` (1 state, no trigger), and `BWMcP6...` (no executable successor). Next backfill addresses these actually opened positions, not abstentions.
+- Merge/recovery [run 51983880962](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51983880962), artifact 17926231856. No live trading.
