@@ -886,3 +886,26 @@ Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible 
 - Session-5 declared-creator concentration audit (immutable create creator argument) showed high creator net-buy concentration cohort mean -8.44% (18/20 resolved) versus -1.44% in lower concentration cohort (32/34 resolved), under default sizing. One session only; SOL flow is not token ownership; no creator veto approved.
 - Full report: `research/PORTFOLIO_RISK_AND_EXIT_LATENCY_FOLLOWUP_2026-12-26.md`. Successful jobs: [risk audit 51985567609](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51985567609), [exit-delay replay 51985562824](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51985562824), [creator audit 51985665872](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51985665872).
 - Next: replicate the exact 0–3-state exit-delay sensitivity on session 5, then freeze definitions before any later independent confirmation. Keep session 6 untouched; no live trading.
+
+
+## Matched session-5 adaptive-v3 exit-latency replication — 2026-12-26
+
+The session-5 replication completed successfully with the exact `adaptive_combined_v3` policy definition used by the recovered session-4 cumulative session-risk experiment. This replaces the earlier attempted comparison against a legacy session-5 artifact, which did not contain v3.
+
+- Workflow [51989819147](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51989819147) succeeded; artifact [17928481460](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51989819147/artifacts/17928481460). Validation [51989819106](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51989819106) passed.
+- Session 5 reused the immutable archive from run 51939600353; no new Helius collection was performed.
+- Coverage: 112 screen passes, 58 no-entry candidates, 54 matched entries. All 54 had at least three post-entry exact-chain states; none lacked a later-slot state or fee state.
+- Matched v3, event fees, 100 bps per-side slippage, $1,000 equity, $1 cumulative session-risk budget, 100% stake-loss stress and three concurrent slots:
+  - Session 5 delay 0/1/2/3: mean resolved net -10.46%/-10.87%/-6.82%/-8.96%; realized PnL -$0.499/-$0.483/-$0.396/-$0.330. Delay 2/3 had 14/18 capacity abstentions and 3 unresolved entries.
+  - Session 4 delay 2/3 means were +4.00%/+3.43%, but medians remained -9.56%/-11.08%. The arithmetic means were dominated by two extreme winners (+406.87% and +36.81% at delay 2); this did not replicate in session 5.
+  - Session 5 fixed +8/-5 baseline outperformed v3 on mean resolved return and realized paper PnL at all four delays. No tested v3 delay beat the fixed baseline in session 5.
+- Decision: no v3 promotion and no fixed 2/3-state delay rule. Longer delay changes portfolio occupancy and the admitted trade set; lower aggregate loss is not evidence of better expectancy. Keep session 6 untouched for independent confirmation.
+- Full method, tables, limitations and next experiments: `research/SESSION5_ADAPTIVE_V3_EXIT_LATENCY_REPLICATION_2026-12-26.md`.
+- No live trading or wallet signing.
+
+### Next queue
+
+1. Freeze sessions 4–5 results; do not tune v3 thresholds or successor delay against them.
+2. Audit the specific entries whose v3 exit triggers differ from fixed +8/-5; test trigger value separately from fill delay.
+3. Report robust distribution diagnostics and inspect extreme winners so arithmetic means cannot conceal a predominantly losing cohort.
+4. Keep the sixth session untouched until hypotheses, metrics and comparison rules are frozen.
