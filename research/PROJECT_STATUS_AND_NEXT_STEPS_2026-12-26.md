@@ -921,3 +921,15 @@ A follow-up paired audit compared `adaptive_combined_v3` with fixed +8%/-5% on i
 - Session 4's small positive paired mean was driven mainly by two trailing-stop improvements; hard-cap and protective-stop groups did not show a consistent advantage.
 - Decision: v3 remains unapproved. Do not simply tighten thresholds on sessions 4–5. Next audit should inspect each protective boundary's previous mark, boundary value, trigger mark, next executable fill and gap, then keep session 6 untouched for independent confirmation.
 - Full report: `research/MATCHED_V3_VS_FIXED_EXIT_DIFFERENCE_AUDIT_2026-12-26.md`. No live trading.
+
+
+## Session-5 v3 protective-stop failure-mode audit — 2026-12-26
+
+The session-5 delay-0 artifact shows why v3 failed to beat the fixed baseline:
+
+- Of 35 resolved `hard_loss_cap` exits, 32 still had the protective boundary at -8%; only three had tightened above -8%.
+- Those three tightened-boundary cases nevertheless crossed the hard cap between observed reserve states (trigger marks -18.08%, -10.52%, -9.10%; previous-to-trigger gaps -11.77, -3.12, -2.64 pp).
+- Five explicit protective-stop exits triggered between -6.29% and -7.97%; median trigger-to-fill deterioration was -3.45 pp and worst was -16.73 pp. Four of five were worse than fixed exits.
+- Likely contributors include volatility history not becoming informative until multiple marks exist, integer impact-ratio quantization, and a flow condition that may arrive after deterioration. The saved output has trigger-time diagnostics, not full per-state boundary history; these mechanisms are hypotheses, not individually proven causes.
+- Decision: no threshold tuning on sessions 4–5. Next engineering step is per-state diagnostic logging (volatility, impact ratio, flow, protective/trailing boundaries, previous/current marks) and explicit classification of gradual versus single-jump boundary breaches. Keep session 6 untouched.
+- Full report: `research/SESSION5_ADAPTIVE_V3_PROTECTIVE_STOP_FAILURE_MODE_AUDIT_2026-12-26.md`. No live trading.
