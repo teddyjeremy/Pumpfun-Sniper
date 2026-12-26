@@ -1157,3 +1157,14 @@ The prior creator-sell threshold report is superseded. It used entry pre-state r
 - Creator prior-seller cohort in session 5 was 1W/11L (mean -12.42%); first-time creator cohort among feature-joined resolved entries was 6W/34L (mean -9.30%), with one additional unresolved first-time entry. Session 4 had only one resolved prior-seller entry. No stable creator-history PnL edge.
 - Report: research/ENTRY_TIME_CONTEXT_ALIGNMENT_AUDIT_2026-12-27.md. Reproducible script: analysis/entry_context_incremental_audit.py. Three unit tests added. Validation workflow updated to compile the script and run the tests.
 - Decision: retain broader buyer participation as a candidate continuous context feature only; no change to entry rules, sizing, dynamic TP/SL, or trailing logic. Next, test one frozen feature family at a time against the same exact-chain portfolio baseline with abstentions and unresolved paths retained. Session 6 remains untouched.
+
+
+## 2026-12-27 prior-wallet behaviour at actual entry vs exact-chain outcomes
+
+- Re-tested the prior-session wallet sell-behaviour hypothesis against session-5 adaptive-combined-v3 entries, not later spot marks. Session-4 wallet profiles were built from first-10-second SOL-quoted TradeEvents; current-session features use only receipt-time events strictly earlier than each actual v3 entry.
+- Coverage: 187 prior-profiled wallets (72 with observed sell fraction >=50%); 54 actual v3 entries, 53 resolved and 1 unresolved. Only 26/53 resolved entries had a buy from a prior-profiled wallet before entry.
+- Historical sell fraction weighted by pre-entry buy SOL had effectively no relationship with exact-chain v3 net return (Spearman -0.016, n=26; partial -0.059 controlling pre-entry net buy SOL and unique buyer count). The earlier negative association against later spot reserve marks did not replicate on this more execution-relevant cohort/outcome.
+- Share of pre-entry buy SOL from any prior-profiled wallet showed a weak positive association (rho +0.244, n=53; partial +0.253), but it is a one-session selected-cohort result and may reflect participant coverage rather than wallet skill. No rule is promoted.
+- The 50% prior-seller split was descriptive only: 10 trades with such participation averaged -5.70% vs -11.57% for 43 without; not randomized, not a cutoff, and not proof of beneficial effect.
+- Report: research/PRIOR_WALLET_EXACT_ENTRY_OUTCOME_AUDIT_2026-12-27.md. Script: analysis/prior_wallet_exact_entry_audit.py. Four unit tests added; validation workflow updated.
+- Decision: do not use prior sell fraction as an entry veto; unknown wallets remain unknown. Require another independent chronological session before testing known-wallet participation as a continuous risk-context feature. Session 6 remains untouched.
