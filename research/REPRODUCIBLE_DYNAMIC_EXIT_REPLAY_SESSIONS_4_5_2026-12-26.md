@@ -169,3 +169,27 @@ The 5-bps cap applied to all entries; the 10-bps cap applied to all entries; the
 - Do not select a cap by the best resolved-only mean from these two sessions.
 - Dynamic sizing still needs portfolio-level capital limits, concurrent-position handling, drawdown constraints, volatility/uncertainty scaling and an untouched confirmation session.
 - The current immediate-impact estimate uses entry reserves only. Next, test expected liquidation impact across the full path and account for reserve depletion before entry, other open positions and simultaneous exits.
+
+
+## Concurrent-position and unresolved-exposure audit
+
+The evaluator now reports peak concurrent positions, peak committed stake, terminal unresolved stake, unpriced exposure, unresolved last-mark PnL estimates and realized-only PnL drawdown. Within a slot, it conservatively adds new entries before processing exits. Same-slot realized PnL is aggregated rather than arbitrarily ordered.
+
+### Portfolio exposure at 100 bps, fixed $1 stake
+
+| Policy | Session | Peak concurrent positions | Peak committed stake | Unresolved stake at tape end | Unpriced unresolved stake | Realized PnL | Unresolved last-mark PnL estimate |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Fixed baseline | 4 | 58 | $58 | $58 | $46 | -$0.83 | -$0.51 on priced subset |
+| Pure trailing | 4 | 73 | $73 | $73 | $46 | $0.00 | -$1.38 on priced subset |
+| Pure flow exhaustion | 4 | 73 | $73 | $73 | $46 | $0.00 | -$1.38 on priced subset |
+| Integrated combined | 4 | 66 | $66 | $66 | $46 | -$0.47 | -$0.90 on priced subset |
+| Fixed baseline | 5 | 4 | $4 | $2 | $0 | -$1.38 | -$0.10 |
+| Pure trailing | 5 | 27 | $27 | $27 | $0 | +$1.91 | -$8.00 |
+| Pure flow exhaustion | 5 | 27 | $27 | $27 | $0 | +$3.78 | -$7.92 |
+| Integrated combined | 5 | 6 | $6 | $4 | $0 | -$2.16 | -$0.05 |
+
+Session 5's pure trailing and flow policies look positive if only resolved exits are counted. But all 27 unresolved positions in each policy remain open. Marking each at its last observed executable reserve quote gives an estimated combined realized-plus-unrealized PnL of about -$6.09 for trailing and -$4.14 for flow exhaustion. These are terminal mark estimates, not actual exits, and may be stale; they nevertheless show why resolved-only means are misleading.
+
+Session 4 is worse from a coverage perspective: trailing and flow leave all 73 entries unresolved, with 46 positions carrying no post-entry mark at all. Their full terminal PnL is not identifiable from this tape. The integrated combined rule leaves 66 positions unresolved, including the same 46 unpriced positions.
+
+The realized-only drawdown field is not full portfolio drawdown: it excludes mark-to-market on open positions. A complete equity curve still requires reliable global event ordering and mark updates for every open position. The exposure audit is a conservative capital-commitment diagnostic, not a validated portfolio simulator.
