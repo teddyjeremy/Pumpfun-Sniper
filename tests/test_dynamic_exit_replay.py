@@ -133,6 +133,38 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertLessEqual(boundary, -1.0)
         self.assertGreaterEqual(boundary, -8.0)
 
+
+    def test_adaptive_combined_v3_triggers_dynamic_initial_stop_before_trailing_activation(self):
+        original_sell = mod.BASE.sell_lamports
+        original_impact = mod.estimate_exit_impact_bps
+        values = iter([1_000_000, 990_000, 930_000, 940_000, 930_000])
+        mod.BASE.sell_lamports = lambda *args: next(values)
+        mod.estimate_exit_impact_bps = lambda *args: 5.0
+        try:
+            entry = {"_slot":1,"_ms":1000,"_post":(30_000_000_000,1_000_000_000_000_000)}
+            def event(slot):
+                return {
+                    "slot":slot,"elapsed_ms":slot*1000,"post_state":[1,1],
+                    "fee_basis_points":95,"creator_fee_basis_points":0,
+                    "is_buy":True,"user":"external-wallet","creator":"creator-wallet",
+                    "sol_amount":1,"token_amount":1,
+                }
+            chain=[{"slot":1,"elapsed_ms":1000,"post_state":[1,1]},
+                   event(2),event(3),event(4),event(5)]
+            position={"chain":chain,"entry":entry,"entry_pos":0,"tokens":10,
+                      "stake":1_000_000,"entry_fee_bps":95,"exit_horizon_ms":0,
+                      "entry_exit_impact_bps":5.0}
+            result=mod.execute_policy(position,"adaptive_combined_v3",0,95,0,"event",8.0,0)
+            self.assertEqual(result["status"],"resolved")
+            self.assertEqual(result["reason"],"adaptive_protective_stop_v3")
+            self.assertEqual(result["trigger"]["trigger_slot"],4)
+            self.assertGreater(result["trigger"]["protective_boundary_pct"],-8.0)
+            self.assertFalse(result["trigger"]["trailing_diagnostics"]["active"])
+            self.assertEqual(result["exit_slot"],5)
+        finally:
+            mod.BASE.sell_lamports = original_sell
+            mod.estimate_exit_impact_bps = original_impact
+
     def test_external_flow_ignores_creator_and_counts_sells(self):
         events = [
             {"user":"creator","creator":"creator","is_buy":False,"sol_amount":"90"},
