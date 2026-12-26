@@ -31,6 +31,8 @@ class MatchedIntelligenceAuditTests(unittest.TestCase):
         self.assertEqual(result["no_entry_abstentions"], 1)
         self.assertEqual(result["entry_attempts"], 2)
         self.assertEqual(result["unresolved_after_entry"], 1)
+        self.assertEqual(result["unresolved_zero_later_states"], 1)
+        self.assertEqual(result["unresolved_observed_states_no_tp_sl"], 0)
 
 
 if __name__ == "__main__":
