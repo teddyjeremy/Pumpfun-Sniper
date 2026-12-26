@@ -31,7 +31,6 @@ Each notification is stored in `raw_transactions.jsonl` with:
 
 After collection, the workflow runs a signature-based RPC recovery pass when reconnects were recorded. It overlaps the last delivered slot by 100 slots (to cover mid-slot disconnects), queries both program addresses through the current confirmed slot, fetches missing transaction payloads, and writes them separately to `recovered_transactions.jsonl` with a `recovery_status.json` coverage report. The separate file is intentional: recovered RPC transactions have chain `blockTime` (second resolution), while live Parsed Streams notifications use local receipt time. They must not be silently mixed into the provisional 10-second windows until launch and trade timestamps are normalized to a common chain-time basis. Recovery is best-effort and can still report unavailable transactions or RPC errors; inspect its status file.
 
-The Parsed Streams collector enforces a configurable hard cap of `MAX_HELIUS_EVENTS` delivered events, defaulting to 100,000 (approximately one credit per delivered event). The implementation and validation are documented in [the event-cap audit](research/HELIUS_EVENT_CAP_AUDIT_2026-12-26.md). It stops the stream immediately after processing the event that reaches the cap and records the cap and stop reason in `collector_status.json`. Set a lower value for a budgeted test. This is a client-side delivered-event cap, not a guaranteed time limit; actual account billing should still be checked in the Helius dashboard. Automatic RPC gap recovery is disabled for all budgeted Parsed runs. Delivered-event count and estimated credits are recorded separately from unique signatures.
 
 The stream currently supports **confirmed** commitment only. Its subscription filter requests both failed transactions and CPI instructions. Its documented notification schema returns `blockTime: null` and does not include RPC pre/post token-balance arrays. Therefore, local receipt time is not chain execution time. The current 10-second analysis builder uses receipt time as a provisional observation window; it must not be interpreted as an exact chain-time replay. Slot and instruction data are retained for later ordering and enrichment. This is an important limitation for a strategy whose entry and exit must both occur within the first 10 seconds.
 
@@ -59,10 +58,8 @@ In Parsed mode, eligibility is based on when the confirmed launch notification r
 2. Open **Actions → Collect Pump.fun data → Run workflow**.
 3. Set `duration_minutes` (default 30; allowed range 1–180).
 4. Leave `collector_mode` as **parsed** for the recommended run. Choose **standard** only to compare against the old RPC-fetch path.
-5. Set `max_helius_events` to a budget you are comfortable with (default 100,000; use a lower cap such as 5,000 for a small metadata-validation run). The collector stops when this delivered-event cap is reached.
 6. Download the `pumpfun-raw-...` artifact after the workflow completes.
 
-The workflow is manual-only. Artifacts are retained for 30 days. The Parsed Streams event cap is configurable per run and is enforced by the collector.
 
 ## Output files
 
