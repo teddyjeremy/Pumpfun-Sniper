@@ -10,7 +10,10 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-from post_entry_chain_gap_audit import audit_gap, load_jsonl
+try:
+    from .post_entry_chain_gap_audit import audit_gap, load_jsonl
+except ImportError:
+    from post_entry_chain_gap_audit import audit_gap, load_jsonl
 
 PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 SCAN_URL = "https://mainnet.helius-rpc.com/v1/parsed-events/scan"
@@ -51,7 +54,9 @@ def extract_trade_events(transaction, target_mint):
             "mint": mint,
             "signature": signature,
             "slot": slot,
-            "transaction_index": parsed.get("transactionIndex", transaction.get("transactionIndex")),
+            "transaction_index": (parsed.get("transactionIndex")
+                                 if parsed.get("transactionIndex") is not None
+                                 else transaction.get("transactionIndex")),
             "block_time": parsed.get("blockTime"),
             "received_at": None,
             "elapsed_ms": None,
