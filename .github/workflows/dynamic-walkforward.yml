@@ -60,7 +60,7 @@ jobs:
       - name: Reconstruct reserve transitions and causal features
         run: |
           set -euo pipefail
-          for s in s1 s2 s3 s4; do
+          for s in s1 s2 s3 s4 s5; do
             var="${s^^}_DIR"
             dir="${!var}"
             python analysis/reserve-transition-reconstruct.py "$dir/trade_events.jsonl" --out "$dir/reserve-transition"
@@ -74,7 +74,7 @@ jobs:
       - name: Build strict replay labels at four slippage levels
         run: |
           set -euo pipefail
-          for s in s1 s2 s3 s4; do
+          for s in s1 s2 s3 s4 s5; do
             var="${s^^}_DIR"
             dir="${!var}"
             mkdir -p "$dir/strict-chain-replay"
