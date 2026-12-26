@@ -1062,3 +1062,16 @@ The expanding 67th-percentile / 30-prior-launch gate was applied **before entry 
 - Creator inventory size alone did not distinguish the seven sell-trigger cases from other entries; the actual creator sell event and its share of contemporaneous sell flow were more directly associated. Keep creator flow separate from external-wallet flow.
 - Full report: `research/CREATOR_INVENTORY_AND_SELL_PRESSURE_AUDIT_2026-12-26.md`; script `analysis/creator_inventory_sell_pressure_audit.py`; tests `tests/test_creator_inventory_sell_pressure_audit.py`.
 - Decision: creator inventory and sell pressure are high-priority research features, not approved hard vetoes. Test creator sell-aware exit and prior-launch creator behaviour with point-in-time features. Session 6 remains untouched.
+
+
+## Point-in-time creator prior-sell history — sessions 4–5
+
+- Workflow [51997767838](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51997767838) succeeded; artifact [17930773973](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51997767838/artifacts/17930773973). Validation [51997767840](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51997767840) passed.
+- Creator identity requires launch `creator == create_user`; prior history uses strict earlier slots. Session-5 current launch history includes all session-4 launches plus only earlier session-5 launches.
+- Session 4: among launches by creators with prior launch history, prior sellers sold current launch in 22/49 (44.9%) versus 2/704 (0.28%) for repeat creators with no prior sells. First-time creators sold 56/225 (24.9%).
+- Session 5 cross-session test: prior sellers sold current launch in 26/33 (78.8%) across 17 creators; repeat never-sellers sold in 2/356 (0.56%) across 47 creators; first-time creators sold in 62/139 (44.6%).
+- Prior sell-rate >=75% group: current sell rate 72.7% in session4 and 92.3% in session5. Small but consistent creator-behaviour phenotype.
+- In the gated session5 entry cohort, the only creator with prior history had sold 1/3 prior launches; on the current launch it sold 4.374 SOL before entry (first sell at1.737s; bot entry at4.298s), then another1.149 SOL through trigger; the trade lost -7.03%. The other five were first-time creators; three resolved profitably, one unresolved after a large creator pre-entry sell, and one unresolved with no creator sell.
+- Decision: creator prior-sell history is a promising continuous risk prior, not a hard veto or direct PnL signal. First-time creators remain a separate high-uncertainty cohort. Combine prior history with current creator sell flow and remaining inventory.
+- Full report: `research/CREATOR_PRIOR_SELL_HISTORY_AUDIT_2026-12-26.md`; script `analysis/creator_prior_sell_history_audit.py`; tests `tests/test_creator_prior_sell_history_audit.py`.
+- Keep session 6 untouched for independent confirmation.
