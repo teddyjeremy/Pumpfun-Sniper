@@ -184,3 +184,12 @@ The untouched sixth session remains reserved for independent confirmation after 
 - The cumulative session-risk replay's realized net PnL is approximately -$0.41, with approximately $0.46 of terminal unresolved stake still unpriced. The remaining three open positions have no executable post-entry state and continue to reserve all three slots.
 - Remaining unresolved positions in the current concurrent-risk replay: `7y4wYK3n...`, `61CF7MHU...`, and `HavEyyvK...`. The next bounded backfill should target the earliest actually opened unresolved position; do not backfill abstained candidates as if they were positions.
 - Recovery run: [run 51979244024](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979244024), artifact 17923824584. No live trading.
+
+
+### Thirteenth session-4 portfolio position recovered
+
+- Backfill targeted `7y4wYK3n...`, recovered 32 new unique TradeEvents (33 Helius credits; complete slot window), and expanded the path from zero to 37 continuous post-entry states.
+- In the concurrent-risk replay it exited via adaptive trailing v2: peak +17.95%, trigger +12.41%, trailing boundary +13.49%, next eligible fill +9.34% net. The trigger-to-fill gap was -3.07 percentage points. This is a real profit-protection example, but not evidence of overall positive expectancy.
+- The concurrent-risk replay now has 14 resolved, 3 unresolved/open and 56 abstentions; mean resolved return -19.86%, with 11 hard-loss exits and 3 adaptive-trailing exits (two profitable, one losing). The cumulative session-risk replay has 14 resolved, 3 unresolved and 56 abstentions; mean resolved return -13.80%, all 14 exits hard-loss, realized net PnL about -$0.42, and about $0.45 unresolved stake still unpriced.
+- Remaining unresolved positions in the concurrent-risk replay: `61CF7MHU...`, `HavEyyvK...`, and `AU35oSA...`; all retain the three slots. Next recovery targets the earliest actually opened unresolved position, `61CF7MHU...`.
+- Recovery run: [run 51979634081](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51979634081), artifact 17924242063. No live trading.
