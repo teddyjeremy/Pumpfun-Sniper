@@ -817,3 +817,18 @@ All-mint strict-chain replay (1,206 attempts):
 The less-negative mean among the event-mode resolved subset is not an improvement; the set contains 33 additional near-stop cases that remain unresolved under the lower fixed fee. Most attempts remain unresolved and cannot be treated as neutral outcomes.
 
 **Decision:** no approved strategy; preserve frozen rules and abstention. Next: add explicit missing-exit-fee diagnostics, then analyze reserve-chain fragmentation by instruction variant, quote mint and slot distance. Full report: `research/EVENT_FEE_MODE_COMPARISON_2026-12-26.md`.
+
+
+## 2026-12-26 — Archived TradeEvent metadata coverage audit
+
+Audited the four original collection artifacts offline; no Helius calls. Across 13,853 TradeEvent rows, protocol/creator/buyback fee bps and quote_transfer_fee fields were populated on every row, but transaction_index was null on every row. The generic instruction_name was always TradeEvent; trade_instruction_name, quote_mint, virtual/real quote reserves, block0_fee, cashback and holder_rewards were absent from all historical rows.
+
+Fee schedules were heterogeneous: 12,853 rows at 125 combined bps, 701 at 225, 238 at 195, 4 at 295, and a small remainder at 30/50/95/100 bps. Thus 943 events (6.8%) exceeded 125 combined bps; fixed 125 bps is not a valid substitute for per-event fees. buyback_fee is an allocation subset, not additive.
+
+Found 570 quote-only candidates across 246 session-mint appearances (130, 226, 163, 51 by session). Every candidate mint had no valid SOL-reserve event in that session, but quote_mint is absent, so they remain unconfirmed non-SOL candidates and stay out of SOL replay.
+
+The raw transaction subset matches only 5,109/13,853 TradeEvent rows (36.9%); variant counts in that subset are selected, not representative. It shows examples of buy/sell v2/v3 and exact quote-in variants, but cannot establish full-session prevalence.
+
+Added reproducible audit script `analysis/archived_tradeevent_metadata_audit.py` and report `research/ARCHIVED_TRADEEVENT_METADATA_COVERAGE_2026-12-26.md`. The current collector already attempts to preserve transaction_index (when supplied), trade_instruction_name, quote_mint, quote reserves and additional fee fields. Old artifacts cannot be retroactively repaired.
+
+**Next:** use a bounded future parsed-stream session specifically to validate those new metadata fields and the instruction allowlist; if transaction_index remains null, preserve that provider limitation rather than infer order. No new collection was started in this audit.
