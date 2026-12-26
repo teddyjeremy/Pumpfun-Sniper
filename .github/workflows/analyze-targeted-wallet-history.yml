@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
       SOURCE_RUN_ID: "51939600353"
       BACKFILL_RUN_ID: "51956407275"
     steps:
@@ -61,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wallet-transfer-analysis-\${{ github.run_id }}-\${{ github.run_attempt }}
+          name: wallet-transfer-analysis-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             data/wallet-history-index.json
             data/wallet-transfer-analysis/
