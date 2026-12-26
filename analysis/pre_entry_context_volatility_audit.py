@@ -124,6 +124,9 @@ def load_session_from_snapshots(session, snapshots, replay_path):
             "reason": trade.get("reason"),
             "exit_net_pct": trade.get("exit_net_pct"),
             "features": feats,
+            "launch_order": (
+                snapshots.get(trade.get("mint"), {}).get(2000, {}).get("launch_order")
+            ),
         })
     return rows
 
@@ -202,7 +205,104 @@ def prior_only_threshold_sensitivity(rows, session4_distribution):
     return output
 
 
-def summarize(rows, session4_distribution):
+def expanding_prior_threshold_sensitivity(rows, session4_snapshots, session5_snapshots,
+                                           quantile=0.67, minimum_prior_launches=30):
+    def ordered_values(snapshot_map):
+        items = []
+        for mint, snaps in snapshot_map.items():
+            if 2000 not in snaps:
+                continue
+            feats = feature_row(snaps)
+            order = snaps[2000].get("launch_order")
+            if feats is None or feats.get("net_buy_depth") is None or order is None:
+                continue
+            items.append((int(order), mint, float(feats["net_buy_depth"])))
+        return sorted(items)
+
+    s4_ordered = ordered_values(session4_snapshots)
+    s5_ordered = ordered_values(session5_snapshots)
+    s4_index = {mint: i for i, (_, mint, _) in enumerate(s4_ordered)}
+    s5_index = {mint: i for i, (_, mint, _) in enumerate(s5_ordered)}
+    s4_values = [value for _, _, value in s4_ordered]
+
+    def classify_session(session, base_prior, ordered, index_map):
+        output = []
+        for row in [item for item in rows if item["session"] == session]:
+            mint = row["mint"]
+            if row["features"] is None or row["features"].get("net_buy_depth") is None:
+                category, threshold = "unknown_missing_feature", None
+            elif mint not in index_map:
+                category, threshold = "unknown_missing_launch_order", None
+            else:
+                prior = base_prior + [value for _, _, value in ordered[:index_map[mint]]]
+                if len(prior) < minimum_prior_launches:
+                    category, threshold = "unknown_insufficient_history", None
+                else:
+                    threshold = linear_quantile(prior, quantile)
+                    category = (
+                        "flagged_high_net_buy_depth"
+                        if row["features"]["net_buy_depth"] > threshold
+                        else "passed_low_net_buy_depth"
+                    )
+            output.append({
+                "status": row["status"],
+                "reason": row["reason"],
+                "exit_net_pct": row["exit_net_pct"],
+                "category": category,
+                "threshold": threshold,
+            })
+        return output
+
+    def stats(group):
+        resolved = [row["exit_net_pct"] for row in group
+                    if row["status"] == "resolved" and row["exit_net_pct"] is not None]
+        return {
+            "entries": len(group),
+            "resolved": len(resolved),
+            "unresolved": sum(row["status"] == "unresolved" for row in group),
+            "capacity_abstained": sum(
+                row["status"] == "abstained"
+                and row["reason"] == "portfolio_concurrent_position_cap"
+                for row in group
+            ),
+            "wins": sum(value > 0 for value in resolved),
+            "losses": sum(value < 0 for value in resolved),
+            "mean_net_pct": statistics.mean(resolved) if resolved else None,
+            "median_net_pct": statistics.median(resolved) if resolved else None,
+        }
+
+    s4_rows = classify_session("s4", [], s4_ordered, s4_index)
+    s5_rows = classify_session("s5", s4_values, s5_ordered, s5_index)
+    result = {}
+    for session, classified in (("s4", s4_rows), ("s5", s5_rows)):
+        result[session] = {
+            category: stats([row for row in classified if row["category"] == category])
+            for category in (
+                "flagged_high_net_buy_depth",
+                "passed_low_net_buy_depth",
+                "unknown_insufficient_history",
+                "unknown_missing_feature",
+                "unknown_missing_launch_order",
+            )
+        }
+        thresholds = [row["threshold"] for row in classified if row["threshold"] is not None]
+        result[session]["thresholds"] = {
+            "count": len(thresholds),
+            "min": min(thresholds) if thresholds else None,
+            "median": statistics.median(thresholds) if thresholds else None,
+            "max": max(thresholds) if thresholds else None,
+        }
+    result["rule"] = {
+        "quantile": quantile,
+        "minimum_prior_launches": minimum_prior_launches,
+        "session5_prior_history_includes_all_session4_launches": True,
+        "current_launch_excluded_from_its_own_threshold": True,
+        "missing_feature_or_insufficient_history": "abstain",
+    }
+    return result
+
+
+def summarize(rows, session4_distribution, session4_snapshots, session5_snapshots):
     coverage = {}
     for session in sorted({row["session"] for row in rows}):
         group = [row for row in rows if row["session"] == session]
@@ -280,6 +380,12 @@ def summarize(rows, session4_distribution):
         "session4_prior_only_net_buy_depth_thresholds_tested_on_session5": (
             prior_only_threshold_sensitivity(rows, session4_distribution)
         ),
+        "expanding_prior_only_net_buy_depth_rule": (
+            expanding_prior_threshold_sensitivity(
+                rows, session4_snapshots, session5_snapshots,
+                quantile=0.67, minimum_prior_launches=30
+            )
+        ),
         "limitations": [
             "Only sessions 4 and 5; no independent holdout.",
             "Feature snapshots use local receipt time, not exact transaction time.",
@@ -310,7 +416,7 @@ def main():
         if (feats := feature_row(snaps)) is not None
         and feats.get("net_buy_depth") is not None
     ]
-    result = summarize(rows, session4_distribution)
+    result = summarize(rows, session4_distribution, session4_snapshots, session5_snapshots)
     result["method"] = {
         "entry_context_cutoff_ms": 2000,
         "price_snapshots_ms": list(SNAPSHOTS),
