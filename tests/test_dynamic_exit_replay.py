@@ -186,6 +186,41 @@ class DynamicExitReplayTests(unittest.TestCase):
             mod.BASE.sell_lamports = original_sell
             mod.estimate_exit_impact_bps = original_impact
 
+    def test_v4_policy_uses_precise_depth_ratio_without_false_tightening(self):
+        original_sell = mod.BASE.sell_lamports
+        original_impact = mod.estimate_exit_impact_bps
+        original_precise = mod.estimate_exit_impact_bps_precise
+        values = iter([1_000_000, 990_000, 930_000, 940_000, 930_000])
+        mod.BASE.sell_lamports = lambda *args: next(values)
+        mod.estimate_exit_impact_bps = lambda *args: 2.0
+        mod.estimate_exit_impact_bps_precise = lambda *args: 0.70
+        try:
+            entry = {"_slot":1,"_ms":1000,"_post":(30_000_000_000,1_000_000_000_000_000)}
+            def event(slot):
+                return {
+                    "slot":slot,"elapsed_ms":slot*1000,"post_state":[1,1],
+                    "fee_basis_points":95,"creator_fee_basis_points":0,
+                    "is_buy":True,"user":"external-wallet","creator":"creator-wallet",
+                    "sol_amount":1,"token_amount":1,
+                }
+            chain=[{"slot":1,"elapsed_ms":1000,"post_state":[1,1]},
+                   event(2),event(3),event(4),event(5)]
+            position={"chain":chain,"entry":entry,"entry_pos":0,"tokens":10,
+                      "stake":1_000_000,"entry_fee_bps":95,"exit_horizon_ms":0,
+                      "entry_exit_impact_bps":1.0,
+                      "entry_exit_impact_bps_precise":1.0}
+            result=mod.execute_policy(position,"adaptive_combined_v4_precise_depth",0,95,0,"event",8.0,0)
+            self.assertEqual(result["status"],"resolved")
+            self.assertEqual(result["reason"],"adaptive_protective_stop_v4_precise_depth")
+            state=result["adaptive_state_history"][-1]
+            self.assertAlmostEqual(state["exit_impact_ratio_precise"],0.70)
+            self.assertAlmostEqual(state["protective_diagnostics"]["depth_deterioration"],0.70)
+            self.assertEqual(state["protective_diagnostics"]["tightening_pct_points"],0.0)
+        finally:
+            mod.BASE.sell_lamports = original_sell
+            mod.estimate_exit_impact_bps = original_impact
+            mod.estimate_exit_impact_bps_precise = original_precise
+
     def test_external_flow_ignores_creator_and_counts_sells(self):
         events = [
             {"user":"creator","creator":"creator","is_buy":False,"sol_amount":"90"},
