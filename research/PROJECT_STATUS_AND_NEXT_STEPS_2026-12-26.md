@@ -2,11 +2,13 @@
 
 ## Executive status
 
-The repository is an on-chain data collection and offline replay research project. It is not a live trading bot: the README explicitly states that it does not connect a wallet or submit trades. Keep signing and real-money execution disabled.
+The repository is an on-chain data collection and offline replay research project. It is not a live trading bot: no wallet signing or real-money execution is enabled.
 
-**Current conclusion: no validated profitable strategy has been established.** The four-session chronological walk-forward is complete, but its evidence does not justify trading. The adaptive policy emitted 24,002 snapshots and abstained on all 24,002 at 50, 100, 200 and 300 bps adverse slippage per side.
+**Current conclusion: no validated profitable strategy has been established.** Five chronological sessions have now been profiled for wallet/creator recurrence. The five-session adaptive walk-forward abstained on every candidate snapshot. A separate full-lifecycle exit replay on sessions 4 and 5 tested fixed, volatility, thesis-invalidation, trailing, flow-exhaustion and combined exits, plus reserve-depth sizing and portfolio exposure diagnostics. None has been promoted.
 
-This status note separates completed evidence from the next experiment. It does not promote any candidate or alter frozen entry rules.
+The most important new participant-intelligence result is a targeted historical wallet-history backfill: it identified direct pretrade SOL transfers, repeated fee-payer/funding participants (Agm and FHpc), and a complex ARu4 funding/transfer network including four pretrade transfers to 8EY. These are observed transaction relationships, not proof of common ownership or profitable edge.
+
+Keep the sixth session untouched for independent confirmation. Do not tune entry/exit thresholds on the five existing sessions and then call the result out-of-sample. Continue research using existing archives and targeted historical backfills; collect additional sessions only where a defined evidence gap requires them.
 
 ## Repository and latest verified activity
 
