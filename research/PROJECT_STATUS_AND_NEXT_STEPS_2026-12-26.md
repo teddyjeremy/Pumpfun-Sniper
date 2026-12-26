@@ -245,3 +245,23 @@ The expanded mandate is documented in `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_
 - Causal out-of-sample tests of wallet-only, creator-only, graph-only and combined intelligence against a market-flow-only baseline, with cold-start coverage and uncertain-link sensitivity reported.
 
 The active 15-minute Parsed Streams run is only a collector/metadata validation sample. It cannot establish complete wallet or creator histories by itself. After its artifact is available, audit the captured fields first; then identify the minimum targeted public on-chain history needed to build longitudinal profiles. Keep data provenance, time availability, missingness and confidence attached to every feature. No live execution.
+
+
+## Run #12 completed — participant intelligence coverage audited (2026-12-26)
+
+Collection [run #12](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600353) completed successfully and uploaded artifact `pumpfun-raw-51939600353-1` (artifact ID 17908963578; 29.0 MB compressed). The offline audit is documented in `research/PARTICIPANT_INTELLIGENCE_COVERAGE_AUDIT_RUN12_2026-12-26.md`.
+
+Key measured coverage:
+- 45,564 delivered notifications, zero duplicate notifications, 532 launch records.
+- 10,569 compact TradeEvent rows across 135 traded mints and 1,967 participant wallets; 133 distinct creator values in the TradeEvent tape and 155 distinct launch creator values.
+- 3,372 detailed raw transactions, matching 3,312 / 10,444 unique TradeEvent signatures (31.7%); raw subset contains 8,808 native-transfer edges and 4,402 token-transfer edges.
+- 681 wallets appear across multiple mints in this sample; 59 creator values appear on more than one launch record, with a maximum of 32 launch records for one creator value.
+
+Important blockers discovered:
+- `transaction_index` remains null on all 10,569 TradeEvent rows; same-slot ordering is not resolved.
+- `block_time` is null and all event timestamps are local confirmed-notification receipt times.
+- TradeEvent creator versus launch creator agrees on only 6,345 / 10,569 rows (60.0%). Investigate creator-field semantics/decoder before creator attribution or creator-wallet scoring. Four launch records also have creator/create_user differences.
+- Raw transaction detail is selective, not a representative census; do not use missing raw transfer edges as proof of no relationship.
+- 359 Mayhem launches were excluded by current collector policy; 97 of 118 launches evaluated by the existing cohort filter were rejected.
+
+**Next work is now participant intelligence, not threshold tuning:** (1) resolve creator identity-field mismatches per mint; (2) build wallet event histories and cross-session recurrence with point-in-time cutoffs; (3) build creator/deployer launch histories; (4) construct a typed time-aware funding/transfer/participation graph using direct evidence; (5) label historical wallet/creator outcomes only where executable paths and fee coverage support them; (6) test incremental out-of-sample value of wallet-only, creator-only, graph-only and combined features against market-flow-only baselines. No strategy or wallet reputation is promoted from this one short session.
