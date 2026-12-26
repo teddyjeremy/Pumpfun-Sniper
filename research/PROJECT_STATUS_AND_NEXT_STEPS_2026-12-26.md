@@ -655,3 +655,18 @@ At 100 bps:
 Research report: `research/ADAPTIVE_TRAILING_STOP_LOSS_EXPERIMENT_2026-12-26.md`; code: `analysis/dynamic-exit-replay.py`; tests: `tests/test_adaptive_trailing_stop.py`.
 
 Next: measure trigger-to-successor loss-gap distributions and test depth-constrained position sizes under explicit portfolio risk budgets. Do not tune the trailing percentages further on sessions 4/5. Keep session 6 untouched for confirmation.
+
+
+## Exit-gap and position-risk audit — 2026-12-26
+
+Audited trigger-to-successor gaps and position sizing from the session-4/5 adaptive trailing v2 artifacts at 100 bps per side.
+
+- Session-5 adaptive v2: 50 resolved, 4 unresolved; median trigger-to-fill gap -1.15 percentage points, P10 -5.61 pp, worst -10.19 pp.
+- One worst resolved trade was already at -52.56% net when the hard-cap trigger became observable; successor fill was -52.58%. This is a pre-trigger state jump, not a large successor-fill gap.
+- At $0.25 / $0.50 / $1 / $2 / $5 fixed stake, worst session-5 adaptive-v2 resolved dollar loss was approximately -$0.137 / -$0.267 / -$0.526 / -$1.045 / -$2.605. Smaller sizing scales dollar loss but does not prevent percentage collapse.
+- Entry depth caps of 5–50 bps did not prevent later reserve collapse. Entry-time depth is not future exit liquidity.
+- Legacy pure trailing retained 27 unresolved session-5 positions with median last mark near -30.27%; its positive resolved-only average is selection-biased.
+
+**Decision:** stop formulas alone cannot guarantee a hard maximum loss across discontinuous reserve moves. Keep adaptive trailing research-only. Next build a conservative loss-at-next-state sizing model, portfolio-wide concurrent exposure cap, and abstention/kill conditions for unreliable reserve continuity or sell quotes. Do not retune trailing thresholds on sessions 4/5.
+
+Report: `research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md`; reproducible code: `analysis/exit_gap_risk_audit.py`; tests: `tests/test_exit_gap_risk_audit.py`.
