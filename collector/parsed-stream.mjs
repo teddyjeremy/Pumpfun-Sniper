@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { creatorUpdateObservation } from "./creator-updates.mjs";
 
 const apiKey = process.env.HELIUS_API_KEY;
 if (!apiKey) {
@@ -19,7 +20,7 @@ const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
   programs: [programs.pumpfun],
-  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2", "set_creator", "set_metaplex_creator", "admin_set_creator", "migrate_bonding_curve_creator", "admin_cto", "admin_cto_pool"],
+  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2", "set_creator", "set_metaplex_creator", "admin_set_creator", "migrate_bonding_curve_creator"],
   includeFailed: false,
   includeCpi: true
 };
@@ -197,24 +198,6 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
-  for (const ix of instructions) {
-    if (ix?.programId !== programs.pumpfun) continue;
-    const instruction = normalized(ix?.instructionName);
-    if (!["setcreator", "setmetaplexcreator", "adminsetcreator", "migratebondingcurvecreator", "admincto", "adminctopool"].includes(instruction)) continue;
-    const args = ix?.decoded?.args ?? {};
-    writeJsonl(streams.events, {
-      type: "creator_update_instruction_observed",
-      signature: tx.signature,
-      slot,
-      notification_received_at: receivedAt,
-      instruction_name: ix.instructionName ?? null,
-      mint: args.mint ?? args.baseMint ?? args.base_mint ?? null,
-      old_creator: args.oldCreator ?? args.old_creator ?? null,
-      new_creator: args.newCreator ?? args.new_creator ?? args.creator ?? args.coinCreator ?? args.coin_creator ?? null,
-      decoded_args: args,
-      evidence_scope: "instruction_observed_only; verify instruction semantics and transaction success before applying as a creator-state transition"
-    });
-  }
   if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {
     lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
   }
@@ -224,6 +207,16 @@ function recordNotification(message) {
   const status = value.transactionStatus ?? tx.status ?? null;
   const error = value.error ?? tx.error ?? null;
   const failed = String(status ?? "").toLowerCase() === "error" || String(status ?? "").toLowerCase() === "failed" || error != null;
+  for (const ix of instructions) {
+    if (ix?.programId !== programs.pumpfun) continue;
+    const observation = creatorUpdateObservation(ix, {
+      signature: tx.signature,
+      slot,
+      receivedAt,
+      transactionStatus: failed ? "failed" : "successful"
+    });
+    if (observation) writeJsonl(streams.events, observation);
+  }
   if (failed) {
     stats.failed_transactions += 1;
     const errorKey = tx.error == null ? "error_missing" : JSON.stringify(tx.error);
