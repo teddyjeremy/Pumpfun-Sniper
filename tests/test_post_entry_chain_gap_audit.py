@@ -52,7 +52,7 @@ class PostEntryChainGapAuditTests(unittest.TestCase):
     def test_same_slot_event_is_not_ordered_as_successor(self):
         mint="mint-C"
         entry=event(mint,10,110,90,10,10,True,1)
-        same_slot=event(mint,10,120,80,10,10,True,2)
+        same_slot=event(mint,10,140,60,20,20,True,2)
         replay={"policies":{"adaptive_trailing_stop_v2":{"trades":[{
             "mint":mint,"entry_slot":10,"entry_source_line":1,
             "post_entry_chain_states":0
