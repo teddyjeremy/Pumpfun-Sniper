@@ -254,6 +254,54 @@ def main():
     for edge in fee_edges:
         edge.pop("total_lamports", None)
 
+    handoff_groups = defaultdict(list)
+    for transfer in token_transfer_rows:
+        if transfer["sender"] == transfer["recipient"]:
+            continue
+        if transfer["order_vs_recipient_first_trade"] != "strictly_pre_first_observed_trade":
+            continue
+        session, sender, recipient, mint = (transfer["session"], transfer["sender"],
+                                            transfer["recipient"], transfer.get("mint"))
+        if not mint or (session, sender, mint) not in wallet_mint_trade or (session, recipient, mint) not in wallet_mint_trade:
+            continue
+        handoff_groups[(session, sender, recipient, mint)].append(transfer)
+
+    handoff_patterns = []
+    for (session, sender, recipient, mint), transfers in handoff_groups.items():
+        sender_trades = wallet_mint_trade[(session, sender, mint)]
+        recipient_trades = wallet_mint_trade[(session, recipient, mint)]
+        recipient_first = min(recipient_trades, key=lambda r: (
+            r["slot"] if r["slot"] is not None else 2**63,
+            r.get("received_at") or "", r.get("signature") or ""))
+        transfer_slots = [r["slot"] for r in transfers if r.get("slot") is not None]
+        last_transfer_slot = max(transfer_slots) if transfer_slots else None
+        sender_before_or_same = [r for r in sender_trades
+                                 if r["slot"] is not None and last_transfer_slot is not None
+                                 and r["slot"] <= last_transfer_slot]
+        decimals = max((as_int(r.get("decimals")) or 0 for r in transfers), default=0)
+        raw_total = sum(as_int(r.get("raw_token_amount")) or 0 for r in transfers)
+        handoff_patterns.append({
+            "session": session, "sender_wallet": sender, "recipient_wallet": recipient,
+            "mint": mint, "transfer_count": len(transfers),
+            "total_raw_token_amount": raw_total, "decimals": decimals,
+            "total_token_amount": raw_total / (10 ** decimals) if decimals else None,
+            "first_transfer_slot": min(transfer_slots) if transfer_slots else None,
+            "last_transfer_slot": last_transfer_slot,
+            "recipient_first_trade_slot": recipient_first["slot"],
+            "recipient_first_trade_action": "buy" if recipient_first["is_buy"] else "sell",
+            "recipient_first_trade_lag_slots": (
+                recipient_first["slot"] - last_transfer_slot
+                if recipient_first["slot"] is not None and last_transfer_slot is not None else None),
+            "sender_trade_count_before_or_same_slot": len(sender_before_or_same),
+            "sender_buy_count_before_or_same_slot": sum(r["is_buy"] for r in sender_before_or_same),
+            "sender_sell_count_before_or_same_slot": sum(not r["is_buy"] for r in sender_before_or_same),
+            "sender_buy_sol_before_or_same_slot": sum(
+                r["sol_amount"] for r in sender_before_or_same if r["is_buy"]) / 1_000_000_000,
+            "sender_same_slot_order_ambiguous": any(
+                r["slot"] == last_transfer_slot for r in sender_before_or_same),
+            "interpretation": "observed token handoff before recipient's first observed trade; not proof of common ownership or intent",
+        })
+
     wallet_profiles = []
     for (session, wallet), rows in wallet_trade.items():
         buys = [r for r in rows if r["is_buy"]]
@@ -289,6 +337,9 @@ def main():
         "token_transfer_edges_involving_known_traders": len(token_transfer_rows),
         "token_transfer_same_slot_ambiguous": sum(
             r["order_vs_recipient_first_trade"] == "same_slot_order_ambiguous" for r in token_transfer_rows),
+        "wallet_to_wallet_pretrade_token_handoff_patterns": len(handoff_patterns),
+        "wallet_to_wallet_pretrade_handoff_recipient_first_sell": sum(
+            r["recipient_first_trade_action"] == "sell" for r in handoff_patterns),
         "pre_first_observed_trade_native_transfer_events": len(pretrade_rows),
         "aggregated_pretrade_direct_transfer_edges": len(pretrade_edges),
         "same_slot_ambiguous_native_transfer_events": len(same_slot_rows),
@@ -327,6 +378,13 @@ def main():
     write_csv(os.path.join(args.output_dir, "wallet_token_transfer_edges.csv"), token_transfer_rows,
               ["session","sender","recipient","mint","slot","signature","transfer_index",
                "raw_token_amount","decimals","token_standard","order_vs_recipient_first_trade"])
+    write_csv(os.path.join(args.output_dir, "wallet_token_handoff_patterns.csv"), handoff_patterns,
+              ["session","sender_wallet","recipient_wallet","mint","transfer_count",
+               "total_raw_token_amount","decimals","total_token_amount","first_transfer_slot",
+               "last_transfer_slot","recipient_first_trade_slot","recipient_first_trade_action",
+               "recipient_first_trade_lag_slots","sender_trade_count_before_or_same_slot",
+               "sender_buy_count_before_or_same_slot","sender_sell_count_before_or_same_slot",
+               "sender_buy_sol_before_or_same_slot","sender_same_slot_order_ambiguous","interpretation"])
     write_csv(os.path.join(args.output_dir, "fee_payer_relationships.csv"), fee_edges,
               ["session","fee_payer","trader_wallet","mint","transfer_count","distinct_signatures",
                "first_slot","last_slot","signatures_sample"])
