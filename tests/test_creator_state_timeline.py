@@ -22,7 +22,7 @@ class CreatorStateTimelineTests(unittest.TestCase):
     def test_update_instruction_without_value_creates_pending_state(self):
         rows = [
             {"source":"trade_event_creator","slot":10,"creator_value":"CreatorA"},
-            {"source":"creator_update_instruction","slot":11,"creator_value":None},
+            {"source":"creator_update_instruction","slot":11,"creator_value":None,"transaction_status":"successful"},
             {"source":"trade_event_creator","slot":12,"creator_value":"CreatorB"},
         ]
         intervals = mod.build_slot_intervals(rows)
