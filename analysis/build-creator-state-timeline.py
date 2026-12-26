@@ -231,6 +231,9 @@ def main():
                 "signature": row.get("signature"), "source": "creator_update_instruction",
                 "creator_value": row.get("new_creator"), "transaction_status": row.get("transaction_status"),
                 "creator_update_type": row.get("creator_update_type") or row.get("instruction_name"),
+                "new_creator_source": row.get("new_creator_source"),
+                "requires_followup_trade_confirmation": row.get("requires_followup_trade_confirmation"),
+                "instruction_name": row.get("instruction_name"),
                 "evidence_note": "instruction observation; explicit creator argument remains pending TradeEvent confirmation",
             })
 
@@ -253,7 +256,8 @@ def main():
 
     asof = build_asof_features(all_trades, all_updates, declared_by_mint)
     obs_fields = ["session","mint","slot","received_at","signature","source","creator_value",
-                  "transaction_status","creator_update_type","evidence_note"]
+                  "transaction_status","creator_update_type","new_creator_source",
+                  "requires_followup_trade_confirmation","instruction_name","evidence_note"]
     interval_fields = ["session","mint","observed_from_slot","observed_to_slot_exclusive",
                        "last_observed_slot","creator_value","state_status","state_reason",
                        "source_types","evidence_count"]
@@ -267,14 +271,40 @@ def main():
     write_csv(os.path.join(args.output_dir, "creator_state_intervals_by_slot.csv"), intervals, interval_fields)
     write_csv(os.path.join(args.output_dir, "creator_state_asof_receipt_time.csv"), asof, asof_fields)
 
+    trade_creator_by_mint = defaultdict(list)
+    for row in all_observations:
+        if row["source"] == "trade_event_creator" and row.get("creator_value"):
+            trade_creator_by_mint[(row["session"], row["mint"])].append(row)
+    first_creator_matches = 0
+    first_creator_mismatches = 0
+    for key, rows in trade_creator_by_mint.items():
+        ordered = sorted(rows, key=lambda r: (int(r["slot"]) if r.get("slot") is not None else 2**63,
+                                               r.get("received_at") or "", r.get("signature") or ""))
+        launch = declared_by_mint.get(key, {})
+        declared = launch.get("creator_arg") or launch.get("creator")
+        if declared and ordered:
+            if declared == ordered[0]["creator_value"]:
+                first_creator_matches += 1
+            else:
+                first_creator_mismatches += 1
+    interval_mints = {(r["session"], r["mint"]) for r in intervals}
+    multi_interval_mints = sum(1 for key in interval_mints
+                               if sum(1 for r in intervals if (r["session"], r["mint"]) == key) > 1)
     summary = {
         "sessions": len(session_dirs), "launch_records": launches_count,
         "trade_event_rows": len(all_trades),
         "trade_event_creator_observations": sum(r["source"] == "trade_event_creator" for r in all_observations),
-        "distinct_session_mints_with_creator_observation": len(observations_by_mint),
+        "session_mints_with_declared_creator_arg": len(declared_by_mint),
+        "session_mints_with_trade_event_creator_value": len(trade_creator_by_mint),
+        "session_mints_without_trade_event_creator_value": max(0, len(declared_by_mint) - len(trade_creator_by_mint)),
+        "first_trade_event_creator_matches_declared_arg": first_creator_matches,
+        "first_trade_event_creator_mismatches_declared_arg": first_creator_mismatches,
         "mints_with_multiple_trade_event_creator_values": mints_with_multiple_values,
+        "mints_with_multiple_observed_state_intervals": multi_interval_mints,
         "same_slot_ambiguous_intervals": same_slot_conflicts,
         "creator_update_instruction_observations": len(all_updates),
+        "creator_update_instructions_successful": sum(r.get("transaction_status") == "successful" for r in all_updates),
+        "creator_update_instructions_failed": sum(r.get("transaction_status") == "failed" for r in all_updates),
         "creator_update_instructions_with_explicit_new_creator": sum(bool(r.get("new_creator")) for r in all_updates),
         "creator_update_instructions_without_explicit_new_creator": sum(not bool(r.get("new_creator")) for r in all_updates),
         "pending_update_intervals": pending_updates,
