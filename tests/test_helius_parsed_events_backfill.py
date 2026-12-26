@@ -59,6 +59,29 @@ class HeliusParsedEventsBackfillTests(unittest.TestCase):
         self.assertEqual(selected[0]["mint"],"mint-earlier")
         self.assertEqual(selected[0]["existing_post_entry_chain_states"],0)
 
+
+    def test_priority_selection_can_use_adaptive_combined_v3(self):
+        raw=[
+            {"mint":"mint-a","slot":10,"status":"successful","virtual_sol_reserves":"110",
+             "virtual_token_reserves":"90","sol_amount":"10","token_amount":"10","is_buy":True},
+        ]
+        replay={"policies":{"adaptive_trailing_stop_v2":{"trades":[]}}}
+        priority={"policies":{
+            "adaptive_trailing_stop_v2":{"trades":[
+                {"mint":"v2-open","entry_slot":10,"status":"unresolved","reason":"no_executable_post_entry_state","post_entry_chain_states":0}
+            ]},
+            "adaptive_combined_v3":{"trades":[
+                {"mint":"v3-later","entry_slot":30,"status":"unresolved","reason":"no_executable_post_entry_state","post_entry_chain_states":0},
+                {"mint":"v3-earlier","entry_slot":20,"status":"unresolved","reason":"no_executable_post_entry_state","post_entry_chain_states":0},
+            ]},
+        }}
+        selected=select_targets(raw,replay,1,priority,"adaptive_combined_v3")
+        self.assertEqual(selected[0]["mint"],"v3-earlier")
+
+    def test_priority_selection_rejects_unknown_policy(self):
+        with self.assertRaises(ValueError):
+            select_targets([],{"policies":{}},1,{"policies":{}},"not-a-policy")
+
     def test_scan_credit_guard_never_issues_request_that_could_exceed_budget(self):
         page={"data":[],"paginationToken":"cursor","scan":{
             "creditsCharged":15,"scannedTransactions":1000,
