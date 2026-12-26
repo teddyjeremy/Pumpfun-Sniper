@@ -47,9 +47,18 @@ def audit_document(document, sol_usd=58.0):
                 "status": trade.get("status"),
             })
     exposure = block.get("portfolio_exposure", {})
+    resolved_returns = [float(t["exit_net_pct"]) for t in resolved]
+    metadata = document.get("metadata", {})
+    budget_usd = None
+    if metadata.get("account_equity_usd") is not None and metadata.get("portfolio_risk_budget_pct") is not None:
+        budget_usd = float(metadata["account_equity_usd"]) * float(metadata["portfolio_risk_budget_pct"]) / 100.0
+    realized_plus_open = exposure.get("realized_loss_plus_terminal_reserved_risk_usd")
     return {
         "entries": len(trades),
         "resolved": len(resolved),
+        "resolved_mean_net_pct": statistics.mean(resolved_returns) if resolved_returns else None,
+        "resolved_median_net_pct": statistics.median(resolved_returns) if resolved_returns else None,
+        "worst_resolved_net_pct": min(resolved_returns) if resolved_returns else None,
         "unresolved": len(unresolved),
         "abstained": len(abstained),
         "abstention_reasons": {
@@ -73,7 +82,12 @@ def audit_document(document, sol_usd=58.0):
         "realized_net_pnl_usd": realized_pnl,
         "realized_loss_usd": exposure.get("realized_loss_usd"),
         "terminal_reserved_stress_loss_usd": exposure.get("terminal_reserved_stress_loss_usd"),
-        "realized_loss_plus_terminal_reserved_risk_usd": exposure.get("realized_loss_plus_terminal_reserved_risk_usd"),
+        "risk_budget_usd": budget_usd,
+        "realized_loss_plus_terminal_reserved_risk_usd": realized_plus_open,
+        "realized_plus_open_risk_as_budget_multiple": (
+            float(realized_plus_open) / budget_usd
+            if realized_plus_open is not None and budget_usd else None
+        ),
         "session_loss_budget_usage": {
             "max_realized_loss_used_at_entry_usd": max(
                 (float(t.get("session_realized_loss_used_usd_at_entry", 0.0))
