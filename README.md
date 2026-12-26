@@ -516,3 +516,10 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - Early two-second price volatility was not useful in this sample (pooled rho -0.064; opposite signs by session); do not use it to tighten initial stops.
 - Early net-buy-depth had a modest adverse association in both sessions (pooled rho -0.228). Keep it as a candidate continuous risk modifier only; no hard veto or approved threshold.
 - Reproducible workflow [51994464745](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51994464745). Session 6 remains untouched.
+
+
+### Prior-only early net-buy-depth threshold test
+
+- A session-4 historical 67th-percentile threshold flagged 48/53 session-5 entries with features; 47 resolved (4 wins, 43 losses). Five passed (3 wins, 2 losses; mean +1.73%), while one feature-missing resolved loss must remain abstained.
+- This is a highly selective, tiny candidate group and the session-5 distribution shifted sharply. 80th/90th percentile cutoffs did not yield positive pass groups.
+- Keep the 67th-percentile rule as a hypothesis only; no tuning on sessions 4–5. Full data and limitations in [the pre-entry context report](research/PRE_ENTRY_VOLATILITY_AND_FLOW_CONTEXT_AUDIT_2026-12-26.md).
