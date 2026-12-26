@@ -40,6 +40,12 @@ jobs:
           name: pumpfun-raw-51939600353-1
           run-id: 51939600353
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download archived session-5 v3 replay outcomes
+        uses: actions/download-artifact@v4
+        with:
+          name: session5-adaptive-v3-latency-51993533726
+          run-id: 51993533726
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build causal prior-only gate maps
         shell: bash
         run: |
