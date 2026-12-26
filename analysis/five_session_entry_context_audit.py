@@ -99,9 +99,11 @@ def analyse_archive(artifact_zip, permutations=3000, seed=20261227):
     with zipfile.ZipFile(artifact_zip) as archive:
         for session in range(1, 6):
             snapshots, replay = load_session(archive, session)
-            statuses, joined = Counter(), 0
+            statuses, reasons, joined = Counter(), Counter(), 0
             for trade in replay.get("trades", []):
                 statuses[trade.get("status", "unknown")] += 1
+                if trade.get("status") == "unresolved":
+                    reasons[trade.get("reason", "unspecified")] += 1
                 if trade.get("status") != "resolved" or not isinstance(trade.get("exit_net_pct"), (int, float)):
                     continue
                 entry_ms = trade.get("entry_ms")
@@ -121,8 +123,11 @@ def analyse_archive(artifact_zip, permutations=3000, seed=20261227):
                 rows.append(row)
                 joined += 1
             coverage[str(session)] = {
-                "entry_attempts": sum(statuses.values()), "resolved": statuses["resolved"],
-                "unresolved": statuses["unresolved"], "resolved_joined": joined,
+                "candidate_rows": sum(statuses.values()), "resolved_entries": statuses["resolved"],
+                "unresolved_rows": statuses["unresolved"],
+                "no_entry_after_two_slot_wait": reasons["no_external_buy_after_two_slot_wait"],
+                "entered_without_continuous_exit": reasons["no_continuous_later_slot_TP_or_SL"],
+                "resolved_joined": joined,
                 "resolved_without_prior_snapshot": statuses["resolved"] - joined,
             }
     if not rows:
@@ -153,9 +158,11 @@ def analyse_archive(artifact_zip, permutations=3000, seed=20261227):
             "timestamp_limit": "receipt time is not exact execution time; same-slot ordering is not inferred",
         },
         "coverage": {
-            "entry_attempts": sum(v["entry_attempts"] for v in coverage.values()),
-            "resolved_attempts": sum(v["resolved"] for v in coverage.values()),
-            "unresolved_attempts": sum(v["unresolved"] for v in coverage.values()),
+            "candidate_rows": sum(v["candidate_rows"] for v in coverage.values()),
+            "resolved_entries": sum(v["resolved_entries"] for v in coverage.values()),
+            "unresolved_rows": sum(v["unresolved_rows"] for v in coverage.values()),
+            "no_entry_after_two_slot_wait": sum(v["no_entry_after_two_slot_wait"] for v in coverage.values()),
+            "entered_without_continuous_exit": sum(v["entered_without_continuous_exit"] for v in coverage.values()),
             "resolved_joined": len(rows),
             "resolved_without_prior_snapshot": sum(v["resolved_without_prior_snapshot"] for v in coverage.values()),
             "wins_joined": sum(r["exit_net_pct"] > 0 for r in rows),
