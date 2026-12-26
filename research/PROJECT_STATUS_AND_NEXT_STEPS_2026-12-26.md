@@ -633,7 +633,7 @@ The five-session archive was re-joined by mint/session using the **2,000 ms pre-
 - Partial rank correlation controlling for net buy depth + unique buyer rate: creator net sell **-0.128**, wallet recurrence **+0.049**, price impact **-0.075**, price reclaim **-0.045**, sell depth **-0.209**, top-buyer share **+0.136**.
 - Creator and flow correlations change direction by session; session sample sizes are small. These are resolved-only associations, not whole-cohort expectancy or causal effects.
 
-**Decision:** no market, flow, wallet or creator feature is promoted to a buy rule, veto or fixed score. The 309 unresolved entered paths prevent a robust whole-entry-cohort edge claim; the other 879 records are no-entry abstentions, not unresolved positions. The matched comparison is useful as a diagnostic, not a production decision policy.
+**Decision:** no market, flow, wallet or creator feature is promoted to a buy rule, veto or fixed score. The 309 unresolved entered paths prevent a robust whole-entry-cohort edge claim: 283 have zero later continuous reserve states and 26 have observed later states without a TP/SL trigger. The other 879 records are no-entry abstentions, not unresolved positions. The matched comparison is useful as a diagnostic, not a production decision policy.
 
 Reproduction: `analysis/matched_intelligence_executable_audit.py --archive five-session-walkforward-data.zip --output matched-intelligence-audit.json`; tests: `tests/test_matched_intelligence_executable_audit.py`.
 
