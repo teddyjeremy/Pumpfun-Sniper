@@ -432,3 +432,22 @@ Full methods, per-session results, slippage sensitivity and limitations: [PRELIM
 3. Build creator-state timelines from create arguments, creator-update observations and subsequent TradeEvent creator values, with point-in-time validity intervals and explicit unknown states.
 4. Compare wallet/creator/relationship features against market-only and flow-only baselines; preserve identity ambiguity and prove incremental lift.
 5. Freeze the candidate rules before the sixth untouched session. Do not tune on it.
+
+
+## Concurrent-position exposure audit — 2026-12-26
+
+- Added portfolio exposure accounting to the dynamic-exit evaluator: peak concurrent positions and committed stake, unresolved capital at tape end, unpriced unresolved exposure, last-mark PnL estimates and realized-only PnL drawdown.
+- Same-slot convention is conservative: entries are committed before exits; realized PnL is aggregated by slot to avoid arbitrary ordering.
+- At 100 bps on session 5, pure trailing and flow-exhaustion each leave 27 of 54 positions open (peak $27 committed stake). Their resolved exits realize +$1.91 and +$3.78, but unresolved last-mark PnL estimates are -$8.00 and -$7.92 respectively. The terminal mark estimates are therefore about -$6.09 and -$4.14, before any further costs; not actual exits, but a strong warning against resolved-only interpretation.
+- On session 4, pure trailing and flow leave all 73 entries unresolved, with $73 committed and $46 of that unpriced due to missing post-entry states. The integrated combined policy leaves 66 unresolved, also including the same $46 unpriced. Full terminal PnL is not identifiable from this session.
+- Fixed baseline session 5 has a much smaller peak of 4 concurrent positions / $4 committed and 2 unresolved; its realized PnL is -$1.38 and the unresolved last-mark estimate is -$0.10.
+- Full tables and limitations: \`research/REPRODUCIBLE_DYNAMIC_EXIT_REPLAY_SESSIONS_4_5_2026-12-26.md\`.
+- This is an exposure diagnostic, not a full portfolio equity curve. Realized-only drawdown excludes open-position mark-to-market; full drawdown still needs reliable global event ordering and path marks for all open positions.
+- Portfolio accounting tests and Python/Node validation passed in [run 51953303876](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953303876). Replays with exposure output: session 4 [51953293161](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953293161), session 5 [51953293205](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953293205).
+
+### Next portfolio tasks
+
+1. Build a global slot-bucket mark-to-market curve for all open positions, keeping same-slot entry/exit order ambiguous and stress-testing both orderings.
+2. Add capital budget, max concurrent positions, correlated exposure and portfolio stop rules; do not confuse a per-position loss trigger with a portfolio loss guarantee.
+3. Carry unresolved positions to the end of each tape with explicit last-mark age and unpriced-state accounting.
+4. Use the sixth session only after freezing the full candidate policy; no tuning against it.
