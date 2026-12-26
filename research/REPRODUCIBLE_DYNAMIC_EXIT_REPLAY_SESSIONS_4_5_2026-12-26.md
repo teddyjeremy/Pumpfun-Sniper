@@ -126,3 +126,46 @@ The integrated combined rule does not show stable improvement over the fixed bas
 - Receipt timestamps and transaction indexes are incomplete. Chain order is used only for unique exact-reserve linear components; ambiguous components remain excluded.
 - No dynamic position sizing, portfolio capital constraints, overlapping-position simulation or equity drawdown.
 - Only two full-lifecycle sessions; no out-of-sample confirmation yet.
+
+
+## Position-size and reserve-depth sizing experiments
+
+The evaluator was extended with two additional sizing comparisons at 100 bps adverse slippage per side:
+
+1. Fixed stake grid: $0.25, $0.50, $1, $2 and $5.
+2. Reserve-depth cap: maximum stake $5, reduced by binary search until the estimated immediate liquidation impact at entry is within 5, 10, 20 or 50 bps. The estimate is the constant-product curve impact for selling the acquired token amount back into the entry reserve state. This is a prototype sizing constraint, not a complete market-impact or portfolio-risk model.
+
+Workflow runs:
+- Fixed stake grid: session 4 [51952753862](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952753862), artifact \`17912669887\`; session 5 [51952749175](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51952749175), artifact \`17914335554\`.
+- Depth-constrained sizing: session 4 [51953064349](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953064349), artifact \`17914390365\`; session 5 [51953059346](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953059346), artifact \`17913049190\`.
+- Unit/syntax validation including the depth-cap test: [51953049447](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51953049447), successful.
+
+### Fixed stake grid: fixed +8% / -5% baseline at 100 bps
+
+| Stake | Session 4 resolved / 73 | Session 4 mean | Session 5 resolved / 54 | Session 5 mean |
+|---:|---:|---:|---:|---:|
+| $0.25 | 19 | -7.21% | 53 | -4.93% |
+| $0.50 | 17 | -6.14% | 53 | -3.85% |
+| $1.00 | 15 | -5.56% | 52 | -2.65% |
+| $2.00 | 8 | -6.64% | 51 | -6.30% |
+| $5.00 | 8 | -6.66% | 52 | -6.06% |
+
+There is no monotonic stake/return relationship. Very small stakes suffer proportionally more from fixed network costs; larger stakes increase curve impact and can alter which threshold is reached first. These two sessions do not identify an optimal fixed stake.
+
+### Reserve-depth cap: integrated combined policy at 100 bps
+
+| Maximum immediate sell impact | Session 4 actual median stake | Session 4 resolved / 73, mean | Session 5 actual median stake | Session 5 resolved / 54, mean |
+|---:|---:|---:|---:|---:|
+| 5 bps | about $1.27 | 7, -6.67% | about $1.16 | 50, -4.24% |
+| 10 bps | about $2.55 | 6, -6.43% | about $2.31 | 50, -4.03% |
+| 20 bps | $5.00 | 6, -6.45% | about $4.63 | 50, -4.06% |
+| 50 bps | $5.00 (cap not binding) | 6, -6.48% | $5.00 (cap not binding) | 50, -4.09% |
+
+The 5-bps cap applied to all entries; the 10-bps cap applied to all entries; the 20-bps cap applied to 29/73 session-4 and 38/54 session-5 entries; the 50-bps cap did not bind. The size constraint makes stake responsive to curve depth, but it does not turn the integrated exit rule profitable. At each cap the resolved mean remains negative in both sessions, and unresolved exposure remains high in session 4.
+
+### Sizing decision
+
+- Keep the depth-cap mode as an experimental control, not an approved sizing rule.
+- Do not select a cap by the best resolved-only mean from these two sessions.
+- Dynamic sizing still needs portfolio-level capital limits, concurrent-position handling, drawdown constraints, volatility/uncertainty scaling and an untouched confirmation session.
+- The current immediate-impact estimate uses entry reserves only. Next, test expected liquidation impact across the full path and account for reserve depletion before entry, other open positions and simultaneous exits.
