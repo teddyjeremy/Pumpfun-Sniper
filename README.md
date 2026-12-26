@@ -254,3 +254,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - 1,308 matched launches: 879 no-entry abstentions, 429 entry attempts, 120 resolved and 309 unresolved after entry. No-entry abstentions are not open positions. Of the 309 entered-but-unresolved paths, 283 have zero later continuous reserve states; 26 have later states but no TP/SL trigger.
 - Resolved-only pooled correlations are unstable and selection-biased. Wallet recurrence falls from rho +0.210 to partial rho +0.049 after controlling for basic external flow; creator net sell falls from -0.267 to -0.128. No feature or rule is promoted.
 - Reproduction: `analysis/matched_intelligence_executable_audit.py`; tests: `tests/test_matched_intelligence_executable_audit.py`.
+
+
+### Adaptive trailing stop-loss experiment
+
+- [Adaptive trailing stop-loss results](research/ADAPTIVE_TRAILING_STOP_LOSS_EXPERIMENT_2026-12-26.md) compares two monotonic, peak-relative stop variants using executable net liquidation, recent volatility, position-specific sell impact and external flow deterioration.
+- At 100 bps adverse slippage per side, adaptive v2 resolved 55/127 pooled session-4/5 entries (72 unresolved) with -7.32% resolved mean; fixed +8/-5 resolved 67/127 (60 unresolved) with -3.30%. Worst adaptive-v2 resolved exit was -52.58%.
+- Legacy pure trailing showed +7.06% resolved mean but resolved only 27/127 pooled entries; session-4 had zero trailing exits and unresolved session-5 trailing positions had a -30.27% median last mark. This is not a demonstrated edge.
+- No trailing rule is approved. The next task is position-size-aware successor-state gap risk and portfolio loss-budget analysis.
