@@ -19,7 +19,7 @@ const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
   programs: [programs.pumpfun],
-  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2"],
+  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2", "set_creator", "set_metaplex_creator", "admin_set_creator", "migrate_bonding_curve_creator", "admin_cto", "admin_cto_pool"],
   includeFailed: false,
   includeCpi: true
 };
@@ -140,6 +140,9 @@ function extractLaunch(instructions) {
     bonding_curve: bondingCurve,
     associated_bonding_curve: associatedBondingCurve,
     creator: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
+    creator_arg: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
+    creator_arg_field: Object.prototype.hasOwnProperty.call(create?.decoded?.args ?? {}, "creator") ? "creator" : (Object.prototype.hasOwnProperty.call(create?.decoded?.args ?? {}, "coinCreator") ? "coinCreator" : null),
+    create_payer: find("user"),
     is_mayhem_mode: parseMayhemFlag(create?.decoded?.args?.is_mayhem_mode),
     create_user: find("user"),
     create_instruction_name: create.instructionName ?? null,
@@ -329,6 +332,8 @@ function recordNotification(message) {
       virtual_quote_reserves: args.virtual_quote_reserves ?? null,
       real_quote_reserves: args.real_quote_reserves ?? null,
       creator: args.creator ?? null,
+      trade_event_creator: args.creator ?? null,
+      trade_event_creator_semantics: "creator value emitted on this trade; may be updated after launch and is not a canonical original-deployer identity",
       is_buy: args.is_buy ?? null,
       mayhem_mode: args.mayhem_mode ?? null,
       sol_amount: args.sol_amount ?? null,
@@ -402,7 +407,11 @@ function recordNotification(message) {
       bonding_curve: launch.bonding_curve,
       associated_bonding_curve: launch.associated_bonding_curve,
       creator: launch.creator ?? null,
+      creator_arg: launch.creator_arg ?? null,
+      creator_arg_field: launch.creator_arg_field ?? null,
       create_user: launch.create_user ?? null,
+      create_payer: launch.create_payer ?? launch.create_user ?? null,
+      creator_identity_semantics: "creator_arg is the creator pubkey supplied to create/create_v2; create_payer is the transaction signer/payer and may differ. Preserve both separately.",
       create_instruction_name: launch.create_instruction_name,
       create_instruction_accounts: launch.create_instruction_accounts,
       eligible_for_session_cohort: eligible,
