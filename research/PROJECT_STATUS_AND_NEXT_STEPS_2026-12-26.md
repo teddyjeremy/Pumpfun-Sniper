@@ -214,3 +214,18 @@ The previous existing-data replay run [#61](https://github.com/teddyjeremy/Pumpf
 Do not loosen existing thresholds merely to generate candidates. Report the number of eligible launches, candidates, fills, exits, unresolved outcomes, net returns and drawdowns. Update the research log and status after every completed run.
 
 No live wallet signing or real-money execution.
+
+
+## Active collection and dynamic-rule specification
+
+The event cap is removed from the active collector and workflow. The temporary push trigger was used to start a single 15-minute Parsed Streams run, then removed so future collection runs are manual again.
+
+- Collection: [run #12](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600353)
+- Triggered from commit: `83ebc9cb355096dc6b75aa319c03a5ca1b20210d`
+- Configuration: 15 minutes, Parsed Streams, `trade_event_capture_seconds=0` (retain compact TradeEvents for each launch through session end), no delivered-event cap.
+- At last check: collector step running; configuration and collector syntax passed. Validation after the cap removal also passed in [#493](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51939600437).
+- The workflow is manual-only again; the temporary push trigger has been removed.
+
+The dynamic entry/exit research specification is now in `research/DYNAMIC_BOT_RULES_RESEARCH_SPEC_2026-12-26.md`. It prioritizes buyer breadth/acceleration, sell pressure relative to virtual depth, sell-burst absorption, higher-low confirmation, creator/early-wallet distribution, causal regime normalization, dynamic trailing protection and structural/flow invalidation. These are test hypotheses, not approved thresholds or live bot rules.
+
+**After collection:** download the raw artifact, audit actual field coverage and reserve continuity, then run launch-level dynamic entry/exit replays with event-specific fees, network costs and realistic signal-to-entry delays. Do not count the cancelled replay #61 as evidence.
