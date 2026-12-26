@@ -262,3 +262,11 @@ See [dynamic take-profit and stop-loss research specification](research/DYNAMIC_
 - At 100 bps adverse slippage per side, adaptive v2 resolved 55/127 pooled session-4/5 entries (72 unresolved) with -7.32% resolved mean; fixed +8/-5 resolved 67/127 (60 unresolved) with -3.30%. Worst adaptive-v2 resolved exit was -52.58%.
 - Legacy pure trailing showed +7.06% resolved mean but resolved only 27/127 pooled entries; session-4 had zero trailing exits and unresolved session-5 trailing positions had a -30.27% median last mark. This is not a demonstrated edge.
 - No trailing rule is approved. The next task is position-size-aware successor-state gap risk and portfolio loss-budget analysis.
+
+
+### Exit-gap and position-risk audit
+
+- [Exit-gap and position-risk findings](research/EXIT_GAP_AND_POSITION_RISK_AUDIT_2026-12-26.md) separates trigger-state losses from trigger-to-successor fill gaps and evaluates dollar loss across stake sizes and entry depth caps.
+- In session 5, one adaptive-v2 stop was first observable at about -52.56% net; its successor fill was -52.58%. The -8% hard boundary had already been breached before the trigger could be acted on.
+- Reducing stake scales dollar loss but does not remove the percentage collapse; entry depth caps do not guarantee future exit liquidity.
+- Next: size from conservative loss-at-next-state tail risk and portfolio exposure, not just entry-time sell impact. No trailing rule is promoted.
