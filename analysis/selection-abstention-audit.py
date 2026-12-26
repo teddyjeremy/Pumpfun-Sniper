@@ -39,10 +39,17 @@ def early_checks(raw_path):
         if row.get("status") != "successful" or row.get("mayhem_mode") is not False:
             continue
         try:
-            ms, sol = int(row["elapsed_ms"]), int(row["sol_amount"])
+            ms = int(row["elapsed_ms"])
+            slot = int(row["slot"])
+            sol, tokens = int(row["sol_amount"]), int(row["token_amount"])
+            x, y = int(row["virtual_sol_reserves"]), int(row["virtual_token_reserves"])
         except (KeyError, TypeError, ValueError):
             continue
-        if ms <= 2000 and sol > 0 and row.get("mint"):
+        is_buy = bool(row.get("is_buy"))
+        pre_x, pre_y = (x - sol, y + tokens) if is_buy else (x + sol, y - tokens)
+        # Match strict-chain-curve-replay.load_raw eligibility exactly.
+        if (ms >= 0 and sol > 0 and tokens > 0 and min(x, y, pre_x, pre_y) > 0
+                and ms <= 2000 and row.get("mint")):
             by_mint[row["mint"]].append((row, ms, sol))
 
     output = {}
