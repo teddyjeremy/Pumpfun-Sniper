@@ -56,12 +56,13 @@ jobs:
             --reserve-chains original-replay/reserve_chains.jsonl \
             --output original-replay/dynamic-exit-results-100bps.json \
             --fee-mode event --slippage-bps 100 --screen-mode all --exit-horizon-ms 0
-      - name: Backfill next unresolved position (maximum 120 Helius credits)
+      - name: Backfill next two unresolved positions under adaptive combined v3 (maximum 120 Helius credits)
         run: |
           python analysis/helius_parsed_events_backfill.py \
             --trade-events "$TRADE_EVENTS" \
             --replay-results original-replay/dynamic-exit-results-100bps.json \
             --priority-results prior-backfill/backfilled-replay/risk-budget-priority.json \
+            --priority-policy adaptive_combined_v3 \
             --existing-backfill-jsonl prior-backfill/backfill-nineteenth/recovered_trade_events.jsonl \
             --output-dir backfill-twentieth \
             --max-mints 2 --max-pages-per-mint 10 \
