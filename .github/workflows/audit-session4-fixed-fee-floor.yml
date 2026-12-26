@@ -27,7 +27,7 @@ jobs:
         with:
           name: session4-thirty-fourth-recovery-52019208374
           run-id: 52019208374
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: prior
       - name: Run baseline and fixed-fee share sensitivities
         run: |
@@ -50,7 +50,7 @@ jobs:
               --account-equity-usd 1000 --risk-budget-pct 0.1 \
               --stress-loss-pct 100 --max-exit-impact-bps 20 \
               --max-open-positions 3 --exit-horizon-ms 0 \
-              "\${EXTRA[@]}"
+              "${EXTRA[@]}"
           done
           python - <<'PY'
           import json
@@ -70,7 +70,7 @@ jobs:
       - name: Upload fee-floor sensitivity results
         uses: actions/upload-artifact@v4
         with:
-          name: session4-fixed-fee-floor-sensitivity-\${{ github.run_id }}
+          name: session4-fixed-fee-floor-sensitivity-${{ github.run_id }}
           path: fee-floor-audit/
           if-no-files-found: error
           retention-days: 30
