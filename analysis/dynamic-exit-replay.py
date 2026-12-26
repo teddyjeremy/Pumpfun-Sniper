@@ -699,7 +699,7 @@ def main():
     parser.add_argument("--sizing-mode", choices=("fixed", "depth_cap", "risk_budget"), default="fixed")
     parser.add_argument("--account-equity-usd", type=float, default=1000.0)
     parser.add_argument("--risk-budget-pct", type=float, default=0.25,
-                        help="Portfolio-wide modeled stress loss budget as percent of account equity")
+                        help="Maximum concurrent open stress-loss budget as percent of account equity")
     parser.add_argument("--stress-loss-pct", type=float, default=100.0,
                         help="Assumed stress loss fraction; 100 means entire stake may be lost")
     parser.add_argument("--max-open-positions", type=int, default=3,
