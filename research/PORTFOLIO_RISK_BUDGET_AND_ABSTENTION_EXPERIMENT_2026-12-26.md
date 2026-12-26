@@ -1,0 +1,82 @@
+# Portfolio risk-budget sizing and abstention experiment — 2026-12-26
+
+## Objective
+
+Test whether a fixed account-level stress-loss budget, divided across a strict maximum number of concurrent positions, can contain portfolio exposure when dynamic trailing exits are delayed or unavailable.
+
+This is a research replay, not a live trading recommendation. The account balance is an illustrative $1,000, SOL/USD is held at $58, the maximum candidate stake is $5, immediate estimated sell-impact is capped at 20 bps, and exits use the adaptive trailing v2 policy at 100 bps adverse slippage per side with event-specific fees.
+
+## Portfolio admission and sizing rule
+
+For a $1,000 illustrative account:
+
+- Portfolio stress budget = account equity × configured risk percentage.
+- Per-slot stress allocation = portfolio stress budget / maximum open positions.
+- Stake per position = per-slot stress allocation / assumed stress-loss fraction, capped by the $5 maximum and the 20 bps entry depth limit.
+- Maximum concurrent positions = 3.
+- Unresolved positions keep their slots reserved until an actual successor-state exit is observed.
+- Same-slot candidates are admitted or abstained as a group. The replay does not invent cross-mint transaction ordering.
+- When capacity is unavailable, the system abstains. A candidate is not an order.
+
+Three portfolio budgets (0.10%, 0.25%, 0.50% of the illustrative equity) and three stress-loss assumptions (25%, 50%, 100% of position stake) were tested.
+
+## Results: session 5
+
+All configurations had 54 candidate entries. At 100% stress loss, results were:
+
+| Portfolio risk budget | Resolved | Unresolved | Abstained | Median stake | Worst net return | Worst observed loss | Peak committed stake |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.10% ($1) | 43 | 3 | 8 | $0.33 | -54.06% | $0.18 | $1.00 |
+| 0.25% ($2.50) | 44 | 3 | 7 | $0.83 | -52.72% | $0.44 | $2.50 |
+| 0.50% ($5) | 44 | 3 | 7 | $1.67 | -52.30% | $0.87 | $5.00 |
+
+Every configuration respected the three-position cap. The terminal unresolved stake remained reserved: $1.00, $2.50 and $5.00 respectively. These are not realized losses or guaranteed liquidation values.
+
+### Stress assumption sensitivity
+
+At a 0.10% portfolio risk budget:
+- 25% assumed loss: 5 positions exceeded their planned stress allocation; largest breach was about 2.10×.
+- 50% assumed loss: 4 positions exceeded allocation; largest breach was about 1.06×.
+- 100% assumed loss: no observed position exceeded its planned stake-loss allocation.
+
+At 0.25% and 0.50%, the pattern was similar: the 25% assumption produced five breaches (up to about 2.1×), the 50% assumption produced four (up to about 1.05–1.06×), and the 100% assumption produced no observed breaches.
+
+This supports using 100% of stake as the conservative fallback for this small sample. It does not prove that 100% is a universal maximum: network costs, gaps, token-account costs and other execution effects can still make realized loss exceed the modeled stake.
+
+## Results: session 4 — coverage failure is decisive
+
+All nine configurations had 73 candidate entries. With the three-position cap:
+- 3 positions were opened and remained unresolved.
+- 70 candidates were abstained.
+- 0 exits resolved under adaptive trailing v2.
+- Peak concurrent positions stayed at 3.
+- Under the 100% stress assumption, peak committed stake was $1.00, $2.50 or $5.00 for the three budget levels.
+- All three open positions remained reserved at the end; one position in each configuration had no post-entry mark.
+
+This is not evidence that the strategy lost zero or that the three open positions were safe. It shows the collector/replay had insufficient later chain coverage to establish exits. The portfolio cap correctly stopped the system from stacking more exposure on top of positions it could not verify had closed.
+
+## Interpretation
+
+1. **The portfolio cap solves a real accounting failure.** The earlier per-position-only prototype allowed up to 69 concurrent positions in session 4. The revised system never exceeds three.
+2. **Abstention is essential.** Session 4's missing post-entry coverage caused 70 of 73 candidates to be skipped once three positions occupied all available slots. The system must not recycle capital merely because data is missing.
+3. **A 25% or 50% loss assumption is too optimistic in this sample.** Observed adaptive-stop losses reached roughly 52–54% of stake, causing breaches of those assumed allocations.
+4. **A 100% stake-loss stress assumption is the only tested setting with no observed per-position budget breach.** Treat it as a conservative fallback for research, not a proven bound.
+5. **No profitability edge has been established.** Session 5 resolved returns remain negative; session 4 has no resolved exits. Sizing limits damage; it does not make a negative-expectancy strategy profitable.
+6. **The trailing stop remains unapproved.** The worst net percentage loss is still severe because a stop can only react after the collapse is observable.
+
+## Implementation
+
+- `analysis/dynamic-exit-replay.py`: portfolio budget sizing, 3-position cap, unresolved-slot retention, same-slot atomic admission and explicit abstention.
+- `analysis/risk_budget_sizing_audit.py`: separates resolved losses, unresolved marks, unpriced stake, abstentions and peak concurrent exposure.
+- `tests/test_risk_budget_sizing.py`: sizing, unresolved reservation, same-slot handling and cap release tests.
+- `tests/test_risk_budget_sizing_audit.py`: budget breach and unresolved-mark accounting tests.
+
+## Reproduction
+
+- Session 4: [run 51971773163](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51971773163), artifact 17920939093.
+- Session 5: [run 51971773133](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51971773133), artifact 17921167496.
+- Validation: [run 51971786378](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/51971786378), successful.
+
+## Next
+
+Do not tune the risk percentages to improve these same sessions. Next fix the session-4 post-entry capture gap and validate portfolio admission on the next untouched session with all rules frozen. Continue wallet and creator intelligence in parallel, but do not allow unverified identity or missing chain coverage to relax risk limits. No live trading.
