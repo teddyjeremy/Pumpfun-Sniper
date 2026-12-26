@@ -76,15 +76,17 @@ jobs:
             var="${s^^}_DIR"
             dir="${!var}"
             mkdir -p "$dir/strict-chain-replay"
-            for mode in frozen all; do
-              for slip in 50 100 200 300; do
-                python analysis/strict-chain-curve-replay.py \
-                  --trade-events "$dir/trade_events.jsonl" \
-                  --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
-                  --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
-                  --fee-bps 95 --slippage-bps "$slip" --screen-mode "$mode" \
-                  --exit-horizon-ms 0 \
-                  --output "$dir/strict-chain-replay/${mode}-slippage-${slip}bps.json"
+            for fee_mode in fixed event; do
+              for mode in frozen all; do
+                for slip in 50 100 200 300; do
+                  python analysis/strict-chain-curve-replay.py \
+                    --trade-events "$dir/trade_events.jsonl" \
+                    --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+                    --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+                    --fee-bps 95 --fee-mode "$fee_mode" --slippage-bps "$slip" --screen-mode "$mode" \
+                    --exit-horizon-ms 0 \
+                    --output "$dir/strict-chain-replay/${mode}-${fee_mode}-slippage-${slip}bps.json"
+                done
               done
             done
           done
@@ -100,19 +102,22 @@ jobs:
             ("2026-12-22_1719", os.environ["S3_DIR"]),
             ("2026-12-25_0751_full_exit_tape", os.environ["S4_DIR"]),
           ]
-          for slip in (50, 100, 200, 300):
-            manifest = [{
-              "session_id": name,
-              "launches": str(Path(directory) / "launches.jsonl"),
-              "features": str(Path(directory) / "dynamic_features.jsonl"),
-              "outcomes": str(Path(directory) / "strict-chain-replay" / f"all-slippage-{slip}bps.json"),
-            } for name, directory in sessions]
-            Path(f"sessions-{slip}bps.json").write_text(json.dumps(manifest, indent=2))
+          for fee_mode in ("fixed", "event"):
+            for slip in (50, 100, 200, 300):
+              manifest = [{
+                "session_id": name,
+                "launches": str(Path(directory) / "launches.jsonl"),
+                "features": str(Path(directory) / "dynamic_features.jsonl"),
+                "outcomes": str(Path(directory) / "strict-chain-replay" / f"all-{fee_mode}-slippage-{slip}bps.json"),
+              } for name, directory in sessions]
+              Path(f"sessions-{fee_mode}-{slip}bps.json").write_text(json.dumps(manifest, indent=2))
           PY
-          for slip in 50 100 200 300; do
-            python analysis/dynamic_walkforward.py \
-              --manifest "sessions-${slip}bps.json" \
-              --output "dynamic-walkforward-${slip}bps.json"
+          for fee_mode in fixed event; do
+            for slip in 50 100 200 300; do
+              python analysis/dynamic_walkforward.py \
+                --manifest "sessions-${fee_mode}-${slip}bps.json" \
+                --output "dynamic-walkforward-${fee_mode}-${slip}bps.json"
+            done
           done
 
       - name: Produce compact walk-forward summary
@@ -127,25 +132,27 @@ jobs:
             "2026-12-25_0751_full_exit_tape": Path("imported/s4"),
           }
           result = {}
-          for slip in (50, 100, 200, 300):
-            data = json.loads(Path(f"dynamic-walkforward-{slip}bps.json").read_text())
-            strict = {}
-            for sid, base in session_dirs.items():
-              directory = next(base.glob("*/strict-chain-replay"))
-              strict[sid] = {}
-              for mode in ("frozen", "all"):
-                replay = json.loads((directory / f"{mode}-slippage-{slip}bps.json").read_text())
-                strict[sid][mode] = replay["summary"]
-            result[f"{slip}bps"] = {
-              "session_order": data["session_order"],
-              "sessions": data["sessions"],
-              "strict_replay_summaries": strict,
-              "expert_ledger": data["expert_ledger"],
-              "limitations": data["limitations"],
-              "prediction_count": len(data["predictions"]),
-              "paper_candidate_count": sum(x["paper_candidates"] for x in data["sessions"]),
-              "abstention_count": sum(x["abstentions"] for x in data["sessions"]),
-            }
+          for fee_mode in ("fixed", "event"):
+            for slip in (50, 100, 200, 300):
+              data = json.loads(Path(f"dynamic-walkforward-{fee_mode}-{slip}bps.json").read_text())
+              strict = {}
+              for sid, base in session_dirs.items():
+                directory = next(base.glob("*/strict-chain-replay"))
+                strict[sid] = {}
+                for mode in ("frozen", "all"):
+                  replay = json.loads((directory / f"{mode}-{fee_mode}-slippage-{slip}bps.json").read_text())
+                  strict[sid][mode] = replay["summary"]
+              result[f"{fee_mode}-{slip}bps"] = {
+                "fee_mode": fee_mode,
+                "session_order": data["session_order"],
+                "sessions": data["sessions"],
+                "strict_replay_summaries": strict,
+                "expert_ledger": data["expert_ledger"],
+                "limitations": data["limitations"],
+                "prediction_count": len(data["predictions"]),
+                "paper_candidate_count": sum(x["paper_candidates"] for x in data["sessions"]),
+                "abstention_count": sum(x["abstentions"] for x in data["sessions"]),
+              }
           Path("dynamic-walkforward-summary.json").write_text(json.dumps(result, indent=2))
           print(json.dumps(result, indent=2))
           PY
