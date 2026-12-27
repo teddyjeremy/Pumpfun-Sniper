@@ -18,7 +18,7 @@ SPEC.loader.exec_module(BASE)
 
 POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop", "adaptive_trailing_stop", "adaptive_trailing_stop_v2",
             "thesis_invalidation", "trailing", "flow_exhaustion",
-            "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
+            "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
 
 
 def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
@@ -171,11 +171,13 @@ def depth_capped_entry(max_spend, x, y, fee, slippage_bps, max_impact_bps):
             high = spend - 1
     return best
 
-def external_flow(events):
+def external_flow(events, launch_creator=None):
     net, sells = 0, 0
     for event in events:
         user, creator = event.get("user"), event.get("creator")
-        if not user or user == creator:
+        if not user or user == creator or (
+            launch_creator is not None and str(user) == str(launch_creator)
+        ):
             continue
         try:
             amount = int(event.get("sol_amount", 0))
@@ -194,6 +196,15 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
                   max_fixed_fee_share_pct=None):
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
+    raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
+    launch_creator_by_mint = {}
+    for line, row in sorted(raw_by_line.items(), key=lambda item: (
+        int(item[1].get("slot") or 2**63 - 1), int(item[0])
+    )):
+        classification = row.get("classification") or []
+        if row.get("is_create_transaction") or "create" in classification:
+            if row.get("mint") and row.get("creator"):
+                launch_creator_by_mint.setdefault(str(row["mint"]), str(row["creator"]))
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
@@ -210,6 +221,9 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         "depth_cap_applied": 0,
         "fixed_fee_share_rejected": 0,
         "matched_entries": 0,
+        "launch_creator_identity_available_entries": 0,
+        "launch_creator_identity_missing_entries": 0,
+        "launch_creator_selected_entry_count": 0,
     }
     for mint, arr in passed.items():
         early = [r for r in arr if r["_ms"] <= 2000]
@@ -266,6 +280,13 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if actual_stake < fee_floor:
             coverage["fixed_fee_share_rejected"] += 1
             continue
+        launch_creator = launch_creator_by_mint.get(str(mint))
+        if launch_creator is None:
+            coverage["launch_creator_identity_missing_entries"] += 1
+        else:
+            coverage["launch_creator_identity_available_entries"] += 1
+            if entry.get("user") and str(entry["user"]) == launch_creator:
+                coverage["launch_creator_selected_entry_count"] += 1
         post_events = chain[pos + 1:]
         post_later_slot = sum(1 for event in post_events
                               if int(event.get("slot", -1)) > entry["_slot"])
@@ -273,6 +294,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                               if event_fee_bps(event, None) is not None)
         entries.append({
             "mint": mint, "chain_id": chain_id, "entry": entry,
+            "launch_creator": launch_creator,
             "entry_pos": pos, "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "entry_exit_impact_bps": entry_impact_bps,
@@ -325,7 +347,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     previous_observed_net_pct = None
     previous_observed_policy_pct = None
     fee_share_pct = (2 * network_fee / stake * 100.0) if stake > 0 else 0.0
-    fee_independent_policy = policy == "adaptive_combined_v5_fee_independent"
+    fee_independent_policy = policy in ("adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
+    launch_creator_flow_policy = policy == "adaptive_combined_v6_launch_creator_aware"
     if entry_proceeds is not None:
         entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
         previous_observed_net_pct = entry_mark
@@ -374,7 +397,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         policy_mark_pct = risk_pct if fee_independent_policy else net_pct
         peak = policy_mark_pct if peak is None else max(peak, policy_mark_pct)
         history.append(event)
-        flow_net, flow_sells = external_flow(history[-5:])
+        flow_net, flow_sells = external_flow(
+            history[-5:], position.get("launch_creator") if launch_creator_flow_policy else None)
         mark_changes = [marks[i] - marks[i - 1] for i in range(1, len(marks))]
         volatility = statistics.pstdev(mark_changes) if len(mark_changes) >= 2 else 0.0
 
@@ -416,11 +440,11 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 reason = "hard_loss_cap"
             elif trailing_diagnostics.get("active") and net_pct <= trailing_boundary:
                 reason = "adaptive_trailing_stop_v2"
-        elif policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent"):
+        elif policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware"):
             current_impact_integer = estimate_exit_impact_bps(tokens, y)
             current_impact = (
                 estimate_exit_impact_bps_precise(tokens, y)
-                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
+                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
                 else current_impact_integer
             )
             entry_impact_for_policy = (
@@ -486,6 +510,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "exit_impact_ratio_precise": impact_ratio_precise,
                 "external_flow_net_lamports_last_5": flow_net,
                 "external_sell_count_last_5": flow_sells,
+                "launch_creator_flow_filter_applied": launch_creator_flow_policy,
+                "launch_creator_wallet": position.get("launch_creator") if launch_creator_flow_policy else None,
                 "protective_boundary_pct": protective_boundary,
                 "previous_protective_boundary_pct": prior_protective_boundary,
                 "protective_boundary_crossed_between_observations": protective_crossed,
@@ -506,21 +532,26 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "trailing_diagnostics": trailing_diagnostics,
             })
             if policy_mark_pct <= -hard_cap_pct:
-                reason = "hard_loss_cap_v5_fee_independent" if fee_independent_policy else "hard_loss_cap"
+                reason = ("hard_loss_cap_v6_launch_creator_aware" if launch_creator_flow_policy
+                          else "hard_loss_cap_v5_fee_independent" if fee_independent_policy else "hard_loss_cap")
             elif policy_mark_pct <= protective_boundary:
-                reason = ("adaptive_protective_stop_v5_fee_independent" if fee_independent_policy
+                reason = ("adaptive_protective_stop_v6_launch_creator_aware" if launch_creator_flow_policy
+                          else "adaptive_protective_stop_v5_fee_independent" if fee_independent_policy
                           else "adaptive_protective_stop_v4_precise_depth"
                           if policy == "adaptive_combined_v4_precise_depth" else "adaptive_protective_stop_v3")
             elif trailing_diagnostics.get("active") and policy_mark_pct <= trailing_boundary:
-                reason = ("adaptive_trailing_stop_v5_fee_independent" if fee_independent_policy
+                reason = ("adaptive_trailing_stop_v6_launch_creator_aware" if launch_creator_flow_policy
+                          else "adaptive_trailing_stop_v5_fee_independent" if fee_independent_policy
                           else "adaptive_trailing_stop_v4_precise_depth"
                           if policy == "adaptive_combined_v4_precise_depth" else "adaptive_trailing_stop_v3")
             elif policy_mark_pct > 0 and flow_net <= 0 and flow_sells >= 2:
-                reason = ("positive_flow_exhaustion_v5_fee_independent" if fee_independent_policy
+                reason = ("positive_flow_exhaustion_v6_launch_creator_aware" if launch_creator_flow_policy
+                          else "positive_flow_exhaustion_v5_fee_independent" if fee_independent_policy
                           else "positive_flow_exhaustion_v4_precise_depth"
                           if policy == "adaptive_combined_v4_precise_depth" else "positive_flow_exhaustion_v3")
             elif flow_net <= 0 and flow_sells >= 2:
-                reason = ("entry_flow_thesis_invalidated_v5_fee_independent" if fee_independent_policy
+                reason = ("entry_flow_thesis_invalidated_v6_launch_creator_aware" if launch_creator_flow_policy
+                          else "entry_flow_thesis_invalidated_v5_fee_independent" if fee_independent_policy
                           else "entry_flow_thesis_invalidated_v4_precise_depth"
                           if policy == "adaptive_combined_v4_precise_depth" else "entry_flow_thesis_invalidated_v3")
         elif policy == "flow_exhaustion":
