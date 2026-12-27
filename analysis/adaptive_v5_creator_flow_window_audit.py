@@ -143,6 +143,8 @@ def creator_wallets_observed(chain_prefix, raw_by_line):
 def component_identity_audit(chain, raw_by_line):
     creator_counts = Counter()
     creator_sells = Counter()
+    creator_sequence = []
+    creator_positions = defaultdict(list)
     mint_counts = Counter()
     missing_creator = 0
     missing_raw = 0
@@ -157,7 +159,13 @@ def component_identity_audit(chain, raw_by_line):
         mapped_rows.append((int(event.get("input_line", -1)), raw))
         creator = raw.get("creator")
         if creator:
-            creator_counts[str(creator)] += 1
+            creator_key = str(creator)
+            creator_counts[creator_key] += 1
+            creator_sequence.append((len(creator_sequence), creator_key, raw.get("slot"), int(event.get("input_line", -1))))
+            creator_positions[creator_key].append({
+                "slot": raw.get("slot"), "input_line": int(event.get("input_line", -1)),
+                "event_index": len(creator_sequence) - 1,
+            })
         else:
             missing_creator += 1
         if raw.get("mint"):
@@ -191,6 +199,19 @@ def component_identity_audit(chain, raw_by_line):
         max(creator_counts.items(), key=lambda item: item[1])[0]
         if creator_counts else None
     )
+    creator_runs = []
+    for _, creator_key, slot, input_line in creator_sequence:
+        if not creator_runs or creator_runs[-1]["creator"] != creator_key:
+            creator_runs.append({
+                "creator": creator_key, "start_slot": slot, "end_slot": slot,
+                "start_input_line": input_line, "end_input_line": input_line,
+                "event_count": 1,
+            })
+        else:
+            creator_runs[-1]["end_slot"] = slot
+            creator_runs[-1]["end_input_line"] = input_line
+            creator_runs[-1]["event_count"] += 1
+    first_creator = creator_sequence[0][1] if creator_sequence else None
     variant_rows = []
     for input_line, raw in mapped_rows:
         creator = str(raw["creator"]) if raw.get("creator") else None
@@ -215,6 +236,22 @@ def component_identity_audit(chain, raw_by_line):
         "missing_creator_event_count": missing_creator,
         "creator_identity_variant_count": len(creator_counts),
         "majority_creator_field_value": majority_creator,
+        "first_creator_field_value": first_creator,
+        "first_creator_is_majority": first_creator == majority_creator if first_creator else None,
+        "creator_identity_transition_count": max(0, len(creator_runs) - 1),
+        "creator_identity_ordered_runs": creator_runs,
+        "creator_identity_slot_ranges": {
+            key: {
+                "first_seen_slot": min(
+                    (x["slot"] for x in positions if x["slot"] is not None), default=None),
+                "last_seen_slot": max(
+                    (x["slot"] for x in positions if x["slot"] is not None), default=None),
+                "first_event_index": min(x["event_index"] for x in positions),
+                "last_event_index": max(x["event_index"] for x in positions),
+                "event_count": len(positions),
+            }
+            for key, positions in creator_positions.items()
+        },
         "majority_creator_field_event_share": (
             creator_counts[majority_creator] / sum(creator_counts.values())
             if majority_creator is not None and sum(creator_counts.values()) else None),
