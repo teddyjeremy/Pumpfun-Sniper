@@ -17,7 +17,7 @@ class Run13MultitimeEntryContextTests(unittest.TestCase):
         ]
         result = final_transaction_states(chain)
         self.assertEqual([row["post"] for row in result],
-                         [(12, 98), (11, 99), (13, 97)])
+                         [(11, 99), (12, 98), (13, 97)])
 
     def test_snapshot_features_exclude_both_creator_roles(self):
         launch = {"creator_arg": "launch-creator"}
