@@ -5,7 +5,7 @@ const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const PUMP_AMM_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
 const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
-const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
+const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?(?:bonding[_\s-]?curve[_\s-]?)?(?:coin[_\s-]?)?creator|creator[_\s-]?update|admin[_\s-]?cto(?:[_\s-]?pool)?|migrate[_\s-]?(?:bonding[_\s-]?curve|pool[_\s-]?coin)[_\s-]?creator/i;
 
 export function parseJsonlContent(content) {
   const rows = [];
@@ -337,11 +337,16 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     .flatMap((group) => group.instructions ?? []);
   const allInstructions = [...instructions, ...innerInstructions];
   const programInstructions = allInstructions.filter((ix) => ix.programId === PUMP_PROGRAM_ID);
+  const pumpAmmProgramInstructions = allInstructions.filter((ix) => ix.programId === PUMP_AMM_PROGRAM_ID);
   const instructionNames = [
     ...logs.filter((line) => /Instruction:/i.test(line)),
     ...allInstructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
   ];
-  const creatorMigrationEvents = decodeMigrateBondingCurveCreatorEvents(logs);
+  const creatorFieldUpdateEvents = decodeCreatorFieldUpdateEvents(logs);
+  const creatorMigrationEvents = creatorFieldUpdateEvents.filter((event) =>
+    event.event_type === "MigrateBondingCurveCreatorEvent"
+    || event.event_type === "MigratePoolCoinCreatorEvent"
+  );
   const creatorUpdateInstructionMatches = instructionNames.filter((name) => CREATOR_UPDATE_PATTERN.test(name));
   return {
     status: transaction.meta?.err == null ? "success" : "failed",
@@ -355,9 +360,15 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     new_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.new_trade_event_creator),
     creator_update_log_matches: logs.filter((line) => CREATOR_UPDATE_PATTERN.test(line)),
     creator_update_instruction_matches: creatorUpdateInstructionMatches,
+    creator_field_update_events: creatorFieldUpdateEvents,
     creator_migration_events: creatorMigrationEvents,
     instruction_names: instructionNames,
     pump_program_instruction_count: programInstructions.length,
+    pump_amm_program_instruction_count: pumpAmmProgramInstructions.length,
+    pump_amm_program_instruction_data: pumpAmmProgramInstructions.map((ix) => ({
+      data: ix.data ?? null,
+      accounts: ix.accounts ?? null
+    })),
     pump_program_instruction_data: programInstructions.map((ix) => ({
       data: ix.data ?? null,
       accounts: ix.accounts ?? null
@@ -523,15 +534,21 @@ async function main() {
     row.inspection.creator_update_log_matches?.length > 0
     || row.inspection.creator_update_instruction_matches?.length > 0
   );
-  const creatorMigrationEvents = results.flatMap((row) =>
-    (row.inspection.creator_migration_events ?? []).map((event) => ({
+  const creatorFieldUpdateEvents = results.flatMap((row) =>
+    (row.inspection.creator_field_update_events ?? []).map((event) => ({
       mint: row.mint,
       signature: row.signature,
       slot: row.slot,
       ...event,
-      old_creator_matches_launch_creator: event.old_creator === row.launch_creator,
-      new_creator_matches_trade_event_creator: event.new_creator === row.new_trade_event_creator
+      old_creator_matches_launch_creator: event.old_creator
+        ? event.old_creator === row.launch_creator : null,
+      new_creator_matches_trade_event_creator: event.new_creator
+        ? event.new_creator === row.new_trade_event_creator : null
     }))
+  );
+  const creatorMigrationEvents = creatorFieldUpdateEvents.filter((event) =>
+    event.event_type === "MigrateBondingCurveCreatorEvent"
+    || event.event_type === "MigratePoolCoinCreatorEvent"
   );
   const summary = {
     research_only: true,
@@ -561,6 +578,8 @@ async function main() {
       && ["success", "failed"].includes(row.inspection.status)).length,
     candidate_transaction_rpc_errors: results.filter((row) => row.inspection.status === "rpc_error").length,
     creator_update_instruction_candidates_found: updateHits.length,
+    creator_field_update_event_count: creatorFieldUpdateEvents.length,
+    creator_field_update_events: creatorFieldUpdateEvents,
     creator_migration_event_count: creatorMigrationEvents.length,
     creator_migration_events: creatorMigrationEvents,
     creator_update_log_matches: updateHits.map((row) => ({
