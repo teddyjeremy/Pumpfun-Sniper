@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { creatorUpdateObservation } from "./creator-updates.mjs";
+import { transactionMetadata } from "./transaction-metadata.mjs";
 
 const apiKey = process.env.HELIUS_API_KEY;
 if (!apiKey) {
@@ -198,6 +199,7 @@ function recordNotification(message) {
   const launch = extractLaunch(instructions);
   const accountKeys = tx.accountKeys ?? value.accountKeys ?? tx.message?.accountKeys ?? [];
   const slot = tx.slot ?? result.context?.slot ?? null;
+  const txMetadata = transactionMetadata(value, tx, accountKeys);
   if (slot !== null && slot !== undefined && Number.isFinite(Number(slot))) {
     lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, Number(slot));
   }
@@ -325,7 +327,7 @@ function recordNotification(message) {
       slot,
       // Parsed Streams may omit transactionIndex; preserve it when supplied so
       // downstream replay can resolve same-slot ordering without guessing.
-      transaction_index: value.transactionIndex ?? tx.transactionIndex ?? null,
+      ...txMetadata,
       received_at: receivedAt,
       elapsed_ms: elapsedMs,
       timestamp_basis: "local_confirmed_notification_receipt",
