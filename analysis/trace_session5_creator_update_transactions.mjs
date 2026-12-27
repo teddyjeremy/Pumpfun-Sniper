@@ -1,11 +1,11 @@
 import fs from "node:fs/promises";
 
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
-const CREATOR_UPDATE_PATTERN = /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i;
+const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
 
 function readJsonl(path) {
   return fs.readFile(path, "utf8").then((content) =>
-    content.split(/\\r?\\n/).filter(Boolean).map((line) => JSON.parse(line))
+    content.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
   );
 }
 
