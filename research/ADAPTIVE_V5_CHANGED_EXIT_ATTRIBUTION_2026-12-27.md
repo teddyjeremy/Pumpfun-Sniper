@@ -62,6 +62,25 @@ The net-flow sign flipped from positive to non-positive in 1 session-4 pair and 
 
 The volatility differences also describe different trigger times. A constant fee add-back does not itself increase volatility at the same chain state, because it cancels in mark-to-mark changes.
 
+
+
+## Does the rolling flow flag correspond to worse immediate successor fills?
+
+As a separate execution diagnostic, resolved trades were grouped by whether the trigger state's last-five-event external flow was non-positive with at least two external sells. The measured outcome is only the trigger-to-next-successor quote gap, not subsequent post-fill return.
+
+| Session / policy | Flow condition | n | Median trigger-to-fill gap | Mean gap | Negative gap share |
+|---|---|---:|---:|---:|---:|
+| S4 v3 | Active | 37 | -0.042 pp | -1.053 pp | 59.5% |
+| S4 v3 | Inactive | 29 | +0.183 pp | +0.471 pp | 34.5% |
+| S4 v5 | Active | 44 | -0.000 pp | -0.826 pp | 54.5% |
+| S4 v5 | Inactive | 20 | +0.139 pp | +0.210 pp | 45.0% |
+| S5 v3 | Active | 15 | -0.674 pp | -4.045 pp | 53.3% |
+| S5 v3 | Inactive | 35 | -1.878 pp | -1.943 pp | 74.3% |
+| S5 v5 | Active | 26 | -0.128 pp | -2.363 pp | 50.0% |
+| S5 v5 | Inactive | 24 | -1.874 pp | -1.536 pp | 79.2% |
+
+The association reverses across sessions: in session 4 the active flow condition coincided with a more adverse immediate fill gap, while in session 5 the inactive group had the worse median and higher negative-gap share. The mean is also affected by a severe tail gap. This does not support using the last-five-event flow flag as a reliable standalone predictor of next-successor execution quality. It remains a descriptive participant-flow feature, with wallet/creator identity limitations and different trigger-time sampling.
+
 ## Decision
 
 - Keep v5 research-only. Do not promote its hard cap, protective stop, trailing activation, or flow logic.
