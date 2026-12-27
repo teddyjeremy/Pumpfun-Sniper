@@ -255,7 +255,7 @@ def analyze(manifest, min_prior=30, permutations=2000):
                 for family in FAMILIES
             },
             "normalizer_training_sessions": [
-                s["session_id"] for s in manifest[:len(session_summaries) - 1]
+                s["session_id"] for s in manifest[:len(session_summaries)]
             ],
             "normalizer_training_rows": {
                 feature: len(values) for feature, values in history.items()
