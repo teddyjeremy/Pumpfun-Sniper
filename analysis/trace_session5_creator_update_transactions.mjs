@@ -88,7 +88,7 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     ...logs.filter((line) => /Instruction:/i.test(line)),
     ...instructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
   ];
-  const creatorUpdatePattern = /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i;
+  const creatorUpdatePattern = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
   return {
     status: transaction.meta?.err == null ? "success" : "failed",
     signature,
@@ -219,7 +219,7 @@ async function main() {
     if (archived) {
       const parsed = archived.parsed_instructions ?? [];
       const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
-      const creatorMatches = names.filter((name) => /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i.test(name));
+      const creatorMatches = names.filter((name) => /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i.test(name));
       return {
         ...candidate, source: "raw_transaction_archive",
         inspection: {
