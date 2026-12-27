@@ -155,6 +155,7 @@ export function buildCreatorTransitionIntervals(tradeRows, launchRows = []) {
       last_old_creator_slot: low,
       first_new_creator_slot: high,
       slot_gap: high - low,
+      last_old_creator_signature: oldRow.signature,
       first_new_creator_signature: newRow.signature,
       known_trade_signatures: knownTradeSignatures,
       query_addresses: addresses
@@ -171,7 +172,8 @@ export function collectCreatorTransitionCandidates(signatureResults) {
       if (slot < result.interval.last_old_creator_slot
           || slot > result.interval.first_new_creator_slot) continue;
       const signature = signatureRow.signature;
-      if (!signature || result.interval.known_trade_signatures.includes(signature)) continue;
+      const isLastOldBoundary = signature === result.interval.last_old_creator_signature;
+      if (!signature || (result.interval.known_trade_signatures.includes(signature) && !isLastOldBoundary)) continue;
       const candidateKey = `${result.interval.mint}::${signature}`;
       const current = candidateMap.get(candidateKey) ?? {
         signature,
@@ -229,6 +231,49 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     logs
   };
 }
+
+export function signaturePageCoversInterval(batch, intervalLow) {
+  if (!Array.isArray(batch) || batch.length < 1000) return true;
+  const oldestSlot = Number(batch[batch.length - 1]?.slot);
+  return Number.isFinite(oldestSlot) && oldestSlot < intervalLow;
+}
+
+async function fetchAddressSignatureRange(endpoint, interval, address, maxPages = 10) {
+  const signatures = [];
+  let before = null;
+  let pages = 0;
+  let complete = false;
+  let error = null;
+  while (pages < maxPages) {
+    const options = { limit: 1000, commitment: "finalized" };
+    if (before) options.before = before;
+    let batch;
+    try {
+      const result = await withRetry(() => rpc(endpoint, "getSignaturesForAddress", [address, options]));
+      batch = Array.isArray(result) ? result : [];
+    } catch (caught) {
+      error = caught.message;
+      break;
+    }
+    pages += 1;
+    if (batch.length === 0) {
+      complete = true;
+      break;
+    }
+    signatures.push(...batch);
+    const oldest = batch[batch.length - 1];
+    if (signaturePageCoversInterval(batch, interval.last_old_creator_slot)) {
+      complete = true;
+      break;
+    }
+    before = oldest.signature;
+  }
+  return {
+    interval, address, signatures, error, pages, complete,
+    oldest_slot: signatures.length ? Number(signatures[signatures.length - 1].slot) : null
+  };
+}
+
 
 async function main() {
   const args = parseArgs(process.argv);
