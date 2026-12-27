@@ -89,6 +89,9 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["majority_creator_field_value"], "creator-a")
         self.assertEqual(len(result["creator_identity_variant_event_rows"]), 1)
         self.assertEqual(result["creator_identity_variant_event_rows"][0]["input_line"], 2)
+        self.assertEqual(result["first_creator_field_value"], "creator-a")
+        self.assertTrue(result["first_creator_is_majority"])
+        self.assertEqual(result["creator_identity_transition_count"], 2)
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
