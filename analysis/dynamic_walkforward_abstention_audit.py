@@ -117,7 +117,7 @@ def main():
     args = parser.parse_args()
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
     result = audit(payload, min_utility=args.min_utility)
-    Path(args.output).write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in (
         "prediction_count", "abstention_count", "paper_candidate_count",
         "abstention_reasons", "feature_coverage"
