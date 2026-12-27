@@ -154,7 +154,7 @@ def component_identity_audit(chain, raw_by_line):
             missing_raw += 1
             continue
         mapped += 1
-        mapped_rows.append(raw)
+        mapped_rows.append((int(event.get("input_line", -1)), raw))
         creator = raw.get("creator")
         if creator:
             creator_counts[str(creator)] += 1
@@ -171,7 +171,7 @@ def component_identity_audit(chain, raw_by_line):
     creator_wallet_mismatch_external_sells = 0
     creator_wallet_mismatch_rows = []
     creator_wallets_seen_as_users = Counter()
-    for raw in mapped_rows:
+    for _, raw in mapped_rows:
         user, creator = raw.get("user"), raw.get("creator")
         if user is None or str(user) not in known_creator_wallets:
             continue
@@ -187,12 +187,38 @@ def component_identity_audit(chain, raw_by_line):
                 "mint": raw.get("mint"),
                 "sol_amount_lamports": int(raw.get("sol_amount", 0) or 0),
             })
+    majority_creator = (
+        max(creator_counts.items(), key=lambda item: item[1])[0]
+        if creator_counts else None
+    )
+    variant_rows = []
+    for input_line, raw in mapped_rows:
+        creator = str(raw["creator"]) if raw.get("creator") else None
+        if creator is not None and creator != majority_creator:
+            variant_rows.append({
+                "input_line": input_line,
+                "user": raw.get("user"),
+                "creator": creator,
+                "is_buy": bool(raw.get("is_buy")),
+                "sol_amount_lamports": int(raw.get("sol_amount", 0) or 0),
+                "mint": raw.get("mint"),
+                "signature": raw.get("signature"),
+                "slot": raw.get("slot"),
+                "transaction_index": raw.get("transaction_index", raw.get("tx_index")),
+                "source": raw.get("source"),
+                "event_type": raw.get("event_type", raw.get("type")),
+            })
     return {
         "component_event_count": len(chain),
         "mapped_raw_event_count": mapped,
         "missing_raw_event_count": missing_raw,
         "missing_creator_event_count": missing_creator,
         "creator_identity_variant_count": len(creator_counts),
+        "majority_creator_field_value": majority_creator,
+        "majority_creator_field_event_share": (
+            creator_counts[majority_creator] / sum(creator_counts.values())
+            if majority_creator is not None and sum(creator_counts.values()) else None),
+        "creator_identity_variant_event_rows": variant_rows,
         "creator_identity_event_counts": dict(sorted(creator_counts.items())),
         "creator_sell_counts_by_identity": dict(sorted(creator_sells.items())),
         "creator_wallets_seen_as_users": dict(sorted(creator_wallets_seen_as_users.items())),
