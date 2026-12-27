@@ -114,3 +114,16 @@ Protocol: [TRANSACTION_FEE_AWARE_DYNAMIC_REPLAY_PROTOCOL_2026-12-27.md](TRANSACT
 ## Next action
 
 The code path is now integrated, but it has not yet been evaluated on a future dataset with complete transaction-level metadata. The next valid experiment is a new Parsed Streams collection with the automatic per-collection metadata audit, followed by a fee-aware replay only if signature-level coverage is adequate. Do not backfill historical archives or open Session 6 as a workaround.
+
+
+## Transaction-final reserve-state correction — 2026-12-27
+
+PR [#23](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/23) corrects executable-state handling in `analysis/dynamic-exit-replay.py`.
+
+A Solana transaction may emit multiple TradeEvent rows for the same mint. Treating each notification as an independent executable reserve state can create intermediate marks, triggers, and hypothetical fills that cannot be executed between instructions inside the same transaction. The replay now:
+- Selects the final same-signature same-mint reserve state for a hypothetical entry quote.
+- Evaluates post-entry marks and exit successor fills only on the final event for each signature.
+- Retains the original candidate source line separately from the final-state entry source line.
+- Keeps rows without signatures as individual states.
+
+Tests cover repeated signatures, missing signatures, and non-consecutive repeated signatures. Validation run [52140598323](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52140598323) passed. This fix applies to both fixed and transaction-fee modes; it does not establish a profitable strategy or change the historical S1–S5 data. No collection/RPC was started, live signing/trading remains disabled, and Session 6 remains sealed.
