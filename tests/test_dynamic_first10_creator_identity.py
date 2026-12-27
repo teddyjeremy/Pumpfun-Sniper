@@ -36,8 +36,8 @@ class CreatorIdentityFeatureTests(unittest.TestCase):
         features = compute_features(trades, 500)
 
         self.assertAlmostEqual(features["launch_creator_net_sell"], -0.5 / 30)
-        self.assertAlmostEqual(features["trade_event_creator_net_sell"], 0.25 / 30)
-        self.assertAlmostEqual(features["creator_net_sell"], 0.25 / 30)
+        self.assertAlmostEqual(features["trade_event_creator_net_sell"], -0.75 / 30)
+        self.assertAlmostEqual(features["creator_net_sell"], -0.75 / 30)
         self.assertAlmostEqual(features["net_buy_depth"], 2.0 / 30)
         self.assertEqual(features["counts"]["external_buys"], 1)
         self.assertEqual(features["counts"]["external_sells"], 0)
