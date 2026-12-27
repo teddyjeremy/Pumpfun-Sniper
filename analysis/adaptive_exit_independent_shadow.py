@@ -8,6 +8,7 @@ do not recycle or shrink later entry slices. This is not a portfolio backtest.
 import argparse
 import importlib.util
 import json
+import statistics
 from pathlib import Path
 
 DYNAMIC_PATH = Path(__file__).with_name("dynamic-exit-replay.py")
@@ -54,12 +55,12 @@ def run_shadow(args):
             "trade_count": len(trades),
             "stake_lamports": {
                 "min": min((t["stake_lamports"] for t in trades), default=0),
-                "median": __import__("statistics").median([t["stake_lamports"] for t in trades]) if trades else 0,
+                "median": statistics.median([t["stake_lamports"] for t in trades]) if trades else 0,
                 "max": max((t["stake_lamports"] for t in trades), default=0),
             },
             "fixed_round_trip_fee_share_pct": {
                 "min": min((2 * args.network_fee_lamports / t["stake_lamports"] * 100 for t in trades), default=None),
-                "median": __import__("statistics").median([2 * args.network_fee_lamports / t["stake_lamports"] * 100 for t in trades]) if trades else None,
+                "median": statistics.median([2 * args.network_fee_lamports / t["stake_lamports"] * 100 for t in trades]) if trades else None,
                 "max": max((2 * args.network_fee_lamports / t["stake_lamports"] * 100 for t in trades), default=None),
             },
             "trades": trades,
