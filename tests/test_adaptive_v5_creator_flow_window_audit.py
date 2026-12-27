@@ -12,7 +12,7 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         raw = {
             1: {"user": "buyer-a", "creator": "creator-a", "sol_amount": 100, "is_buy": True},
             2: {"user": "creator-a", "creator": "creator-a", "sol_amount": 40, "is_buy": False},
-            3: {"user": "seller-unknown-creator", "creator": None, "sol_amount": 30, "is_buy": False},
+            3: {"user": "seller-unknown-creator", "creator": None, "sol_amount": 80, "is_buy": False},
             4: {"user": None, "creator": "creator-a", "sol_amount": 20, "is_buy": False},
             5: {"user": "seller-b", "creator": "creator-a", "sol_amount": 50, "is_buy": False},
         }
@@ -22,11 +22,11 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["unattributed_sell_count"], 1)
         self.assertEqual(result["confirmed_external_sell_count"], 1)
         self.assertEqual(result["legacy_external_sell_count"], 2)
-        self.assertEqual(result["legacy_external_flow_net_lamports"], 20)
-        self.assertEqual(result["confirmed_external_flow_net_lamports"], -50)
+        self.assertEqual(result["legacy_external_flow_net_lamports"], -30)
+        self.assertEqual(result["confirmed_external_flow_net_lamports"], 50)
         self.assertTrue(result["legacy_flow_flag"])
         self.assertFalse(result["confirmed_external_flow_flag"])
-        self.assertAlmostEqual(result["ambiguous_creator_sell_share_of_all_sells"], 0.25)
+        self.assertAlmostEqual(result["ambiguous_creator_sell_share_of_all_sells"], 80 / 190)
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
