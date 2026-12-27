@@ -158,3 +158,16 @@ This makes future collection audits more informative; it does not improve the 33
 Before any fee-aware portfolio replay is interpreted, a new Parsed Streams session should pass a data-quality gate using the generated metadata coverage report. At minimum, inspect unique-signature fee coverage, within-signature fee conflicts, raw-transaction join coverage, timestamp basis, and reserve-chain connectivity. If fee coverage is too sparse or conflicts exist, stop and diagnose the collector/source rather than silently falling back to fixed fees or presenting partial results as representative.
 
 Collection has not been started; a separate explicit go-ahead is required before invoking the Helius-backed collection workflow.
+
+
+## Run 13 Parsed Streams collection and per-launch completeness audit — 2026-12-27
+
+The 30-minute Parsed Streams collection completed successfully in [run 52148521337](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52148521337); raw artifact [17992577467](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52148521337/artifacts/17992577467). The artifact was downloaded and inspected. A reproducible per-launch audit is added in [launch_completeness_audit.py](../analysis/launch_completeness_audit.py); detailed results and limits are in [RUN13_LAUNCH_COMPLETENESS_AUDIT_2026-12-27.md](RUN13_LAUNCH_COMPLETENESS_AUDIT_2026-12-27.md).
+
+- 1,149 launches: 699 Mayhem-excluded and 450 non-Mayhem. Of the non-Mayhem launches, 281 have a nominally complete first-ten-minute observation window by launch receipt time + 10 minutes <= collection deadline; 169 launched too late.
+- In the 281-launch cohort, 246 had at least one TradeEvent and 35 had none. The first-ten-minute tape has 25,755 rows, 25,607 unique signatures, 12,988 buys and 12,767 sells.
+- The v0.2 filter recorded 393 decisions overall (51 pass, 342 fail). Within the complete-window cohort: 27 pass, 215 fail and 39 have no recorded decision. The 24 remaining passes are late launches and are not part of the full ten-minute cohort.
+- All 25,755 first-ten-minute TradeEvent rows have transaction fee and all four reserve fields. Only 7,241 / 25,607 unique signatures (28.27%) join to retained detailed raw transactions.
+- Six WebSocket reconnect gaps total 6.681 seconds. Windows are nominally complete, not perfectly continuous. Receipt timestamps are local observation times, not chain execution times; block_time, transaction_index and compute units remain absent.
+
+The filter is a collection-retention screen, not a security or profitability label. Preserve all 281 launches for controls; do not analyze only the 27 passes. Next: per-mint reserve-chain continuity/gap audit, then matched comparison of passed, failed and undecided groups. No additional Helius/RPC collection was started, Session 6 remains sealed, and live signing/trading remain disabled.
