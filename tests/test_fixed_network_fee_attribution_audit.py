@@ -66,6 +66,34 @@ class FixedNetworkFeeAttributionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.audit_payload(self.payload, network_fee_lamports=-1)
 
+    def test_separates_fee_adjusted_hard_cap_from_gross_return_threshold(self):
+        payload = {
+            "policies": {
+                "adaptive_combined_v3": {
+                    "trades": [{
+                        "stake_lamports": 1_000_000,
+                        "status": "resolved",
+                        "reason": "hard_loss_cap",
+                        "exit_net_pct": -8.0,
+                        "trigger": {"trigger_net_pct": -8.0},
+                        "trigger_to_fill_gap_pct_points": 0.0,
+                        "adaptive_state_history": [{"net_pct": -8.0}],
+                    }]
+                }
+            }
+        }
+        result = mod.audit_payload(payload)
+        diagnostic = result["hard_loss_cap_fee_basis_diagnostic"]
+        self.assertAlmostEqual(
+            result["trades"][0]["trigger_before_fixed_network_fee_pct"], 5.0
+        )
+        self.assertEqual(
+            diagnostic["history_crossed_gross_threshold_by_original_trigger"]["-8"], 0
+        )
+        self.assertEqual(
+            diagnostic["history_not_crossed_gross_threshold_by_original_trigger"]["-8"], 1
+        )
+
     def test_reports_flow_and_depth_context_at_trigger(self):
         payload = {
             "policies": {
