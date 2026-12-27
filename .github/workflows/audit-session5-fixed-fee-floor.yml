@@ -149,6 +149,7 @@ jobs:
             --output-jsonl fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --summary fee-floor-audit/creator-transition-targeted-summary.json
       - name: Upload session-5 fee-floor sensitivity
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: session5-adaptive-v5-fee-independent-${{ github.run_id }}
