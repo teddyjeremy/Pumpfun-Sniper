@@ -119,12 +119,7 @@ export function inspectTransaction(result, target) {
   };
 }
 
-let lastRpcRequestAt = 0;
-
 async function rpcGetTransaction(endpoint, signature, commitment) {
-  const elapsed = Date.now() - lastRpcRequestAt;
-  if (elapsed < 1000) await new Promise((resolve) => setTimeout(resolve, 1000 - elapsed));
-  lastRpcRequestAt = Date.now();
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
