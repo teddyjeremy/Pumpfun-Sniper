@@ -32,7 +32,7 @@ export function parseJsonlContent(content) {
       }
     }
     if (depth !== 0 || inString) {
-      throw new Error(\`Malformed JSON payload near character \${start}\`);
+      throw new Error("Malformed JSON payload near character " + start);
     }
     rows.push(JSON.parse(content.slice(start, index)));
   }
@@ -44,7 +44,7 @@ async function readJsonl(path) {
   try {
     return parseJsonlContent(content);
   } catch (error) {
-    throw new Error(\`Could not parse \${path}: \${error.message}\`);
+    throw new Error("Could not parse " + path + ": " + error.message);
   }
 }
 
