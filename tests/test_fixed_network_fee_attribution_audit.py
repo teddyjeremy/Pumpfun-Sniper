@@ -66,6 +66,28 @@ class FixedNetworkFeeAttributionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.audit_payload(self.payload, network_fee_lamports=-1)
 
+    def test_correlation_uses_only_resolved_trade_pairs(self):
+        payload = {
+            "policies": {
+                "adaptive_combined_v3": {
+                    "trades": self.payload["policies"]["adaptive_combined_v3"]["trades"] + [
+                        {
+                            "stake_lamports": 100_000,
+                            "status": "unresolved",
+                            "reason": "no_exit_trigger_observed",
+                            "exit_net_pct": None,
+                            "trigger": {},
+                            "trigger_to_fill_gap_pct_points": None,
+                        }
+                    ]
+                }
+            }
+        }
+        result = mod.audit_payload(payload)
+        self.assertEqual(result["trade_count"], 3)
+        self.assertEqual(result["fee_share_vs_net_return_pair_count"], 2)
+        self.assertIsNotNone(result["fee_share_vs_net_return_pearson"])
+
 
 if __name__ == "__main__":
     unittest.main()
