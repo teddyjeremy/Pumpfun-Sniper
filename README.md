@@ -659,9 +659,11 @@ A follow-up audit separates the fixed 130,000-lamport round-trip network fee fro
 ### Creator identity and external-flow attribution — 2026-12-27
 
 - [Full audit report](research/ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md).
-- Added point-in-time creator-identity attribution for the rolling five-event flow window. The creator-wallet candidate set is built only from creator identities observed through the trigger; future component events are excluded. Regression test covers this no-lookahead rule.
-- Session 4: no flow flags changed under the candidate identity filter (v3 38/38; v5 45/45).
-- Session 5: 3/17 v3 flow flags and 7/28 v5 flow flags were no longer present after excluding creator-identity-variant candidate sells. These are uncertain metadata associations, not proof of common ownership.
-- Full-component hindsight diagnostics found creator identity inconsistency in 23 session-5 trigger components, but this information is not used by the trigger-time filter.
-- The flow flag remains diagnostic only; no strategy rule promoted. Validation [52072420775](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420775) passed 179 tests. Session 4/5 audits: [52072420846](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420846), [52072420771](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420771).
+- Anchored the launch creator to the creator field on the earliest create TradeEvent. Trigger-time filtering uses only creator identities known by that trigger; no future component events are used.
+- Session 4 row-level / launch-plus-prefix-filter / launch-creator-only flow flags: v3 38 / 37 / 33; v5 45 / 44 / 40.
+- Session 5: v3 17 / 14 / 14; v5 28 / 21 / 21. All trigger windows had complete raw-row mapping.
+- Session 5 has 26 mints with exactly one creator-field transition; in all 26, the initial creator field matches the create-event launch creator. The original launch creator appears as user on 127 events where the current creator field differs, including 121 sells across 24 mints and 19 wallets (147.5261 SOL).
+- Raw transaction signer cross-check: 20 of those 121 sells had raw transaction detail; all 20/20 identify the launch creator as both fee payer and explicit signer. 101 remain without raw transaction detail; do not interpret missing as non-signer.
+- This corrects flow attribution, not trading edge. Keep launch creator and current creator field distinct; do not infer common beneficial ownership from metadata or funding alone. No strategy rule promoted.
+- Validation [52073383732](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383732) passed 185 tests. Session 4 [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383714), session 5 including signer check [52073383791](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383791).
 - Session 6 remains untouched; live signing/trading remain disabled.
