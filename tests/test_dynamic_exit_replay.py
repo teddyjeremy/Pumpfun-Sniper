@@ -377,5 +377,53 @@ class DynamicExitReplayTests(unittest.TestCase):
         finally:
             mod.BASE.sell_lamports = original
 
+
+    def test_v6_external_flow_excludes_launch_creator_but_v5_is_unchanged(self):
+        events = [
+            {"user": "launch-creator", "creator": "current-creator",
+             "is_buy": False, "sol_amount": 40},
+            {"user": "external-seller", "creator": "current-creator",
+             "is_buy": False, "sol_amount": 30},
+            {"user": "external-buyer", "creator": "current-creator",
+             "is_buy": True, "sol_amount": 20},
+            {"user": "current-creator", "creator": "current-creator",
+             "is_buy": False, "sol_amount": 10},
+        ]
+        self.assertEqual(mod.external_flow(events), (-50, 2))
+        self.assertEqual(mod.external_flow(events, "launch-creator"), (-10, 1))
+
+    def test_v6_launch_creator_filter_prevents_false_flow_invalidation(self):
+        original = mod.BASE.sell_lamports
+        try:
+            mod.BASE.sell_lamports = lambda tokens, x, y, fee, slippage: 100_000_000
+            entry = {"_slot": 1, "_ms": 1000, "_post": (1_000_000_000, 1_000_000_000)}
+            chain = [
+                {"slot": 1, "elapsed_ms": 1000, "post_state": [1_000_000_000, 1_000_000_000]},
+                {"slot": 2, "elapsed_ms": 2000, "post_state": [1_000_000_000, 1_000_000_000],
+                 "fee_basis_points": 95, "creator_fee_basis_points": 0,
+                 "user": "launch-creator", "creator": "current-creator",
+                 "is_buy": False, "sol_amount": 50_000_000},
+                {"slot": 3, "elapsed_ms": 3000, "post_state": [1_000_000_000, 1_000_000_000],
+                 "fee_basis_points": 95, "creator_fee_basis_points": 0,
+                 "user": "external-seller", "creator": "current-creator",
+                 "is_buy": False, "sol_amount": 50_000_000},
+            ]
+            position = {
+                "chain": chain, "entry": entry, "entry_pos": 0,
+                "tokens": 1_000_000, "stake": 100_000_000,
+                "entry_fee_bps": 95, "exit_horizon_ms": 0,
+                "entry_exit_impact_bps": 1, "entry_exit_impact_bps_precise": 1,
+                "launch_creator": "launch-creator",
+            }
+            v5 = mod.execute_policy(position, "adaptive_combined_v5_fee_independent",
+                                    0, 95, 0, "event", 8.0, 0)
+            v6 = mod.execute_policy(position, "adaptive_combined_v6_launch_creator_aware",
+                                    0, 95, 0, "event", 8.0, 0)
+            self.assertEqual(v5["reason"], "entry_flow_thesis_invalidated_v5_fee_independent")
+            self.assertIsNone(v6["trigger"])
+            self.assertEqual(v6["status"], "unresolved")
+        finally:
+            mod.BASE.sell_lamports = original
+
 if __name__ == "__main__":
     unittest.main()
