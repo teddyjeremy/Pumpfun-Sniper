@@ -75,7 +75,7 @@ jobs:
                           "summary": doc["policies"][policy]["summary"],
                           "portfolio_exposure": doc["policies"][policy]["portfolio_exposure"],
                       }
-                      for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent")
+                      for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
                   },
               }
           Path("fee-floor-audit/comparison.json").write_text(json.dumps(out, indent=2) + "\n")
