@@ -71,7 +71,6 @@ def classify_window(events, raw_by_line):
         if category == "confirmed_external":
             totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
             if not is_buy:
-                totals["confirmed_external_sell_count"] += 1
                 external_seller_volumes[str(user)] += amount
     total_external_sell = sum(external_seller_volumes.values())
     sorted_sellers = sorted(external_seller_volumes.items(), key=lambda x: x[1], reverse=True)
