@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {
   buildCreatorTransitionIntervals,
   collectCreatorTransitionCandidates,
+  decodeMigrateBondingCurveCreatorEvents,
+  encodeBase58,
   parseJsonlContent,
   signaturePageCoversInterval,
   inspectCreatorTransitionTransaction
@@ -10,6 +12,30 @@ import {
 assert.deepEqual(parseJsonlContent('{"a":1}\n{"b":2}{"c":3}'), [
   { a: 1 }, { b: 2 }, { c: 3 }
 ]);
+
+const migrationEvent = Buffer.alloc(176);
+migrationEvent.set(Buffer.from("9ba768dcd56cf303", "hex"), 0);
+migrationEvent.writeBigInt64LE(1798284512n, 8);
+const mintBytes = Buffer.alloc(32, 1);
+const curveBytes = Buffer.alloc(32, 2);
+const sharingBytes = Buffer.alloc(32, 3);
+const oldCreatorBytes = Buffer.alloc(32, 4);
+const newCreatorBytes = Buffer.alloc(32, 3);
+migrationEvent.set(mintBytes, 16);
+migrationEvent.set(curveBytes, 48);
+migrationEvent.set(sharingBytes, 80);
+migrationEvent.set(oldCreatorBytes, 112);
+migrationEvent.set(newCreatorBytes, 144);
+const decodedMigration = decodeMigrateBondingCurveCreatorEvents([
+  "Program data: " + migrationEvent.toString("base64")
+]);
+assert.equal(decodedMigration.length, 1);
+assert.equal(decodedMigration[0].mint, encodeBase58(mintBytes));
+assert.equal(decodedMigration[0].bonding_curve, encodeBase58(curveBytes));
+assert.equal(decodedMigration[0].sharing_config, encodeBase58(sharingBytes));
+assert.equal(decodedMigration[0].old_creator, encodeBase58(oldCreatorBytes));
+assert.equal(decodedMigration[0].new_creator, encodeBase58(newCreatorBytes));
+assert.equal(decodedMigration[0].new_creator_equals_sharing_config, true);
 
 const tradeRows = [
   { mint: "mint-x", slot: 3, signature: "new-trade", creator: "new-creator",
