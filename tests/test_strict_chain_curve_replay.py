@@ -148,6 +148,25 @@ class StrictChainReplayTests(unittest.TestCase):
         self.assertEqual(all_mode["summary"]["screen_passes"],1)
         self.assertEqual(all_mode["summary"]["entry_attempts"],1)
 
+    def test_launch_creator_loader_prefers_declared_creator_and_never_create_payer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launches = Path(tmp) / "launches.jsonl"
+            launches.write_text(
+                json.dumps({
+                    "mint": "MintA", "mayhem_mode": False,
+                    "creator_arg": "DeclaredCreator", "creator": "LegacyCreator",
+                    "create_payer": "CreatePayer",
+                }) + "\\n" +
+                json.dumps({
+                    "mint": "MintB", "mayhem_mode": False,
+                    "creator": "LegacyCreatorB", "create_user": "PayerB",
+                }) + "\\n",
+                encoding="utf-8",
+            )
+            result = mod.load_launch_creators(launches)
+            self.assertEqual(result["MintA"], "DeclaredCreator")
+            self.assertEqual(result["MintB"], "LegacyCreatorB")
+
     def test_declared_launch_creator_is_not_reclassified_as_external_after_creator_field_changes(self):
         mint = "MintCreatorIdentity"
         x = 30_000_000_000
