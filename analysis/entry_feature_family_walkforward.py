@@ -351,6 +351,11 @@ def analyze(manifest, min_prior=30, permutations=2000, evaluation_session=None):
     for family in FAMILIES:
         family_results[family]["bh_q"] = q_values[family]
 
+    evaluation_summary = next(
+        (summary for summary in session_summaries
+         if summary["session_id"] == evaluation_session), None
+    ) if evaluation_session else None
+
     return {
         "protocol": ("prior_session_robust_normalized_feature_family_holdout_v1" if evaluation_session
                      else "prior_session_robust_normalized_feature_family_ablation_v1"),
@@ -364,6 +369,7 @@ def analyze(manifest, min_prior=30, permutations=2000, evaluation_session=None):
         "score": "unweighted signed mean of available prior-normalized family features; no fitted coefficients or current-session quantiles",
         "session_order": [s["session_id"] for s in manifest],
         "sessions": session_summaries,
+        "evaluation_summary": evaluation_summary,
         "candidate_count": len(all_rows),
         "no_entry_abstentions": sum(s["no_entry_abstentions"] for s in session_summaries),
         "entry_attempts": sum(s["entry_attempts"] for s in session_summaries),
@@ -397,6 +403,7 @@ def main():
     print(json.dumps({
         "evaluation_session": result["evaluation_session"],
         "scoring_scope": result["scoring_scope"],
+        "evaluation_summary": result["evaluation_summary"],
         "candidate_count": result["candidate_count"],
         "no_entry_abstentions": result["no_entry_abstentions"],
         "entry_attempts": result["entry_attempts"],
