@@ -166,6 +166,8 @@ def summarize(rows):
             w["ambiguous_creator_buy_count"] + w["ambiguous_creator_sell_count"] > 0 for w in valid),
         "windows_with_creator_sells": sum(w["creator_sell_count"] > 0 for w in valid),
         "windows_with_multiple_creator_identities": sum(w["creator_identity_variant_count"] > 1 for w in valid),
+        "triggered_trades_in_multi_creator_components": sum(
+            (r.get("component_creator_identity_variant_count") or 0) > 1 for r in triggered),
         "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
         "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
