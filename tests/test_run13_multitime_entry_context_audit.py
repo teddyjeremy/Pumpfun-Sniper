@@ -37,6 +37,27 @@ class Run13MultitimeEntryContextTests(unittest.TestCase):
         self.assertAlmostEqual(result["buy_sol"], 3.0)
         self.assertAlmostEqual(result["net_buy_depth"], 0.1)
 
+    def test_replay_does_not_force_time_exit_before_60_seconds(self):
+        entry = {
+            "post": (30_000_000_000, 1_000_000),
+            "fee_basis_points": 0,
+            "creator_fee_basis_points": 0,
+            "transaction_fee_lamports": 0,
+            "slot": 10,
+            "elapsed_ms": 1000,
+        }
+        early_mark = {
+            "post": (30_000_000_000, 1_000_000),
+            "fee_basis_points": 0,
+            "creator_fee_basis_points": 0,
+            "transaction_fee_lamports": 0,
+            "slot": 11,
+            "elapsed_ms": 2000,
+        }
+        result = replay_entry([entry, early_mark], entry, 1000)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "no_time_exit_state_within_60s")
+
     def test_replay_entry_uses_first_threshold_crossing(self):
         entry = {
             "post": (30_000_000_000, 1_000_000),
