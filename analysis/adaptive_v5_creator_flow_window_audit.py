@@ -13,7 +13,7 @@ BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
 
-def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonical_creator_wallet=None):
+def classify_window(events, raw_by_line, candidate_creator_wallets=None, launch_creator_wallet=None):
     """Compare legacy, row-level and component-filtered external-flow attribution."""
     candidate_creator_wallets = {str(x) for x in (candidate_creator_wallets or set())}
     totals = {
@@ -32,10 +32,10 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
         "confirmed_external_flow_net_lamports": 0, "row_level_external_sell_count": 0,
         "candidate_filtered_external_flow_net_lamports": 0,
         "candidate_filtered_external_sell_count": 0,
-        "canonical_creator_sell_count": 0,
-        "canonical_creator_sell_lamports": 0,
-        "canonical_external_flow_net_lamports": 0,
-        "canonical_external_sell_count": 0,
+        "launch_creator_sell_count": 0,
+        "launch_creator_sell_lamports": 0,
+        "launch_external_flow_net_lamports": 0,
+        "launch_external_sell_count": 0,
     }
     candidate_seller_volumes = defaultdict(int)
     row_level_seller_volumes = defaultdict(int)
@@ -68,24 +68,24 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
                 totals["legacy_external_sell_count"] += 1
 
         row_external = bool(user and creator and user != creator)
-        canonical_is_creator = bool(
-            user and canonical_creator_wallet and str(user) == str(canonical_creator_wallet))
-        canonical_is_external = bool(
-            user and canonical_creator_wallet and str(user) != str(canonical_creator_wallet))
-        if canonical_is_creator and not is_buy:
-            totals["canonical_creator_sell_count"] += 1
-            totals["canonical_creator_sell_lamports"] += amount
-        if canonical_is_external:
-            totals["canonical_external_flow_net_lamports"] += amount if is_buy else -amount
+        launch_creator_is_creator = bool(
+            user and launch_creator_wallet and str(user) == str(launch_creator_wallet))
+        launch_creator_is_external = bool(
+            user and launch_creator_wallet and str(user) != str(launch_creator_wallet))
+        if launch_creator_is_creator and not is_buy:
+            totals["launch_creator_sell_count"] += 1
+            totals["launch_creator_sell_lamports"] += amount
+        if launch_creator_is_external:
+            totals["launch_external_flow_net_lamports"] += amount if is_buy else -amount
             if not is_buy:
-                totals["canonical_external_sell_count"] += 1
+                totals["launch_external_sell_count"] += 1
                 canonical_seller_volumes[str(user)] += amount
 
         if not user:
             category = "unattributed"
         elif creator and str(user) == str(creator):
             category = "creator"
-        elif canonical_is_creator or str(user) in candidate_creator_wallets:
+        elif launch_creator_is_creator or str(user) in candidate_creator_wallets:
             category = "creator_identity_variant"
         elif not creator:
             category = "ambiguous_creator"
@@ -132,11 +132,11 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
         "creator_identity_variant_count": len(creators),
         "creator_identities": sorted(creators),
         "candidate_creator_wallets": sorted(candidate_creator_wallets),
-        "canonical_creator_wallet": canonical_creator_wallet,
+        "launch_creator_wallet": launch_creator_wallet,
         "event_rows": event_rows,
         "candidate_filtered_external_seller_stats": candidate_seller_stats,
         "row_level_external_seller_stats": row_level_seller_stats,
-        "canonical_external_seller_stats": canonical_seller_stats,
+        "launch_external_seller_stats": canonical_seller_stats,
         "legacy_flow_flag": (
             totals["legacy_external_flow_net_lamports"] <= 0
             and totals["legacy_external_sell_count"] >= 2),
@@ -146,10 +146,10 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
         "candidate_filtered_flow_flag": (
             totals["candidate_filtered_external_flow_net_lamports"] <= 0
             and totals["candidate_filtered_external_sell_count"] >= 2),
-        "canonical_flow_flag": (
-            canonical_creator_wallet is not None
-            and totals["canonical_external_flow_net_lamports"] <= 0
-            and totals["canonical_external_sell_count"] >= 2),
+        "launch_creator_flow_flag": (
+            launch_creator_wallet is not None
+            and totals["launch_external_flow_net_lamports"] <= 0
+            and totals["launch_external_sell_count"] >= 2),
         "ambiguous_creator_sell_event_share_of_all_sell_events": (
             totals["ambiguous_creator_sell_count"] / totals["sell_count"]
             if totals["sell_count"] else None),
@@ -336,11 +336,11 @@ def summarize(rows):
         "legacy_flow_flag_count": sum(w["legacy_flow_flag"] for w in valid),
         "row_level_confirmed_external_flow_flag_count": sum(w["confirmed_external_flow_flag"] for w in valid),
         "candidate_filtered_external_flow_flag_count": sum(w["candidate_filtered_flow_flag"] for w in valid),
-        "launch_creator_external_flow_flag_count": sum(w["canonical_flow_flag"] for w in valid),
+        "launch_creator_external_flow_flag_count": sum(w["launch_creator_flow_flag"] for w in valid),
         "row_level_flag_not_launch_creator_count": sum(
-            w["confirmed_external_flow_flag"] and not w["canonical_flow_flag"] for w in valid),
+            w["confirmed_external_flow_flag"] and not w["launch_creator_flow_flag"] for w in valid),
         "candidate_filtered_flag_not_launch_creator_count": sum(
-            w["candidate_filtered_flow_flag"] and not w["canonical_flow_flag"] for w in valid),
+            w["candidate_filtered_flow_flag"] and not w["launch_creator_flow_flag"] for w in valid),
         "legacy_flag_not_row_level_confirmed_count": sum(
             w["legacy_flow_flag"] and not w["confirmed_external_flow_flag"] for w in valid),
         "row_level_flag_not_candidate_filtered_count": sum(
@@ -362,9 +362,9 @@ def summarize(rows):
         "total_creator_identity_variant_sells": sum(w["creator_identity_variant_sell_count"] for w in valid),
         "total_row_level_external_sells": sum(w["row_level_external_sell_count"] for w in valid),
         "total_candidate_filtered_external_sells": sum(w["candidate_filtered_external_sell_count"] for w in valid),
-        "total_launch_creator_sells": sum(w["canonical_creator_sell_count"] for w in valid),
-        "total_launch_external_sells": sum(w["canonical_external_sell_count"] for w in valid),
-        "windows_with_launch_creator_sells": sum(w["canonical_creator_sell_count"] > 0 for w in valid),
+        "total_launch_creator_sells": sum(w["launch_creator_sell_count"] for w in valid),
+        "total_launch_external_sells": sum(w["launch_external_sell_count"] for w in valid),
+        "windows_with_launch_creator_sells": sum(w["launch_creator_sell_count"] > 0 for w in valid),
         "median_ambiguous_creator_sell_event_share": statistics.median(
             [w["ambiguous_creator_sell_event_share_of_all_sell_events"] for w in valid
              if w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None]) if any(
@@ -378,11 +378,11 @@ def summarize(rows):
              if w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None]) if any(
                  w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
         "median_launch_external_unique_sellers": statistics.median(
-            [w["canonical_external_seller_stats"]["unique_sellers"] for w in valid]) if valid else None,
+            [w["launch_external_seller_stats"]["unique_sellers"] for w in valid]) if valid else None,
         "median_launch_external_top_seller_share": statistics.median(
-            [w["canonical_external_seller_stats"]["top_seller_share"] for w in valid
-             if w["canonical_external_seller_stats"]["top_seller_share"] is not None]) if any(
-                 w["canonical_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
+            [w["launch_external_seller_stats"]["top_seller_share"] for w in valid
+             if w["launch_external_seller_stats"]["top_seller_share"] is not None]) if any(
+                 w["launch_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
     }
 
 def build_audit(payload, raw_path, chain_path):
@@ -410,11 +410,11 @@ def build_audit(payload, raw_path, chain_path):
                 trigger_prefix = chain[:trigger_index + 1]
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
                 candidate_creator_wallets = creator_wallets_observed(trigger_prefix, raw_by_line)
-                canonical_creator_wallet = launch_creator_by_mint.get(str(trade["mint"]))
-                if canonical_creator_wallet:
-                    candidate_creator_wallets.add(canonical_creator_wallet)
+                launch_creator_wallet = launch_creator_by_mint.get(str(trade["mint"]))
+                if launch_creator_wallet:
+                    candidate_creator_wallets.add(launch_creator_wallet)
                 attribution = classify_window(
-                    window, raw_by_line, candidate_creator_wallets, canonical_creator_wallet)
+                    window, raw_by_line, candidate_creator_wallets, launch_creator_wallet)
             details.append({
                 "mint": trade["mint"], "entry_source_line": entry_line,
                 "entry_slot": trade["entry_slot"], "status": trade.get("status"),
@@ -425,6 +425,11 @@ def build_audit(payload, raw_path, chain_path):
                     launch_creator_by_mint.get(str(trade["mint"]))
                     if trigger_index is not None else None),
                 "component_id": component_id,
+                "launch_creator_wallet": launch_creator_by_mint.get(str(trade["mint"])),
+                "component_first_creator_matches_launch_creator": (
+                    component_identities.get(component_id, {}).get("first_creator_field_value")
+                    == launch_creator_by_mint.get(str(trade["mint"]))
+                    if component_id is not None and launch_creator_by_mint.get(str(trade["mint"])) else None),
                 "component_creator_identity_variant_count": (
                     component_identities.get(component_id, {}).get("creator_identity_variant_count")
                     if component_id is not None else None),
@@ -458,10 +463,10 @@ def build_audit(payload, raw_path, chain_path):
             "v5_confirmed_external_flow_flag": fb.get("confirmed_external_flow_flag"),
             "v3_candidate_filtered_flow_flag": fa.get("candidate_filtered_flow_flag"),
             "v5_candidate_filtered_flow_flag": fb.get("candidate_filtered_flow_flag"),
-            "v3_launch_creator_flow_flag": fa.get("canonical_flow_flag"),
-            "v5_launch_creator_flow_flag": fb.get("canonical_flow_flag"),
-            "v3_launch_creator_sells": fa.get("canonical_creator_sell_count"),
-            "v5_launch_creator_sells": fb.get("canonical_creator_sell_count"),
+            "v3_launch_creator_flow_flag": fa.get("launch_creator_flow_flag"),
+            "v5_launch_creator_flow_flag": fb.get("launch_creator_flow_flag"),
+            "v3_launch_creator_sells": fa.get("launch_creator_sell_count"),
+            "v5_launch_creator_sells": fb.get("launch_creator_sell_count"),
             "v3_ambiguous_creator_sells": fa.get("ambiguous_creator_sell_count"),
             "v5_ambiguous_creator_sells": fb.get("ambiguous_creator_sell_count"),
             "v3_creator_identity_variant_sells": fa.get("creator_identity_variant_sell_count"),
