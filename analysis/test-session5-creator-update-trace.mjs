@@ -3,6 +3,7 @@ import {
   buildCreatorTransitionIntervals,
   collectCreatorTransitionCandidates,
   parseJsonlContent,
+  signaturePageCoversInterval,
   inspectCreatorTransitionTransaction
 } from "./trace_session5_creator_update_transactions.mjs";
 
@@ -25,6 +26,7 @@ assert.equal(intervals.length, 1);
 assert.equal(intervals[0].launch_creator, "launch-creator");
 assert.equal(intervals[0].new_trade_event_creator, "new-creator");
 assert.equal(intervals[0].last_old_creator_slot, 2);
+assert.equal(intervals[0].last_old_creator_signature, "old-trade");
 assert.equal(intervals[0].first_new_creator_slot, 3);
 assert.deepEqual(intervals[0].query_addresses, ["mint-x", "curve-x"]);
 assert.deepEqual(intervals[0].known_trade_signatures, ["old-trade", "new-trade"]);
@@ -40,10 +42,17 @@ const candidates = collectCreatorTransitionCandidates([
     { signature: "new-trade", slot: 3 }
   ]}
 ]);
-assert.equal(candidates.length, 1);
+assert.equal(candidates.length, 2);
+assert.ok(candidates.some((candidate) => candidate.signature === "old-trade"));
 const updateCandidate = candidates.find((candidate) => candidate.signature === "update-sig");
 assert.deepEqual(updateCandidate.address_sources, ["mint-x", "curve-x"]);
 assert.equal(updateCandidate.interval.mint, "mint-x");
+
+const fullPageCovered = Array.from({ length: 1000 }, (_, index) => ({ slot: 1000 - index }));
+const fullPageAtBoundary = Array.from({ length: 1000 }, (_, index) => ({ slot: 1009 - index }));
+assert.equal(signaturePageCoversInterval(fullPageCovered, 10), true);
+assert.equal(signaturePageCoversInterval(fullPageAtBoundary, 10), false);
+assert.equal(signaturePageCoversInterval([{ slot: 20 }], 10), true);
 
 const inspection = inspectCreatorTransitionTransaction({
   slot: 3,
