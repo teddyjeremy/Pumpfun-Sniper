@@ -111,12 +111,14 @@ def component_identity_audit(chain, raw_by_line):
     missing_creator = 0
     missing_raw = 0
     mapped = 0
+    mapped_rows = []
     for event in chain:
         raw = raw_by_line.get(int(event.get("input_line", -1)))
         if raw is None:
             missing_raw += 1
             continue
         mapped += 1
+        mapped_rows.append(raw)
         creator = raw.get("creator")
         if creator:
             creator_counts[str(creator)] += 1
@@ -126,6 +128,29 @@ def component_identity_audit(chain, raw_by_line):
             mint_counts[str(raw["mint"])] += 1
         if creator and raw.get("user") == creator and not raw.get("is_buy"):
             creator_sells[str(creator)] += 1
+
+    known_creator_wallets = set(creator_counts)
+    creator_wallet_user_events = 0
+    creator_wallet_mismatch_external_events = 0
+    creator_wallet_mismatch_external_sells = 0
+    creator_wallet_mismatch_rows = []
+    creator_wallets_seen_as_users = Counter()
+    for raw in mapped_rows:
+        user, creator = raw.get("user"), raw.get("creator")
+        if user is None or str(user) not in known_creator_wallets:
+            continue
+        creator_wallet_user_events += 1
+        creator_wallets_seen_as_users[str(user)] += 1
+        if str(user) != str(creator):
+            creator_wallet_mismatch_external_events += 1
+            if not raw.get("is_buy"):
+                creator_wallet_mismatch_external_sells += 1
+            creator_wallet_mismatch_rows.append({
+                "user": str(user), "event_creator": str(creator) if creator else None,
+                "is_buy": bool(raw.get("is_buy")),
+                "mint": raw.get("mint"),
+                "sol_amount_lamports": int(raw.get("sol_amount", 0) or 0),
+            })
     return {
         "component_event_count": len(chain),
         "mapped_raw_event_count": mapped,
@@ -134,6 +159,11 @@ def component_identity_audit(chain, raw_by_line):
         "creator_identity_variant_count": len(creator_counts),
         "creator_identity_event_counts": dict(sorted(creator_counts.items())),
         "creator_sell_counts_by_identity": dict(sorted(creator_sells.items())),
+        "creator_wallets_seen_as_users": dict(sorted(creator_wallets_seen_as_users.items())),
+        "creator_wallet_user_event_count": creator_wallet_user_events,
+        "creator_wallet_mismatch_external_event_count": creator_wallet_mismatch_external_events,
+        "creator_wallet_mismatch_external_sell_count": creator_wallet_mismatch_external_sells,
+        "creator_wallet_mismatch_external_rows": creator_wallet_mismatch_rows,
         "mint_variant_count": len(mint_counts),
         "mint_event_counts": dict(sorted(mint_counts.items())),
     }
@@ -168,6 +198,8 @@ def summarize(rows):
         "windows_with_multiple_creator_identities": sum(w["creator_identity_variant_count"] > 1 for w in valid),
         "triggered_trades_in_multi_creator_components": sum(
             (r.get("component_creator_identity_variant_count") or 0) > 1 for r in triggered),
+        "triggered_trades_in_components_with_creator_wallet_mismatch_sells": sum(
+            (r.get("component_creator_wallet_mismatch_external_sell_count") or 0) > 0 for r in triggered),
         "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
         "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
@@ -218,6 +250,9 @@ def build_audit(payload, raw_path, chain_path):
                 "component_id": component_id,
                 "component_creator_identity_variant_count": (
                     component_identities.get(component_id, {}).get("creator_identity_variant_count")
+                    if component_id is not None else None),
+                "component_creator_wallet_mismatch_external_sell_count": (
+                    component_identities.get(component_id, {}).get("creator_wallet_mismatch_external_sell_count")
                     if component_id is not None else None),
                 "policy_flow_net_lamports": (
                     (trade.get("adaptive_state_history") or [{}])[-1].get(
