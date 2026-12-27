@@ -52,6 +52,12 @@ No timing variant showed a stable improvement: the baseline resolved 121 entries
 
 Full analysis and limitations: [matched entry-timing results](research/MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md). Current project status: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
 
+### Parsed-stream timing and metadata coverage audit — 2026-12-27
+
+An offline audit of the five original session artifacts found 24,422 TradeEvent rows and 23,282 unique signatures. All rows have slot and instruction indices, but **transaction_index is null on every TradeEvent** and **block_time is null on every retained raw transaction**. Raw transaction records contain actual transaction fees and fee payer, but join to only 7,761 / 23,282 TradeEvent signatures (33.33%); compute-unit usage and pre/post SOL balances are absent. The fixed 65,000-lamport network-fee assumption in the replay is therefore a proxy, not a historical per-trade fee measurement.
+
+The reserve-state reconstruction does provide exact ordering within linear connected components: 16,534 exact reserve edges, including 7,926 same-slot cross-signature edges, with zero receipt-time inversions on linked edges. Disconnected/isolated events remain unordered. The archived workflow now includes a reproducible [parsed-stream metadata coverage audit](analysis/parsed_stream_metadata_coverage_audit.py) and the full [coverage report](research/PARSED_STREAM_TIMING_AND_METADATA_COVERAGE_2026-12-27.md).
+
 Current project status and ordered next steps: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
 
 ## Collector modes
