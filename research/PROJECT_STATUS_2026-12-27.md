@@ -4,7 +4,7 @@
 
 The repository remains an offline Solana/Pump.fun collection and replay research project. No wallet signing or real-money execution is enabled. Session 6 remains untouched as a future independent confirmation set.
 
-## Latest merged change
+## Earlier baseline correction — PR #8
 
 PR [#8](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/8) merged as `122a9ee42e1855a7e752db4ffb7209236777595b`.
 
@@ -127,3 +127,14 @@ A Solana transaction may emit multiple TradeEvent rows for the same mint. Treati
 - Keeps rows without signatures as individual states.
 
 Tests cover repeated signatures, missing signatures, and non-consecutive repeated signatures. Validation run [52140598323](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52140598323) passed. This fix applies to both fixed and transaction-fee modes; it does not establish a profitable strategy or change the historical S1–S5 data. No collection/RPC was started, live signing/trading remains disabled, and Session 6 remains sealed.
+
+
+## Transaction-fee replay integration regression test — 2026-12-27
+
+PR [#24](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/24) adds an end-to-end unit test for the transaction-fee-aware dynamic exit path.
+
+- Confirms the entry transaction fee and the selected exit transaction fee are charged separately.
+- Confirms that when one Solana transaction emits multiple same-mint TradeEvents, only its final reserve state can trigger the exit; the replay cannot manufacture a trigger/fill between instructions in the same transaction.
+- The test-only PR passed the full repository validation workflow [52142658341](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52142658341) and was squash-merged as `86c6658523cf4d6a56a495482902d5bda941ef3c`.
+
+This adds regression coverage; it does not change production replay logic or establish profitability. No historical data was changed, no Helius/RPC collection was started, live signing/trading remains disabled, and Session 6 remains sealed.
