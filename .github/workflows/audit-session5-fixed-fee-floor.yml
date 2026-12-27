@@ -13,6 +13,8 @@ on:
       - "tests/test_adaptive_exit_independent_shadow.py"
       - "analysis/adaptive_v5_changed_exit_attribution.py"
       - "tests/test_adaptive_v5_changed_exit_attribution.py"
+      - "analysis/adaptive_v5_creator_flow_window_audit.py"
+      - "tests/test_adaptive_v5_creator_flow_window_audit.py"
   workflow_dispatch:
 
 permissions:
@@ -109,6 +111,14 @@ jobs:
           python analysis/adaptive_v5_changed_exit_attribution.py \
             --shadow fee-floor-audit/independent-shadow.json \
             --output fee-floor-audit/changed-exit-attribution.json
+      - name: Audit creator versus external flow identity at triggers
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          python analysis/adaptive_v5_creator_flow_window_audit.py \
+            --shadow fee-floor-audit/independent-shadow.json \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains replay-output/reserve_chains.jsonl \
+            --output fee-floor-audit/creator-flow-window-audit.json
       - name: Upload session-5 fee-floor sensitivity
         uses: actions/upload-artifact@v4
         with:
