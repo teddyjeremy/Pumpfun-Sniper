@@ -22,6 +22,12 @@ on:
       - "analysis/trace_session5_creator_update_transactions.mjs"
       - "analysis/test-session5-creator-update-trace.mjs"
   workflow_dispatch:
+    inputs:
+      prior_run_id:
+        description: "Previous successful session-5 audit run ID to resume from"
+        required: false
+        default: "52078646227"
+        type: string
 
 permissions:
   actions: read
@@ -144,8 +150,8 @@ jobs:
       - name: Download prior creator transition transaction scan
         uses: actions/download-artifact@v4
         with:
-          name: session5-adaptive-v5-fee-independent-52076610388
-          run-id: 52076610388
+          name: session5-adaptive-v5-fee-independent-${{ inputs.prior_run_id || '52078646227' }}
+          run-id: ${{ inputs.prior_run_id || '52078646227' }}
           github-token: ${{ github.token }}
           path: prior-history
       - name: Set up Node.js for targeted transaction backfill
@@ -187,6 +193,8 @@ jobs:
             --raw-transactions "$RAW_TRANSACTIONS" \
             --prior-targeted prior-targeted/fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --prior-history prior-history/fee-floor-audit/creator-transition-history-transactions.jsonl \
+            --prior-signature-cache prior-history/fee-floor-audit/creator-transition-signature-cache.json \
+            --signature-cache-output fee-floor-audit/creator-transition-signature-cache.json \
             --output-jsonl fee-floor-audit/creator-transition-history-transactions.jsonl \
             --summary fee-floor-audit/creator-transition-history-summary.json
       - name: Upload session-5 fee-floor sensitivity
