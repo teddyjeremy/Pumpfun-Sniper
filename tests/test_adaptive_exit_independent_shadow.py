@@ -31,6 +31,7 @@ class AdaptiveExitIndependentShadowTests(unittest.TestCase):
                 "stake": 1_000_000, "entry_fee_bps": 95,
                 "entry_exit_impact_bps": 10,
                 "entry_exit_impact_bps_precise": 9.5,
+                "launch_creator": f"creator-{i}",
             })
 
         def fake_execute(position, policy, *args):
@@ -38,19 +39,26 @@ class AdaptiveExitIndependentShadowTests(unittest.TestCase):
                 return {"status": "resolved", "reason": "v3_exit",
                         "exit_slot": 110, "exit_net_pct": -3.0,
                         "trigger_to_fill_gap_pct_points": -1.0}
-            return {"status": "unresolved", "reason": "no_exit_trigger_observed",
-                    "observed_later_states": 2}
+            if policy == "adaptive_combined_v5_fee_independent":
+                return {"status": "resolved", "reason": "v5_exit",
+                        "exit_slot": 111, "exit_net_pct": -2.0,
+                        "trigger_to_fill_gap_pct_points": -0.5}
+            return {"status": "resolved", "reason": "v6_exit",
+                    "exit_slot": 112, "exit_net_pct": -1.0,
+                    "trigger_to_fill_gap_pct_points": -0.2}
 
         with patch.object(shadow.DYN, "build_entries", return_value=(entries, {"matched_entries": 3})), \
              patch.object(shadow.DYN, "execute_policy", side_effect=fake_execute) as execute:
             result = shadow.run_shadow(self.args())
 
-        self.assertEqual(execute.call_count, 6)
+        self.assertEqual(execute.call_count, 9)
         self.assertEqual(result["matched_entries"]["count"], 3)
         self.assertEqual(result["policies"]["adaptive_combined_v3"]["trade_count"], 3)
         self.assertEqual(result["policies"]["adaptive_combined_v5_fee_independent"]["trade_count"], 3)
-        self.assertEqual(result["policies"]["adaptive_combined_v5_fee_independent"]["summary"]["unresolved"], 3)
-        self.assertEqual(result["policies"]["adaptive_combined_v5_fee_independent"]["summary"]["abstained"], 0)
+        self.assertEqual(result["policies"]["adaptive_combined_v5_fee_independent"]["summary"]["resolved"], 3)
+        self.assertEqual(result["policies"]["adaptive_combined_v6_launch_creator_aware"]["trade_count"], 3)
+        self.assertEqual(result["matched_v5_v6_entries"]["count"], 3)
+        self.assertEqual(result["matched_v5_v6_entries"]["rows"][0]["v6_reason"], "v6_exit")
         self.assertIn("none", result["metadata"]["portfolio_constraints"])
 
 
