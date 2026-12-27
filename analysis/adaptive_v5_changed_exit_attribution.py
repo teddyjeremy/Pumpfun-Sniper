@@ -89,6 +89,25 @@ def build_attribution(payload):
     import statistics
     reason_pairs = Counter((r["v3_reason"], r["v5_reason"]) for r in changed)
     trigger_deltas = [r["trigger_index_delta_v5_minus_v3"] for r in trigger_pairs]
+    changed_joint = [r for r in changed if r["paired_exit_return_delta_v5_minus_v3_pp"] is not None]
+
+    def flow_flag(row, prefix):
+        net, sells = row.get(f"{prefix}_flow_net_lamports"), row.get(f"{prefix}_flow_sells")
+        if net is None or sells is None:
+            return None
+        return int(net) <= 0 and int(sells) >= 2
+
+    flow_transitions = Counter((flow_flag(r, "v3"), flow_flag(r, "v5")) for r in changed_joint)
+    sell_deltas = [
+        int(r["v5_flow_sells"]) - int(r["v3_flow_sells"])
+        for r in changed_joint
+        if r.get("v3_flow_sells") is not None and r.get("v5_flow_sells") is not None
+    ]
+    sign_transitions = Counter((
+        int(r["v3_flow_net_lamports"]) <= 0,
+        int(r["v5_flow_net_lamports"]) <= 0
+    ) for r in changed_joint
+      if r.get("v3_flow_net_lamports") is not None and r.get("v5_flow_net_lamports") is not None)
     return {
         "metadata": {
             "research_only": True,
@@ -116,6 +135,29 @@ def build_attribution(payload):
             "same_trigger_index_count": sum(x == 0 for x in trigger_deltas),
             "v5_triggered_earlier_count": sum(x < 0 for x in trigger_deltas),
             "trigger_index_delta_median": statistics.median(trigger_deltas) if trigger_deltas else None,
+            "changed_joint_resolved_pairs": len(changed_joint),
+            "rolling_flow_condition_transitions_v3_to_v5": {
+                f"{a} -> {b}": n for (a, b), n in sorted(flow_transitions.items(), key=lambda item: str(item[0]))
+            },
+            "changed_pairs_flow_condition_entered_count": flow_transitions[(False, True)],
+            "changed_pairs_flow_condition_left_count": flow_transitions[(True, False)],
+            "changed_pairs_external_sell_count_delta": {
+                "median": statistics.median(sell_deltas) if sell_deltas else None,
+                "increased": sum(x > 0 for x in sell_deltas),
+                "unchanged": sum(x == 0 for x in sell_deltas),
+                "decreased": sum(x < 0 for x in sell_deltas),
+            },
+            "changed_pairs_external_flow_sign_transitions_v3_to_v5": {
+                f"{a} -> {b}": n for (a, b), n in sorted(sign_transitions.items())
+            },
+            "changed_pairs_trigger_impact_ratio_median": {
+                "v3": statistics.median([r["v3_exit_impact_ratio"] for r in changed_joint if r.get("v3_exit_impact_ratio") is not None]) if any(r.get("v3_exit_impact_ratio") is not None for r in changed_joint) else None,
+                "v5": statistics.median([r["v5_exit_impact_ratio"] for r in changed_joint if r.get("v5_exit_impact_ratio") is not None]) if any(r.get("v5_exit_impact_ratio") is not None for r in changed_joint) else None,
+            },
+            "changed_pairs_trigger_volatility_median_pct": {
+                "v3": statistics.median([r["v3_volatility_pct"] for r in changed_joint if r.get("v3_volatility_pct") is not None]) if any(r.get("v3_volatility_pct") is not None for r in changed_joint) else None,
+                "v5": statistics.median([r["v5_volatility_pct"] for r in changed_joint if r.get("v5_volatility_pct") is not None]) if any(r.get("v5_volatility_pct") is not None for r in changed_joint) else None,
+            },
         },
         "changed_pairs": changed,
     }
