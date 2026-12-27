@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-from adaptive_v5_creator_flow_window_audit import classify_window, summarize
+from adaptive_v5_creator_flow_window_audit import classify_window, component_identity_audit, summarize
 
 
 class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
@@ -31,6 +31,20 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
             [row["identity_classification"] for row in result["event_rows"]],
             ["confirmed_external", "creator", "ambiguous_creator", "unattributed", "confirmed_external"],
         )
+
+
+    def test_component_identity_audit_detects_multiple_creator_ids_for_one_mint(self):
+        chain = [{"input_line": 1}, {"input_line": 2}, {"input_line": 3}]
+        raw = {
+            1: {"creator": "creator-a", "user": "wallet-a", "is_buy": True, "mint": "mint-x"},
+            2: {"creator": "creator-b", "user": "wallet-b", "is_buy": False, "mint": "mint-x"},
+            3: {"creator": "creator-a", "user": "creator-a", "is_buy": False, "mint": "mint-x"},
+        }
+        result = component_identity_audit(chain, raw)
+        self.assertEqual(result["creator_identity_variant_count"], 2)
+        self.assertEqual(result["mint_variant_count"], 1)
+        self.assertEqual(result["missing_raw_event_count"], 0)
+        self.assertEqual(result["creator_sell_counts_by_identity"], {"creator-a": 1})
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
