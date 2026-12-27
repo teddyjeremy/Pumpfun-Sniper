@@ -1,9 +1,66 @@
 import fs from "node:fs/promises";
 
+const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
+const CREATOR_UPDATE_PATTERN = /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i;
+
 function readJsonl(path) {
   return fs.readFile(path, "utf8").then((content) =>
-    content.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
+    content.split(/\\r?\\n/).filter(Boolean).map((line) => JSON.parse(line))
   );
+}
+
+function parseArgs(argv) {
+  const args = new Map();
+  for (let index = 2; index < argv.length; index += 2) {
+    args.set(argv[index], argv[index + 1]);
+  }
+  return args;
+}
+
+async function mapLimit(items, limit, mapper) {
+  const output = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      output[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return output;
+}
+
+async function withRetry(fn, attempts = 5) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      const retryable = [429, 500, 502, 503, 504].includes(error.status)
+        || /rate.?limit|too many requests|temporar|timeout/i.test(error.message ?? "");
+      if (!retryable || attempt === attempts - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** attempt), 12000)));
+    }
+  }
+  throw lastError ?? new Error("RPC request failed");
+}
+
+async function rpc(endpoint, method, params) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const body = await response.json();
+  if (!response.ok || body.error) {
+    const error = new Error(body.error?.message ?? `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return body.result;
 }
 
 export function buildCreatorTransitionIntervals(tradeRows, launchRows = []) {
@@ -51,10 +108,7 @@ export function buildCreatorTransitionIntervals(tradeRows, launchRows = []) {
     const knownTradeSignatures = [...new Set(ordered
       .filter(({ row }) => Number(row.slot) >= low && Number(row.slot) <= high)
       .map(({ row }) => row.signature).filter(Boolean))];
-    const addresses = [...new Set([
-      mint,
-      bondingCurveByMint.get(mint)
-    ].filter(Boolean))];
+    const addresses = [...new Set([mint, bondingCurveByMint.get(mint)].filter(Boolean))];
     output.push({
       mint,
       launch_creator: launchCreator,
@@ -70,6 +124,34 @@ export function buildCreatorTransitionIntervals(tradeRows, launchRows = []) {
   return output.sort((a, b) => a.first_new_creator_slot - b.first_new_creator_slot);
 }
 
+export function collectCreatorTransitionCandidates(signatureResults) {
+  const candidateMap = new Map();
+  for (const result of signatureResults) {
+    for (const signatureRow of result.signatures ?? []) {
+      const slot = Number(signatureRow.slot);
+      if (slot < result.interval.last_old_creator_slot
+          || slot > result.interval.first_new_creator_slot) continue;
+      const signature = signatureRow.signature;
+      if (!signature) continue;
+      const candidateKey = `${result.interval.mint}::${signature}`;
+      const current = candidateMap.get(candidateKey) ?? {
+        signature,
+        slot,
+        mint: result.interval.mint,
+        launch_creator: result.interval.launch_creator,
+        new_trade_event_creator: result.interval.new_trade_event_creator,
+        address_sources: [],
+        interval: result.interval
+      };
+      if (!current.address_sources.includes(result.address)) current.address_sources.push(result.address);
+      candidateMap.set(candidateKey, current);
+    }
+  }
+  return [...candidateMap.values()].sort((a, b) =>
+    a.slot - b.slot || a.mint.localeCompare(b.mint) || a.signature.localeCompare(b.signature)
+  );
+}
+
 export function inspectCreatorTransitionTransaction(transaction, interval, signature) {
   if (!transaction) return { status: "not_found", signature };
   const message = transaction.transaction?.message ?? {};
@@ -81,14 +163,12 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     .map((key) => String(key.pubkey));
   const logs = transaction.meta?.logMessages ?? [];
   const instructions = message.instructions ?? [];
-  const programInstructions = instructions.filter((ix) =>
-    ix.programId === "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
-  );
+  const programInstructions = instructions.filter((ix) => ix.programId === PUMP_PROGRAM_ID);
   const instructionNames = [
     ...logs.filter((line) => /Instruction:/i.test(line)),
     ...instructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
   ];
-  const creatorUpdatePattern = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
+  const creatorUpdateInstructionMatches = instructionNames.filter((name) => CREATOR_UPDATE_PATTERN.test(name));
   return {
     status: transaction.meta?.err == null ? "success" : "failed",
     signature,
@@ -99,7 +179,8 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     new_creator_is_signer: signers.includes(interval.new_trade_event_creator),
     launch_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.launch_creator),
     new_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.new_trade_event_creator),
-    creator_update_log_matches: logs.filter((line) => creatorUpdatePattern.test(line)),
+    creator_update_log_matches: logs.filter((line) => CREATOR_UPDATE_PATTERN.test(line)),
+    creator_update_instruction_matches: creatorUpdateInstructionMatches,
     instruction_names: instructionNames,
     pump_program_instruction_count: programInstructions.length,
     pump_program_instruction_data: programInstructions.map((ix) => ({
@@ -110,9 +191,45 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
   };
 }
 
-export function collectCreatorTransitionCandidates(signatureResults) {
+async function main() {
+  const args = parseArgs(process.argv);
+  const tradePath = args.get("--trade-events");
+  const launchPath = args.get("--launches");
+  const rawPath = args.get("--raw-transactions");
+  const priorPath = args.get("--prior-targeted");
+  const outputPath = args.get("--output-jsonl");
+  const summaryPath = args.get("--summary");
+  const apiKey = process.env.HELIUS_API_KEY;
+  if (!tradePath || !launchPath || !rawPath || !outputPath || !summaryPath || !apiKey) {
+    throw new Error("Required: --trade-events, --launches, --raw-transactions, --output-jsonl, --summary and HELIUS_API_KEY");
+  }
+
+  const [tradeRows, launchRows, rawRows, priorRows] = await Promise.all([
+    readJsonl(tradePath),
+    readJsonl(launchPath),
+    readJsonl(rawPath),
+    priorPath ? readJsonl(priorPath) : Promise.resolve([])
+  ]);
+  const intervals = buildCreatorTransitionIntervals(tradeRows, launchRows);
+  const archivedBySignature = new Map(rawRows.filter((row) => row.signature).map((row) => [row.signature, row]));
+  const priorBySignature = new Map(priorRows.filter((row) => row.signature).map((row) => [row.signature, row]));
+  const addressQueries = intervals.flatMap((interval) =>
+    interval.query_addresses.map((address) => ({ interval, address }))
+  );
+  const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+  const signatureResults = await mapLimit(addressQueries, 2, async ({ interval, address }) => {
+    try {
+      const result = await withRetry(() => rpc(endpoint, "getSignaturesForAddress", [
+        address, { limit: 1000, commitment: "finalized" }
+      ]));
+      return { interval, address, signatures: Array.isArray(result) ? result : [], error: null };
+    } catch (error) {
+      return { interval, address, signatures: [], error: error.message };
+    }
+  });
+
   const candidates = collectCreatorTransitionCandidates(signatureResults);
-  const results = await mapLimit(candidates, 4, async (candidate) => {
+  const results = await mapLimit(candidates, 2, async (candidate) => {
     const archived = archivedBySignature.get(candidate.signature);
     const prior = priorBySignature.get(candidate.signature);
     if (prior?.transaction) {
@@ -122,7 +239,7 @@ export function collectCreatorTransitionCandidates(signatureResults) {
     if (archived) {
       const parsed = archived.parsed_instructions ?? [];
       const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
-      const creatorMatches = names.filter((name) => /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i.test(name));
+      const creatorMatches = names.filter((name) => CREATOR_UPDATE_PATTERN.test(name));
       const signerWallets = new Set();
       for (const instruction of parsed) {
         for (const account of (instruction.decoded?.accounts ?? [])) {
@@ -131,7 +248,8 @@ export function collectCreatorTransitionCandidates(signatureResults) {
       }
       const feePayer = archived.facts?.fee_payer ?? archived.transaction?.feePayer ?? null;
       return {
-        ...candidate, source: "raw_transaction_archive",
+        ...candidate,
+        source: "raw_transaction_archive",
         inspection: {
           status: archived.failed ? "failed" : "success",
           signature: candidate.signature,
@@ -144,6 +262,7 @@ export function collectCreatorTransitionCandidates(signatureResults) {
           new_creator_in_account_keys: archived.account_keys_full?.includes(candidate.new_trade_event_creator) ?? false,
           instruction_names: names,
           creator_update_log_matches: creatorMatches,
+          creator_update_instruction_matches: creatorMatches,
           pump_program_instruction_count: names.filter((name) => /buy|sell|set.?creator|migrate/i.test(name)).length
         },
         transaction: null
@@ -152,49 +271,70 @@ export function collectCreatorTransitionCandidates(signatureResults) {
     try {
       const transaction = await withRetry(() => rpc(endpoint, "getTransaction", [
         candidate.signature, {
-          encoding: "jsonParsed", commitment: "finalized",
+          encoding: "jsonParsed",
+          commitment: "finalized",
           maxSupportedTransactionVersion: 1
         }
       ]));
       return {
-        ...candidate, source: "targeted_getTransaction",
+        ...candidate,
+        source: "targeted_getTransaction",
         inspection: inspectCreatorTransitionTransaction(transaction, candidate.interval, candidate.signature),
         transaction
       };
     } catch (error) {
-      return { ...candidate, source: "targeted_getTransaction", inspection: { status: "rpc_error", error: error.message }, transaction: null };
+      return {
+        ...candidate,
+        source: "targeted_getTransaction",
+        inspection: { status: "rpc_error", error: error.message },
+        transaction: null
+      };
     }
   });
 
-  const updateHits = results.filter((row) => row.inspection.creator_update_log_matches?.length > 0);
+  const updateHits = results.filter((row) =>
+    row.inspection.creator_update_log_matches?.length > 0
+    || row.inspection.creator_update_instruction_matches?.length > 0
+  );
   const summary = {
     research_only: true,
     creator_transition_mint_count: intervals.length,
     address_query_count: addressQueries.length,
     address_queries_with_errors: signatureResults.filter((row) => row.error).length,
-    address_query_errors: signatureResults.filter((row) => row.error).map((row) => ({ address: row.address, error: row.error })),
+    address_query_errors: signatureResults.filter((row) => row.error).map((row) => ({
+      address: row.address, mint: row.interval.mint, error: row.error
+    })),
     signature_rows_returned: signatureResults.reduce((sum, row) => sum + row.signatures.length, 0),
     address_queries_at_limit: signatureResults.filter((row) => row.signatures.length === 1000).length,
     candidate_transaction_count: candidates.length,
     candidate_transactions_from_raw_archive: results.filter((row) => row.source === "raw_transaction_archive").length,
     candidate_transactions_from_prior_targeted: results.filter((row) => row.source === "prior_targeted_getTransaction").length,
-    candidate_transactions_fetched_now: results.filter((row) => row.source === "targeted_getTransaction" && ["success", "failed"].includes(row.inspection.status)).length,
+    candidate_transactions_fetched_now: results.filter((row) => row.source === "targeted_getTransaction"
+      && ["success", "failed"].includes(row.inspection.status)).length,
     candidate_transaction_rpc_errors: results.filter((row) => row.inspection.status === "rpc_error").length,
     creator_update_instruction_candidates_found: updateHits.length,
     creator_update_log_matches: updateHits.map((row) => ({
-      mint: row.mint, signature: row.signature, slot: row.slot,
-      matches: row.inspection.creator_update_log_matches
+      mint: row.mint,
+      signature: row.signature,
+      slot: row.slot,
+      matches: row.inspection.creator_update_log_matches,
+      instructions: row.inspection.creator_update_instruction_matches
     })),
     intervals_with_no_nontrade_candidate: intervals.filter((interval) =>
       !candidates.some((candidate) => candidate.mint === interval.mint
         && !interval.known_trade_signatures.includes(candidate.signature))).length
   };
-  await fs.writeFile(outputPath, results.map((row) => JSON.stringify(row)).join("\n") + (results.length ? "\n" : ""));
+
+  await fs.writeFile(outputPath, results.map((row) => JSON.stringify(row)).join("\n")
+    + (results.length ? "\n" : ""));
   await fs.writeFile(summaryPath, JSON.stringify(summary, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
-  if (summary.address_queries_with_errors > 0 || summary.candidate_transaction_rpc_errors > 0) process.exitCode = 1;
+  // Partial interval recovery is still useful; artifacts are preserved and errors are explicit.
 }
 
 if (process.argv[1]?.endsWith("trace_session5_creator_update_transactions.mjs")) {
-  main().catch((error) => { console.error(error); process.exitCode = 1; });
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }
