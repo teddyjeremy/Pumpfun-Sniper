@@ -215,12 +215,19 @@ def summarize(rows):
         "windows_reconstructed": len(windows),
         "windows_with_missing_raw_events": sum(w.get("missing_raw_event_count", 0) > 0 for w in windows),
         "legacy_flow_flag_count": sum(w["legacy_flow_flag"] for w in valid),
-        "confirmed_external_flow_flag_count": sum(w["confirmed_external_flow_flag"] for w in valid),
-        "legacy_flag_not_confirmed_after_identity_filter_count": sum(
+        "row_level_confirmed_external_flow_flag_count": sum(w["confirmed_external_flow_flag"] for w in valid),
+        "candidate_filtered_external_flow_flag_count": sum(w["candidate_filtered_flow_flag"] for w in valid),
+        "legacy_flag_not_row_level_confirmed_count": sum(
             w["legacy_flow_flag"] and not w["confirmed_external_flow_flag"] for w in valid),
+        "row_level_flag_not_candidate_filtered_count": sum(
+            w["confirmed_external_flow_flag"] and not w["candidate_filtered_flow_flag"] for w in valid),
+        "legacy_flag_not_candidate_filtered_count": sum(
+            w["legacy_flow_flag"] and not w["candidate_filtered_flow_flag"] for w in valid),
         "windows_with_ambiguous_creator_events": sum(
             w["ambiguous_creator_buy_count"] + w["ambiguous_creator_sell_count"] > 0 for w in valid),
         "windows_with_creator_sells": sum(w["creator_sell_count"] > 0 for w in valid),
+        "windows_with_creator_identity_variant_sells": sum(
+            w["creator_identity_variant_sell_count"] > 0 for w in valid),
         "windows_with_multiple_creator_identities": sum(w["creator_identity_variant_count"] > 1 for w in valid),
         "triggered_trades_in_multi_creator_components": sum(
             (r.get("component_creator_identity_variant_count") or 0) > 1 for r in triggered),
@@ -228,21 +235,22 @@ def summarize(rows):
             (r.get("component_creator_wallet_mismatch_external_sell_count") or 0) > 0 for r in triggered),
         "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
-        "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
+        "total_creator_identity_variant_sells": sum(w["creator_identity_variant_sell_count"] for w in valid),
+        "total_row_level_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
+        "total_candidate_filtered_external_sells": sum(w["candidate_filtered_external_sell_count"] for w in valid),
         "median_ambiguous_creator_sell_event_share": statistics.median(
             [w["ambiguous_creator_sell_event_share_of_all_sell_events"] for w in valid
              if w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None]) if any(
                  w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None for w in valid) else None,
-        "median_confirmed_external_unique_sellers": statistics.median(
-            [w["unique_confirmed_external_sellers"] for w in valid]) if valid else None,
-        "median_repeat_external_sellers": statistics.median(
-            [w["repeat_confirmed_external_sellers"] for w in valid]) if valid else None,
-        "median_top_external_seller_share": statistics.median(
-            [w["top_confirmed_external_seller_share"] for w in valid
-             if w["top_confirmed_external_seller_share"] is not None]) if any(
-                 w["top_confirmed_external_seller_share"] is not None for w in valid) else None,
+        "median_candidate_filtered_external_unique_sellers": statistics.median(
+            [w["candidate_filtered_external_seller_stats"]["unique_sellers"] for w in valid]) if valid else None,
+        "median_candidate_filtered_repeat_external_sellers": statistics.median(
+            [w["candidate_filtered_external_seller_stats"]["repeat_sellers"] for w in valid]) if valid else None,
+        "median_candidate_filtered_top_external_seller_share": statistics.median(
+            [w["candidate_filtered_external_seller_stats"]["top_seller_share"] for w in valid
+             if w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None]) if any(
+                 w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
     }
-
 
 def build_audit(payload, raw_path, chain_path):
     # Preserve every original line number; filtering through load_raw would
