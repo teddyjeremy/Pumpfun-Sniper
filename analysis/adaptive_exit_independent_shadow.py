@@ -84,6 +84,21 @@ def run_shadow(args):
             "v3_trigger_to_fill_gap_pct_points": a.get("trigger_to_fill_gap_pct_points"),
             "v5_trigger_to_fill_gap_pct_points": b.get("trigger_to_fill_gap_pct_points"),
         })
+    v5, v6 = by_policy["adaptive_combined_v5_fee_independent"], by_policy["adaptive_combined_v6_launch_creator_aware"]
+    matched_v5_v6 = []
+    for key in sorted(set(v5) & set(v6)):
+        a, b = v5[key], v6[key]
+        matched_v5_v6.append({
+            "mint": key[0], "entry_source_line": key[1], "entry_slot": a["entry_slot"],
+            "v5_status": a["status"], "v6_status": b["status"],
+            "v5_reason": a["reason"], "v6_reason": b["reason"],
+            "v5_trigger_slot": (a.get("trigger") or {}).get("trigger_slot"),
+            "v6_trigger_slot": (b.get("trigger") or {}).get("trigger_slot"),
+            "v5_exit_slot": a.get("exit_slot"), "v6_exit_slot": b.get("exit_slot"),
+            "v5_exit_net_pct": a.get("exit_net_pct"), "v6_exit_net_pct": b.get("exit_net_pct"),
+            "v5_trigger_to_fill_gap_pct_points": a.get("trigger_to_fill_gap_pct_points"),
+            "v6_trigger_to_fill_gap_pct_points": b.get("trigger_to_fill_gap_pct_points"),
+        })
     return {
         "metadata": {
             "research_only": True,
@@ -108,6 +123,7 @@ def run_shadow(args):
         "coverage": coverage,
         "policies": policies,
         "matched_entries": {"count": len(matched), "rows": matched},
+        "matched_v5_v6_entries": {"count": len(matched_v5_v6), "rows": matched_v5_v6},
     }
 
 
