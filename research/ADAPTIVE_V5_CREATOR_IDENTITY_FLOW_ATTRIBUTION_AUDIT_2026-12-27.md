@@ -36,7 +36,7 @@ Further detail:
 - Session 5: the broader point-in-time creator filter removed 3/17 v3 flags and 7/28 v5 flags. In these samples, the launch-creator-only flags equal the broader filter flags.
 - Session 5 median top-seller share after the broader filter was 100% for v3 and 85.3% for v5. This is descriptive concentration within a five-event window, not evidence that each wallet is an independent beneficial owner.
 
-## Session-5 creator-field transitions and signer verification
+## Session-5 creator-field transitions and complete signer verification
 
 The archived session-5 raw TradeEvents show a specific pattern beyond generic identity ambiguity:
 
@@ -44,14 +44,15 @@ The archived session-5 raw TradeEvents show a specific pattern beyond generic id
 - For all 26, the first creator-field value matches the earliest create TradeEvent creator (the launch creator).
 - On 127 events, the user is the launch creator while the current TradeEvent creator field is different. This includes 121 sells across 24 mints and 19 launch-creator wallets.
 - Those 121 mismatch sells total 147,526,103,100 lamports (147.5261031 SOL).
-- Raw transaction records were available for 20 of the 121 sells. **All 20/20 matched transactions identify the launch creator wallet as both the fee payer and an explicit transaction signer.**
-- The other 101 sells have no corresponding raw transaction in this capture. Missing transaction detail is not evidence that the wallet did not sign.
+- The original raw transaction archive contained 20 of the 121 sell transactions. A targeted Helius RPC backfill retrieved the other 101 signatures. **All 121/121 transactions identify the launch creator wallet as both the fee payer and an explicit signer.**
+- The final targeted fetch covered 103 signatures: 101 mismatch-sell signatures plus four first-post-transition TradeEvent signatures. It reused 31 previously fetched transactions, retrieved the remaining 72, and completed with zero RPC errors and zero missing transactions.
+- The four first-post-transition trade transactions contained no explicit creator-update instruction in their logs. They are not necessarily the update transactions themselves; the exact instruction and reason for the creator-field change remain unresolved.
 
-This is strong direct evidence that at least some sells previously counted as external were actually signed by the original launch creator, even though the current TradeEvent creator field had changed. It does not establish why the creator field changed, nor does it prove common beneficial ownership for any other wallet. The launch creator and later creator-field value must remain separate entities in the data model.
+This is now direct transaction evidence, not merely a creator-field association: every sell in the mismatch set was signed by the original launch creator wallet even though the current TradeEvent creator field had changed. It does not establish why the creator field changed, nor does it prove common beneficial ownership for any other wallet. The launch creator and later creator-field value must remain separate entities in the data model.
 
 ## Interpretation
 
-The old rule user != current TradeEvent creator overstates independent external selling when the creator field changes after launch. Session 5 is materially affected: 3/17 v3 and 7/28 v5 rolling-flow flags disappear when launch creator and already-observed creator identities are excluded. The raw transaction signer cross-check confirms the launch creator personally signed every matched mismatch sell in the available transaction subset.
+The old rule user != current TradeEvent creator overstates independent external selling when the creator field changes after launch. Session 5 is materially affected: 3/17 v3 and 7/28 v5 rolling-flow flags disappear when launch creator and already-observed creator identities are excluded. The complete signer check confirms that all 121 mismatch sells in the session-5 sample were signed by the original launch creator.
 
 This is a data attribution correction, not a trading edge. Preserve three separate measures in future experiments:
 - raw row-level external flow (the historical baseline);
@@ -62,11 +63,12 @@ Do not use the flow flag as a standalone entry filter or exit trigger. Do not in
 
 ## Reproducibility
 
-- Flow audit: analysis/adaptive_v5_creator_flow_window_audit.py
-- Signer audit: analysis/session5_creator_identity_signer_audit.py
-- Tests: tests/test_adaptive_v5_creator_flow_window_audit.py and tests/test_session5_creator_identity_signer_audit.py
+- Flow audit: `analysis/adaptive_v5_creator_flow_window_audit.py`
+- Archived + targeted signer audit: `analysis/session5_creator_identity_signer_audit.py`
+- Targeted transaction fetch: `analysis/fetch_session5_creator_transition_transactions.mjs`
+- Tests: `tests/test_adaptive_v5_creator_flow_window_audit.py`, `tests/test_session5_creator_identity_signer_audit.py`, and `analysis/test-session5-creator-transition-rpc.mjs`
 - Session 4 workflow: [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383714)
-- Session 5 workflow including raw-transaction signer check: [52073383791](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383791)
-- Validation: [52073383732](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383732), 185 tests passed.
+- Session 5 workflow including full targeted signer check: [52075095294](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095294)
+- Validation: [52075095282](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095282), 186 tests passed.
 
 No strategy rule is promoted. Session 6 remains sealed; live signing/trading remain disabled.
