@@ -17,7 +17,8 @@ FEATURES = (
     "net_buy_depth", "buy_depth", "sell_depth", "unique_buyer_rate",
     "effective_buyers", "top_buyer_share", "largest_buy_depth",
     "buy_acceleration", "late_net_flow", "sell_acceleration",
-    "buy_flow_decay", "negative_net_flow", "creator_net_sell",
+    "buy_flow_decay", "negative_net_flow", "creator_net_sell", "launch_creator_net_sell",
+    "trade_event_creator_net_sell", "creator_identity_coverage",
     "price_impact", "price_reclaim", "same_slot_buyer_breadth",
     "wallet_recurrence",
 )
@@ -41,7 +42,8 @@ def load_chains(path):
                 continue
     return by_line
 
-def load_trades(path, chain_map):
+def load_trades(path, chain_map, launch_creators=None):
+    launch_creators = launch_creators or {}
     by_mint = defaultdict(list)
     for line_no, row in read_jsonl(path):
         if row.get("status") != "successful" or row.get("mayhem_mode") is not False:
@@ -58,13 +60,20 @@ def load_trades(path, chain_map):
         if not (0 <= ms <= 10_000 and sol > 0 and token > 0 and x > 0 and y > 0):
             continue
         wallet = row.get("user") or row.get("trader") or row.get("buyer")
-        creator = row.get("creator")
+        creator = row.get("trade_event_creator") or row.get("creator")
+        launch_creator = launch_creators.get(row.get("mint"))
         buy = bool(row.get("is_buy"))
         chain = chain_map.get(line_no)
+        is_trade_event_creator = bool(wallet and creator and wallet == creator)
+        is_launch_creator = bool(wallet and launch_creator and wallet == launch_creator)
         item = {
             "line": line_no, "ms": ms, "sol": sol / LAMPORTS,
             "token": token, "slot": slot, "wallet": wallet,
-            "creator": creator, "is_creator": bool(wallet and creator and wallet == creator),
+            "creator": creator, "launch_creator": launch_creator,
+            "is_creator": is_trade_event_creator,
+            "is_trade_event_creator": is_trade_event_creator,
+            "is_launch_creator": is_launch_creator,
+            "is_creator_role": is_trade_event_creator or is_launch_creator,
             "buy": buy, "signature": row.get("signature"),
             "x": x / LAMPORTS, "y": y,
             "chain_id": chain[0] if chain else None,
@@ -85,7 +94,10 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
     seen = [r for r in rows if r["ms"] <= t_ms]
     if not seen:
         return None
-    ext = [r for r in seen if not r["is_creator"]]
+    # Exclude both the immutable declared launch creator and the creator value
+    # observed on this TradeEvent from external flow. The latter may be a
+    # fee-sharing/CTO address after a state transition; keep its flow separate.
+    ext = [r for r in seen if not r.get("is_creator_role", r["is_creator"])]
     buys = [r for r in ext if r["buy"]]
     sells = [r for r in ext if not r["buy"]]
     buy_sol = sum(r["sol"] for r in buys)
@@ -101,8 +113,11 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
     shares = [v / total_wallet_buy for v in wallet_buy.values()] if total_wallet_buy else []
     hhi = sum(s*s for s in shares)
     effective = safe_div(1.0, hhi)
-    creator_sells = sum(r["sol"] for r in seen if r["is_creator"] and not r["buy"])
-    creator_buys = sum(r["sol"] for r in seen if r["is_creator"] and r["buy"])
+    trade_creator_sells = sum(r["sol"] for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and not r["buy"])
+    trade_creator_buys = sum(r["sol"] for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and r["buy"])
+    launch_creator_sells = sum(r["sol"] for r in seen if r.get("is_launch_creator", False) and not r["buy"])
+    launch_creator_buys = sum(r["sol"] for r in seen if r.get("is_launch_creator", False) and r["buy"])
+    launch_creator_known = sum(1 for r in seen if r.get("launch_creator"))
 
     def net_in(a, b):
         return sum((r["sol"] if r["buy"] else -r["sol"])
@@ -148,7 +163,11 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
         "sell_acceleration": safe_div(sell_last - sell_prev, initial_depth_sol),
         "buy_flow_decay": safe_div(max(0.0, prev500 - last500), initial_depth_sol),
         "negative_net_flow": safe_div(max(0.0, -net), initial_depth_sol),
-        "creator_net_sell": safe_div(creator_sells - creator_buys, initial_depth_sol),
+        # Backward-compatible legacy field: mutable TradeEvent creator role.
+        "creator_net_sell": safe_div(trade_creator_sells - trade_creator_buys, initial_depth_sol),
+        "trade_event_creator_net_sell": safe_div(trade_creator_sells - trade_creator_buys, initial_depth_sol),
+        "launch_creator_net_sell": safe_div(launch_creator_sells - launch_creator_buys, initial_depth_sol),
+        "creator_identity_coverage": safe_div(launch_creator_known, len(seen)),
         "price_impact": price_impact,
         "price_reclaim": price_reclaim,
         "same_slot_buyer_breadth": float(same_slot_breadth),
@@ -156,8 +175,13 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
         "wallet_fingerprints": sorted(hashlib.sha256(w.encode("utf-8")).hexdigest() for w in wallet_buy),
         "counts": {"events": len(seen), "external_buys": len(buys),
                    "external_sells": len(sells), "unique_buyers": len(wallet_buy),
-                   "creator_buys": sum(1 for r in seen if r["is_creator"] and r["buy"]),
-                   "creator_sells": sum(1 for r in seen if r["is_creator"] and not r["buy"]),
+                   "creator_buys": sum(1 for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and r["buy"]),
+                   "creator_sells": sum(1 for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and not r["buy"]),
+                   "trade_event_creator_buys": sum(1 for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and r["buy"]),
+                   "trade_event_creator_sells": sum(1 for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and not r["buy"]),
+                   "launch_creator_buys": sum(1 for r in seen if r.get("is_launch_creator", False) and r["buy"]),
+                   "launch_creator_sells": sum(1 for r in seen if r.get("is_launch_creator", False) and not r["buy"]),
+                   "external_buys": len(buys), "external_sells": len(sells),
                    "connected_events": len(connected)},
         "quality": {"connected_event_coverage": safe_div(len(connected), len(seen)),
                     "largest_chain_events": len(longest),
@@ -174,8 +198,6 @@ def main():
     ap.add_argument("--snapshot-ms", type=int, default=500)
     args = ap.parse_args()
     chain_map = load_chains(args.reserve_chains)
-    mints = load_trades(args.trade_events, chain_map)
-
     launch_meta = {}
     if args.launches:
         ordered_launches = []
@@ -188,17 +210,33 @@ def main():
                 continue
             if mint in launch_meta:
                 raise ValueError(f"duplicate launch record for {mint}")
-            launch_meta[mint] = {"timestamp": stamp, "line": line_no}
+            # Older archives use creator; corrected collectors expose creator_arg.
+            # Never substitute the create payer for the declared creator argument.
+            launch_meta[mint] = {
+                "timestamp": stamp, "line": line_no,
+                "creator_arg": row.get("creator_arg") or row.get("creator"),
+                "create_payer": row.get("create_payer") or row.get("create_user"),
+            }
             ordered_launches.append((stamp, line_no, mint))
         ordered_launches.sort()
-        mint_order = [mint for _, _, mint in ordered_launches if mint in mints]
+        mint_order = [mint for _, _, mint in ordered_launches]
+        launch_creators = {mint: meta["creator_arg"] for mint, meta in launch_meta.items()
+                           if meta.get("creator_arg")}
+    else:
+        # Never infer cross-mint chronology or immutable creator identity
+        # from trade_events insertion order.
+        mint_order = []
+        launch_creators = {}
+    mints = load_trades(args.trade_events, chain_map, launch_creators)
+    if not args.launches:
+        mint_order = sorted(mints)
+    else:
+        mint_order = [mint for mint in mint_order if mint in mints]
         missing = sorted(set(mints) - set(launch_meta))
         if missing:
-            print(json.dumps({"warning": "trade mints missing eligible launch chronology",
-                              "missing_mint_count": len(missing)}))
-    else:
-        # Never infer cross-mint chronology from trade_events file insertion order.
-        mint_order = sorted(mints)
+            print(json.dumps({"warning": "trade mints missing eligible launch chronology or declared creator",
+                              "missing_mint_count": len(missing),
+                              "missing_creator_count": sum(1 for mint in missing if not launch_creators.get(mint))}))
 
     prior_wallets = set()
     snapshots = 0
@@ -214,6 +252,8 @@ def main():
                     continue
                 record = {
                     "mint": mint,
+                    "feature_schema_version": 2,
+                    "creator_identity_basis": "declared_launch_creator_and_per_trade_creator_kept_separate",
                     "snapshot_ms": t,
                     "feature_basis": "receipt_time_causal",
                     "features": {k:v for k,v in features.items() if k not in {"counts","quality","wallet_fingerprints"}},
@@ -226,7 +266,7 @@ def main():
                         "prior_eligible_launches_only" if args.launches
                         else "disabled_no_verified_launch_chronology"
                     ),
-                    "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only.",
+                    "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only. Legacy creator_net_sell is the mutable TradeEvent creator role; use launch_creator_net_sell for the declared launch creator. External flow excludes both identities when launch creator is known.",
                 }
                 out.write(json.dumps(record, separators=(",", ":")) + "\n")
                 snapshots += 1
