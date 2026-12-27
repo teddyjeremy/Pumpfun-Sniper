@@ -58,6 +58,28 @@ class Run13MultitimeEntryContextTests(unittest.TestCase):
         self.assertEqual(result["status"], "unresolved")
         self.assertEqual(result["reason"], "no_time_exit_state_within_60s")
 
+    def test_replay_time_exit_uses_first_observed_mark_at_or_after_deadline(self):
+        entry = {
+            "post": (30_000_000_000, 1_000_000),
+            "fee_basis_points": 0,
+            "creator_fee_basis_points": 0,
+            "transaction_fee_lamports": 0,
+            "slot": 10,
+            "elapsed_ms": 1000,
+        }
+        deadline_mark = {
+            "post": (30_000_000_000, 1_000_000),
+            "fee_basis_points": 0,
+            "creator_fee_basis_points": 0,
+            "transaction_fee_lamports": 0,
+            "slot": 11,
+            "elapsed_ms": 62_000,
+        }
+        result = replay_entry([entry, deadline_mark], entry, 1000)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["exit"], "TIME")
+        self.assertEqual(result["exit_ms"], 62_000)
+
     def test_replay_entry_uses_first_threshold_crossing(self):
         entry = {
             "post": (30_000_000_000, 1_000_000),
