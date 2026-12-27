@@ -9,7 +9,7 @@ class DynamicWalkforwardAbstentionAuditTests(unittest.TestCase):
             "expert_ledger": {},
             "predictions": [
                 {"session_id": "s1", "regime": "unknown", "decision": "abstain",
-                 "probabilities": {"a": 0.4, "b": 0.6}, "entropy": 0.7,
+                 "probabilities": {"a": 0.4, "b": 0.35, "c": 0.25}, "entropy": 1.08,
                  "max_feature_coverage": 1.0, "lower_confidence_utility": -0.1},
                 {"session_id": "s1", "regime": "organic", "decision": "abstain",
                  "probabilities": {"organic": 1.0}, "entropy": 0.0,
@@ -29,7 +29,7 @@ class DynamicWalkforwardAbstentionAuditTests(unittest.TestCase):
     def test_high_entropy_and_missing_utility_are_explicit(self):
         self.assertEqual(classify({
             "decision": "abstain", "regime": "unknown",
-            "probabilities": {"a": 0.5, "b": 0.5}, "entropy": 1.6,
+            "probabilities": {str(i): 1 / 6 for i in range(6)}, "entropy": 1.79,
             "max_feature_coverage": 1.0,
         }), "unknown_high_entropy")
         self.assertEqual(classify({
