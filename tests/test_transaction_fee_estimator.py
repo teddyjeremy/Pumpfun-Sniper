@@ -84,6 +84,20 @@ class TransactionFeeEstimatorTests(unittest.TestCase):
         self.assertEqual(result["fee_lamports"], 500)
         self.assertEqual(result["source"], "prior_slot_p90")
 
+    def test_round_trip_net_pct_charges_entry_and_exit_fees_separately(self):
+        result = mod.round_trip_net_pct(1_100_000, 1_000_000, 20_000, 30_000)
+        self.assertAlmostEqual(result, 5.0)
+
+    def test_round_trip_fee_share_uses_distinct_entry_and_exit_fees(self):
+        result = mod.round_trip_fee_share_pct(1_000_000, 20_000, 30_000)
+        self.assertAlmostEqual(result, 5.0)
+
+    def test_round_trip_accounting_rejects_zero_stake_and_negative_fees(self):
+        with self.assertRaises(ValueError):
+            mod.round_trip_net_pct(100, 0, 1, 1)
+        with self.assertRaises(ValueError):
+            mod.round_trip_fee_share_pct(100, 1, -1)
+
 
 if __name__ == "__main__":
     unittest.main()
