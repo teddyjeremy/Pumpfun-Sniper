@@ -393,7 +393,7 @@ def build_audit(payload, raw_path, chain_path):
     chain_maps = load_chain_maps(chain_path)
     policies = {}
     component_identities = {}
-    for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent"):
+    for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware"): 
         details = []
         for trade in payload["policies"][policy]["trades"]:
             trigger = trade.get("trigger") or {}
