@@ -54,7 +54,7 @@ class AdaptiveV5OccupancyAuditTests(unittest.TestCase):
         self.assertEqual(result["resolved"], 1)
         self.assertEqual(result["unresolved"], 1)
         self.assertEqual(result["median_entry_to_exit_slots"], 3)
-        self.assertIsNone(result["median_trigger_risk_pct"] if result["triggered"] == 0 else None)
+        self.assertEqual(result["median_trigger_risk_pct"], -4)
 
 
 if __name__ == "__main__":
