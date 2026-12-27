@@ -53,6 +53,21 @@ Positive values mean the successor fill was worse than the trigger mark; negativ
 
 The trailing winners are only three observations. They do not establish a trailing-stop edge. The protective-stop group is six observations. No threshold or policy is promoted.
 
+
+## 5. Archived session-5 cross-check
+
+The same attribution was run on the archived session-5 adaptive-combined-v3 cumulative-risk replay, using the same 65,000-lamport-per-side fixed network fee. This is a cross-session consistency check, not a pristine holdout: session 5 has already been used in earlier research.
+
+- 54 entries: 53 resolved and 1 unresolved. The unresolved position remains unclassified.
+- Exit reasons among the 53 resolved trades: 35 hard-loss-cap, 5 adaptive protective, 9 adaptive trailing, and 4 entry-flow thesis invalidation.
+- Mean net exit return: -10.46%; median -10.94%.
+- Adding back only the fixed network fee gives mean -2.32%; median -4.07%. This still includes modeled curve/protocol fees and slippage and remains negative.
+- Fixed network-fee share across all 54 entries: mean 8.07%, median 6.15%, p90 16.48%, maximum 30.54%.
+- Trigger-to-fill gap among resolved exits: mean -1.41 pp, median -0.85 pp, p90 +3.08 pp. A negative average indicates the next eligible successor often improved relative to the trigger mark in this session; it is not a guarantee of execution quality.
+- Fee-share/net-return Pearson correlation across the 53 resolved pairs: -0.628, weaker than session 4's -0.999. The session-4 extreme relationship is therefore partly driven by the very small late-session stakes and should not be generalized as a universal correlation.
+
+The cross-session conclusion is narrow: fixed network fees materially distort percentage returns in both sessions, but removing only that fixed fee does not turn either cohort profitable. Keep fee feasibility separate from market/exit signals.
+
 ## 4. Decision and next experiments
 
 1. Keep fixed-fee share as a separate **position feasibility / sizing constraint**, not as a market signal and not as a stop-loss substitute.
