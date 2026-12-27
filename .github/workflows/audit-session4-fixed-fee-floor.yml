@@ -89,7 +89,7 @@ jobs:
             --reserve-chains prior/final-replay/reserve_chains.jsonl \
             --max-open-positions 3 \
             --output fee-floor-audit/matched-occupancy-audit.json
-      - name: Run independent per-entry v3/v5 shadow replay
+      - name: Run independent per-entry v3/v5/v6 shadow replay
         run: |
           python analysis/adaptive_exit_independent_shadow.py \
             --trade-events prior/backfill-thirtyfour/combined_trade_events.jsonl \
@@ -99,7 +99,7 @@ jobs:
             --stress-loss-pct 100 --max-exit-impact-bps 20 \
             --max-open-positions 3 --exit-horizon-ms 0 \
             --output fee-floor-audit/independent-shadow.json
-      - name: Attribute changed v3/v5 exit outcomes
+      - name: Attribute changed v3/v5/v6 exit outcomes
         run: |
           python analysis/adaptive_v5_changed_exit_attribution.py \
             --shadow fee-floor-audit/independent-shadow.json \
