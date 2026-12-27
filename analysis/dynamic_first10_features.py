@@ -252,6 +252,8 @@ def main():
                     continue
                 record = {
                     "mint": mint,
+                    "feature_schema_version": 2,
+                    "creator_identity_basis": "declared_launch_creator_and_per_trade_creator_kept_separate",
                     "snapshot_ms": t,
                     "feature_basis": "receipt_time_causal",
                     "features": {k:v for k,v in features.items() if k not in {"counts","quality","wallet_fingerprints"}},
@@ -264,7 +266,7 @@ def main():
                         "prior_eligible_launches_only" if args.launches
                         else "disabled_no_verified_launch_chronology"
                     ),
-                    "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only.",
+                    "warning": "Receipt-time snapshots are not exact chain-time. Same-slot breadth uses only linear reserve-chain-linked events; price features use the largest linked component only. Legacy creator_net_sell is the mutable TradeEvent creator role; use launch_creator_net_sell for the declared launch creator. External flow excludes both identities when launch creator is known.",
                 }
                 out.write(json.dumps(record, separators=(",", ":")) + "\n")
                 snapshots += 1
