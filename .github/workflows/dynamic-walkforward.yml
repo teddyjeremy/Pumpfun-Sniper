@@ -14,6 +14,7 @@ on:
       - "analysis/entry_feature_family_walkforward.py"
       - "analysis/matched_entry_timing_replay.py"
       - "analysis/parsed_stream_metadata_coverage_audit.py"
+      - "analysis/matched_entry_timing_chain_order_replay.py"
 
 permissions:
   actions: read
@@ -167,6 +168,28 @@ jobs:
                                 "summaries": data["summaries"],
                                 "paired_vs_baseline": data["paired_vs_baseline"]}, indent=2))
           PY
+      - name: Run reserve-chain-ordered entry-timing comparison
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3 s4 s5; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            python analysis/matched_entry_timing_chain_order_replay.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+              --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+              --slippage-bps 100 --screen-mode all \
+              --output "matched-chain-order-entry-timing-${s}.json"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in sorted(Path(".").glob("matched-chain-order-entry-timing-s*.json")):
+              data = json.loads(path.read_text())
+              print(json.dumps({"file": path.name, "candidate_count": data["candidate_count"],
+                                "summaries": data["summaries"],
+                                "paired_vs_baseline": data["paired_vs_baseline"]}, indent=2))
+          PY
       - name: Produce compact walk-forward summary
         run: |
           python - <<'PY'
@@ -215,6 +238,7 @@ jobs:
             entry-feature-family-ablation-event-100bps.json
             matched-entry-timing-s*.json
             parsed-stream-metadata-s*.json
+            matched-chain-order-entry-timing-s*.json
             sessions-*.json
             imported/s1/**/dynamic_features.jsonl
             imported/s2/**/dynamic_features.jsonl
