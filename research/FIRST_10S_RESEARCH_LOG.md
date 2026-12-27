@@ -865,3 +865,16 @@ Wallet recurrence is measurable at session scale: 681 wallets appeared on multip
 Critical audit findings: transaction_index is null on all 10,569 TradeEvent rows; block_time is null and event timestamps are local confirmed-notification receipt times; raw transaction details are selective; and TradeEvent creator matches launch creator on only 6,345 / 10,569 rows (60.0%). Resolve creator-field semantics before creator attribution. 359 Mayhem launches were excluded by collector policy.
 
 Full coverage, caveats and next participant-intelligence tasks: `research/PARTICIPANT_INTELLIGENCE_COVERAGE_AUDIT_RUN12_2026-12-26.md`. Next: creator mismatch investigation; per-wallet event histories; cross-session point-in-time wallet profiles; creator/deployer histories; typed funding/transfer graph; then out-of-sample ablations of wallet, creator and graph intelligence versus market-flow-only baselines. No strategy promoted and no live execution.
+
+
+## 2026-12-27 — Run 13 matched multi-timepoint entry-context replay
+
+A reproducible replay was added at `analysis/run13_multitime_entry_context_audit.py` and executed against the existing Run #13 artifact by GitHub Actions run [52163918428](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52163918428). Results are documented in `research/RUN13_MULTITIME_ENTRY_CONTEXT_REPLAY_2026-12-27.md`.
+
+The audit used the same 281-launch full-ten-minute cohort and the first five minutes of reserve history. It found 188 single linear five-minute chains, 17 fragmented/ambiguous mints, and zero conflicting duplicate transition keys. Full reserve chains are reconstructed before collapsing same-signature events to final executable states; full TradeEvent rows remain available for flow features.
+
+The frozen comparison evaluates 500ms, 1s, 1.5s and 2s snapshots, waits two slots, and enters on the next external buy strictly before 10 seconds. It applies a $1/$58-SOL hypothetical position, 100 bps adverse slippage per side, per-event protocol/creator fees, transaction network-fee observations, +8%/-5% exits and a 60-second hard hold. Missing 60-second marks remain unresolved rather than receiving a fabricated time exit.
+
+Only 72 mints had resolved outcomes at all four snapshots. Their mean net results were -7.44%, -10.68%, -7.11% and -8.22%, respectively. All were negative. The 1.5s point was least negative in this small matched sample but is not promoted as a rule. Across 32 pre-entry feature associations on this matched set, the strongest nominal result was 2s sell volume (rho -0.281, p 0.0169), but it failed Benjamini-Hochberg correction (q 0.542). No feature was significant after correction.
+
+Conclusion: snapshot timing and simple early flow/price features have not produced a validated ENTER rule. This is one collection and the matched subset is selected for having both an entry trigger and resolved outcomes at every snapshot. Keep all 281 launches as controls, do not tune thresholds, and keep Session 6 sealed until the protocol and feature families are frozen. No new collection or RPC backfill was performed.
