@@ -33,6 +33,26 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         )
 
 
+    def test_component_creator_wallet_set_can_remove_false_external_sell_flag(self):
+        events = [{"input_line": i} for i in range(1, 5)]
+        raw = {
+            1: {"creator": "creator-a", "user": "creator-b", "is_buy": True,
+                "sol_amount": 10, "mint": "mint-x"},
+            2: {"creator": "creator-b", "user": "wallet-b", "is_buy": False,
+                "sol_amount": 20, "mint": "mint-x"},
+            3: {"creator": "creator-a", "user": "creator-a", "is_buy": False,
+                "sol_amount": 30, "mint": "mint-x"},
+            4: {"creator": "creator-a", "user": "creator-b", "is_buy": False,
+                "sol_amount": 40, "mint": "mint-x"},
+        }
+        result = classify_window(events, raw, {"creator-a", "creator-b"})
+        self.assertTrue(result["legacy_flow_flag"])
+        self.assertTrue(result["confirmed_external_flow_flag"])
+        self.assertFalse(result["candidate_filtered_flow_flag"])
+        self.assertEqual(result["creator_identity_variant_sell_count"], 1)
+        self.assertEqual(result["candidate_filtered_external_sell_count"], 1)
+        self.assertEqual(result["confirmed_external_sell_count"], 2)
+
     def test_component_identity_audit_detects_creator_wallet_as_external(self):
         chain = [{"input_line": i} for i in range(1, 5)]
         raw = {
@@ -58,23 +78,28 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         rows = [
             {"trigger_index": 10, "flow_attribution": {
                 "missing_raw_event_count": 0, "legacy_flow_flag": True,
-                "confirmed_external_flow_flag": False,
+                "confirmed_external_flow_flag": True,
+                "candidate_filtered_flow_flag": False,
                 "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 1,
                 "creator_sell_count": 1, "creator_identity_variant_count": 1,
-                "confirmed_external_sell_count": 1,
+                "creator_identity_variant_sell_count": 1,
+                "confirmed_external_sell_count": 2,
+                "candidate_filtered_external_sell_count": 1,
                 "ambiguous_creator_sell_event_share_of_all_sell_events": 0.25,
-                "unique_confirmed_external_sellers": 1,
-                "repeat_confirmed_external_sellers": 0,
-                "top_confirmed_external_seller_share": 1.0,
+                "candidate_filtered_external_seller_stats": {
+                    "unique_sellers": 1, "repeat_sellers": 0, "top_seller_share": 1.0
+                },
             }},
             {"trigger_index": None, "flow_attribution": None},
         ]
         result = summarize(rows)
         self.assertEqual(result["triggered_trades"], 1)
         self.assertEqual(result["legacy_flow_flag_count"], 1)
-        self.assertEqual(result["confirmed_external_flow_flag_count"], 0)
-        self.assertEqual(result["legacy_flag_not_confirmed_after_identity_filter_count"], 1)
+        self.assertEqual(result["row_level_confirmed_external_flow_flag_count"], 1)
+        self.assertEqual(result["candidate_filtered_external_flow_flag_count"], 0)
+        self.assertEqual(result["legacy_flag_not_candidate_filtered_count"], 1)
         self.assertEqual(result["total_ambiguous_creator_sells"], 1)
+        self.assertEqual(result["total_creator_identity_variant_sells"], 1)
 
 
 if __name__ == "__main__":
