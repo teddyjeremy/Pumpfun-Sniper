@@ -19,6 +19,8 @@ on:
       - "tests/test_session5_creator_identity_signer_audit.py"
       - "analysis/fetch_session5_creator_transition_transactions.mjs"
       - "analysis/test-session5-creator-transition-rpc.mjs"
+      - "analysis/trace_session5_creator_update_transactions.mjs"
+      - "analysis/test-session5-creator-update-trace.mjs"
   workflow_dispatch:
 
 permissions:
@@ -165,6 +167,20 @@ jobs:
             --raw-transactions "$RAW_TRANSACTIONS" \
             --targeted-transactions fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --output fee-floor-audit/creator-identity-signer-combined-audit.json
+      - name: Trace creator-field transitions through mint and bonding-curve history
+        env:
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          LAUNCHES="$(find prior -type f -name launches.jsonl -print -quit)"
+          RAW_TRANSACTIONS="$(find prior -type f -name raw_transactions.jsonl -print -quit)"
+          node analysis/trace_session5_creator_update_transactions.mjs \
+            --trade-events "$TRADE_EVENTS" \
+            --launches "$LAUNCHES" \
+            --raw-transactions "$RAW_TRANSACTIONS" \
+            --prior-targeted prior-targeted/fee-floor-audit/creator-transition-targeted-transactions.jsonl \
+            --output-jsonl fee-floor-audit/creator-transition-history-transactions.jsonl \
+            --summary fee-floor-audit/creator-transition-history-summary.json
       - name: Upload session-5 fee-floor sensitivity
         if: always()
         uses: actions/upload-artifact@v4
