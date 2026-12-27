@@ -219,17 +219,28 @@ async function main() {
     if (archived) {
       const parsed = archived.parsed_instructions ?? [];
       const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
-      const creatorMatches = names.filter((name) => /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i.test(name));
+      const creatorMatches = names.filter((name) => /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i.test(name));
+      const signerWallets = new Set();
+      for (const instruction of parsed) {
+        for (const account of (instruction.decoded?.accounts ?? [])) {
+          if (account?.isSigner && account?.pubkey) signerWallets.add(String(account.pubkey));
+        }
+      }
+      const feePayer = archived.facts?.fee_payer ?? archived.transaction?.feePayer ?? null;
       return {
         ...candidate, source: "raw_transaction_archive",
         inspection: {
           status: archived.failed ? "failed" : "success",
           signature: candidate.signature,
           slot: archived.slot ?? candidate.slot,
+          fee_payer: feePayer,
+          launch_creator_is_fee_payer: feePayer === candidate.launch_creator,
+          launch_creator_is_signer: signerWallets.has(candidate.launch_creator),
+          new_creator_is_signer: signerWallets.has(candidate.new_trade_event_creator),
+          launch_creator_in_account_keys: archived.account_keys_full?.includes(candidate.launch_creator) ?? false,
+          new_creator_in_account_keys: archived.account_keys_full?.includes(candidate.new_trade_event_creator) ?? false,
           instruction_names: names,
           creator_update_log_matches: creatorMatches,
-          launch_creator_is_signer: archived.account_keys_full?.includes(candidate.launch_creator) ?? false,
-          new_creator_is_signer: archived.account_keys_full?.includes(candidate.new_trade_event_creator) ?? false,
           pump_program_instruction_count: names.filter((name) => /buy|sell|set.?creator|migrate/i.test(name)).length
         },
         transaction: null
