@@ -1282,17 +1282,17 @@ Do not retune v3/v5 on sessions 4/5. The only valid performance decision require
 
 ## 2026-12-27 — creator identity and external-flow attribution
 
-Completed a point-in-time audit of creator-versus-external flow attribution at adaptive v3 and fee-independent v5 exit triggers.
+Completed a point-in-time creator identity audit on session 4 and session 5, plus a raw-transaction signer cross-check on session 5.
 
 - Report: [ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md](ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md).
-- Corrected a potential lookahead flaw before accepting results: creator-wallet candidates are derived only from raw creator identities observed up to each trigger, never from later component events. Added a regression test.
-- All measured trigger windows mapped to raw rows; no missing raw events or ambiguous-creator events were present in the windows.
-- Session 4: no flow flags changed after identity filtering (v3 38/38; v5 45/45).
-- Session 5: candidate identity filtering removed 3 of 17 v3 flow flags and 7 of 28 v5 flow flags. The relevant wallets are identity-variant candidates, not proven creator-controlled wallets. Full-component mismatch counts are retrospective diagnostics only.
-- Conclusion: session-5 row-level creator metadata can overstate independent external selling. Keep both raw and filtered flow measures for research; do not promote this flow flag as a standalone trading rule.
-- Validation [52072420775](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420775) passed 179 tests. Session-4 and session-5 audits [52072420846](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420846) and [52072420771](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420771) succeeded.
+- Launch creator is taken from the creator field on the earliest create TradeEvent. Creator wallets considered at each trigger are limited to the launch creator and creator-field values observed in the reserve-chain prefix through that trigger. Future component events are excluded.
+- Session 4 row-level / launch-plus-prefix-filter / launch-creator-only flow flags: v3 38 / 37 / 33; v5 45 / 44 / 40. Session 5: v3 17 / 14 / 14; v5 28 / 21 / 21. No missing raw rows or ambiguous-creator events in measured trigger windows.
+- Session 5: 26 mints had exactly one creator-field transition; in all 26 the initial creator field matched the create-event launch creator. The launch creator appeared as user on 127 events despite a different current creator field, including 121 sells across 24 mints and 19 wallets, totaling 147.5261 SOL.
+- Of the 121 mismatch sells, 20 had raw transaction detail; all 20 identify the launch creator as fee payer and explicit signer. 101 have no matching raw transaction; missing detail is not evidence of non-signing.
+- Conclusion: row-level user-differs-from-current-creator can incorrectly label launch-creator sells as external after creator-field changes. Preserve raw row-level, launch-creator-only, and launch-plus-prefix creator-filtered flow separately. This is a data-quality correction, not a proven strategy edge.
+- Validation [52073383732](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383732) passed 185 tests. Session 4/5 audits [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383791).
 - Session 6 remains sealed; live signing/trading remain disabled.
 
 ### Next research
 
-Keep creator identity, funding provenance, and common-control inference as separate evidence classes. Next, inspect the session-5 identity-variant wallets against point-in-time signer/funding evidence if the raw transaction schema supports it. Do not infer creator ownership from creator-field co-occurrence alone.
+Recover raw transaction details for the 101 launch-creator mismatch sells missing from the session-5 raw transaction capture, if the available Helius endpoint and remaining collection budget permit. In parallel, inspect the transaction evidence for creator-field transitions to distinguish explicit creator updates from parser/schema inconsistencies. Keep signer identity, creator identity, funding provenance, and beneficial-control inference separate.
