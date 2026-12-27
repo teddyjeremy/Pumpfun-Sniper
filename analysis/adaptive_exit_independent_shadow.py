@@ -25,7 +25,7 @@ def run_shadow(args):
         args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
         args.network_fee_lamports, None)
     policies = {}
-    for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent"):
+    for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware"):
         trades = []
         results = []
         for entry in entries:
