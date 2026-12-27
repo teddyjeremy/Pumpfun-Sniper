@@ -193,6 +193,48 @@ export function collectCreatorTransitionCandidates(signatureResults) {
   );
 }
 
+const MIGRATE_BONDING_CURVE_CREATOR_EVENT_DISCRIMINATOR = Buffer.from("9ba768dcd56cf303", "hex");
+
+export function encodeBase58(bytes) {
+  const buffer = Buffer.from(bytes);
+  let value = BigInt("0x" + buffer.toString("hex"));
+  let encoded = "";
+  while (value > 0n) {
+    const remainder = Number(value % 58n);
+    value /= 58n;
+    encoded = BASE58_ALPHABET[remainder] + encoded;
+  }
+  let leadingZeroes = 0;
+  while (leadingZeroes < buffer.length && buffer[leadingZeroes] === 0) leadingZeroes += 1;
+  return "1".repeat(leadingZeroes) + encoded;
+}
+
+export function decodeMigrateBondingCurveCreatorEvents(logs = []) {
+  const events = [];
+  for (const line of logs) {
+    const marker = "Program data: ";
+    const index = line.indexOf(marker);
+    if (index < 0) continue;
+    let bytes;
+    try { bytes = Buffer.from(line.slice(index + marker.length).trim(), "base64"); }
+    catch { continue; }
+    if (bytes.length < 176
+        || !bytes.subarray(0, 8).equals(MIGRATE_BONDING_CURVE_CREATOR_EVENT_DISCRIMINATOR)) continue;
+    events.push({
+      timestamp: Number(bytes.readBigInt64LE(8)),
+      mint: encodeBase58(bytes.subarray(16, 48)),
+      bonding_curve: encodeBase58(bytes.subarray(48, 80)),
+      sharing_config: encodeBase58(bytes.subarray(80, 112)),
+      old_creator: encodeBase58(bytes.subarray(112, 144)),
+      new_creator: encodeBase58(bytes.subarray(144, 176)),
+      new_creator_equals_sharing_config: encodeBase58(bytes.subarray(80, 112))
+        === encodeBase58(bytes.subarray(144, 176))
+    });
+  }
+  return events;
+}
+
+
 export function inspectCreatorTransitionTransaction(transaction, interval, signature) {
   if (!transaction) return { status: "not_found", signature };
   const message = transaction.transaction?.message ?? {};
@@ -204,11 +246,15 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     .map((key) => String(key.pubkey));
   const logs = transaction.meta?.logMessages ?? [];
   const instructions = message.instructions ?? [];
-  const programInstructions = instructions.filter((ix) => ix.programId === PUMP_PROGRAM_ID);
+  const innerInstructions = (transaction.meta?.innerInstructions ?? [])
+    .flatMap((group) => group.instructions ?? []);
+  const allInstructions = [...instructions, ...innerInstructions];
+  const programInstructions = allInstructions.filter((ix) => ix.programId === PUMP_PROGRAM_ID);
   const instructionNames = [
     ...logs.filter((line) => /Instruction:/i.test(line)),
-    ...instructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
+    ...allInstructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
   ];
+  const creatorMigrationEvents = decodeMigrateBondingCurveCreatorEvents(logs);
   const creatorUpdateInstructionMatches = instructionNames.filter((name) => CREATOR_UPDATE_PATTERN.test(name));
   return {
     status: transaction.meta?.err == null ? "success" : "failed",
@@ -222,6 +268,7 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     new_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.new_trade_event_creator),
     creator_update_log_matches: logs.filter((line) => CREATOR_UPDATE_PATTERN.test(line)),
     creator_update_instruction_matches: creatorUpdateInstructionMatches,
+    creator_migration_events: creatorMigrationEvents,
     instruction_names: instructionNames,
     pump_program_instruction_count: programInstructions.length,
     pump_program_instruction_data: programInstructions.map((ix) => ({
@@ -386,6 +433,16 @@ async function main() {
     row.inspection.creator_update_log_matches?.length > 0
     || row.inspection.creator_update_instruction_matches?.length > 0
   );
+  const creatorMigrationEvents = results.flatMap((row) =>
+    (row.inspection.creator_migration_events ?? []).map((event) => ({
+      mint: row.mint,
+      signature: row.signature,
+      slot: row.slot,
+      ...event,
+      old_creator_matches_launch_creator: event.old_creator === row.launch_creator,
+      new_creator_matches_trade_event_creator: event.new_creator === row.new_trade_event_creator
+    }))
+  );
   const summary = {
     research_only: true,
     creator_transition_mint_count: intervals.length,
@@ -413,6 +470,8 @@ async function main() {
       && ["success", "failed"].includes(row.inspection.status)).length,
     candidate_transaction_rpc_errors: results.filter((row) => row.inspection.status === "rpc_error").length,
     creator_update_instruction_candidates_found: updateHits.length,
+    creator_migration_event_count: creatorMigrationEvents.length,
+    creator_migration_events: creatorMigrationEvents,
     creator_update_log_matches: updateHits.map((row) => ({
       mint: row.mint,
       signature: row.signature,
