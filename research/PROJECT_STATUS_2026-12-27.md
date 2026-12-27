@@ -185,3 +185,18 @@ The first-ten-minute reserve continuity audit for run 13 is documented in [RUN13
 - Individual TradeEvents are not all executable states: same-transaction multiple TradeEvents must still be collapsed to final transaction state before hypothetical replay. The graph establishes observed reserve continuity, not SDK-exact fills or profitability.
 
 No complete 30-minute post-launch outcome window exists in this 30-minute collection. Do not use it to claim 30-minute 1.5x outcome coverage. No additional Helius/RPC collection, wallet signing or live trading was performed; Session 6 remains sealed.
+
+
+## Run 13 first-ten-minute price-path audit — 2026-12-27
+
+The first-ten-minute reserve-price path comparison is documented in [RUN13_PRICE_PATH_AUDIT_2026-12-27.md](RUN13_PRICE_PATH_AUDIT_2026-12-27.md) and reproducible with [launch_window_price_path_audit.py](../analysis/launch_window_price_path_audit.py).
+
+The audit reconstructs the full exact reserve chain first, then retains only the final same-mint TradeEvent per transaction signature, matching the repository's executable-state rule. It includes only mints with one linear component; fragmented histories are not stitched.
+
+- 185/281 full-window launches have one linear final-transaction price path: 22 filter passes, 152 failures and 11 undecided. 20 are fragmented and 76 have no valid positive reserve transitions.
+- Across all included paths, filter-pass median price at 2s was 2.330x the first observed pre-price; median maximum additional upside after 2s was only 1.061x; median final price was 0.721x the 2s price.
+- In the cleaner create-transaction-baseline subset (16 passes, 145 failures), passing launches had a median 2.056x price multiple by the decision point. None of the 16 gained another 50% after that point; median final price was 0.622x the decision price. Seven of 145 failed launches gained another 50% after 2s.
+- This suggests v0.2 is a late momentum confirmation, not a demonstrated continuation entry signal. The cohort is small and these are reserve marks, not net returns. Fees, slippage, latency and execution are not modeled.
+- The 30-minute collection has no complete 30-minute post-launch windows; it cannot validate a 1.5x/30m screen.
+
+Do not use v0.2 pass as an entry trigger. Preserve rejected launches as controls and investigate a later pullback/reclaim entry only on the same exact reserve paths with final transaction states, fees and portfolio capacity. No new Helius/RPC collection, wallet signing or live trading was performed; Session 6 remains sealed.
