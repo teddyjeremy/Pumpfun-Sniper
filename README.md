@@ -36,6 +36,14 @@ A data-collection and replay-research project for studying Pump.fun launches and
 
 The earlier creator-sell threshold audit used the reserve state before the entry TradeEvent to price its hypothetical buy; the actual replay enters against the post-entry state. That mismatch invalidates the previously reported return advantage. The corrected post-state comparison finds no profitable creator-sell exit edge: 0.5%/1% thresholds slightly reduce combined session PnL (-$0.00149), while 2% is neutral. No earlier exit releases a slot in the capacity-constrained session, and no additional candidates are admitted. The earlier positive return claim is withdrawn. See [corrected replay](research/CORRECTED_CREATOR_SELL_PORTFOLIO_REPLAY_2026-12-27.md) and [audit implementation](analysis/corrected_creator_sell_portfolio_audit.py). Session 6 remains untouched.
 
+### Creator identity correction — 2026-12-27
+
+The first-10-second feature builder now separates immutable declared launch creator from the mutable creator value observed on each TradeEvent. On the five archived sessions, this removed 274 buys and 660 sells by launch creators from the old external-flow classification across 368 mints. All 1,312 feature-bearing mints had declared-creator coverage in the rebuilt data.
+
+The corrected five-session walk-forward [run 52108988435](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52108988435), artifact [17975379096](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52108988435/artifacts/17975379096), still produced zero paper candidates across fixed/event fee modes and 50/100/200/300 bps per-side slippage. The correction improved identity attribution, not profitability. Full results: [creator identity correction walk-forward report](research/CREATOR_IDENTITY_CORRECTION_FIVE_SESSION_WALKFORWARD_2026-12-27.md).
+
+Current project status and ordered next steps: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
+
 ## Collector modes
 
 The GitHub Actions workflow has two modes:
