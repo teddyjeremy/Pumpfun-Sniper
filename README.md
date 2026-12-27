@@ -639,3 +639,13 @@ A follow-up audit separates the fixed 130,000-lamport round-trip network fee fro
 - Reconstructed trigger and fill quotes matched replay results to floating-point rounding. This confirms the audit is following the same reserve path; it does not prove strategy edge.
 - Finding: v5's main operational weakness is longer position occupancy and the resulting loss of later entry capacity, with an additional severe successor-fill tail in session 5. No rule is promoted.
 - Audits: [session 4 run 52069541373](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541373), [session 5 run 52069541352](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541352). Validation [52069541338](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541338): 171 tests passed. Session 6 remains untouched; live signing/trading remain disabled.
+
+
+### Independent v3/v5 shadow and changed-exit attribution — 2026-12-27
+
+- [Independent per-entry shadow report](research/ADAPTIVE_V5_INDEPENDENT_PER_ENTRY_SHADOW_2026-12-27.md) and [changed-exit attribution report](research/ADAPTIVE_V5_CHANGED_EXIT_ATTRIBUTION_2026-12-27.md).
+- Added `analysis/adaptive_exit_independent_shadow.py`: all 73 session-4 and 54 session-5 candidates are replayed independently with the same 5,747,126-lamport initial risk slice under both policies. This removes portfolio slot blocking and cumulative loss recycling; it is a shadow experiment, not a deployable portfolio simulation.
+- Session 4: v3 66 resolved/7 unresolved; v5 64/9. Mean net return -9.18% v3 vs -8.44% v5, but v5 median and p10 were worse. Of 64 jointly resolved pairs, 52 identical, 5 v5 better, 7 worse.
+- Session 5: both policies 50 resolved/4 unresolved. Mean net return -5.28% v3 vs -5.53% v5; median slightly worse under v5; 10th percentile and worst outcome identical. Of 50 jointly resolved pairs, 32 identical, 7 v5 better, 11 worse.
+- Changed-exit attribution: 14 of 73 session-4 candidates and 18 of 54 session-5 candidates changed status/return. The 2.262% fixed-fee share shifts v5's economic hard-loss threshold from -8% to -10.262% and trailing activation from +4% risk-mark peak to +1.738% economic peak at this equal shadow stake. This explains the mechanical trade-off; it does not establish predictive advantage.
+- No v5 rule is promoted. Audit workflows [session 4](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070312978) and [session 5](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070312947); validation [52070313036](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070313036) passed 174 tests. Session 6 remains untouched; live signing/trading remain disabled.
