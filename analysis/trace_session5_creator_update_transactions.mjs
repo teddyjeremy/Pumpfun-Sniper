@@ -78,11 +78,11 @@ export function retryDelayMs(attempt, retryAfterMs = null) {
   if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
     return Math.min(Math.max(retryAfterMs, 1000), 120000);
   }
-  const base = Math.min(2000 * (2 ** attempt), 60000);
+  const base = Math.min(2000 * (2 ** attempt), 30000);
   return Math.round(base * (0.8 + Math.random() * 0.4));
 }
 
-async function withRetry(fn, attempts = 7) {
+async function withRetry(fn, attempts = 4) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -100,7 +100,12 @@ async function withRetry(fn, attempts = 7) {
   throw lastError ?? new Error("RPC request failed");
 }
 
+let lastRpcStartedAt = 0;
+
 async function rpc(endpoint, method, params) {
+  const waitMs = Math.max(0, 300 - (Date.now() - lastRpcStartedAt));
+  if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+  lastRpcStartedAt = Date.now();
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
