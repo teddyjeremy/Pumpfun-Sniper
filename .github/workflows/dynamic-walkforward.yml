@@ -11,6 +11,7 @@ on:
       - "analysis/dynamic_regime_experts.py"
       - "analysis/dynamic_first10_features.py"
       - "analysis/strict-chain-curve-replay.py"
+      - "analysis/entry_feature_family_walkforward.py"
 
 permissions:
   actions: read
@@ -123,6 +124,13 @@ jobs:
             done
           done
 
+      - name: Audit prior-only pre-entry feature families
+        run: |
+          set -euo pipefail
+          python analysis/entry_feature_family_walkforward.py \
+            --manifest sessions-event-100bps.json \
+            --output entry-feature-family-ablation-event-100bps.json
+
       - name: Produce compact walk-forward summary
         run: |
           python - <<'PY'
@@ -168,6 +176,7 @@ jobs:
           path: |
             dynamic-walkforward-*.json
             dynamic-walkforward-summary.json
+            entry-feature-family-ablation-event-100bps.json
             sessions-*.json
             imported/s1/**/dynamic_features.jsonl
             imported/s2/**/dynamic_features.jsonl
