@@ -142,8 +142,9 @@ def summarize(rows):
 
 
 def build_audit(payload, raw_path, chain_path):
-    raw_rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
-    raw_by_line = {int(row["_line"]): row for row in raw_rows}
+    # Preserve every original line number; filtering through load_raw would
+    # drop events that still appear in a reconstructed reserve component.
+    raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
     chain_maps = load_chain_maps(chain_path)
     policies = {}
     for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent"):
