@@ -28,7 +28,7 @@ V3 and v4 remain in the policy set as comparison controls. Added a regression te
 
 ## Results
 
-All figures below use the same entry rules, session-risk budget, reserve chains, event fee mode, slippage assumptions, and 130,000-lamport round-trip fixed network fee for the v3/v5 comparison. PnL and drawdown are in USD on the illustrative research budget. A capacity abstention means the portfolio could not open another position while existing positions still occupied slots; it is not an entry-quality rejection. Unresolved positions are not treated as flat or resolved.
+All figures below use the same entry rules, session-risk budget, reserve chains, event fee mode, slippage assumptions, and 130,000-lamport round-trip fixed network fee for the v3/v5 comparison. PnL and drawdown are in USD on the illustrative research budget. A capacity abstention means the portfolio could not open another position while existing positions still occupied slots; it is not an entry-quality rejection. Unresolved positions are not treated as flat or resolved. In the no-floor v5 runs, the 35 session-4 and 7 session-5 abstentions were portfolio-capacity abstentions. In the 10%/5% v5 fee-floor runs, the 40/49 session-4 and 20/30 session-5 abstentions were all `fixed_fee_share_limit` rejections.
 
 ### Session 4 — 73 matched entries
 
