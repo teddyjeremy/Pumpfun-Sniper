@@ -654,3 +654,14 @@ A follow-up audit separates the fixed 130,000-lamport round-trip network fee fro
 - Additional flow-window check: among changed resolved exits, the rolling condition (non-positive external net flow plus at least two sells) became active at the v5 trigger in 9/12 session-4 and 12/18 session-5 pairs. Its association with immediate successor-fill gaps reversed between sessions, so it is not a reliable standalone execution predictor. Full diagnostic is in the changed-exit attribution report.
 - Fixed v5 output diagnostics so trigger and final protective/trailing boundaries are exposed on the v5 trade record, and the protective-boundary breach flag uses the fee-independent risk mark. This does not change exit decisions or replay PnL; regression tests now assert the diagnostic fields.
 - Latest validation [52070902591](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902591) passed 174 tests. Session 4/5 replay audits [52070902533](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902533) and [52070902500](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902500) succeeded.
+
+
+### Creator identity and external-flow attribution — 2026-12-27
+
+- [Full audit report](research/ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md).
+- Added point-in-time creator-identity attribution for the rolling five-event flow window. The creator-wallet candidate set is built only from creator identities observed through the trigger; future component events are excluded. Regression test covers this no-lookahead rule.
+- Session 4: no flow flags changed under the candidate identity filter (v3 38/38; v5 45/45).
+- Session 5: 3/17 v3 flow flags and 7/28 v5 flow flags were no longer present after excluding creator-identity-variant candidate sells. These are uncertain metadata associations, not proof of common ownership.
+- Full-component hindsight diagnostics found creator identity inconsistency in 23 session-5 trigger components, but this information is not used by the trigger-time filter.
+- The flow flag remains diagnostic only; no strategy rule promoted. Validation [52072420775](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420775) passed 179 tests. Session 4/5 audits: [52072420846](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420846), [52072420771](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420771).
+- Session 6 remains untouched; live signing/trading remain disabled.
