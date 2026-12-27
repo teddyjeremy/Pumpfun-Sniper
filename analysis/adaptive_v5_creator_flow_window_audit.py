@@ -104,6 +104,41 @@ def classify_window(events, raw_by_line):
     }
 
 
+def component_identity_audit(chain, raw_by_line):
+    creator_counts = Counter()
+    creator_sells = Counter()
+    mint_counts = Counter()
+    missing_creator = 0
+    missing_raw = 0
+    mapped = 0
+    for event in chain:
+        raw = raw_by_line.get(int(event.get("input_line", -1)))
+        if raw is None:
+            missing_raw += 1
+            continue
+        mapped += 1
+        creator = raw.get("creator")
+        if creator:
+            creator_counts[str(creator)] += 1
+        else:
+            missing_creator += 1
+        if raw.get("mint"):
+            mint_counts[str(raw["mint"])] += 1
+        if creator and raw.get("user") == creator and not raw.get("is_buy"):
+            creator_sells[str(creator)] += 1
+    return {
+        "component_event_count": len(chain),
+        "mapped_raw_event_count": mapped,
+        "missing_raw_event_count": missing_raw,
+        "missing_creator_event_count": missing_creator,
+        "creator_identity_variant_count": len(creator_counts),
+        "creator_identity_event_counts": dict(sorted(creator_counts.items())),
+        "creator_sell_counts_by_identity": dict(sorted(creator_sells.items())),
+        "mint_variant_count": len(mint_counts),
+        "mint_event_counts": dict(sorted(mint_counts.items())),
+    }
+
+
 def load_chain_maps(path):
     by_line = {}
     for _, component in BASE.read_jsonl(path):
@@ -155,6 +190,7 @@ def build_audit(payload, raw_path, chain_path):
     raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
     chain_maps = load_chain_maps(chain_path)
     policies = {}
+    component_identities = {}
     for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent"):
         details = []
         for trade in payload["policies"][policy]["trades"]:
@@ -166,6 +202,8 @@ def build_audit(payload, raw_path, chain_path):
             component_id = None
             if trigger_index is not None and chain_info is not None:
                 component_id, entry_pos, chain = chain_info
+                if component_id not in component_identities:
+                    component_identities[component_id] = component_identity_audit(chain, raw_by_line)
                 trigger_index = int(trigger_index)
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
                 attribution = classify_window(window, raw_by_line)
@@ -176,6 +214,9 @@ def build_audit(payload, raw_path, chain_path):
                 "trigger_index": trigger_index,
                 "trigger_slot": trigger.get("trigger_slot"),
                 "component_id": component_id,
+                "component_creator_identity_variant_count": (
+                    component_identities.get(component_id, {}).get("creator_identity_variant_count")
+                    if component_id is not None else None),
                 "policy_flow_net_lamports": (
                     (trade.get("adaptive_state_history") or [{}])[-1].get(
                         "external_flow_net_lamports_last_5")),
@@ -221,6 +262,7 @@ def build_audit(payload, raw_path, chain_path):
             ],
         },
         "policies": policies,
+        "component_identity_audits": component_identities,
         "matched_entries": {"count": len(matched), "rows": matched},
     }
 
