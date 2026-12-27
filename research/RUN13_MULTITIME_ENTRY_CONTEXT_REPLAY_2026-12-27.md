@@ -33,14 +33,14 @@ The model uses reserve-based constant-product quotes, not actual fills. It omits
 
 ## Entry coverage and outcomes
 
-| Snapshot | Entry attempts | Resolved | Unresolved / no trigger | Mean resolved net |
+| Snapshot | Entry attempts | Resolved | Unresolved | Mean resolved net |
 |---|---:|---:|---:|---:|
 | 500ms | 96 | 91 | 5 | -7.28% |
 | 1s | 86 | 82 | 4 | -9.81% |
 | 1.5s | 76 | 74 | 2 | -6.87% |
 | 2s | 75 | 73 | 2 | -7.99% |
 
-“No trigger” is reported separately in the JSON output and is not an entry attempt. Unresolved includes missing forward fee marks or no observed 60-second exit mark.
+These counts describe mints where an eligible entry trigger was found. Mints with no eligible trigger are abstentions, not entry attempts; they are reported separately in the machine-readable replay artifact. Unresolved entries are attempts for which the replay could not observe a valid forward fee mark or a qualifying 60-second exit state. They are not counted as flat or zero-return outcomes.
 
 ### Matched comparison
 
