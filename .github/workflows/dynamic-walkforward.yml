@@ -100,6 +100,7 @@ jobs:
                   python analysis/strict-chain-curve-replay.py \
                     --trade-events "$dir/trade_events.jsonl" \
                     --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+                    --launches "$dir/launches.jsonl" \
                     --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
                     --fee-bps 95 --fee-mode "$fee_mode" --slippage-bps "$slip" --screen-mode "$mode" \
                     --exit-horizon-ms 0 \
