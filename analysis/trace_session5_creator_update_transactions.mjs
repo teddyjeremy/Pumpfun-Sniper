@@ -494,7 +494,7 @@ async function main() {
       endpoint, interval, address, MAX_SIGNATURE_PAGES_PER_ADDRESS, cached
     );
     signatureCache.set(key, { key, ...result });
-    await fs.writeFile(signatureCacheOutputPath, JSON.stringify([...signatureCache.values()]) + "\\n");
+    await fs.writeFile(signatureCacheOutputPath, JSON.stringify([...signatureCache.values()]) + "\n");
     return result;
   });
 
