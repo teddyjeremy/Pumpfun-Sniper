@@ -113,9 +113,9 @@ def compute_features(rows, t_ms, initial_depth_sol=30.0, recurrence=None):
     shares = [v / total_wallet_buy for v in wallet_buy.values()] if total_wallet_buy else []
     hhi = sum(s*s for s in shares)
     effective = safe_div(1.0, hhi)
-    trade_creator_sells = sum(r["sol"] for r in seen if r["is_trade_event_creator"] and not r["buy"])
+    trade_creator_sells = sum(r["sol"] for r in seen if r.get("is_trade_event_creator", r.get("is_creator", False)) and not r["buy"])
     trade_creator_buys = sum(r["sol"] for r in seen if r["is_trade_event_creator"] and r["buy"])
-    launch_creator_sells = sum(r["sol"] for r in seen if r["is_launch_creator"] and not r["buy"])
+    launch_creator_sells = sum(r["sol"] for r in seen if r.get("is_launch_creator", False) and not r["buy"])
     launch_creator_buys = sum(r["sol"] for r in seen if r["is_launch_creator"] and r["buy"])
     launch_creator_known = sum(1 for r in seen if r.get("launch_creator"))
 
