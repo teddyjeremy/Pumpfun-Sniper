@@ -13,7 +13,7 @@ BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
 
-def classify_window(events, raw_by_line, candidate_creator_wallets=None):
+def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonical_creator_wallet=None):
     """Compare legacy, row-level and component-filtered external-flow attribution."""
     candidate_creator_wallets = {str(x) for x in (candidate_creator_wallets or set())}
     totals = {
@@ -32,9 +32,14 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
         "confirmed_external_flow_net_lamports": 0, "row_level_external_sell_count": 0,
         "candidate_filtered_external_flow_net_lamports": 0,
         "candidate_filtered_external_sell_count": 0,
+        "canonical_creator_sell_count": 0,
+        "canonical_creator_sell_lamports": 0,
+        "canonical_external_flow_net_lamports": 0,
+        "canonical_external_sell_count": 0,
     }
     candidate_seller_volumes = defaultdict(int)
     row_level_seller_volumes = defaultdict(int)
+    canonical_seller_volumes = defaultdict(int)
     creators = set()
     event_rows = []
     missing_raw = 0
@@ -63,6 +68,19 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
                 totals["legacy_external_sell_count"] += 1
 
         row_external = bool(user and creator and user != creator)
+        canonical_is_creator = bool(
+            user and canonical_creator_wallet and str(user) == str(canonical_creator_wallet))
+        canonical_is_external = bool(
+            user and canonical_creator_wallet and str(user) != str(canonical_creator_wallet))
+        if canonical_is_creator and not is_buy:
+            totals["canonical_creator_sell_count"] += 1
+            totals["canonical_creator_sell_lamports"] += amount
+        if canonical_is_external:
+            totals["canonical_external_flow_net_lamports"] += amount if is_buy else -amount
+            if not is_buy:
+                totals["canonical_external_sell_count"] += 1
+                canonical_seller_volumes[str(user)] += amount
+
         if not user:
             category = "unattributed"
         elif not creator:
@@ -107,15 +125,18 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
 
     candidate_seller_stats = seller_stats(candidate_seller_volumes)
     row_level_seller_stats = seller_stats(row_level_seller_volumes)
+    canonical_seller_stats = seller_stats(canonical_seller_volumes)
     return {
         **totals,
         "missing_raw_event_count": missing_raw,
         "creator_identity_variant_count": len(creators),
         "creator_identities": sorted(creators),
         "candidate_creator_wallets": sorted(candidate_creator_wallets),
+        "canonical_creator_wallet": canonical_creator_wallet,
         "event_rows": event_rows,
         "candidate_filtered_external_seller_stats": candidate_seller_stats,
         "row_level_external_seller_stats": row_level_seller_stats,
+        "canonical_external_seller_stats": canonical_seller_stats,
         "legacy_flow_flag": (
             totals["legacy_external_flow_net_lamports"] <= 0
             and totals["legacy_external_sell_count"] >= 2),
@@ -125,6 +146,10 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
         "candidate_filtered_flow_flag": (
             totals["candidate_filtered_external_flow_net_lamports"] <= 0
             and totals["candidate_filtered_external_sell_count"] >= 2),
+        "canonical_flow_flag": (
+            canonical_creator_wallet is not None
+            and totals["canonical_external_flow_net_lamports"] <= 0
+            and totals["canonical_external_sell_count"] >= 2),
         "ambiguous_creator_sell_event_share_of_all_sell_events": (
             totals["ambiguous_creator_sell_count"] / totals["sell_count"]
             if totals["sell_count"] else None),
