@@ -449,7 +449,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             )
             entry_impact_for_policy = (
                 position.get("entry_exit_impact_bps_precise")
-                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
+                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
                 else position.get("entry_exit_impact_bps")
             )
             protective_boundary, protective_diagnostics = adaptive_protective_boundary(
@@ -602,21 +602,21 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                        "trailing_boundary_breached": (
                            trailing_diagnostics.get("active", False)
                            and policy_mark_pct <= trailing_boundary
-                           if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
+                           if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
                            else False
                        ),
                        "previous_trailing_boundary_pct": (
-                           prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
-                       "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
-                       "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
+                           prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None),
+                       "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
+                       "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
                        "protective_boundary_breached": (
-                           policy_mark_pct <= protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else False),
+                           policy_mark_pct <= protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else False),
                        "previous_protective_boundary_pct": (
-                           prior_protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
+                           prior_protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None),
                        "protective_boundary_pct": (
-                           protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
+                           protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None),
                        "protective_diagnostics": (
-                           protective_diagnostics if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None)}
+                           protective_diagnostics if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None)}
             break
         previous_observed_slot = slot
         previous_observed_ms = event_ms
@@ -629,8 +629,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "observed_later_states": observations,
                 "missing_fee_states_skipped": skipped_missing_fee,
                 "peak_net_pct": peak,
-                "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
-                "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
+                "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
+                "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
                 "last_observed_slot": last_observed_slot,
                 "last_observed_ms": last_observed_ms,
                 "last_mark_net_pct": last_mark_net_pct,
@@ -680,8 +680,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "exit_slot": slot, "exit_ms": event_ms,
             "exit_net_pct": net_pct, "exit_fee_bps": fee,
             "peak_net_pct": peak,
-            "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
-            "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
+            "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
+            "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
             "observed_later_states": observations,
             "missing_fee_states_skipped": skipped_missing_fee,
             "trigger_to_fill_gap_pct_points": net_pct - trigger["trigger_net_pct"],
