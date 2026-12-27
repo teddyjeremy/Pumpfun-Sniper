@@ -81,6 +81,7 @@ The original five raw session artifacts were inspected directly (no RPC calls) a
 The archived workflow now runs [parsed_stream_metadata_coverage_audit.py](../analysis/parsed_stream_metadata_coverage_audit.py) for each of the five sessions and uploads the results.
 
 PR [#16](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/16) also updates future Parsed Streams TradeEvents to carry transaction-level fee lamports and fee payer, plus optional compute units, block time and transaction index when the stream supplies them. These values are repeated on each TradeEvent from the same signature and must be deduplicated by signature when accounting for transaction costs. Historical archives are unchanged; transaction_index and blockTime remain null where the source did not provide them.
+PR [#19](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/19) now runs the metadata coverage audit automatically after each new Parsed Streams collection and stores the JSON report in the same artifact. This is local processing only and adds no Helius/RPC requests. No new collection has been started.
 
 PR [#18](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/18) adds the reserve-chain-ordered replay. Its five-session run [52124509443](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52124509443), artifact [17981852394](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52124509443/artifacts/17981852394), completed successfully.
 
