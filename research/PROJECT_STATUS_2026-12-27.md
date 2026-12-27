@@ -200,3 +200,15 @@ The audit reconstructs the full exact reserve chain first, then retains only the
 - The 30-minute collection has no complete 30-minute post-launch windows; it cannot validate a 1.5x/30m screen.
 
 Do not use v0.2 pass as an entry trigger. Preserve rejected launches as controls and investigate a later pullback/reclaim entry only on the same exact reserve paths with final transaction states, fees and portfolio capacity. No new Helius/RPC collection, wallet signing or live trading was performed; Session 6 remains sealed.
+
+
+## Run 13 pullback/reclaim exploration — 2026-12-27
+
+The first-ten-minute pullback/reclaim grid is documented in [RUN13_PULLBACK_RECLAIM_EXPLORATION_2026-12-27.md](RUN13_PULLBACK_RECLAIM_EXPLORATION_2026-12-27.md) and reproducible with [launch_window_pullback_reclaim_audit.py](../analysis/launch_window_pullback_reclaim_audit.py).
+
+- Tested causal first pullback/reclaim entries after the 2s decision point: 10%, 20% and 30% drawdowns from the running peak, followed by 5%, 10% or 15% recovery from the running trough.
+- No v0.2-pass entry in any tested configuration achieved another 50% upside after entry. For 10% pullback / 5% reclaim, 10 passing mints entered; median max upside was 1.096x and median final mark was 0.860x entry. For 20% / 5%, five passed mints entered; median max upside was 1.027x and median final was 0.882x.
+- The failed cohort produced more +50% upside cases than the pass cohort in every tested configuration, but sample sizes are small and results are gross reserve marks only.
+- This is not evidence to adopt the failed cohort as a strategy. Do not tune the grid on this one collection. No fees, slippage, latency, execution failures or portfolio capacity are modeled.
+
+The current two-second v0.2 filter should remain a collection cohort label, not an entry gate. The target 30-minute outcome criterion remains untested: this collection contains no complete 30-minute post-launch window. A 40-minute Parsed Streams collection would allow launches in the first ten minutes to receive a full 30-minute observation period and would require separate explicit approval. Session 6 remains sealed; no wallet signing or live trading.
