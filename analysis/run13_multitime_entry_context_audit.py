@@ -204,14 +204,14 @@ def replay_entry(chain, entry, entry_ms):
             continue
         net_pct = ((proceeds - entry_network_fee - network_fee) / STAKE_LAMPORTS - 1) * 100
         marks.append((row, net_pct))
+        if int(row["elapsed_ms"]) >= entry_ms + HOLD_MS:
+            return {"status": "resolved", "exit": "TIME", "net_pct": net_pct,
+                    "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
         if net_pct >= TP_NET_PCT:
             return {"status": "resolved", "exit": "TP", "net_pct": net_pct,
                     "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
         if net_pct <= SL_NET_PCT:
             return {"status": "resolved", "exit": "SL", "net_pct": net_pct,
-                    "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
-        if int(row["elapsed_ms"]) >= entry_ms + HOLD_MS:
-            return {"status": "resolved", "exit": "TIME", "net_pct": net_pct,
                     "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
     # A time exit is valid only when a state at/after the configured hold
     # deadline was actually observed. Do not substitute the last earlier mark.
