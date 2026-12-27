@@ -127,9 +127,9 @@ def summarize(rows):
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
         "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
         "median_ambiguous_creator_sell_event_share": statistics.median(
-            [w["ambiguous_creator_sell_share_of_all_sells"] for w in valid
-             if w["ambiguous_creator_sell_share_of_all_sells"] is not None]) if any(
-                 w["ambiguous_creator_sell_share_of_all_sells"] is not None for w in valid) else None,
+            [w["ambiguous_creator_sell_event_share_of_all_sell_events"] for w in valid
+             if w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None]) if any(
+                 w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None for w in valid) else None,
         "median_confirmed_external_unique_sellers": statistics.median(
             [w["unique_confirmed_external_sellers"] for w in valid]) if valid else None,
         "median_repeat_external_sellers": statistics.median(
