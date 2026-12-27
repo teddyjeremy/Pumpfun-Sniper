@@ -44,6 +44,14 @@ The corrected five-session walk-forward [run 52108988435](https://github.com/ted
 
 Latest pre-entry feature-family results: [ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md](research/ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md).
 
+### Matched entry-timing replay — 2026-12-27
+
+The five-session matched entry-timing replay [run 52112480420](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52112480420) completed successfully (artifact [17977114643](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52112480420/artifacts/17977114643)). It compared first/second/third eligible external buys and four-/six-slot delayed first-buy triggers on the same 1,318 candidate rows, with identical $1 sizing, event fees, 100 bps per-side slippage, 65,000-lamport network fees and fixed +8%/-5% exits.
+
+No timing variant showed a stable improvement: the baseline resolved 121 entries (16 TP / 105 SL) and left 309 entered-unresolved; second-buy resolved 97 (11/86), third-buy 88 (7/81), wait-4 121 (14/107), and wait-6 115 (11/104). All 25 session/variant resolved-only means were negative. The wait-4 and wait-6 variants often selected the exact same event as baseline (85.5% and 75.7% of common entries). These are not whole-cohort expectancy results, and per-mint portfolio capacity was not simulated. Receipt timestamps do not establish exact intra-slot execution order. No variant is promoted; Session 6 remains untouched.
+
+Full analysis and limitations: [matched entry-timing results](research/MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md). Current project status: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
+
 Current project status and ordered next steps: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
 
 ## Collector modes

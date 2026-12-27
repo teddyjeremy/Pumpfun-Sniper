@@ -50,10 +50,24 @@ The prior-only five-session feature-family ablation completed in [run 5211078739
 - Declared launch-creator selling was the only family with a statistically significant association with continuous resolved net return after the five-family correction: within-session weighted Spearman +0.270, permutation p=0.0035, BH q=0.0175.
 - This is not a winner signal: within-session AUC was 0.522 in the only session with both outcome classes (52 entries). Treat it as a possible loss-severity/context feature requiring independent confirmation, not an entry rule.
 - Market/curve, external flow and participant families were not significant. Chain observability was not significant.
-- The test still uses the existing first-external-buy entry family. Alternative executable entry timings have not yet been compared.
+- The test used the existing first-external-buy entry family. The separate matched entry-timing experiment is now complete; see below.
 
 Full result and limits: [ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md](ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md).
 
+### Latest matched entry-timing replay — 2026-12-27
+
+The matched five-session replay completed successfully in [run 52112480420](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52112480420), artifact [17977114643](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52112480420/artifacts/17977114643).
+
+- Compared first, second and third eligible external buys after a two-slot wait, plus first eligible buys after four- and six-slot waits.
+- All five variants used the same 1,318 candidate rows, $1 stake, event-specific protocol/creator fees, 100 bps adverse slippage per side, 65,000 lamports network fee per side and fixed +8%/-5% net exits.
+- Baseline: 430 entry attempts, 121 resolved (16 TP / 105 SL), 309 entered-unresolved and 888 no-entry abstentions.
+- Second-buy: 97 resolved (11 TP / 86 SL); third-buy: 88 resolved (7 TP / 81 SL). Wait-4: 121 resolved (14 TP / 107 SL); wait-6: 115 resolved (11 TP / 104 SL).
+- All 25 session/variant resolved-only means were negative. Alternatives did not show a stable improvement. Wait-4 and wait-6 selected the exact same trigger event as baseline for 85.5% and 75.7% of common entries, respectively.
+- Resolved-only results are not whole-cohort expectancy; 309 baseline entries remained unresolved. This replay is per-mint and did not apply portfolio capacity.
+- Reserve transitions map to linear exact-reserve components, but entry trigger selection still uses local receipt elapsed time and slot eligibility. It does not establish exact intra-slot execution order.
+
+Full report: [MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md](MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md). Protocol: [MATCHED_EXACT_CHAIN_ENTRY_TIMING_PROTOCOL_2026-12-27.md](MATCHED_EXACT_CHAIN_ENTRY_TIMING_PROTOCOL_2026-12-27.md).
+
 ### Next step
 
-Freeze this result. Do not tune creator thresholds on sessions 1–5. Prepare a predeclared Session 6 confirmation of the creator-flow association, and separately design matched exact-chain experiments for genuinely different entry timings. Keep Session 6 sealed until the test protocol is fixed. Live signing/trading remain disabled.
+Do not promote or tune any entry timing on sessions 1–5. Improve chain-time / transaction-index fidelity and execution-cost modeling, then freeze an independent Session 6 confirmation protocol. Keep Session 6 sealed until the protocol is fixed. Live signing/trading remain disabled.
