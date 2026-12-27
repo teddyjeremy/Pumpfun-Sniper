@@ -95,3 +95,22 @@ Full results: [CHAIN_ORDERED_ENTRY_TIMING_RESULTS_2026-12-27.md](CHAIN_ORDERED_E
 ### Next step
 
 Do not tune entry rules on sessions 1–5. The next meaningful research improvement is a fee-aware portfolio-capacity replay using complete per-signature transaction metadata from a future collection. The collector now retains transaction fee and fee-payer fields on every compact TradeEvent when supplied by Parsed Streams; aggregate these once per signature. Keep Session 6 sealed until the fee-aware portfolio protocol is frozen. Do not perform a historical RPC backfill without a resumable cache, rate limit and explicit credit budget. Live signing/trading remain disabled.
+
+
+## Transaction-fee-aware dynamic replay — 2026-12-27
+
+PR [#20](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/20) introduced the causal, signature-deduplicated fee estimator. PR [#21](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/21) added explicit entry/exit transaction-fee accounting. PR [#22](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/22) integrated it into `analysis/dynamic-exit-replay.py`.
+
+- `--network-fee-mode fixed` remains the default and preserves the prior fixed 65,000-lamport-per-side comparison.
+- `--network-fee-mode transaction` prices entry with its exact signature fee or a strictly prior-slot p90 estimate; it also requires a prior-slot p90 expected exit fee at entry.
+- Each later mark and exit fill uses its exact transaction fee or the causal prior-slot p90 fallback. Net return subtracts entry and exit transaction fees separately.
+- The existing three-position cap, risk-budget and session-loss controls remain in the engine. Pump protocol/creator fee bps remain a separate setting.
+- Validation run [52137718001](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52137718001) passed, including Python compilation and the full unit-test suite.
+
+Historical S1–S5 compact TradeEvents do not contain transaction fee fields; raw transaction joins cover only 33.33% of unique TradeEvent signatures. Therefore no valid fee-aware historical performance claim can be made. Transaction mode must abstain when fee evidence is insufficient. Future Parsed Streams collection must first pass the automatic metadata coverage audit before this mode is interpreted. No collection/RPC was started, no live signing/trading is enabled, and Session 6 remains sealed.
+
+Protocol: [TRANSACTION_FEE_AWARE_DYNAMIC_REPLAY_PROTOCOL_2026-12-27.md](TRANSACTION_FEE_AWARE_DYNAMIC_REPLAY_PROTOCOL_2026-12-27.md).
+
+## Next action
+
+The code path is now integrated, but it has not yet been evaluated on a future dataset with complete transaction-level metadata. The next valid experiment is a new Parsed Streams collection with the automatic per-collection metadata audit, followed by a fee-aware replay only if signature-level coverage is adequate. Do not backfill historical archives or open Session 6 as a workaround.
