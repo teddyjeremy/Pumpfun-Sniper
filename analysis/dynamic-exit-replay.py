@@ -420,7 +420,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             current_impact_integer = estimate_exit_impact_bps(tokens, y)
             current_impact = (
                 estimate_exit_impact_bps_precise(tokens, y)
-                if policy == "adaptive_combined_v4_precise_depth"
+                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
                 else current_impact_integer
             )
             entry_impact_for_policy = (
