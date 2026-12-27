@@ -576,16 +576,16 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                        ),
                        "previous_trailing_boundary_pct": (
                            prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
-                       "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
-                       "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
+                       "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
+                       "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
                        "protective_boundary_breached": (
-                           net_pct <= protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else False),
+                           policy_mark_pct <= protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else False),
                        "previous_protective_boundary_pct": (
-                           prior_protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None),
+                           prior_protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
                        "protective_boundary_pct": (
-                           protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None),
+                           protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
                        "protective_diagnostics": (
-                           protective_diagnostics if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None)}
+                           protective_diagnostics if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None)}
             break
         previous_observed_slot = slot
         previous_observed_ms = event_ms
@@ -598,8 +598,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "observed_later_states": observations,
                 "missing_fee_states_skipped": skipped_missing_fee,
                 "peak_net_pct": peak,
-                "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
-                "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
+                "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
+                "final_protective_boundary_pct": protective_boundary if policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None,
                 "last_observed_slot": last_observed_slot,
                 "last_observed_ms": last_observed_ms,
                 "last_mark_net_pct": last_mark_net_pct,
