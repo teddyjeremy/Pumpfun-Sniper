@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-from adaptive_v5_creator_flow_window_audit import classify_window, component_identity_audit, creator_wallets_observed, summarize
+from adaptive_v5_creator_flow_window_audit import build_launch_creator_map, classify_window, component_identity_audit, creator_wallets_observed, summarize
 
 
 class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
@@ -73,6 +73,23 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["candidate_filtered_external_sell_count"], 1)
         self.assertEqual(result["confirmed_external_sell_count"], 1)
         self.assertEqual(result["row_level_external_sell_count"], 2)
+
+    def test_launch_creator_map_uses_earliest_create_event_creator_not_transaction_user(self):
+        raw = {
+            1: {"mint": "mint-x", "slot": 10, "is_create_transaction": False,
+                "classification": ["buy"], "creator": "creator-updated"},
+            2: {"mint": "mint-x", "slot": 5, "is_create_transaction": True,
+                "classification": ["create", "buy"], "user": "create-transaction-user",
+                "creator": "launch-creator"},
+            3: {"mint": "mint-x", "slot": 8, "is_create_transaction": True,
+                "classification": ["create", "buy"], "creator": "later-create-value"},
+            4: {"mint": "mint-y", "slot": 2, "is_create_transaction": False,
+                "classification": ["buy"], "creator": "not-a-launch-event"},
+        }
+        self.assertEqual(
+            build_launch_creator_map(raw),
+            {"mint-x": "launch-creator"},
+        )
 
     def test_creator_wallet_candidates_exclude_identities_first_seen_after_trigger(self):
         chain = [{"input_line": 1}, {"input_line": 2}, {"input_line": 3}]
@@ -145,8 +162,8 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["legacy_flag_not_candidate_filtered_count"], 1)
         self.assertEqual(result["total_ambiguous_creator_sells"], 1)
         self.assertEqual(result["total_creator_identity_variant_sells"], 1)
-        self.assertEqual(result["first_seen_creator_external_flow_flag_count"], 0)
-        self.assertEqual(result["total_first_seen_creator_sells"], 1)
+        self.assertEqual(result["launch_creator_external_flow_flag_count"], 0)
+        self.assertEqual(result["total_launch_creator_sells"], 1)
 
 
 if __name__ == "__main__":
