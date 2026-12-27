@@ -245,20 +245,31 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if not candidates:
             coverage["no_entry_candidate"] += 1
             continue
-        entry = min(candidates, key=lambda r: (r["_ms"], r["_slot"], r["_line"]))
-        chain_info = chains.get(entry["_line"])
+        entry_candidate = min(candidates, key=lambda r: (r["_ms"], r["_slot"], r["_line"]))
+        chain_info = chains.get(entry_candidate["_line"])
         if chain_info is None:
             coverage["entry_not_in_linear_chain"] += 1
             continue
         chain_id, pos, chain = chain_info
-        entry_fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(entry, None)
+        # Execute the hypothetical entry only after every same-mint event in
+        # the triggering Solana transaction has updated the reserve state.
+        candidate_signature = entry_candidate.get("signature")
+        if candidate_signature:
+            same_transaction_positions = [
+                index for index, event in enumerate(chain)
+                if event.get("signature") == candidate_signature
+            ]
+            if same_transaction_positions:
+                pos = max(same_transaction_positions)
+        entry = chain[pos]
+        entry_fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(entry_candidate, None)
         if entry_fee is None:
             coverage["entry_fee_missing"] += 1
             continue
         entry_transaction_fee = None
         expected_exit_transaction_fee = None
         if network_fee_mode == "transaction":
-            entry_fee_observation = FEE_ESTIMATOR.fee_for_event(entry, fee_records)
+            entry_fee_observation = FEE_ESTIMATOR.fee_for_event(entry_candidate, fee_records)
             exit_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(fee_records, entry["_slot"], percentile=90)
             if entry_fee_observation["fee_lamports"] is None:
                 coverage["transaction_fee_entry_insufficient"] += 1
@@ -319,7 +330,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         entries.append({
             "mint": mint, "chain_id": chain_id, "entry": entry,
             "launch_creator": launch_creator,
-            "entry_pos": pos, "chain": chain, "tokens": tokens,
+            "entry_pos": pos, "entry_candidate_source_line": entry_candidate["_line"],
+            "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
             "network_fee_mode": network_fee_mode, "fee_records": fee_records,
             "entry_transaction_fee_lamports": entry_transaction_fee,
@@ -354,6 +366,21 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
     }
     return entries, coverage
 
+
+def final_transaction_event_indices(chain):
+    """Indices of each signature's final same-mint reserve state in a linear chain.
+
+    A transaction can emit multiple TradeEvents for one mint. Intermediate
+    notifications are not independently executable states; retain only the
+    final event for each signature. Rows without signatures remain individual.
+    """
+    last_index = {}
+    for index, event in enumerate(chain):
+        signature = event.get("signature")
+        key = ("signature", str(signature)) if signature else ("row", index)
+        last_index[key] = index
+    return set(last_index.values())
+
 def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                    fee_mode, hard_cap_pct=8.0, exit_delay_states=0, network_fee_mode="fixed"):
     chain, entry = position["chain"], position["entry"]
@@ -368,6 +395,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     last_observed_slot, last_observed_ms, last_mark_net_pct = None, None, None
     mark_history = []
     adaptive_state_history = []
+    executable_event_indices = final_transaction_event_indices(chain)
     entry_fee = position["entry_fee_bps"]
     entry_proceeds = BASE.sell_lamports(tokens, *entry["_post"], entry_fee, slippage_bps)
     previous_observed_slot = entry["_slot"]
@@ -393,6 +421,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                              "risk_pct": entry_mark + fee_share_pct, "kind": "entry_mark"})
 
     for idx in range(position["entry_pos"] + 1, len(chain)):
+        if idx not in executable_event_indices:
+            continue
         event = chain[idx]
         try:
             slot = int(event["slot"])
@@ -686,6 +716,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     # The delay counts executable states, not raw notifications.
     eligible_successors_skipped = 0
     for idx in range(trigger["trigger_index"] + 1, len(chain)):
+        if idx not in executable_event_indices:
+            continue
         event = chain[idx]
         try:
             slot = int(event["slot"])
@@ -1112,6 +1144,7 @@ def run(args):
                         "entry_slot": entry["entry"]["_slot"],
                         "entry_ms": entry["entry"]["_ms"],
                         "entry_source_line": entry["entry"]["_line"],
+                        "entry_candidate_source_line": entry.get("entry_candidate_source_line"),
                         "entry_wallet": entry["entry"].get("_wallet"),
                         "entry_fee_bps": entry["entry_fee_bps"],
                         "stake_lamports": result.get("actual_stake_lamports", entry["stake"]),
