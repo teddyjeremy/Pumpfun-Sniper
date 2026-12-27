@@ -83,12 +83,12 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
 
         if not user:
             category = "unattributed"
+        elif creator and str(user) == str(creator):
+            category = "creator"
+        elif canonical_is_creator or str(user) in candidate_creator_wallets:
+            category = "creator_identity_variant"
         elif not creator:
             category = "ambiguous_creator"
-        elif user == creator:
-            category = "creator"
-        elif str(user) in candidate_creator_wallets:
-            category = "creator_identity_variant"
         else:
             category = "confirmed_external"
 
@@ -154,6 +154,25 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None, canonic
             totals["ambiguous_creator_sell_count"] / totals["sell_count"]
             if totals["sell_count"] else None),
     }
+
+def build_launch_creator_map(raw_by_line):
+    """Use the creator field on the earliest observed create TradeEvent per mint."""
+    create_rows = []
+    for input_line, raw in raw_by_line.items():
+        classification = raw.get("classification") or []
+        if raw.get("is_create_transaction") or "create" in classification:
+            mint, creator = raw.get("mint"), raw.get("creator")
+            if mint and creator:
+                slot = raw.get("slot")
+                create_rows.append((
+                    int(slot) if slot is not None else 2**63 - 1,
+                    int(input_line), str(mint), str(creator),
+                ))
+    result = {}
+    for _, _, mint, creator in sorted(create_rows):
+        result.setdefault(mint, creator)
+    return result
+
 
 def creator_wallets_observed(chain_prefix, raw_by_line):
     """Return creator identities observed no later than this trigger prefix."""
@@ -368,6 +387,7 @@ def build_audit(payload, raw_path, chain_path):
     # Preserve every original line number; filtering through load_raw would
     # drop events that still appear in a reconstructed reserve component.
     raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
+    launch_creator_by_mint = build_launch_creator_map(raw_by_line)
     chain_maps = load_chain_maps(chain_path)
     policies = {}
     component_identities = {}
@@ -388,7 +408,9 @@ def build_audit(payload, raw_path, chain_path):
                 trigger_prefix = chain[:trigger_index + 1]
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
                 candidate_creator_wallets = creator_wallets_observed(trigger_prefix, raw_by_line)
-                canonical_creator_wallet = component_identities[component_id].get("first_creator_field_value")
+                canonical_creator_wallet = launch_creator_by_mint.get(str(trade["mint"]))
+                if canonical_creator_wallet:
+                    candidate_creator_wallets.add(canonical_creator_wallet)
                 attribution = classify_window(
                     window, raw_by_line, candidate_creator_wallets, canonical_creator_wallet)
             details.append({
@@ -449,8 +471,10 @@ def build_audit(payload, raw_path, chain_path):
             "research_only": True,
             "legacy_classifier": "user exists and user != creator is counted as external; missing creator is therefore implicitly external",
             "confirmed_external_classifier": "user and creator both present and user != creator",
-            "creator_classifier": "user == creator",
-            "ambiguous_classifier": "user present but creator missing",
+            "creator_classifier": "user equals the TradeEvent creator field",
+            "creator_identity_variant_classifier": "user equals the launch creator or a creator identity observed in the component prefix through the trigger, but differs from the current row creator",
+            "launch_creator_source": "creator field on the earliest raw create TradeEvent for the mint; no future trade rows are used",
+            "ambiguous_classifier": "user present but creator missing and no creator identity match is available",
             "unattributed_classifier": "user missing",
             "window": "last five post-entry events ending at the policy trigger event",
             "limitations": [
