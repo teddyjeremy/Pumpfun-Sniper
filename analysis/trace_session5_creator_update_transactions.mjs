@@ -171,7 +171,7 @@ export function collectCreatorTransitionCandidates(signatureResults) {
       if (slot < result.interval.last_old_creator_slot
           || slot > result.interval.first_new_creator_slot) continue;
       const signature = signatureRow.signature;
-      if (!signature) continue;
+      if (!signature || result.interval.known_trade_signatures.includes(signature)) continue;
       const candidateKey = `${result.interval.mint}::${signature}`;
       const current = candidateMap.get(candidateKey) ?? {
         signature,
