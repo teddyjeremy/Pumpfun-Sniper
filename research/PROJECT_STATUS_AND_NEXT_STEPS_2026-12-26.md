@@ -1263,3 +1263,18 @@ Completed a per-entry shadow replay that removes portfolio slot blocking and cum
 ### Next experiment
 
 Freeze v3 as the baseline and v5 as a non-promoted comparison. Do not parameter-sweep sessions 4/5. The next research should use a genuinely separate session and test whether the fee-independent basis generalizes. If no independent session is available, continue only with explanatory microstructure attribution—e.g. how the rolling external-flow window changes between v3 and v5 trigger states—and do not claim strategy improvement.
+
+
+## 2026-12-27 — flow-window attribution and v5 diagnostics verification
+
+Extended the changed-exit audit to quantify rolling external-flow transitions and trigger-to-successor fill gaps. Also corrected v5 diagnostic output so protective/trailing boundaries and breach flags are present in trade records and use the same fee-independent risk mark as the actual policy decisions.
+
+- Changed-exit report updated: [ADAPTIVE_V5_CHANGED_EXIT_ATTRIBUTION_2026-12-27.md](ADAPTIVE_V5_CHANGED_EXIT_ATTRIBUTION_2026-12-27.md).
+- Among changed jointly resolved pairs, the last-five-event flow condition (non-positive net external flow plus at least two external sells) became active at the v5 trigger in 9/12 session-4 pairs and 12/18 session-5 pairs. Sell counts increased in 9/12 and 16/18 respectively. This reflects later trigger-time sampling and is not causal evidence.
+- Immediate successor-fill association was inconsistent across sessions: in session 4, flow-active groups had more adverse median fill gaps; in session 5, flow-inactive groups had worse median gaps. Do not use this flag as a standalone execution predictor.
+- V5 diagnostics now expose protective/trailing boundaries, diagnostics and correct risk-basis breach flags. The policy decision and PnL formulas are unchanged. Added regression assertions.
+- Validation [52070902591](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902591) passed 174 tests. Session-4 replay audit [52070902533](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902533) and session-5 audit [52070902500](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070902500) succeeded.
+
+### Next step
+
+Do not retune v3/v5 on sessions 4/5. The only valid performance decision requires a genuinely separate, unlocked session; session 6 remains sealed. Continue research on the participant side without promoting the rolling flow flag: inspect creator-versus-external sell attribution and wallet-history quality at changed trigger states, and label ambiguous identities rather than treating all sells as independent external participants. Keep live signing/trading disabled.
