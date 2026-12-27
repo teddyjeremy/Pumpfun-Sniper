@@ -26,7 +26,7 @@ on:
       prior_run_id:
         description: "Previous successful session-5 audit run ID to resume from"
         required: false
-        default: "52078646227"
+        default: "52087188899"
         type: string
 
 permissions:
@@ -150,7 +150,7 @@ jobs:
       - name: Download prior creator transition transaction scan
         uses: actions/download-artifact@v4
         with:
-          name: session5-adaptive-v5-fee-independent-${{ inputs.prior_run_id || '52078646227' }}
+          name: session5-adaptive-v5-fee-independent-${{ inputs.prior_run_id || '52087188899' }}
           run-id: ${{ inputs.prior_run_id || '52078646227' }}
           github-token: ${{ github.token }}
           path: prior-history
