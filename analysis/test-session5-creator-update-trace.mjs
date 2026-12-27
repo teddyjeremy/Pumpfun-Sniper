@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import {
   buildCreatorTransitionIntervals,
   collectCreatorTransitionCandidates,
+  parseJsonlContent,
   inspectCreatorTransitionTransaction
 } from "./trace_session5_creator_update_transactions.mjs";
+
+assert.deepEqual(parseJsonlContent('{"a":1}\\n{"b":2}{"c":3}'), [
+  { a: 1 }, { b: 2 }, { c: 3 }
+]);
 
 const tradeRows = [
   { mint: "mint-x", slot: 3, signature: "new-trade", creator: "new-creator",
