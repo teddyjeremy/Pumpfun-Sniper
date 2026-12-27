@@ -128,9 +128,15 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
             "p90": percentile(gaps, 0.9), "min": min(gaps, default=None),
             "max": max(gaps, default=None),
         },
+        "fee_share_vs_net_return_pair_count": sum(
+            row["exit_net_pct"] is not None for row in rows
+        ),
         "fee_share_vs_net_return_pearson": pearson(
-            fee_shares, net_returns
-        ) if len(fee_shares) == len(net_returns) else None,
+            [row["fixed_network_fee_share_pct"] for row in rows
+             if row["exit_net_pct"] is not None],
+            [float(row["exit_net_pct"]) for row in rows
+             if row["exit_net_pct"] is not None],
+        ),
         "fee_share_threshold_counts": {
             str(limit): sum(value > limit for value in fee_shares)
             for limit in (5, 10, 20, 50, 100)
