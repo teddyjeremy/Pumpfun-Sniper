@@ -141,6 +141,13 @@ jobs:
           run-id: 52074725401
           github-token: ${{ github.token }}
           path: prior-targeted
+      - name: Download prior creator transition transaction scan
+        uses: actions/download-artifact@v4
+        with:
+          name: session5-adaptive-v5-fee-independent-52076610388
+          run-id: 52076610388
+          github-token: ${{ github.token }}
+          path: prior-history
       - name: Set up Node.js for targeted transaction backfill
         uses: actions/setup-node@v4
         with:
@@ -179,6 +186,7 @@ jobs:
             --launches "$LAUNCHES" \
             --raw-transactions "$RAW_TRANSACTIONS" \
             --prior-targeted prior-targeted/fee-floor-audit/creator-transition-targeted-transactions.jsonl \
+            --prior-history prior-history/fee-floor-audit/creator-transition-history-transactions.jsonl \
             --output-jsonl fee-floor-audit/creator-transition-history-transactions.jsonl \
             --summary fee-floor-audit/creator-transition-history-summary.json
       - name: Upload session-5 fee-floor sensitivity
