@@ -219,7 +219,7 @@ async function main() {
     if (archived) {
       const parsed = archived.parsed_instructions ?? [];
       const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
-      const creatorMatches = names.filter((name) => /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i.test(name));
+      const creatorMatches = names.filter((name) => /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i.test(name));
       const signerWallets = new Set();
       for (const instruction of parsed) {
         for (const account of (instruction.decoded?.accounts ?? [])) {
