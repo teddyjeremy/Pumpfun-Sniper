@@ -11,6 +11,8 @@ on:
       - "tests/test_adaptive_v5_occupancy_audit.py"
       - "analysis/adaptive_exit_independent_shadow.py"
       - "tests/test_adaptive_exit_independent_shadow.py"
+      - "analysis/adaptive_v5_changed_exit_attribution.py"
+      - "tests/test_adaptive_v5_changed_exit_attribution.py"
   workflow_dispatch:
 
 permissions:
@@ -95,6 +97,11 @@ jobs:
             --stress-loss-pct 100 --max-exit-impact-bps 20 \
             --max-open-positions 3 --exit-horizon-ms 0 \
             --output fee-floor-audit/independent-shadow.json
+      - name: Attribute changed v3/v5 exit outcomes
+        run: |
+          python analysis/adaptive_v5_changed_exit_attribution.py \
+            --shadow fee-floor-audit/independent-shadow.json \
+            --output fee-floor-audit/changed-exit-attribution.json
       - name: Upload fee-floor sensitivity results
         uses: actions/upload-artifact@v4
         with:
