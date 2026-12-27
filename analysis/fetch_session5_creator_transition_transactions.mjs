@@ -229,9 +229,10 @@ async function main() {
   };
   await fs.writeFile(summaryPath, JSON.stringify(summary, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
+  if (summary.rpc_error_count > 0) process.exitCode = 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1]?.endsWith("fetch_session5_creator_transition_transactions.mjs")) {
   main().catch((error) => {
     console.error(error);
     process.exitCode = 1;
