@@ -151,7 +151,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: session5-adaptive-v5-fee-independent-${{ inputs.prior_run_id || '52091056373' }}
-          run-id: ${{ inputs.prior_run_id || '52087188899' }}
+          run-id: ${{ inputs.prior_run_id || '52091056373' }}
           github-token: ${{ github.token }}
           path: prior-history
       - name: Set up Node.js for targeted transaction backfill
