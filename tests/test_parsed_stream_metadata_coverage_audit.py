@@ -51,6 +51,11 @@ class ParsedStreamMetadataAuditTests(unittest.TestCase):
             self.assertEqual(result["trade_signature_join"]["matched_signatures"], 1)
             self.assertEqual(result["trade_signature_join"]["coverage_pct"], 33.33)
             self.assertEqual(result["trade_signature_join"]["matched_with_fee"], 1)
+            signature_coverage = result["trade_events"]["signature_level_metadata"]
+            self.assertEqual(signature_coverage["unique_signatures"], 3)
+            self.assertEqual(signature_coverage["non_null_any"]["transaction_fee_lamports"], 1)
+            self.assertEqual(signature_coverage["non_null_all"]["transaction_fee_lamports"], 1)
+            self.assertEqual(signature_coverage["conflicting_values"]["transaction_fee_lamports"], 0)
             self.assertEqual(result["reserve_chain_zero_tolerance"]["same_slot_cross_signature_edges"], 1)
 
 
