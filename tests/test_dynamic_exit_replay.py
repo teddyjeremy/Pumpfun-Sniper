@@ -407,6 +407,9 @@ class DynamicExitReplayTests(unittest.TestCase):
                  "fee_basis_points": 95, "creator_fee_basis_points": 0,
                  "user": "external-seller", "creator": "current-creator",
                  "is_buy": False, "sol_amount": 50_000_000},
+                # A later executable reserve state is required to model the exit fill.
+                {"slot": 4, "elapsed_ms": 4000, "post_state": [1_000_000_000, 1_000_000_000],
+                 "fee_basis_points": 95, "creator_fee_basis_points": 0},
             ]
             position = {
                 "chain": chain, "entry": entry, "entry_pos": 0,
