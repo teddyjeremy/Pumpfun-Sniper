@@ -93,7 +93,8 @@ def trade_details(trade, raw_by_line, chain_maps, metadata, session_end_slot):
             tokens, stake, trigger_event, int(metadata["network_fee_lamports"]),
             int(metadata["slippage_bps_each_side"]), metadata["fee_mode"],
             int(trade["entry_fee_bps"]))
-        trigger_flow_net, trigger_sells = event_flow(\n            chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1], raw_by_line)
+        trigger_flow_net, trigger_sells = event_flow(
+            chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1], raw_by_line)
         post = trigger_event.get("post_state")
         if post:
             impact = (tokens * 10_000.0) / (int(post[1]) + tokens)
