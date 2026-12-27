@@ -212,3 +212,14 @@ The first-ten-minute pullback/reclaim grid is documented in [RUN13_PULLBACK_RECL
 - This is not evidence to adopt the failed cohort as a strategy. Do not tune the grid on this one collection. No fees, slippage, latency, execution failures or portfolio capacity are modeled.
 
 The current two-second v0.2 filter should remain a collection cohort label, not an entry gate. The target 30-minute outcome criterion remains untested: this collection contains no complete 30-minute post-launch window. A 40-minute Parsed Streams collection would allow launches in the first ten minutes to receive a full 30-minute observation period and would require separate explicit approval. Session 6 remains sealed; no wallet signing or live trading.
+
+
+## Run 13 matched multi-timepoint entry-context replay — 2026-12-27
+
+Reproducible script: [run13_multitime_entry_context_audit.py](../analysis/run13_multitime_entry_context_audit.py). Full report: [RUN13_MULTITIME_ENTRY_CONTEXT_REPLAY_2026-12-27.md](RUN13_MULTITIME_ENTRY_CONTEXT_REPLAY_2026-12-27.md). Dataset replay and validation passed in [GitHub Actions run 52163918428](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52163918428).
+
+The audit used the 281 complete ten-minute launch cohort and first-five-minute reserve chains: 188 single linear chains, 17 fragmented/ambiguous, zero conflicting duplicate keys. It compares entries after 500ms/1s/1.5s/2s snapshots, with a two-slot wait and a strict under-10-second entry limit.
+
+On the 72 mints with resolved outcomes at all four snapshots, mean net results were -7.44%, -10.68%, -7.11% and -8.22%. No timing point was profitable. The strongest of 32 tested pre-entry feature associations was 2s sell volume (rho -0.281, p 0.0169), but it was not significant after multiple-testing correction (q 0.542). No entry filter is promoted.
+
+The report is exploratory and based on one collection; the matched cohort excludes launches without an eligible trigger or resolved outcomes at every snapshot. Keep Session 6 sealed, preserve all launches as controls, and do not collect more data or tune thresholds without explicit approval.
