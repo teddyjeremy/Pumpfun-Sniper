@@ -349,8 +349,8 @@ class DynamicExitReplayTests(unittest.TestCase):
                 ]
                 position = {"chain": chain, "entry": entry, "entry_pos": 0,
                             "tokens": 10, "stake": stake, "entry_fee_bps": 95,
-                            "exit_horizon_ms": 0, "entry_exit_impact_bps": 1,
-                            "entry_exit_impact_bps_precise": 1}
+                            "exit_horizon_ms": 0, "entry_exit_impact_bps": 9091,
+                            "entry_exit_impact_bps_precise": (10 * 10_000) / 11}
                 return mod.execute_policy(
                     position, "adaptive_combined_v5_fee_independent",
                     65000, 95, 0, "event", 8.0, 0)
