@@ -29,8 +29,9 @@ class DynamicWalkforwardAbstentionAuditTests(unittest.TestCase):
     def test_high_entropy_and_missing_utility_are_explicit(self):
         self.assertEqual(classify({
             "decision": "abstain", "regime": "unknown",
-            "probabilities": {str(i): 1 / 6 for i in range(6)}, "entropy": 1.79,
-            "max_feature_coverage": 1.0,
+            "probabilities": {"a": 0.46, "b": 0.108, "c": 0.108,
+                              "d": 0.108, "e": 0.108, "f": 0.108},
+            "entropy": 1.55, "max_feature_coverage": 1.0,
         }), "unknown_high_entropy")
         self.assertEqual(classify({
             "decision": "abstain", "regime": "organic",
