@@ -68,6 +68,18 @@ The matched five-session replay completed successfully in [run 52112480420](http
 
 Full report: [MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md](MATCHED_ENTRY_TIMING_RESULTS_2026-12-27.md). Protocol: [MATCHED_EXACT_CHAIN_ENTRY_TIMING_PROTOCOL_2026-12-27.md](MATCHED_EXACT_CHAIN_ENTRY_TIMING_PROTOCOL_2026-12-27.md).
 
+### Parsed-stream timing and metadata coverage audit — 2026-12-27
+
+The original five raw session artifacts were inspected directly (no RPC calls) and coverage is documented in [PARSED_STREAM_TIMING_AND_METADATA_COVERAGE_2026-12-27.md](PARSED_STREAM_TIMING_AND_METADATA_COVERAGE_2026-12-27.md).
+
+- 24,422 TradeEvent rows across 23,282 unique signatures. Every TradeEvent has slot, outer instruction index, inner instruction index, protocol fee bps and creator fee bps; transaction_index is null on all rows.
+- All 13,438 retained raw transaction records have transaction-level fee_lamports and fee_payer, but their block_time, transaction_index, compute_units_consumed and pre/post balance arrays are absent.
+- Joining raw records to TradeEvent signatures covers only 7,761 / 23,282 signatures (33.33%). The 65,000-lamport fee used in the matched replay is a proxy, not actual historical per-trade fee coverage.
+- Zero-tolerance reserve reconstruction finds 16,534 exact reserve edges, including 7,926 same-slot cross-signature edges. There are zero receipt-time inversions on linked edges and no branch/cycle nodes in the summaries. This allows ordering within a connected linear reserve component, but not across disconnected or isolated events.
+- The detailed raw transaction retention filter is selective; the compact TradeEvent tape is broader. Raw fee rows alone must not be treated as complete fee coverage for the trade cohort.
+
+The archived workflow now runs [parsed_stream_metadata_coverage_audit.py](../analysis/parsed_stream_metadata_coverage_audit.py) for each of the five sessions and uploads the results.
+
 ### Next step
 
-Do not promote or tune any entry timing on sessions 1–5. Improve chain-time / transaction-index fidelity and execution-cost modeling, then freeze an independent Session 6 confirmation protocol. Keep Session 6 sealed until the protocol is fixed. Live signing/trading remain disabled.
+Use reserve-chain position—not local receipt arrival order—to select triggers when candidates lie in the same linear component. Explicitly abstain when candidate events cannot be ordered across components. Add transaction fee and fee-payer fields to every compact TradeEvent for future collections. Keep the receipt-time 2s/10s admission window labelled provisional until chain-time is available. Any historical RPC fee backfill must be resumable, cached, rate-limited and budget-approved. Do not promote or tune an entry rule on sessions 1–5; keep Session 6 sealed and live signing/trading disabled.

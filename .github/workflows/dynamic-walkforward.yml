@@ -13,6 +13,7 @@ on:
       - "analysis/strict-chain-curve-replay.py"
       - "analysis/entry_feature_family_walkforward.py"
       - "analysis/matched_entry_timing_replay.py"
+      - "analysis/parsed_stream_metadata_coverage_audit.py"
 
 permissions:
   actions: read
@@ -73,6 +74,18 @@ jobs:
               --output "$dir/dynamic_features.jsonl"
           done
 
+      - name: Audit parsed-stream timing and transaction metadata coverage
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3 s4 s5; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            python analysis/parsed_stream_metadata_coverage_audit.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --raw-transactions "$dir/raw_transactions.jsonl" \
+              --reserve-summary "$dir/reserve-transition/reserve_transition_summary.json" \
+              --output "parsed-stream-metadata-${s}.json"
+          done
       - name: Build strict replay labels at four slippage levels
         run: |
           set -euo pipefail
@@ -201,6 +214,7 @@ jobs:
             dynamic-walkforward-summary.json
             entry-feature-family-ablation-event-100bps.json
             matched-entry-timing-s*.json
+            parsed-stream-metadata-s*.json
             sessions-*.json
             imported/s1/**/dynamic_features.jsonl
             imported/s2/**/dynamic_features.jsonl
