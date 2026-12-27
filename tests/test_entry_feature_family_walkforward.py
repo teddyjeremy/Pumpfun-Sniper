@@ -88,5 +88,50 @@ class EntryFeatureFamilyWalkforwardTests(unittest.TestCase):
         self.assertEqual(stat["n"], 4)
 
 
+    def test_holdout_statistics_include_only_final_evaluation_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = []
+            for session in ("s1", "s2", "s3"):
+                features = root / f"{session}.jsonl"
+                outcomes = root / f"{session}.json"
+                self._write_jsonl(features, self._features(session))
+                outcomes.write_text(json.dumps(self._outcomes(session)), encoding="utf-8")
+                manifest.append({
+                    "session_id": session,
+                    "features": str(features),
+                    "outcomes": str(outcomes),
+                })
+
+            result = analyze(manifest, min_prior=3, permutations=10,
+                             evaluation_session="s3")
+            self.assertEqual(result["scoring_scope"], "holdout_session_only")
+            self.assertEqual(result["evaluation_session"], "s3")
+            self.assertEqual(result["candidate_count"], 12)
+            self.assertEqual(result["family_results"]["creator"]["resolved_n"], 2)
+            self.assertEqual(list(result["family_results"]["creator"]["per_session"]), ["s3"])
+            self.assertEqual(result["sessions"][2]["normalizer_training_sessions"], ["s1", "s2"])
+            self.assertEqual(result["sessions"][2]["normalizer_training_rows"]["launch_creator_net_sell"], 8)
+
+    def test_holdout_must_be_the_final_manifest_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = []
+            for session in ("s1", "s2"):
+                features = root / f"{session}.jsonl"
+                outcomes = root / f"{session}.json"
+                self._write_jsonl(features, self._features(session))
+                outcomes.write_text(json.dumps(self._outcomes(session)), encoding="utf-8")
+                manifest.append({
+                    "session_id": session,
+                    "features": str(features),
+                    "outcomes": str(outcomes),
+                })
+
+            with self.assertRaisesRegex(ValueError, "final manifest session"):
+                analyze(manifest, min_prior=3, permutations=10,
+                        evaluation_session="s1")
+
+
 if __name__ == "__main__":
     unittest.main()
