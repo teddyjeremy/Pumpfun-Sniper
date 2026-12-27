@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   buildCreatorTransitionIntervals,
   collectCreatorTransitionCandidates,
+  decodeCreatorFieldUpdateEvents,
   decodeMigrateBondingCurveCreatorEvents,
   encodeBase58,
   parseJsonlContent,
@@ -36,6 +38,32 @@ assert.equal(decodedMigration[0].sharing_config, encodeBase58(sharingBytes));
 assert.equal(decodedMigration[0].old_creator, encodeBase58(oldCreatorBytes));
 assert.equal(decodedMigration[0].new_creator, encodeBase58(newCreatorBytes));
 assert.equal(decodedMigration[0].new_creator_equals_sharing_config, true);
+
+const setCreatorEvent = Buffer.alloc(112);
+setCreatorEvent.set(createHash("sha256").update("event:SetCreatorEvent").digest().subarray(0, 8), 0);
+setCreatorEvent.writeBigInt64LE(1798284513n, 8);
+setCreatorEvent.set(mintBytes, 16);
+setCreatorEvent.set(curveBytes, 48);
+setCreatorEvent.set(oldCreatorBytes, 80);
+const migratePoolEvent = Buffer.alloc(176);
+migratePoolEvent.set(createHash("sha256").update("event:MigratePoolCoinCreatorEvent").digest().subarray(0, 8), 0);
+migratePoolEvent.writeBigInt64LE(1798284514n, 8);
+migratePoolEvent.set(mintBytes, 16);
+migratePoolEvent.set(curveBytes, 48);
+migratePoolEvent.set(sharingBytes, 80);
+migratePoolEvent.set(oldCreatorBytes, 112);
+migratePoolEvent.set(newCreatorBytes, 144);
+const otherCreatorEvents = decodeCreatorFieldUpdateEvents([
+  "Program data: " + setCreatorEvent.toString("base64"),
+  "Program data: " + migratePoolEvent.toString("base64")
+]);
+assert.equal(otherCreatorEvents.length, 2);
+assert.equal(otherCreatorEvents[0].event_type, "SetCreatorEvent");
+assert.equal(otherCreatorEvents[0].new_creator, encodeBase58(oldCreatorBytes));
+assert.equal(otherCreatorEvents[1].event_type, "MigratePoolCoinCreatorEvent");
+assert.equal(otherCreatorEvents[1].old_creator, encodeBase58(oldCreatorBytes));
+assert.equal(otherCreatorEvents[1].new_creator, encodeBase58(newCreatorBytes));
+assert.equal(otherCreatorEvents[1].new_creator_equals_sharing_config, true);
 
 const tradeRows = [
   { mint: "mint-x", slot: 3, signature: "new-trade", creator: "new-creator",
