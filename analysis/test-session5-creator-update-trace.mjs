@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   buildCreatorTransitionIntervals,
+  collectCreatorTransitionCandidates,
   inspectCreatorTransitionTransaction
 } from "./trace_session5_creator_update_transactions.mjs";
 
@@ -22,6 +23,28 @@ assert.equal(intervals[0].last_old_creator_slot, 2);
 assert.equal(intervals[0].first_new_creator_slot, 3);
 assert.deepEqual(intervals[0].query_addresses, ["mint-x", "curve-x"]);
 assert.deepEqual(intervals[0].known_trade_signatures, ["old-trade", "new-trade"]);
+
+const candidates = collectCreatorTransitionCandidates([
+  {
+    interval: intervals[0],
+    address: "mint-x",
+    signatures: [
+      { signature: "before", slot: 1 },
+      { signature: "old-trade", slot: 2 },
+      { signature: "update-sig", slot: 3 },
+      { signature: "after", slot: 4 }
+    ]
+  },
+  {
+    interval: intervals[0],
+    address: "curve-x",
+    signatures: [{ signature: "update-sig", slot: 3 }]
+  }
+]);
+assert.equal(candidates.length, 1);
+assert.equal(candidates[0].signature, "update-sig");
+assert.deepEqual(candidates[0].address_sources, ["mint-x", "curve-x"]);
+assert.equal(candidates[0].interval.launch_creator, "launch-creator");
 
 const inspection = inspectCreatorTransitionTransaction({
   slot: 3,
