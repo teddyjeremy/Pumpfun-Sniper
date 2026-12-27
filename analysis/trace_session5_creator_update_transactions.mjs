@@ -3,10 +3,49 @@ import fs from "node:fs/promises";
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
 
-function readJsonl(path) {
-  return fs.readFile(path, "utf8").then((content) =>
-    content.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
-  );
+export function parseJsonlContent(content) {
+  const rows = [];
+  let index = 0;
+  while (index < content.length) {
+    while (/\s/.test(content[index] ?? "")) index += 1;
+    if (index >= content.length) break;
+    const start = index;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (; index < content.length; index += 1) {
+      const character = content[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (character === "\\") escaped = true;
+        else if (character === '"') inString = false;
+        continue;
+      }
+      if (character === '"') inString = true;
+      else if (character === "{" || character === "[") depth += 1;
+      else if (character === "}" || character === "]") {
+        depth -= 1;
+        if (depth === 0) {
+          index += 1;
+          break;
+        }
+      }
+    }
+    if (depth !== 0 || inString) {
+      throw new Error(\`Malformed JSON payload near character \${start}\`);
+    }
+    rows.push(JSON.parse(content.slice(start, index)));
+  }
+  return rows;
+}
+
+async function readJsonl(path) {
+  const content = await fs.readFile(path, "utf8");
+  try {
+    return parseJsonlContent(content);
+  } catch (error) {
+    throw new Error(\`Could not parse \${path}: \${error.message}\`);
+  }
 }
 
 function parseArgs(argv) {
