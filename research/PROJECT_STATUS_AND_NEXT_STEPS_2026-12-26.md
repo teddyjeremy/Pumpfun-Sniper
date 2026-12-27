@@ -1190,3 +1190,8 @@ The prior creator-sell threshold report is superseded. It used entry pre-state r
 - Report: research/SESSION4_CHAIN_RECOVERY_AND_FIXED_FEE_FLOOR_AUDIT_2026-12-27.md. Script change: analysis/dynamic-exit-replay.py. Tests: tests/test_fixed_fee_floor.py.
 - Validation run 52020006872 succeeded; 159 tests passed. Sensitivity run 52020006861 succeeded. Session 6 remains sealed; live signing remains disabled.
 - Next: test the frozen fixed-fee floor on a separate session before any adoption, then examine the remaining three no-exit-trigger positions under the concurrent-risk policy. Do not interpret missing chain data as the remaining blocker; that gap is closed for these 73 entries.
+
+
+## 2026-12-27 addendum — exit trigger and fee attribution
+
+The session-4 adaptive-combined-v3 replay was decomposed into fixed network-fee share, net return, return with only the fixed network fee added back, and trigger-to-fill gap. The 63 hard-loss-cap labels had -37.20% mean net exit return but -5.20% mean after adding back only the fixed network fee. Across all 73 trades, the mean fixed-fee share was 28.03% of stake (median 6.69%, p90 32.76%, max 870.79%); mean trigger-to-fill gap was +0.087 pp (median +0.049 pp). The fixed-fee share/net-return Pearson correlation was -0.999, a mechanical effect of subtracting a constant fee from variable stake sizes. This is a cost-accounting diagnosis, not a trading edge. Keep fee feasibility separate from stop logic; no stop, trailing, or entry rule is promoted. Full report: [SESSION4_DYNAMIC_EXIT_FEE_ATTRIBUTION_AUDIT_2026-12-27.md](SESSION4_DYNAMIC_EXIT_FEE_ATTRIBUTION_AUDIT_2026-12-27.md). Reproducible script and tests: `analysis/fixed_network_fee_attribution_audit.py`, `tests/test_fixed_network_fee_attribution_audit.py`.
