@@ -1228,3 +1228,21 @@ Implemented and replayed `adaptive_combined_v5_fee_independent`. Its adaptive ri
 ### Next experiment
 
 Investigate v5's longer position occupancy and tail fills without retuning on these same samples: build a matched per-entry trigger-to-successor audit with trigger risk mark, full net mark, depth/flow state, successor fill, and portfolio-slot occupancy timeline. Then freeze the hypothesis and evaluate on a genuinely separate session. Keep unresolved positions unresolved.
+
+
+## 2026-12-27 — adaptive v5 matched trigger/fill/occupancy audit
+
+Completed the follow-up audit on the archived session-4 and session-5 baseline replay outputs. The script matches the same candidate entries by mint/source-line, reopens exact linear reserve components, independently recomputes trigger and next fee-complete successor quotes, and reproduces the three-position same-slot occupancy convention.
+
+- Full report: [ADAPTIVE_V5_MATCHED_TRIGGER_FILL_OCCUPANCY_AUDIT_2026-12-27.md](ADAPTIVE_V5_MATCHED_TRIGGER_FILL_OCCUPANCY_AUDIT_2026-12-27.md).
+- Session 4: v3 73 resolved; v5 35 resolved, 3 unresolved, 35 capacity-blocked. Median resolved entry-to-exit duration 5 slots v3 vs 14 v5. Among 35 matched triggered positions, v5 triggered later in 17 and at the same slot in 18; none earlier.
+- Session 5: v3 53 resolved/1 unresolved; v5 44 resolved/3 unresolved/7 capacity-blocked. Median resolved duration 3 slots v3 vs 5 v5. Among 45 positions triggered by both, v5 triggered later in 22, same in 20, earlier in 3. Among 44 resolved by both, v5 exited later in 20, same in 23, earlier in 1.
+- Trigger-to-fill slot distance median remained one for both versions, but successor execution remains a tail risk. Session 5 v5 median trigger-to-fill gap was -1.261 pp, with worst -48.40 pp. The three unresolved v5 positions were not marked flat or assigned a final return.
+- Reconstructed trigger and successor quotes matched original replay values within floating-point rounding (maximum absolute error <1.5e-13 pp). This validates chain/quote reconstruction, not predictive edge.
+- Conclusion: v5's main operational weakness is extended occupancy blocking subsequent candidates, plus severe next-successor execution tails in session 5. Do not promote v5, increase capacity, or tighten stops based on these same samples.
+- Session 4 audit [52069541373](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541373); session 5 audit [52069541352](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541352); validation [52069541338](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541338), 171 tests passed.
+- Session 6 remains sealed; live signing/trading remain disabled.
+
+### Next experiment
+
+Separate per-entry exit quality from portfolio capacity. Run a shadow per-entry v3/v5 replay on all 73/54 candidates without slot blocking, retaining actual policy-specific stake and full execution costs; compare outcomes and unresolved coverage. Keep the real three-slot portfolio replay alongside it as the deployability constraint. Do not tune thresholds on these sessions; freeze any candidate before testing on a genuinely separate session.
