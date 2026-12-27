@@ -706,3 +706,10 @@ PR [#20](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/20) adds a signature
 Transaction mode uses exact signature fees or nearest-rank p90 from at least five unique signatures in the latest 32 strictly prior slots. It subtracts entry and exit transaction fees independently and abstains when entry or expected exit fee evidence is insufficient. Existing position-cap and risk-budget controls are retained.
 
 **Do not interpret this as a new profitable result.** The archived S1–S5 compact TradeEvents lack transaction fee fields, and raw transaction fee joins cover only 33.33% of unique TradeEvent signatures. The mode must be evaluated on a future Parsed Streams collection only after the automatic metadata coverage audit confirms adequate signature-level coverage. No collection was started; Session 6 remains sealed.
+
+
+### Transaction-final reserve states — 2026-12-27
+
+PR [#23](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/23) fixes a replay execution issue: multiple same-mint TradeEvents from one Solana transaction are now treated as one executable reserve state, using the transaction's final state. This applies to entry quotes, stop/target observations, and successor exit fills. The original entry candidate source line is retained separately for auditability.
+
+Validation [52140598323](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52140598323) passed, including the full Python test discovery and Node parser tests. This is a correctness fix, not evidence of improved strategy profitability. No historical replay was reinterpreted or promoted as a result.
