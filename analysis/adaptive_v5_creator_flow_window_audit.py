@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Audit creator/external/ambiguous identity attribution in v3/v5 trigger windows."""
+import argparse
+import importlib.util
+import json
+import statistics
+from collections import Counter, defaultdict
+from pathlib import Path
+
+BASE_PATH = Path(__file__).with_name("strict-chain-curve-replay.py")
+SPEC = importlib.util.spec_from_file_location("strict_chain_curve_replay", BASE_PATH)
+BASE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BASE)
+
+
+def classify_window(events, raw_by_line):
+    """Separate known creator, confirmed external, ambiguous and unattributed events."""
+    totals = {
+        "event_count": 0, "buy_count": 0, "sell_count": 0,
+        "creator_buy_count": 0, "creator_sell_count": 0,
+        "confirmed_external_buy_count": 0, "confirmed_external_sell_count": 0,
+        "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 0,
+        "unattributed_buy_count": 0, "unattributed_sell_count": 0,
+        "creator_buy_lamports": 0, "creator_sell_lamports": 0,
+        "confirmed_external_buy_lamports": 0, "confirmed_external_sell_lamports": 0,
+        "ambiguous_creator_buy_lamports": 0, "ambiguous_creator_sell_lamports": 0,
+        "unattributed_buy_lamports": 0, "unattributed_sell_lamports": 0,
+        "legacy_external_flow_net_lamports": 0,
+        "legacy_external_sell_count": 0,
+        "confirmed_external_flow_net_lamports": 0,
+        "confirmed_external_sell_count": 0,
+    }
+    external_seller_volumes = defaultdict(int)
+    creators = set()
+    missing_raw = 0
+    for event in events:
+        totals["event_count"] += 1
+        raw = raw_by_line.get(int(event.get("input_line", -1)))
+        if raw is None:
+            missing_raw += 1
+            continue
+        user, creator = raw.get("user"), raw.get("creator")
+        try:
+            amount = int(raw.get("sol_amount", 0))
+        except (TypeError, ValueError):
+            amount = 0
+        is_buy = bool(raw.get("is_buy"))
+        side = "buy" if is_buy else "sell"
+        totals[f"{side}_count"] += 1
+        if creator:
+            creators.add(str(creator))
+
+        # Preserve the exact legacy classifier used by dynamic-exit-replay.py.
+        if user and user != creator:
+            totals["legacy_external_flow_net_lamports"] += amount if is_buy else -amount
+            if not is_buy:
+                totals["legacy_external_sell_count"] += 1
+
+        if not user:
+            category = "unattributed"
+        elif not creator:
+            # Legacy flow code treats this as external, but creator identity is unknown.
+            category = "ambiguous_creator"
+        elif user == creator:
+            category = "creator"
+        else:
+            category = "confirmed_external"
+
+        totals[f"{category}_{side}_count"] += 1
+        totals[f"{category}_{side}_lamports"] += amount
+        if category == "confirmed_external":
+            totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
+            if not is_buy:
+                totals["confirmed_external_sell_count"] += 1
+                external_seller_volumes[str(user)] += amount
+    total_external_sell = sum(external_seller_volumes.values())
+    sorted_sellers = sorted(external_seller_volumes.items(), key=lambda x: x[1], reverse=True)
+    return {
+        **totals,
+        "missing_raw_event_count": missing_raw,
+        "creator_identity_variant_count": len(creators),
+        "creator_identities": sorted(creators),
+        "unique_confirmed_external_sellers": len(external_seller_volumes),
+        "repeat_confirmed_external_sellers": sum(1 for _, n in external_seller_volumes.items() if n > 1),
+        "top_confirmed_external_seller_share": (
+            sorted_sellers[0][1] / total_external_sell if total_external_sell else None),
+        "confirmed_external_sell_volume_lamports": total_external_sell,
+        "legacy_flow_flag": (
+            totals["legacy_external_flow_net_lamports"] <= 0
+            and totals["legacy_external_sell_count"] >= 2),
+        "confirmed_external_flow_flag": (
+            totals["confirmed_external_flow_net_lamports"] <= 0
+            and totals["confirmed_external_sell_count"] >= 2),
+        "ambiguous_creator_sell_share_of_all_sells": (
+            totals["ambiguous_creator_sell_count"] / totals["sell_count"]
+            if totals["sell_count"] else None),
+    }
+
+
+def load_chain_maps(path):
+    by_line = {}
+    for _, component in BASE.read_jsonl(path):
+        if component.get("status") != "linear":
+            continue
+        events = component.get("events") or []
+        for index, event in enumerate(events):
+            by_line[int(event["input_line"])] = (component["component_id"], index, events)
+    return by_line
+
+
+def summarize(rows):
+    triggered = [r for r in rows if r.get("trigger_index") is not None]
+    windows = [r["flow_attribution"] for r in triggered if r.get("flow_attribution")]
+    valid = [w for w in windows if w.get("missing_raw_event_count", 0) == 0]
+    return {
+        "triggered_trades": len(triggered),
+        "windows_reconstructed": len(windows),
+        "windows_with_missing_raw_events": sum(w.get("missing_raw_event_count", 0) > 0 for w in windows),
+        "legacy_flow_flag_count": sum(w["legacy_flow_flag"] for w in valid),
+        "confirmed_external_flow_flag_count": sum(w["confirmed_external_flow_flag"] for w in valid),
+        "legacy_flag_not_confirmed_after_identity_filter_count": sum(
+            w["legacy_flow_flag"] and not w["confirmed_external_flow_flag"] for w in valid),
+        "windows_with_ambiguous_creator_events": sum(
+            w["ambiguous_creator_buy_count"] + w["ambiguous_creator_sell_count"] > 0 for w in valid),
+        "windows_with_creator_sells": sum(w["creator_sell_count"] > 0 for w in valid),
+        "windows_with_multiple_creator_identities": sum(w["creator_identity_variant_count"] > 1 for w in valid),
+        "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
+        "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
+        "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
+        "median_ambiguous_creator_sell_share": statistics.median(
+            [w["ambiguous_creator_sell_share_of_all_sells"] for w in valid
+             if w["ambiguous_creator_sell_share_of_all_sells"] is not None]) if any(
+                 w["ambiguous_creator_sell_share_of_all_sells"] is not None for w in valid) else None,
+        "median_confirmed_external_unique_sellers": statistics.median(
+            [w["unique_confirmed_external_sellers"] for w in valid]) if valid else None,
+        "median_repeat_external_sellers": statistics.median(
+            [w["repeat_confirmed_external_sellers"] for w in valid]) if valid else None,
+        "median_top_external_seller_share": statistics.median(
+            [w["top_confirmed_external_seller_share"] for w in valid
+             if w["top_confirmed_external_seller_share"] is not None]) if any(
+                 w["top_confirmed_external_seller_share"] is not None for w in valid) else None,
+    }
+
+
+def build_audit(payload, raw_path, chain_path):
+    raw_rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
+    raw_by_line = {int(row["_line"]): row for row in raw_rows}
+    chain_maps = load_chain_maps(chain_path)
+    policies = {}
+    for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent"):
+        details = []
+        for trade in payload["policies"][policy]["trades"]:
+            trigger = trade.get("trigger") or {}
+            trigger_index = trigger.get("trigger_index")
+            entry_line = int(trade["entry_source_line"])
+            chain_info = chain_maps.get(entry_line)
+            attribution = None
+            component_id = None
+            if trigger_index is not None and chain_info is not None:
+                component_id, entry_pos, chain = chain_info
+                trigger_index = int(trigger_index)
+                window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
+                attribution = classify_window(window, raw_by_line)
+            details.append({
+                "mint": trade["mint"], "entry_source_line": entry_line,
+                "entry_slot": trade["entry_slot"], "status": trade.get("status"),
+                "reason": trade.get("reason"),
+                "trigger_index": trigger_index,
+                "trigger_slot": trigger.get("trigger_slot"),
+                "component_id": component_id,
+                "policy_flow_net_lamports": (
+                    (trade.get("adaptive_state_history") or [{}])[-1].get(
+                        "external_flow_net_lamports_last_5")),
+                "policy_external_sell_count": (
+                    (trade.get("adaptive_state_history") or [{}])[-1].get(
+                        "external_sell_count_last_5")),
+                "flow_attribution": attribution,
+            })
+        policies[policy] = {"summary": summarize(details), "trades": details}
+
+    v3 = {(r["mint"], r["entry_source_line"]): r for r in policies["adaptive_combined_v3"]["trades"]}
+    v5 = {(r["mint"], r["entry_source_line"]): r for r in policies["adaptive_combined_v5_fee_independent"]["trades"]}
+    matched = []
+    for key in sorted(set(v3) & set(v5)):
+        a, b = v3[key], v5[key]
+        fa, fb = a.get("flow_attribution") or {}, b.get("flow_attribution") or {}
+        matched.append({
+            "mint": key[0], "entry_source_line": key[1], "entry_slot": a["entry_slot"],
+            "v3_reason": a["reason"], "v5_reason": b["reason"],
+            "v3_legacy_flow_flag": fa.get("legacy_flow_flag"),
+            "v5_legacy_flow_flag": fb.get("legacy_flow_flag"),
+            "v3_confirmed_external_flow_flag": fa.get("confirmed_external_flow_flag"),
+            "v5_confirmed_external_flow_flag": fb.get("confirmed_external_flow_flag"),
+            "v3_ambiguous_creator_sells": fa.get("ambiguous_creator_sell_count"),
+            "v5_ambiguous_creator_sells": fb.get("ambiguous_creator_sell_count"),
+            "v3_creator_sells": fa.get("creator_sell_count"),
+            "v5_creator_sells": fb.get("creator_sell_count"),
+        })
+    return {
+        "metadata": {
+            "research_only": True,
+            "legacy_classifier": "user exists and user != creator is counted as external; missing creator is therefore implicitly external",
+            "confirmed_external_classifier": "user and creator both present and user != creator",
+            "creator_classifier": "user == creator",
+            "ambiguous_classifier": "user present but creator missing",
+            "unattributed_classifier": "user missing",
+            "window": "last five post-entry events ending at the policy trigger event",
+            "limitations": [
+                "creator identity is only as reliable as the creator field recorded on each TradeEvent",
+                "multiple creator IDs in a five-event window are flagged but not reconciled",
+                "wallet addresses are observable pseudonyms, not proof of distinct beneficial owners",
+                "flow windows are sampled at different trigger times under v3 and v5",
+            ],
+        },
+        "policies": policies,
+        "matched_entries": {"count": len(matched), "rows": matched},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--shadow", required=True)
+    parser.add_argument("--trade-events", required=True)
+    parser.add_argument("--reserve-chains", required=True)
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    payload = json.loads(Path(args.shadow).read_text())
+    result = build_audit(payload, args.trade_events, args.reserve_chains)
+    Path(args.output).write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps({k: v["summary"] for k, v in result["policies"].items()}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
