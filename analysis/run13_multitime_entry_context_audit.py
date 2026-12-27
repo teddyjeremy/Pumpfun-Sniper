@@ -26,6 +26,7 @@ SLIPPAGE_BPS = 100
 TP_NET_PCT = 8.0
 SL_NET_PCT = -5.0
 HOLD_MS = 60_000
+MAX_ENTRY_MS = 10_000
 
 
 def read_jsonl(path):
@@ -260,7 +261,7 @@ def audit(launches_path, trades_path, events_path):
                 continue
             snapshot_slot = feature["snapshot_slot"]
             entry = next((row for row in chain
-                          if int(row["elapsed_ms"]) > snapshot_ms
+                          if snapshot_ms < int(row["elapsed_ms"]) < MAX_ENTRY_MS
                           and int(row["slot"]) >= snapshot_slot + 2
                           and external_event(row, cohort[mint])
                           and row.get("is_buy")), None)
@@ -310,7 +311,7 @@ def audit(launches_path, trades_path, events_path):
         "matched_results": matched,
         "per_time": per_time,
         "assumptions": {
-            "entry": "first external buy after snapshot and at least two slots after the latest snapshot state",
+            "entry": "first external buy after snapshot, at least two slots after the latest snapshot state, and strictly before 10 seconds",
             "exit": "first +8% or -5% net mark; otherwise last observed mark within 60 seconds",
             "stake_usd": 1, "sol_usd": 58, "slippage_bps_each_side": SLIPPAGE_BPS,
             "network_fees": "transaction_fee_lamports from entry and exit TradeEvents",
