@@ -58,19 +58,23 @@ jobs:
           out = {}
           for name in ("baseline", "10pct", "5pct", "2pct"):
               doc = json.loads(Path(f"fee-floor-audit/session-risk-{name}.json").read_text())
-              p = doc["policies"]["adaptive_combined_v3"]
               out[name] = {
                   "coverage": doc["coverage"],
-                  "summary": p["summary"],
-                  "portfolio_exposure": p["portfolio_exposure"],
+                  "policies": {
+                      policy: {
+                          "summary": doc["policies"][policy]["summary"],
+                          "portfolio_exposure": doc["policies"][policy]["portfolio_exposure"],
+                      }
+                      for policy in ("adaptive_combined_v3", "adaptive_combined_v5_fee_independent")
+                  },
               }
           Path("fee-floor-audit/comparison.json").write_text(json.dumps(out, indent=2) + "\n")
-          print(json.dumps({k: v["summary"] for k, v in out.items()}, indent=2))
+          print(json.dumps({k: v["policies"] for k, v in out.items()}, indent=2))
           PY
       - name: Upload fee-floor sensitivity results
         uses: actions/upload-artifact@v4
         with:
-          name: session4-fixed-fee-floor-sensitivity-v3-${{ github.run_id }}
+          name: session4-adaptive-v5-fee-independent-${{ github.run_id }}
           path: fee-floor-audit/
           if-no-files-found: error
           retention-days: 30
