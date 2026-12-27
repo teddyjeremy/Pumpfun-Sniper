@@ -42,6 +42,8 @@ The first-10-second feature builder now separates immutable declared launch crea
 
 The corrected five-session walk-forward [run 52108988435](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52108988435), artifact [17975379096](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52108988435/artifacts/17975379096), still produced zero paper candidates across fixed/event fee modes and 50/100/200/300 bps per-side slippage. The correction improved identity attribution, not profitability. Full results: [creator identity correction walk-forward report](research/CREATOR_IDENTITY_CORRECTION_FIVE_SESSION_WALKFORWARD_2026-12-27.md).
 
+Latest pre-entry feature-family results: [ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md](research/ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md).
+
 Current project status and ordered next steps: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
 
 ## Collector modes
