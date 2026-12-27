@@ -24,7 +24,7 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
          "fee_basis_points":95,"creator_fee_basis_points":0}
 
 class StrictChainReplayTests(unittest.TestCase):
-    def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed"):
+    def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed", launch_creators=None):
         with tempfile.TemporaryDirectory() as tmp:
             raw=Path(tmp)/"trade_events.jsonl"
             chains=Path(tmp)/"reserve_chains.jsonl"
@@ -34,7 +34,10 @@ class StrictChainReplayTests(unittest.TestCase):
             for e in chain_events:
                 e["input_line"] = next(i for i,r in enumerate(trades,1) if r["signature"]==e["signature"])
             chains.write_text(json.dumps({"component_id":"M:1","status":"linear","events":chain_events})+"\n",encoding="utf-8")
-            return mod.replay(raw,chains,1.0,58.0,65000,95,100,screen_mode,exit_horizon_ms,fee_mode)
+            creators = (launch_creators if launch_creators is not None
+                        else {trades[0]["mint"]: trades[0].get("creator")})
+            return mod.replay(raw,chains,1.0,58.0,65000,95,100,
+                              screen_mode,exit_horizon_ms,fee_mode,creators)
 
     def fixture(self, include_exit=True):
         mint="MintA"; x=30_000_000_000; y=1_000_000_000_000_000
@@ -144,6 +147,74 @@ class StrictChainReplayTests(unittest.TestCase):
         self.assertEqual(frozen["summary"]["screen_passes"],0)
         self.assertEqual(all_mode["summary"]["screen_passes"],1)
         self.assertEqual(all_mode["summary"]["entry_attempts"],1)
+
+    def test_launch_creator_loader_prefers_declared_creator_and_never_create_payer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launches = Path(tmp) / "launches.jsonl"
+            launches.write_text(
+                json.dumps({
+                    "mint": "MintA", "mayhem_mode": False,
+                    "creator_arg": "DeclaredCreator", "creator": "LegacyCreator",
+                    "create_payer": "CreatePayer",
+                }) + "\n" +
+                json.dumps({
+                    "mint": "MintB", "mayhem_mode": False,
+                    "creator": "LegacyCreatorB", "create_user": "PayerB",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            result = mod.load_launch_creators(launches)
+            self.assertEqual(result["MintA"], "DeclaredCreator")
+            self.assertEqual(result["MintB"], "LegacyCreatorB")
+
+    def test_declared_launch_creator_is_not_reclassified_as_external_after_creator_field_changes(self):
+        mint = "MintCreatorIdentity"
+        x = 30_000_000_000
+        y = 1_000_000_000_000_000
+        trades = []
+        chain = []
+        specs = [
+            ("creator-early", "WalletA", 10, 500, True, 400_000_000, 10_000_000_000, "MutableCreator"),
+            ("creator-late", "WalletA", 13, 2200, True, 100_000_000, 3_000_000_000, "MutableCreator"),
+        ]
+        for sig, wallet, slot, ms, buy, sol, tok, event_creator in specs:
+            row, event = make_trade(mint, sig, wallet, slot, ms, buy, x, y, sol, tok,
+                                    creator=event_creator)
+            trades.append(row)
+            chain.append(event)
+            x, y = event["post_state"]
+
+        result = self.run_fixture(
+            trades, chain, "all", launch_creators={mint: "WalletA"}
+        )
+        self.assertEqual(result["summary"]["entry_attempts"], 1)
+        self.assertEqual(result["trades"][0]["status"], "unresolved")
+        self.assertEqual(result["trades"][0]["reason"],
+                         "no_external_buy_after_two_slot_wait")
+        self.assertEqual(result["summary"]["launch_creator_identity_known_mints"], 1)
+        self.assertEqual(result["summary"]["launch_creator_identity_missing_mints"], 0)
+
+    def test_missing_declared_launch_creator_fails_closed(self):
+        mint = "MintUnknownCreator"
+        x = 30_000_000_000
+        y = 1_000_000_000_000_000
+        trades = []
+        chain = []
+        specs = [
+            ("early", "WalletA", 10, 500, True, 400_000_000, 10_000_000_000),
+            ("entry", "WalletB", 13, 2200, True, 100_000_000, 3_000_000_000),
+        ]
+        for sig, wallet, slot, ms, buy, sol, tok in specs:
+            row, event = make_trade(mint, sig, wallet, slot, ms, buy, x, y, sol, tok)
+            trades.append(row)
+            chain.append(event)
+            x, y = event["post_state"]
+
+        result = self.run_fixture(trades, chain, "all", launch_creators={mint: None})
+        self.assertEqual(result["trades"][0]["reason"],
+                         "no_external_buy_after_two_slot_wait")
+        self.assertEqual(result["summary"]["launch_creator_identity_known_mints"], 0)
+        self.assertEqual(result["summary"]["launch_creator_identity_missing_mints"], 1)
 
     def test_continuous_later_slot_tp_resolves(self):
         trades,chain=self.fixture(True)

@@ -102,6 +102,7 @@ jobs:
             python analysis/strict-chain-curve-replay.py \
               --trade-events "$HOLDOUT_DIR/trade_events.jsonl" \
               --reserve-chains "$HOLDOUT_DIR/reserve-transition/reserve_chains.jsonl" \
+              --launches "$HOLDOUT_DIR/launches.jsonl" \
               --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
               --fee-bps 95 --slippage-bps "$slippage" \
               --output "$HOLDOUT_DIR/strict-chain-replay/slippage-${slippage}bps.json"

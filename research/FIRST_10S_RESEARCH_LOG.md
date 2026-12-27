@@ -878,3 +878,14 @@ The frozen comparison evaluates 500ms, 1s, 1.5s and 2s snapshots, waits two slot
 Only 72 mints had resolved outcomes at all four snapshots. Their mean net results were -7.44%, -10.68%, -7.11% and -8.22%, respectively. All were negative. The 1.5s point was least negative in this small matched sample but is not promoted as a rule. Across 32 pre-entry feature associations on this matched set, the strongest nominal result was 2s sell volume (rho -0.281, p 0.0169), but it failed Benjamini-Hochberg correction (q 0.542). No feature was significant after correction.
 
 Conclusion: snapshot timing and simple early flow/price features have not produced a validated ENTER rule. This is one collection and the matched subset is selected for having both an entry trigger and resolved outcomes at every snapshot. Keep all 281 launches as controls, do not tune thresholds, and keep Session 6 sealed until the protocol and feature families are frozen. No new collection or RPC backfill was performed.
+
+
+## Creator-aware strict-chain entry attribution correction — 2026-12-27
+
+A review of the actual five-session workflow found that the strict-chain replay used for entry triggers and outcome labels did not receive `launches.jsonl`. Although the feature builder already excluded both the declared launch creator and the per-TradeEvent creator, `strict-chain-curve-replay.py` excluded only the per-TradeEvent creator. If that field changed, the declared launch creator could be counted as an external buyer and selected as an entry trigger.
+
+The earlier S1–S5 feature-family association report and dynamic walk-forward outcomes are therefore provisional pending a corrected replay. The new strict-chain path accepts launch metadata, uses `creator_arg` (legacy `creator` fallback), excludes both identities, and fails closed for unknown launch creators when a launch file is supplied. The existing five-session workflow now passes each session's launch file. Regression tests cover changed creator roles and unknown creator identity.
+
+The feature-family evaluator also now supports a final-session-only evaluation mode: prior sessions train the normalizer, while inferential statistics are computed only for the final holdout session. The preregistered Session 6 procedure is in [SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md](SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md).
+
+**Next:** validate and merge this correction; rerun S1–S5 from their existing GitHub Actions artifacts only; audit creator identity coverage, no-entry abstentions, entered-unresolved outcomes and revised family statistics. Keep Session 6 sealed until that corrected development replay is complete. No new collection, RPC backfill, Session 6 access, wallet signing or live trading.

@@ -258,7 +258,7 @@ def load_session(session):
     return rows, feature_by_mint
 
 
-def analyze(manifest, min_prior=30, permutations=2000):
+def analyze(manifest, min_prior=30, permutations=2000, evaluation_session=None):
     history = defaultdict(list)
     all_rows = []
     session_summaries = []
@@ -305,7 +305,20 @@ def analyze(manifest, min_prior=30, permutations=2000):
                 if isinstance(value, (int, float)) and math.isfinite(value):
                     history[feature].append(float(value))
 
-    scored = [r for r in all_rows if r.get("market_curve") is not None or
+    if evaluation_session is not None:
+        session_ids = [session["session_id"] for session in manifest]
+        if session_ids.count(evaluation_session) != 1 or not session_ids or session_ids[-1] != evaluation_session:
+            raise ValueError("evaluation_session must appear exactly once and be the final manifest session")
+        if len(manifest) < 2:
+            raise ValueError("holdout evaluation requires at least one prior training session")
+        analysis_rows = [row for row in all_rows if row["session_id"] == evaluation_session]
+        analysis_sessions = [summary for summary in session_summaries
+                             if summary["session_id"] == evaluation_session]
+    else:
+        analysis_rows = all_rows
+        analysis_sessions = session_summaries
+
+    scored = [r for r in analysis_rows if r.get("market_curve") is not None or
               r.get("external_flow") is not None or r.get("participant") is not None or
               r.get("creator") is not None or r.get("chain_observability") is not None]
     family_results = {}
@@ -331,15 +344,23 @@ def analyze(manifest, min_prior=30, permutations=2000):
                                                 if r["session_id"] == s["session_id"]], family)["rho"],
                     "auc": auc([r for r in family_rows
                                 if r["session_id"] == s["session_id"]], family),
-                } for s in session_summaries
+                } for s in analysis_sessions
             },
         }
     q_values = bh_adjust(p_values)
     for family in FAMILIES:
         family_results[family]["bh_q"] = q_values[family]
 
+    evaluation_summary = next(
+        (summary for summary in session_summaries
+         if summary["session_id"] == evaluation_session), None
+    ) if evaluation_session else None
+
     return {
-        "protocol": "prior_session_robust_normalized_feature_family_ablation_v1",
+        "protocol": ("prior_session_robust_normalized_feature_family_holdout_v1" if evaluation_session
+                     else "prior_session_robust_normalized_feature_family_ablation_v1"),
+        "evaluation_session": evaluation_session,
+        "scoring_scope": "holdout_session_only" if evaluation_session else "all_scored_sessions",
         "entry_snapshot_ms": 2000,
         "outcome": "same-session strict exact-linear-chain event-fee replay outcome; resolved-only predictive statistics",
         "slippage_bps_each_side": 100,
@@ -348,6 +369,7 @@ def analyze(manifest, min_prior=30, permutations=2000):
         "score": "unweighted signed mean of available prior-normalized family features; no fitted coefficients or current-session quantiles",
         "session_order": [s["session_id"] for s in manifest],
         "sessions": session_summaries,
+        "evaluation_summary": evaluation_summary,
         "candidate_count": len(all_rows),
         "no_entry_abstentions": sum(s["no_entry_abstentions"] for s in session_summaries),
         "entry_attempts": sum(s["entry_attempts"] for s in session_summaries),
@@ -373,11 +395,15 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--min-prior", type=int, default=30)
     parser.add_argument("--permutations", type=int, default=2000)
+    parser.add_argument("--evaluation-session", help="Score all earlier sessions as normalizer history, but calculate inferential results on this final session only.")
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-    result = analyze(manifest, args.min_prior, args.permutations)
+    result = analyze(manifest, args.min_prior, args.permutations, args.evaluation_session)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
+        "evaluation_session": result["evaluation_session"],
+        "scoring_scope": result["scoring_scope"],
+        "evaluation_summary": result["evaluation_summary"],
         "candidate_count": result["candidate_count"],
         "no_entry_abstentions": result["no_entry_abstentions"],
         "entry_attempts": result["entry_attempts"],

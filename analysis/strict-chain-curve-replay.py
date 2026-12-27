@@ -18,6 +18,21 @@ def read_jsonl(path):
             if line.strip():
                 yield line_no, json.loads(line)
 
+def load_launch_creators(path):
+    """Return immutable declared creator arguments keyed by mint."""
+    creators = {}
+    for _, row in read_jsonl(path):
+        mint = row.get("mint")
+        if not mint or row.get("mayhem_mode") is not False:
+            continue
+        if mint in creators:
+            raise ValueError(f"duplicate normal-mode launch record for {mint}")
+        # Do not substitute the create payer: creator_arg (or legacy creator)
+        # is the declared launch creator identity used by feature schema v2.
+        creators[mint] = row.get("creator_arg") or row.get("creator")
+    return creators
+
+
 def ceildiv(a,b):
     return (a+b-1)//b
 
@@ -51,7 +66,7 @@ def sell_lamports(tokens,x,y,fee_bps,slippage_bps):
     net=net*(10_000-slippage_bps)//10_000
     return max(0,net)
 
-def load_raw(path, exit_horizon_ms=10_000):
+def load_raw(path, exit_horizon_ms=10_000, launch_creators=None):
     if exit_horizon_ms < 0: raise ValueError("exit_horizon_ms must be >= 0; use 0 for no time cap")
     rows=[]
     for line_no,r in read_jsonl(path):
@@ -71,8 +86,19 @@ def load_raw(path, exit_horizon_ms=10_000):
         if min(*pre)<=0: continue
         r["_line"]=line_no; r["_pre"]=pre; r["_post"]=(x,y)
         r["_slot"]=slot; r["_ms"]=ms; r["_sol"]=sol
-        r["_wallet"]=r.get("user"); r["_creator"]=r.get("creator")
-        r["_external"]=bool(r.get("user") and r.get("user")!=r.get("creator"))
+        r["_wallet"]=r.get("user")
+        r["_creator"]=r.get("trade_event_creator") or r.get("creator")
+        r["_launch_creator"]=(launch_creators or {}).get(r.get("mint"))
+        wallet=r["_wallet"]
+        # External flow excludes both the immutable declared launch creator and
+        # the per-TradeEvent creator role. Either identity may be absent in older
+        # records; the output reports launch-creator coverage explicitly.
+        launch_identity_usable = (
+            launch_creators is None or bool(r["_launch_creator"])
+        )
+        r["_external"]=bool(wallet and launch_identity_usable and
+                            wallet!=r["_creator"] and
+                            (launch_creators is None or wallet!=r["_launch_creator"]))
         rows.append(r)
     return rows
 
@@ -120,10 +146,10 @@ def screen_mints(rows, mode="frozen"):
             passed[mint]=arr
     return passed,metrics
 
-def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed"):
+def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed",launch_creators=None):
     if fee_mode not in {"fixed", "event"}: raise ValueError("fee_mode must be fixed or event")
     if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
-    rows=load_raw(raw_path,exit_horizon_ms); raw_by_line={r["_line"]:r for r in rows}; chain_by_line=load_chains(chain_path)
+    rows=load_raw(raw_path,exit_horizon_ms,launch_creators); raw_by_line={r["_line"]:r for r in rows}; chain_by_line=load_chains(chain_path)
     passed,metrics=screen_mints(rows,screen_mode)
     stake=round(stake_usd/sol_usd*LAMPORTS)
     trades=[]
@@ -203,13 +229,18 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "SL":sum(t.get("exit")=="SL" for t in resolved),
         "mean_resolved_net_pct":statistics.mean(vals) if vals else None,
         "median_resolved_net_pct":statistics.median(vals) if vals else None,
-        "win_rate_resolved_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None}
+        "win_rate_resolved_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None,
+        "launch_creator_identity_known_mints":sum(bool((launch_creators or {}).get(mint)) for mint in passed),
+        "launch_creator_identity_missing_mints":sum(not (launch_creators or {}).get(mint) for mint in passed)}
     return {"assumptions":{"screen_mode":screen_mode,"entry_window_ms":10_000,"exit_horizon_ms":exit_horizon_ms or "unbounded_within_observed_dataset","stake_usd":stake_usd,"sol_usd":sol_usd,
         "network_fee_lamports_per_side":network_fee,"fee_mode":fee_mode,
         "fixed_fee_bps_each_side":fee_bps if fee_mode == "fixed" else None,
         "event_fee_mode":"protocol + creator bps from each corresponding TradeEvent" if fee_mode == "event" else None,
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
+        "creator_identity_mode":"declared launch creator plus per-TradeEvent creator" if launch_creators is not None else "legacy per-TradeEvent creator only; not suitable for creator-aware research",
+        "external_identity_exclusion":"wallet must differ from both declared launch creator (creator_arg, legacy creator fallback) and per-TradeEvent creator role; create payer is not substituted",
+        "launch_creator_identity_coverage":"reported per screened mint; when a launches file is supplied, mints without a declared creator are fail-closed as no external-flow candidates",
         "exit":"only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain",
         "no_time_exit":"no stale mark or disconnected state is used as an exit; trades without continuous TP/SL remain unresolved",
         "limitations":["constant-product curve approximation, not SDK quote","fixed network fee, no priority-fee variability",
@@ -222,6 +253,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--trade-events",required=True)
     ap.add_argument("--reserve-chains",required=True)
+    ap.add_argument("--launches",required=True,help="launches.jsonl required to exclude the immutable declared launch creator from external flow")
     ap.add_argument("--stake-usd",type=float,default=1.0)
     ap.add_argument("--sol-usd",type=float,default=58.0)
     ap.add_argument("--network-fee-lamports",type=int,default=65000)
@@ -232,8 +264,10 @@ def main():
     ap.add_argument("--exit-horizon-ms",type=int,default=10_000,help="exit observation horizon from launch; 0 uses all available events. Entry remains restricted to first 10 seconds.")
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
+    launch_creators=load_launch_creators(args.launches) if args.launches else None
     result=replay(args.trade_events,args.reserve_chains,args.stake_usd,args.sol_usd,
-        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms,args.fee_mode)
+        args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms,args.fee_mode,
+        launch_creators)
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["summary"],indent=2))
 

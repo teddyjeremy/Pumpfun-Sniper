@@ -1,3 +1,5 @@
+> **Superseded pending corrected replay (2026-12-27):** The strict-chain outcome replay used to produce this report did not receive `launches.jsonl`. It therefore excluded only the per-TradeEvent creator role and could misclassify the immutable declared launch creator as an external buyer after creator-field changes. The feature snapshots in this report used schema v2 and already excluded both creator identities, but the entry triggers and outcome labels may be contaminated. Do not use the reported family associations or counts as final. The corrected replay now accepts launch metadata and the S1–S5 development walk-forward is being rebuilt before Session 6 is opened. See [Session 6 confirmation protocol](SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md).
+
 # Prior-only feature-family ablation results — 2026-12-27
 
 ## Execution

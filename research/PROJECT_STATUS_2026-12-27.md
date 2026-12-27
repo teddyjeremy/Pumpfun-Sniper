@@ -223,3 +223,23 @@ The audit used the 281 complete ten-minute launch cohort and first-five-minute r
 On the 72 mints with resolved outcomes at all four snapshots, mean net results were -7.44%, -10.68%, -7.11% and -8.22%. No timing point was profitable. The strongest of 32 tested pre-entry feature associations was 2s sell volume (rho -0.281, p 0.0169), but it was not significant after multiple-testing correction (q 0.542). No entry filter is promoted.
 
 The report is exploratory and based on one collection; the matched cohort excludes launches without an eligible trigger or resolved outcomes at every snapshot. Keep Session 6 sealed, preserve all launches as controls, and do not collect more data or tune thresholds without explicit approval.
+
+
+## Creator-aware strict-chain outcome correction — 2026-12-27
+
+A code-path audit found that `analysis/strict-chain-curve-replay.py` compared external wallets only with the mutable per-TradeEvent creator field. The five-session `dynamic-walkforward.yml` already downloaded each session's `launches.jsonl` and used it for corrected feature snapshots, but did not pass it into the strict-chain outcome replay. As a result, launch-creator trades could be misclassified as external entry triggers when the TradeEvent creator role changed.
+
+This means the existing S1–S5 strict-chain outcomes, and derived dynamic walk-forward / feature-family statistics that consume those outcomes, are provisional until rebuilt. The feature snapshots themselves used schema v2 and excluded both the declared launch creator and per-TradeEvent creator; the contamination is in entry/outcome construction.
+
+Correction prepared in branch `research/session6-feature-family-preregistration`:
+- strict-chain replay now accepts `--launches`, uses `creator_arg` with legacy `creator` fallback, and never substitutes create payer;
+- external buys/sells exclude both creator identities;
+- when a launch file is supplied, a mint with unknown declared creator is fail-closed as having no external-flow trigger;
+- replay summary reports launch-creator identity coverage;
+- the S1–S5 walk-forward and frozen-holdout workflows now pass their launch files;
+- regression tests cover creator-field mutation and unknown launch-creator identity;
+- feature-family evaluator adds a final-session-only holdout mode so Session 6 outcomes cannot be pooled with development outcomes.
+
+The old [feature-family report](ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md) is marked provisional. Do not rely on its prior creator-family association or outcome counts until the corrected S1–S5 replay is complete.
+
+The preregistered [Session 6 confirmation protocol](SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md) is in place, but Session 6 remains sealed. Next: validate and merge the correction, let the existing S1–S5 workflow rebuild from archived artifacts only, inspect the new coverage and outcomes, and only then decide whether the frozen Session 6 test can proceed. No new collection, RPC backfill, Session 6 access, wallet signing or live trading occurred.
