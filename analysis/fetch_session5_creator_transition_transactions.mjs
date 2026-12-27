@@ -49,8 +49,12 @@ export function buildTargets(tradeRows, existingSignatures = new Set()) {
   for (const [mint, rows] of byMint) {
     const launchCreator = launchCreators.get(mint);
     if (!launchCreator) continue;
+    const ordered = rows.map((row, index) => ({ row, index })).sort((a, b) =>
+      (Number(a.row.slot ?? Number.MAX_SAFE_INTEGER) - Number(b.row.slot ?? Number.MAX_SAFE_INTEGER))
+      || (a.index - b.index)
+    );
     let changed = false;
-    for (const row of rows) {
+    for (const { row } of ordered) {
       if (!changed && String(row.creator) !== launchCreator) {
         changed = true;
         add(row.signature, {
