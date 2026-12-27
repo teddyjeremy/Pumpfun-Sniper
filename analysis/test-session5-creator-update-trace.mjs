@@ -8,7 +8,8 @@ import {
   encodeBase58,
   parseJsonlContent,
   signaturePageCoversInterval,
-  inspectCreatorTransitionTransaction
+  inspectCreatorTransitionTransaction,
+  retryDelayMs
 } from "./trace_session5_creator_update_transactions.mjs";
 
 assert.deepEqual(parseJsonlContent('{"a":1}\n{"b":2}{"c":3}'), [
@@ -127,3 +128,7 @@ assert.equal(inspection.pump_program_instruction_count, 1);
 assert.equal(inspectCreatorTransitionTransaction(null, intervals[0], "missing").status, "not_found");
 
 console.log("Session-5 creator update trace tests passed.");
+ 
+assert.equal(retryDelayMs(0, 5000), 5000);
+assert.ok(retryDelayMs(0, 0) >= 1600 && retryDelayMs(0, 0) <= 2400);
+assert.ok(retryDelayMs(10, null) <= 36000);

@@ -5,6 +5,7 @@ const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const PUMP_AMM_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
 const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
+const RPC_CONCURRENCY = 1;
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?(?:bonding[_\s-]?curve[_\s-]?)?(?:coin[_\s-]?)?creator|creator[_\s-]?update|admin[_\s-]?cto(?:[_\s-]?pool)?|migrate[_\s-]?(?:bonding[_\s-]?curve|pool[_\s-]?coin)[_\s-]?creator/i;
 
 export function parseJsonlContent(content) {
@@ -74,7 +75,15 @@ async function mapLimit(items, limit, mapper) {
   return output;
 }
 
-async function withRetry(fn, attempts = 5) {
+export function retryDelayMs(attempt, retryAfterMs = null) {
+  if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+    return Math.min(Math.max(retryAfterMs, 1000), 120000);
+  }
+  const base = Math.min(2000 * (2 ** attempt), 30000);
+  return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+async function withRetry(fn, attempts = 4) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -84,13 +93,20 @@ async function withRetry(fn, attempts = 5) {
       const retryable = [429, 500, 502, 503, 504].includes(error.status)
         || /rate.?limit|too many requests|temporar|timeout/i.test(error.message ?? "");
       if (!retryable || attempt === attempts - 1) break;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** attempt), 12000)));
+      const delay = retryDelayMs(attempt, error.retryAfterMs);
+      console.warn(JSON.stringify({ event: "helius_rpc_retry", attempt: attempt + 1, status: error.status ?? null, delay_ms: delay, message: error.message }));
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
   throw lastError ?? new Error("RPC request failed");
 }
 
+let lastRpcStartedAt = 0;
+
 async function rpc(endpoint, method, params) {
+  const waitMs = Math.max(0, 300 - (Date.now() - lastRpcStartedAt));
+  if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+  lastRpcStartedAt = Date.now();
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -101,6 +117,12 @@ async function rpc(endpoint, method, params) {
   if (!response.ok || body.error) {
     const error = new Error(body.error?.message ?? `HTTP ${response.status}`);
     error.status = response.status;
+    const retryAfter = response.headers.get("retry-after");
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      const dateDelay = Date.parse(retryAfter) - Date.now();
+      error.retryAfterMs = Number.isFinite(seconds) ? seconds * 1000 : Math.max(0, dateDelay);
+    }
     throw error;
   }
   return body.result;
@@ -383,9 +405,14 @@ export function signaturePageCoversInterval(batch, intervalLow) {
   return Number.isFinite(oldestSlot) && oldestSlot < intervalLow;
 }
 
-async function fetchAddressSignatureRange(endpoint, interval, address, maxPages = MAX_SIGNATURE_PAGES_PER_ADDRESS) {
-  const signatures = [];
-  let before = null;
+function signatureCacheKey(interval, address) {
+  return [interval.mint, address, interval.last_old_creator_slot, interval.first_new_creator_slot].join("::");
+}
+
+async function fetchAddressSignatureRange(endpoint, interval, address, maxPages = MAX_SIGNATURE_PAGES_PER_ADDRESS, cached = null) {
+  if (cached?.complete) return { ...cached, interval, address, reused: true };
+  const signatures = [...(cached?.signatures ?? [])];
+  let before = cached?.next_before ?? null;
   let pages = 0;
   let complete = false;
   let error = null;
@@ -403,19 +430,23 @@ async function fetchAddressSignatureRange(endpoint, interval, address, maxPages 
     pages += 1;
     if (batch.length === 0) {
       complete = true;
+      before = null;
       break;
     }
-    signatures.push(...batch);
+    const seen = new Set(signatures.map((row) => row.signature));
+    for (const row of batch) if (!seen.has(row.signature)) signatures.push(row);
     const oldest = batch[batch.length - 1];
     if (signaturePageCoversInterval(batch, interval.last_old_creator_slot)) {
       complete = true;
+      before = null;
       break;
     }
     before = oldest.signature;
   }
   return {
-    interval, address, signatures, error, pages, complete,
-    oldest_slot: signatures.length ? Number(signatures[signatures.length - 1].slot) : null
+    interval, address, signatures, error, pages, complete, next_before: before,
+    oldest_slot: signatures.length ? Number(signatures[signatures.length - 1].slot) : null,
+    reused: false
   };
 }
 
@@ -429,8 +460,10 @@ async function main() {
   const priorHistoryPath = args.get("--prior-history");
   const outputPath = args.get("--output-jsonl");
   const summaryPath = args.get("--summary");
+  const priorSignatureCachePath = args.get("--prior-signature-cache");
+  const signatureCacheOutputPath = args.get("--signature-cache-output");
   const apiKey = process.env.HELIUS_API_KEY;
-  if (!tradePath || !launchPath || !rawPath || !outputPath || !summaryPath || !apiKey) {
+  if (!tradePath || !launchPath || !rawPath || !outputPath || !summaryPath || !signatureCacheOutputPath || !apiKey) {
     throw new Error("Required: --trade-events, --launches, --raw-transactions, --output-jsonl, --summary and HELIUS_API_KEY");
   }
 
@@ -442,6 +475,12 @@ async function main() {
     priorHistoryPath ? readJsonl(priorHistoryPath) : Promise.resolve([])
   ]);
   const intervals = buildCreatorTransitionIntervals(tradeRows, launchRows);
+  let priorSignatureCache = [];
+  if (priorSignatureCachePath) {
+    try { priorSignatureCache = JSON.parse(await fs.readFile(priorSignatureCachePath, "utf8")); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
+  const signatureCache = new Map(priorSignatureCache.map((row) => [row.key, row]));
   const archivedBySignature = new Map(rawRows.filter((row) => row.signature).map((row) => [row.signature, row]));
   const priorBySignature = new Map(priorRows.filter((row) => row.signature).map((row) => [row.signature, row]));
   const priorHistoryBySignature = new Map(priorHistoryRows.filter((row) => row.signature).map((row) => [row.signature, row]));
@@ -449,12 +488,19 @@ async function main() {
     interval.query_addresses.map((address) => ({ interval, address }))
   );
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
-  const signatureResults = await mapLimit(addressQueries, 2, ({ interval, address }) =>
-    fetchAddressSignatureRange(endpoint, interval, address, MAX_SIGNATURE_PAGES_PER_ADDRESS)
-  );
+  const signatureResults = await mapLimit(addressQueries, RPC_CONCURRENCY, async ({ interval, address }) => {
+    const key = signatureCacheKey(interval, address);
+    const cached = signatureCache.get(key) ?? null;
+    const result = await fetchAddressSignatureRange(
+      endpoint, interval, address, MAX_SIGNATURE_PAGES_PER_ADDRESS, cached
+    );
+    signatureCache.set(key, { key, ...result });
+    await fs.writeFile(signatureCacheOutputPath, JSON.stringify([...signatureCache.values()]) + "\n");
+    return result;
+  });
 
   const candidates = collectCreatorTransitionCandidates(signatureResults);
-  const results = await mapLimit(candidates, 2, async (candidate) => {
+  const results = await mapLimit(candidates, RPC_CONCURRENCY, async (candidate) => {
     const archived = archivedBySignature.get(candidate.signature);
     const prior = priorBySignature.get(candidate.signature);
     const priorHistory = priorHistoryBySignature.get(candidate.signature);
@@ -555,6 +601,8 @@ async function main() {
     creator_transition_mint_count: intervals.length,
     address_query_count: addressQueries.length,
     address_queries_with_errors: signatureResults.filter((row) => row.error).length,
+    address_queries_reused_from_cache: signatureResults.filter((row) => row.reused).length,
+    address_queries_resumed_from_cache: signatureResults.filter((row) => !row.reused && (row.pages > 0 || row.signatures.length > 0) && priorSignatureCache.some((cached) => cached.key === signatureCacheKey(row.interval, row.address))).length,
     address_query_errors: signatureResults.filter((row) => row.error).map((row) => ({
       address: row.address, mint: row.interval.mint, error: row.error
     })),
