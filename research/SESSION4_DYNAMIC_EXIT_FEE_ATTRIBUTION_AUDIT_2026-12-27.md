@@ -54,7 +54,24 @@ Positive values mean the successor fill was worse than the trigger mark; negativ
 The trailing winners are only three observations. They do not establish a trailing-stop edge. The protective-stop group is six observations. No threshold or policy is promoted.
 
 
-## 4. Archived session-5 cross-check
+
+## 4. What was present at the trigger
+
+The replay stores the last-five-external-event flow state and position-specific precise reserve-impact ratio at each adaptive trigger. This helps separate a price-loss trigger from evidence of an active sell wave. Counts below are descriptive, not causal; creator identity mismatches can contaminate external-flow classification, and reserve impact is a constant-product approximation.
+
+| Session / exit reason | Count | Negative last-five-event net flow | At least 2 external sells | Median precise exit-impact ratio vs entry |
+|---|---:|---:|---:|---:|
+| Session 4 hard-loss cap | 63 | 25 | 2 | 0.28 |
+| Session 4 adaptive protective | 6 | 6 | 6 | 0.88 |
+| Session 4 adaptive trailing | 3 | 2 | 3 | 0.82 |
+| Session 5 hard-loss cap | 35 | 12 | 2 | 0.23 |
+| Session 5 adaptive protective | 5 | 2 | 3 | 0.37 |
+| Session 5 adaptive trailing | 9 | 3 | 6 | 0.99 |
+| Session 5 flow-thesis invalidation | 4 | 4 | 4 | 0.97 |
+
+The hard-loss-cap exits in both sessions were rarely accompanied by two or more external sells in the last-five-event window. Their median position-specific exit-impact ratio was below entry (0.28 in session 4; 0.23 in session 5), so the model does not show a broad deterioration in immediate liquidation impact for these exits. By contrast, the small protective-stop and flow-thesis groups more often coincide with negative flow and multiple sells. This supports keeping flow/thesis invalidation distinct from the hard price-loss boundary; it does **not** prove that the flow condition predicts profitable exits.
+
+## 5. Archived session-5 cross-check
 
 The same attribution was run on the archived session-5 adaptive-combined-v3 cumulative-risk replay, using the same 65,000-lamport-per-side fixed network fee. This is a cross-session consistency check, not a pristine holdout: session 5 has already been used in earlier research.
 
@@ -68,7 +85,7 @@ The same attribution was run on the archived session-5 adaptive-combined-v3 cumu
 
 The cross-session conclusion is narrow: fixed network fees materially distort percentage returns in both sessions, but removing only that fixed fee does not turn either cohort profitable. Keep fee feasibility separate from market/exit signals.
 
-## 5. Decision and next experiments
+## 6. Decision and next experiments
 
 1. Keep fixed-fee share as a separate **position feasibility / sizing constraint**, not as a market signal and not as a stop-loss substitute.
 2. Do not compare stop policies solely on net percentage returns when stake sizes differ; report dollar PnL, fee dollars, fee share, modeled reserve-price return, and trigger-to-fill gap separately.
