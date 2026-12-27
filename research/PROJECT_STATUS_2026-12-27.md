@@ -171,3 +171,17 @@ The 30-minute Parsed Streams collection completed successfully in [run 521485213
 - Six WebSocket reconnect gaps total 6.681 seconds. Windows are nominally complete, not perfectly continuous. Receipt timestamps are local observation times, not chain execution times; block_time, transaction_index and compute units remain absent.
 
 The filter is a collection-retention screen, not a security or profitability label. Preserve all 281 launches for controls; do not analyze only the 27 passes. Next: per-mint reserve-chain continuity/gap audit, then matched comparison of passed, failed and undecided groups. No additional Helius/RPC collection was started, Session 6 remains sealed, and live signing/trading remain disabled.
+
+
+## Run 13 reserve continuity audit — 2026-12-27
+
+The first-ten-minute reserve continuity audit for run 13 is documented in [RUN13_RESERVE_CONTINUITY_AUDIT_2026-12-27.md](RUN13_RESERVE_CONTINUITY_AUDIT_2026-12-27.md) and reproducible with [launch_window_reserve_audit.py](../analysis/launch_window_reserve_audit.py).
+
+- Across 281 nominally complete non-Mayhem launch windows, 25,755 TradeEvent rows were considered. 25,056 were positive reserve transitions; 699 zero-amount/nonpositive-reserve rows were excluded from price-path graph construction.
+- Exact virtual-reserve matching produced 24,826 edges connecting 25,044 events, with 12 isolated valid events.
+- 230 observed components were all linear: zero ambiguous, branch or cycle components. However, 20 of the 205 mints with valid transitions have multiple disconnected components; 185 have one component. Disconnected components are not ordered relative to one another.
+- 76 mints have no valid transition events: 35 have no TradeEvents in the window and 41 have only zero-amount events.
+- All 27 v0.2 filter-pass mints have valid reserve-transition data; 167/215 failed and 11/39 undecided mints do. Keep rejected and undecided mints as controls.
+- Individual TradeEvents are not all executable states: same-transaction multiple TradeEvents must still be collapsed to final transaction state before hypothetical replay. The graph establishes observed reserve continuity, not SDK-exact fills or profitability.
+
+No complete 30-minute post-launch outcome window exists in this 30-minute collection. Do not use it to claim 30-minute 1.5x outcome coverage. No additional Helius/RPC collection, wallet signing or live trading was performed; Session 6 remains sealed.
