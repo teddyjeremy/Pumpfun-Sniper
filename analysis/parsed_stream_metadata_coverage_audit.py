@@ -6,8 +6,9 @@ from pathlib import Path
 
 TRADE_FIELDS = (
     "signature", "slot", "transaction_index", "instruction_index",
-    "inner_instruction_index", "elapsed_ms", "received_at",
-    "fee_basis_points", "creator_fee_basis_points",
+    "inner_instruction_index", "elapsed_ms", "received_at", "block_time",
+    "transaction_fee_lamports", "transaction_fee_payer",
+    "transaction_compute_units_consumed", "fee_basis_points", "creator_fee_basis_points",
 )
 
 def read_jsonl(path):
