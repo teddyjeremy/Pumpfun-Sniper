@@ -1212,3 +1212,19 @@ The hard-loss cap is currently evaluated on net return after the fixed 130,000-l
 
 The adaptive-combined-v4-precise-depth policy was also compared directly with v3 in both archived datasets. Trade status, trigger timing, exit slot, and numeric outcomes were identical; only reason labels changed. Therefore v4 showed no measurable improvement in these samples. The next implementation research should separate fee-independent market/strategy risk state from full economic net PnL, then replay a frozen shadow rule with successor fills before considering promotion. Session 6 remains sealed.
 
+
+
+## 2026-12-27 — adaptive v5 fee-independent risk replay
+
+Implemented and replayed `adaptive_combined_v5_fee_independent`. Its adaptive risk mark is economic net return plus only the fixed round-trip network-fee share; the economic exit/PnL calculation still includes all costs. V5 uses precise reserve-impact ratios. V3/v4 remain separate controls.
+
+- Report: [ADAPTIVE_V5_FEE_INDEPENDENT_EXIT_REPLAY_2026-12-27.md](ADAPTIVE_V5_FEE_INDEPENDENT_EXIT_REPLAY_2026-12-27.md).
+- Session 4: 73 matched entries. Baseline v5 resolved 35, had 3 unresolved, and capacity-abstained on 35; realized PnL -$0.5595, estimated max drawdown $0.7581. V3 resolved 73 with PnL -$0.9469 and estimated drawdown $0.9618. V5's apparent aggregate reduction is confounded by 35 fewer positions being opened/resolved and worse worst-trade tail (-58.31% vs -873.94% under v3). At 10%/5% fee floors v5 also had much lower activity and a materially worse worst trade.
+- Session 5: 54 matched entries. Baseline v5 resolved 44, had 3 unresolved and 7 capacity abstentions; mean resolved net return -11.13%, realized PnL -$0.4784, estimated max drawdown $0.5996. V3 resolved 53, had 1 unresolved, mean -10.46%, PnL -$0.4986, drawdown $0.6000. V5's worst resolved return was -65.16% vs -34.74%. At 10% and 5% fee floors v5 aggregate PnL/drawdown were worse than v3.
+- The 10% and 5% fee-floor sensitivity confirms no robust v5 edge. Lower aggregate losses in some rows are explained by fewer positions, not proven better selection or positive expectancy. No stop, trailing, flow, sizing, or fee-floor rule is approved.
+- Validation run [52068674031](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674031): 167 tests passed. Session-4 replay [52068674050](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674050); session-5 replay [52068674026](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674026).
+- Session 6 remains sealed; live signing/trading remain disabled.
+
+### Next experiment
+
+Investigate v5's longer position occupancy and tail fills without retuning on these same samples: build a matched per-entry trigger-to-successor audit with trigger risk mark, full net mark, depth/flow state, successor fill, and portfolio-slot occupancy timeline. Then freeze the hypothesis and evaluate on a genuinely separate session. Keep unresolved positions unresolved.
