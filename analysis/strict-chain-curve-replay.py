@@ -93,8 +93,12 @@ def load_raw(path, exit_horizon_ms=10_000, launch_creators=None):
         # External flow excludes both the immutable declared launch creator and
         # the per-TradeEvent creator role. Either identity may be absent in older
         # records; the output reports launch-creator coverage explicitly.
-        r["_external"]=bool(wallet and wallet!=r["_creator"] and
-                            (not r["_launch_creator"] or wallet!=r["_launch_creator"]))
+        launch_identity_usable = (
+            launch_creators is None or bool(r["_launch_creator"])
+        )
+        r["_external"]=bool(wallet and launch_identity_usable and
+                            wallet!=r["_creator"] and
+                            (launch_creators is None or wallet!=r["_launch_creator"]))
         rows.append(r)
     return rows
 
@@ -235,7 +239,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
         "external_identity_exclusion":"wallet must differ from both declared launch creator (creator_arg, legacy creator fallback) and per-TradeEvent creator role; create payer is not substituted",
-        "launch_creator_identity_coverage":"reported per screened mint; missing launch creator identity means only the per-TradeEvent creator role can be excluded",
+        "launch_creator_identity_coverage":"reported per screened mint; when a launches file is supplied, mints without a declared creator are fail-closed as no external-flow candidates",
         "exit":"only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain",
         "no_time_exit":"no stale mark or disconnected state is used as an exit; trades without continuous TP/SL remain unresolved",
         "limitations":["constant-product curve approximation, not SDK quote","fixed network fee, no priority-fee variability",
