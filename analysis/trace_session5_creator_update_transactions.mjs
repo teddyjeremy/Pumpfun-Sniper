@@ -363,10 +363,13 @@ async function main() {
     const priorHistory = priorHistoryBySignature.get(candidate.signature);
     if (priorHistory && ["success", "failed"].includes(priorHistory.inspection?.status)
         && (priorHistory.transaction || priorHistory.source === "raw_transaction_archive")) {
+      const inspection = priorHistory.transaction
+        ? inspectCreatorTransitionTransaction(priorHistory.transaction, candidate.interval, candidate.signature)
+        : priorHistory.inspection;
       return {
         ...candidate,
         source: "prior_history_reused",
-        inspection: priorHistory.inspection,
+        inspection,
         transaction: priorHistory.transaction ?? null
       };
     }
