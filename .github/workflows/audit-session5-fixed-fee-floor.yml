@@ -132,6 +132,13 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --raw-transactions "$RAW_TRANSACTIONS" \
             --output fee-floor-audit/creator-identity-signer-audit.json
+      - name: Download prior partial creator transaction fetch
+        uses: actions/download-artifact@v4
+        with:
+          name: session5-adaptive-v5-fee-independent-52074298946
+          run-id: 52074298946
+          github-token: ${{ github.token }}
+          path: prior-targeted
       - name: Set up Node.js for targeted transaction backfill
         uses: actions/setup-node@v4
         with:
@@ -146,6 +153,7 @@ jobs:
           node analysis/fetch_session5_creator_transition_transactions.mjs \
             --trade-events "$TRADE_EVENTS" \
             --raw-transactions "$RAW_TRANSACTIONS" \
+            --prior-targeted prior-targeted/fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --output-jsonl fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --summary fee-floor-audit/creator-transition-targeted-summary.json
       - name: Upload session-5 fee-floor sensitivity
