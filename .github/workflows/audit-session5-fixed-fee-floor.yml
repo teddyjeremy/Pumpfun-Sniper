@@ -17,6 +17,8 @@ on:
       - "tests/test_adaptive_v5_creator_flow_window_audit.py"
       - "analysis/session5_creator_identity_signer_audit.py"
       - "tests/test_session5_creator_identity_signer_audit.py"
+      - "analysis/fetch_session5_creator_transition_transactions.mjs"
+      - "analysis/test-session5-creator-transition-rpc.mjs"
   workflow_dispatch:
 
 permissions:
@@ -130,6 +132,22 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --raw-transactions "$RAW_TRANSACTIONS" \
             --output fee-floor-audit/creator-identity-signer-audit.json
+      - name: Set up Node.js for targeted transaction backfill
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch missing launch-creator sells and creator-transition transactions
+        env:
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          RAW_TRANSACTIONS="$(find prior -type f -name raw_transactions.jsonl -print -quit)"
+          test -n "$RAW_TRANSACTIONS"
+          node analysis/fetch_session5_creator_transition_transactions.mjs \
+            --trade-events "$TRADE_EVENTS" \
+            --raw-transactions "$RAW_TRANSACTIONS" \
+            --output-jsonl fee-floor-audit/creator-transition-targeted-transactions.jsonl \
+            --summary fee-floor-audit/creator-transition-targeted-summary.json
       - name: Upload session-5 fee-floor sensitivity
         uses: actions/upload-artifact@v4
         with:
