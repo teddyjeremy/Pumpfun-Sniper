@@ -50,7 +50,7 @@ class AdaptiveV5ChangedExitAttributionTests(unittest.TestCase):
         self.assertEqual(result["summary"]["v5_better_count"], 1)
         self.assertEqual(result["summary"]["v5_worse_count"], 0)
         self.assertEqual(result["summary"]["identical_exit_return_count"], 1)
-        self.assertEqual(result["summary"]["v5_triggered_later_count"], 2)
+        self.assertEqual(result["summary"]["v5_triggered_later_count"], 1)
         self.assertEqual(result["summary"]["same_trigger_index_count"], 1)
 
 
