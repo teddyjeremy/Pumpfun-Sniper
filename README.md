@@ -58,6 +58,10 @@ An offline audit of the five original session artifacts found 24,422 TradeEvent 
 
 The reserve-state reconstruction does provide exact ordering within linear connected components: 16,534 exact reserve edges, including 7,926 same-slot cross-signature edges, with zero receipt-time inversions on linked edges. Disconnected/isolated events remain unordered. The archived workflow now includes a reproducible [parsed-stream metadata coverage audit](analysis/parsed_stream_metadata_coverage_audit.py) and the full [coverage report](research/PARSED_STREAM_TIMING_AND_METADATA_COVERAGE_2026-12-27.md).
 
+PR [#16](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/16) updates future compact TradeEvents to carry transaction-level fee lamports and fee payer, with optional compute units, block time and transaction index when supplied by the stream. These transaction-level values repeat across multiple TradeEvents in one signature; fee accounting must deduplicate by signature. This does not backfill historical archives.
+
+A reserve-chain-ordered timing replay is integrated in [PR #18](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/18). It uses reserve-chain position for same-slot trigger ordering, groups multiple same-mint events from one signature as a single transaction, and abstains when disconnected components prevent ordering. Its five-session replay is pending.
+
 Current project status and ordered next steps: [PROJECT_STATUS_2026-12-27.md](research/PROJECT_STATUS_2026-12-27.md).
 
 ## Collector modes
