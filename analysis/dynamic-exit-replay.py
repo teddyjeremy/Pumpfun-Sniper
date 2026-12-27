@@ -1016,10 +1016,16 @@ def run(args):
                 per_slot_risk_usd = available_risk_usd / args.max_open_positions
                 sized_batch = []
                 sizing_failed = False
-                fee_floor = fixed_fee_floor_lamports(
-                    args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode)
                 for entry_index in batch:
                     entry = entries[entry_index]
+                    if args.network_fee_mode == "transaction" and args.max_fixed_fee_share_pct is not None:
+                        fee_floor = int(math.ceil(
+                            (entry["entry_transaction_fee_lamports"]
+                             + entry["expected_exit_transaction_fee_lamports"]) * 100.0
+                            / args.max_fixed_fee_share_pct))
+                    else:
+                        fee_floor = fixed_fee_floor_lamports(
+                            args.network_fee_lamports, args.max_fixed_fee_share_pct)
                     max_stake = entry.get("max_stake_lamports", entry["stake"])
                     target_stake = stake_for_risk_allocation(
                         max_stake, args.sol_usd, per_slot_risk_usd, args.stress_loss_pct)
