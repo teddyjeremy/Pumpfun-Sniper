@@ -281,6 +281,7 @@ async function main() {
   const launchPath = args.get("--launches");
   const rawPath = args.get("--raw-transactions");
   const priorPath = args.get("--prior-targeted");
+  const priorHistoryPath = args.get("--prior-history");
   const outputPath = args.get("--output-jsonl");
   const summaryPath = args.get("--summary");
   const apiKey = process.env.HELIUS_API_KEY;
@@ -288,34 +289,39 @@ async function main() {
     throw new Error("Required: --trade-events, --launches, --raw-transactions, --output-jsonl, --summary and HELIUS_API_KEY");
   }
 
-  const [tradeRows, launchRows, rawRows, priorRows] = await Promise.all([
+  const [tradeRows, launchRows, rawRows, priorRows, priorHistoryRows] = await Promise.all([
     readJsonl(tradePath),
     readJsonl(launchPath),
     readJsonl(rawPath),
-    priorPath ? readJsonl(priorPath) : Promise.resolve([])
+    priorPath ? readJsonl(priorPath) : Promise.resolve([]),
+    priorHistoryPath ? readJsonl(priorHistoryPath) : Promise.resolve([])
   ]);
   const intervals = buildCreatorTransitionIntervals(tradeRows, launchRows);
   const archivedBySignature = new Map(rawRows.filter((row) => row.signature).map((row) => [row.signature, row]));
   const priorBySignature = new Map(priorRows.filter((row) => row.signature).map((row) => [row.signature, row]));
+  const priorHistoryBySignature = new Map(priorHistoryRows.filter((row) => row.signature).map((row) => [row.signature, row]));
   const addressQueries = intervals.flatMap((interval) =>
     interval.query_addresses.map((address) => ({ interval, address }))
   );
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
-  const signatureResults = await mapLimit(addressQueries, 2, async ({ interval, address }) => {
-    try {
-      const result = await withRetry(() => rpc(endpoint, "getSignaturesForAddress", [
-        address, { limit: 1000, commitment: "finalized" }
-      ]));
-      return { interval, address, signatures: Array.isArray(result) ? result : [], error: null };
-    } catch (error) {
-      return { interval, address, signatures: [], error: error.message };
-    }
-  });
+  const signatureResults = await mapLimit(addressQueries, 2, ({ interval, address }) =>
+    fetchAddressSignatureRange(endpoint, interval, address, 10)
+  );
 
   const candidates = collectCreatorTransitionCandidates(signatureResults);
   const results = await mapLimit(candidates, 2, async (candidate) => {
     const archived = archivedBySignature.get(candidate.signature);
     const prior = priorBySignature.get(candidate.signature);
+    const priorHistory = priorHistoryBySignature.get(candidate.signature);
+    if (priorHistory && ["success", "failed"].includes(priorHistory.inspection?.status)
+        && (priorHistory.transaction || priorHistory.source === "raw_transaction_archive")) {
+      return {
+        ...candidate,
+        source: "prior_history_reused",
+        inspection: priorHistory.inspection,
+        transaction: priorHistory.transaction ?? null
+      };
+    }
     if (prior?.transaction) {
       const inspection = inspectCreatorTransitionTransaction(prior.transaction, candidate.interval, candidate.signature);
       return { ...candidate, source: "prior_targeted_getTransaction", inspection, transaction: prior.transaction };
@@ -389,10 +395,20 @@ async function main() {
       address: row.address, mint: row.interval.mint, error: row.error
     })),
     signature_rows_returned: signatureResults.reduce((sum, row) => sum + row.signatures.length, 0),
-    address_queries_at_limit: signatureResults.filter((row) => row.signatures.length === 1000).length,
+    address_queries_at_limit: signatureResults.filter((row) => row.signatures.length >= 1000).length,
+    address_queries_paged: signatureResults.filter((row) => row.pages > 1).length,
+    additional_signature_pages: signatureResults.reduce((sum, row) => sum + Math.max(0, row.pages - 1), 0),
+    address_queries_interval_coverage_complete: signatureResults.filter((row) => row.complete).length,
+    address_queries_interval_coverage_incomplete: signatureResults.filter((row) => !row.complete).length,
+    address_queries_at_page_cap: signatureResults.filter((row) => row.pages === 10 && !row.complete).length,
+    address_query_coverage_details: signatureResults.filter((row) => !row.complete).map((row) => ({
+      address: row.address, mint: row.interval.mint, pages: row.pages, oldest_slot: row.oldest_slot,
+      interval_low_slot: row.interval.last_old_creator_slot, error: row.error
+    })),
     candidate_transaction_count: candidates.length,
     candidate_transactions_from_raw_archive: results.filter((row) => row.source === "raw_transaction_archive").length,
     candidate_transactions_from_prior_targeted: results.filter((row) => row.source === "prior_targeted_getTransaction").length,
+    candidate_transactions_from_prior_history: results.filter((row) => row.source === "prior_history_reused").length,
     candidate_transactions_fetched_now: results.filter((row) => row.source === "targeted_getTransaction"
       && ["success", "failed"].includes(row.inspection.status)).length,
     candidate_transaction_rpc_errors: results.filter((row) => row.inspection.status === "rpc_error").length,
