@@ -156,11 +156,11 @@ class StrictChainReplayTests(unittest.TestCase):
                     "mint": "MintA", "mayhem_mode": False,
                     "creator_arg": "DeclaredCreator", "creator": "LegacyCreator",
                     "create_payer": "CreatePayer",
-                }) + "\\n" +
+                }) + "\n" +
                 json.dumps({
                     "mint": "MintB", "mayhem_mode": False,
                     "creator": "LegacyCreatorB", "create_user": "PayerB",
-                }) + "\\n",
+                }) + "\n",
                 encoding="utf-8",
             )
             result = mod.load_launch_creators(launches)
