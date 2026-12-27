@@ -157,7 +157,7 @@ def main():
     args = parser.parse_args()
     trade_rows = list(read_jsonl(args.trade_events))
     transaction_rows = list(read_jsonl(args.raw_transactions))
-    targeted_rows = list(read_jsonl(args.targeted_transactions)) if args.targeted_transactions else []
+    targeted_rows = [row for _, row in read_jsonl(args.targeted_transactions)] if args.targeted_transactions else []
     result = build_audit(trade_rows, transaction_rows, targeted_rows)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result["summary"], indent=2))
