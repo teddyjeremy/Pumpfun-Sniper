@@ -1278,3 +1278,21 @@ Extended the changed-exit audit to quantify rolling external-flow transitions an
 ### Next step
 
 Do not retune v3/v5 on sessions 4/5. The only valid performance decision requires a genuinely separate, unlocked session; session 6 remains sealed. Continue research on the participant side without promoting the rolling flow flag: inspect creator-versus-external sell attribution and wallet-history quality at changed trigger states, and label ambiguous identities rather than treating all sells as independent external participants. Keep live signing/trading disabled.
+
+
+## 2026-12-27 — creator identity and external-flow attribution
+
+Completed a point-in-time audit of creator-versus-external flow attribution at adaptive v3 and fee-independent v5 exit triggers.
+
+- Report: [ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md](ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md).
+- Corrected a potential lookahead flaw before accepting results: creator-wallet candidates are derived only from raw creator identities observed up to each trigger, never from later component events. Added a regression test.
+- All measured trigger windows mapped to raw rows; no missing raw events or ambiguous-creator events were present in the windows.
+- Session 4: no flow flags changed after identity filtering (v3 38/38; v5 45/45).
+- Session 5: candidate identity filtering removed 3 of 17 v3 flow flags and 7 of 28 v5 flow flags. The relevant wallets are identity-variant candidates, not proven creator-controlled wallets. Full-component mismatch counts are retrospective diagnostics only.
+- Conclusion: session-5 row-level creator metadata can overstate independent external selling. Keep both raw and filtered flow measures for research; do not promote this flow flag as a standalone trading rule.
+- Validation [52072420775](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420775) passed 179 tests. Session-4 and session-5 audits [52072420846](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420846) and [52072420771](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52072420771) succeeded.
+- Session 6 remains sealed; live signing/trading remain disabled.
+
+### Next research
+
+Keep creator identity, funding provenance, and common-control inference as separate evidence classes. Next, inspect the session-5 identity-variant wallets against point-in-time signer/funding evidence if the raw transaction schema supports it. Do not infer creator ownership from creator-field co-occurrence alone.
