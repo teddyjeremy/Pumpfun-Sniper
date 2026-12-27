@@ -629,3 +629,13 @@ A follow-up audit separates the fixed 130,000-lamport round-trip network fee fro
 - Replayed the same 73 recovered session-4 entries and 54 archived session-5 entries under the same cumulative session-risk and fee-floor assumptions. V5 did not establish a robust edge: resolved coverage fell because positions remained open and blocked later entries; session 5's 10% and 5% fee-floor aggregate PnL and drawdown were worse than v3, and v5 produced materially worse tail outcomes in several comparisons.
 - No v5 rule or fee floor is promoted. Session 6 remains untouched and live signing remains disabled.
 - Validation run [52068674031](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674031) passed 167 tests. Replays: [session 4](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674050), [session 5](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52068674026).
+
+
+### Adaptive v5 matched trigger/fill/occupancy audit — 2026-12-27
+
+- [Full report](research/ADAPTIVE_V5_MATCHED_TRIGGER_FILL_OCCUPANCY_AUDIT_2026-12-27.md).
+- Added `analysis/adaptive_v5_occupancy_audit.py` and tests. The audit matches v3/v5 on the same entry candidates, reconstructs trigger and next-successor quotes from exact reserve chains, and reproduces the conservative three-slot occupancy rule.
+- Session 4: v5 resolved 35, left 3 unresolved, and blocked 35 later candidates; median resolved holding duration was 14 slots vs 5 for v3. Session 5: v5 resolved 44, left 3 unresolved, and blocked 7; median duration 5 vs 3 slots. V5's median trigger-to-fill gap was -0.0008 pp in session 4 and -1.2611 pp in session 5. Session 5 had a -48.40 pp worst v5 trigger-to-fill gap.
+- Reconstructed trigger and fill quotes matched replay results to floating-point rounding. This confirms the audit is following the same reserve path; it does not prove strategy edge.
+- Finding: v5's main operational weakness is longer position occupancy and the resulting loss of later entry capacity, with an additional severe successor-fill tail in session 5. No rule is promoted.
+- Audits: [session 4 run 52069541373](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541373), [session 5 run 52069541352](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541352). Validation [52069541338](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52069541338): 171 tests passed. Session 6 remains untouched; live signing/trading remain disabled.
