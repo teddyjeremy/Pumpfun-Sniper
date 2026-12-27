@@ -315,6 +315,11 @@ def summarize(rows):
         "legacy_flow_flag_count": sum(w["legacy_flow_flag"] for w in valid),
         "row_level_confirmed_external_flow_flag_count": sum(w["confirmed_external_flow_flag"] for w in valid),
         "candidate_filtered_external_flow_flag_count": sum(w["candidate_filtered_flow_flag"] for w in valid),
+        "first_seen_creator_external_flow_flag_count": sum(w["canonical_flow_flag"] for w in valid),
+        "row_level_flag_not_first_seen_creator_count": sum(
+            w["confirmed_external_flow_flag"] and not w["canonical_flow_flag"] for w in valid),
+        "candidate_filtered_flag_not_first_seen_creator_count": sum(
+            w["candidate_filtered_flow_flag"] and not w["canonical_flow_flag"] for w in valid),
         "legacy_flag_not_row_level_confirmed_count": sum(
             w["legacy_flow_flag"] and not w["confirmed_external_flow_flag"] for w in valid),
         "row_level_flag_not_candidate_filtered_count": sum(
@@ -336,6 +341,9 @@ def summarize(rows):
         "total_creator_identity_variant_sells": sum(w["creator_identity_variant_sell_count"] for w in valid),
         "total_row_level_external_sells": sum(w["row_level_external_sell_count"] for w in valid),
         "total_candidate_filtered_external_sells": sum(w["candidate_filtered_external_sell_count"] for w in valid),
+        "total_first_seen_creator_sells": sum(w["canonical_creator_sell_count"] for w in valid),
+        "total_first_seen_external_sells": sum(w["canonical_external_sell_count"] for w in valid),
+        "windows_with_first_seen_creator_sells": sum(w["canonical_creator_sell_count"] > 0 for w in valid),
         "median_ambiguous_creator_sell_event_share": statistics.median(
             [w["ambiguous_creator_sell_event_share_of_all_sell_events"] for w in valid
              if w["ambiguous_creator_sell_event_share_of_all_sell_events"] is not None]) if any(
@@ -348,6 +356,12 @@ def summarize(rows):
             [w["candidate_filtered_external_seller_stats"]["top_seller_share"] for w in valid
              if w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None]) if any(
                  w["candidate_filtered_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
+        "median_first_seen_external_unique_sellers": statistics.median(
+            [w["canonical_external_seller_stats"]["unique_sellers"] for w in valid]) if valid else None,
+        "median_first_seen_external_top_seller_share": statistics.median(
+            [w["canonical_external_seller_stats"]["top_seller_share"] for w in valid
+             if w["canonical_external_seller_stats"]["top_seller_share"] is not None]) if any(
+                 w["canonical_external_seller_stats"]["top_seller_share"] is not None for w in valid) else None,
     }
 
 def build_audit(payload, raw_path, chain_path):
@@ -374,7 +388,9 @@ def build_audit(payload, raw_path, chain_path):
                 trigger_prefix = chain[:trigger_index + 1]
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
                 candidate_creator_wallets = creator_wallets_observed(trigger_prefix, raw_by_line)
-                attribution = classify_window(window, raw_by_line, candidate_creator_wallets)
+                canonical_creator_wallet = component_identities[component_id].get("first_creator_field_value")
+                attribution = classify_window(
+                    window, raw_by_line, candidate_creator_wallets, canonical_creator_wallet)
             details.append({
                 "mint": trade["mint"], "entry_source_line": entry_line,
                 "entry_slot": trade["entry_slot"], "status": trade.get("status"),
@@ -415,6 +431,10 @@ def build_audit(payload, raw_path, chain_path):
             "v5_confirmed_external_flow_flag": fb.get("confirmed_external_flow_flag"),
             "v3_candidate_filtered_flow_flag": fa.get("candidate_filtered_flow_flag"),
             "v5_candidate_filtered_flow_flag": fb.get("candidate_filtered_flow_flag"),
+            "v3_first_seen_creator_flow_flag": fa.get("canonical_flow_flag"),
+            "v5_first_seen_creator_flow_flag": fb.get("canonical_flow_flag"),
+            "v3_first_seen_creator_sells": fa.get("canonical_creator_sell_count"),
+            "v5_first_seen_creator_sells": fb.get("canonical_creator_sell_count"),
             "v3_ambiguous_creator_sells": fa.get("ambiguous_creator_sell_count"),
             "v5_ambiguous_creator_sells": fb.get("ambiguous_creator_sell_count"),
             "v3_creator_identity_variant_sells": fa.get("creator_identity_variant_sell_count"),
