@@ -85,7 +85,34 @@ The same attribution was run on the archived session-5 adaptive-combined-v3 cumu
 
 The cross-session conclusion is narrow: fixed network fees materially distort percentage returns in both sessions, but removing only that fixed fee does not turn either cohort profitable. Keep fee feasibility separate from market/exit signals.
 
-## 6. Decision and next experiments
+
+## 6. Shadow hard-loss threshold on a fee-independent return basis
+
+The replay's hard-loss cap is evaluated using net return after subtracting a fixed 130,000-lamport round-trip network fee. The same nominal net cap therefore represents different token/curve performance thresholds at different stake sizes. To expose this, each recorded trigger and pre-trigger state was recalculated after adding back only that trade's fixed network-fee share. This leaves modeled curve/protocol fees and slippage in the return; it is not a pure spot-price return.
+
+Among trades labelled `hard_loss_cap`:
+
+| Diagnostic | Session 4 | Session 5 |
+|---|---:|---:|
+| Hard-loss-cap trades | 63 | 35 |
+| Median trigger return before fixed network fee | -4.40% | -4.12% |
+| Mean trigger return before fixed network fee | -5.31% | -4.47% |
+| Had crossed -5% before original trigger | 20 | 12 |
+| Had crossed -8% before original trigger | 7 | 4 |
+| Had crossed -10% before original trigger | 4 | 3 |
+| Had **not** crossed -8% by original trigger | 56 | 31 |
+
+The key finding is that 56/63 session-4 and 31/35 session-5 hard-cap exits fired before the recorded history had crossed a -8% loss on this fee-independent return basis. In session 5, seven hard-cap triggers were even at or above zero after adding back only the fixed network fee. The hard-cap label therefore often describes a fee-adjusted net-return boundary, not an underlying -8% market/curve drawdown.
+
+**Important limitation:** this is a shadow trigger-basis diagnostic. The history ends at the original trigger; it does not establish that the position would never later have crossed -8%, nor does it simulate the alternate trigger's successor fill. Do not interpret the 56 and 31 counts as profitable avoided exits or as evidence to adopt a new -8% stop.
+
+The immediate research implication is to separate two calculations:
+1. **Market/strategy risk state:** evaluate adaptive protective and hard-loss boundaries on a return series that does not let a fixed network fee change the apparent price-loss threshold with stake size.
+2. **Economic net outcome:** subtract actual fixed network fees, curve/protocol fees, and execution slippage when calculating PnL and position feasibility.
+
+The precise-depth v4 policy produces the same trade status, trigger timing, exit slot, and numerical outcomes as v3 on both archived sessions; only the reason labels carry the v4 suffix. In these samples, the precise-depth variant did not change decisions or outcomes. It must not be presented as an improvement over v3.
+
+## 7. Decision and next experiments
 
 1. Keep fixed-fee share as a separate **position feasibility / sizing constraint**, not as a market signal and not as a stop-loss substitute.
 2. Do not compare stop policies solely on net percentage returns when stake sizes differ; report dollar PnL, fee dollars, fee share, modeled reserve-price return, and trigger-to-fill gap separately.
