@@ -1246,3 +1246,20 @@ Completed the follow-up audit on the archived session-4 and session-5 baseline r
 ### Next experiment
 
 Separate per-entry exit quality from portfolio capacity. Run a shadow per-entry v3/v5 replay on all 73/54 candidates without slot blocking, retaining actual policy-specific stake and full execution costs; compare outcomes and unresolved coverage. Keep the real three-slot portfolio replay alongside it as the deployability constraint. Do not tune thresholds on these sessions; freeze any candidate before testing on a genuinely separate session.
+
+
+## 2026-12-27 — independent per-entry shadow and changed-exit attribution
+
+Completed a per-entry shadow replay that removes portfolio slot blocking and cumulative session-loss recycling. All candidates were replayed under both v3 and v5 using the same 5,747,126-lamport initial per-position risk slice (2.262% round-trip fixed-fee share), exact reserve paths, event fees and modeled slippage.
+
+- Independent shadow report: [ADAPTIVE_V5_INDEPENDENT_PER_ENTRY_SHADOW_2026-12-27.md](ADAPTIVE_V5_INDEPENDENT_PER_ENTRY_SHADOW_2026-12-27.md).
+- Changed-exit report: [ADAPTIVE_V5_CHANGED_EXIT_ATTRIBUTION_2026-12-27.md](ADAPTIVE_V5_CHANGED_EXIT_ATTRIBUTION_2026-12-27.md).
+- Session 4 (73 candidates): v3 66 resolved/7 unresolved; v5 64/9. Mean -9.18% vs -8.44%, but v5 median and p10 were worse. Of 64 jointly resolved pairs, 52 identical, 5 v5 better, 7 worse.
+- Session 5 (54 candidates): both 50 resolved/4 unresolved. Mean -5.28% v3 vs -5.53% v5; v5 median slightly worse, p10/worst identical. Of 50 jointly resolved pairs, 32 identical, 7 better, 11 worse.
+- Changed-exit attribution covers 14 session-4 candidates (including 2 v5 no-trigger unresolved cases) and 18 session-5 candidates. The fee add-back changes absolute thresholds: at this stake, economic hard-loss threshold becomes -10.262% and economic trailing activation becomes +1.738% peak. This explains some timing changes, but not an edge.
+- No v5 rule promoted. Validation [52070313036](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070313036) passed 174 tests. Audits [session 4](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070312978) and [session 5](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52070312947).
+- Session 6 remains sealed; live signing/trading remain disabled.
+
+### Next experiment
+
+Freeze v3 as the baseline and v5 as a non-promoted comparison. Do not parameter-sweep sessions 4/5. The next research should use a genuinely separate session and test whether the fee-independent basis generalizes. If no independent session is available, continue only with explanatory microstructure attribution—e.g. how the rolling external-flow window changes between v3 and v5 trigger states—and do not claim strategy improvement.
