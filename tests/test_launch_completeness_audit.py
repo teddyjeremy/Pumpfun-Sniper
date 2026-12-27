@@ -18,7 +18,7 @@ class LaunchCompletenessAuditTests(unittest.TestCase):
 
     def write_jsonl(self, name, rows):
         path = self.root / name
-        path.write_text("".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8")
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         return str(path)
 
     def test_uses_deadline_not_last_trade_to_measure_window(self):
