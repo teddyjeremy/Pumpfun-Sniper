@@ -31,6 +31,8 @@ jobs:
           node --check collector/parsed-stream.mjs
           node --check analysis/fetch_session5_creator_transition_transactions.mjs
           node analysis/test-session5-creator-transition-rpc.mjs
+          node --check analysis/trace_session5_creator_update_transactions.mjs
+          node analysis/test-session5-creator-update-trace.mjs
           node --check collector/creator-updates.mjs
           node analysis/test-creator-update-parser.mjs
           node --check analysis/build-coin-windows.mjs
