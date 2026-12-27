@@ -44,6 +44,7 @@ class Run13MultitimeEntryContextTests(unittest.TestCase):
             "creator_fee_basis_points": 0,
             "transaction_fee_lamports": 0,
             "slot": 10,
+            "elapsed_ms": 1000,
         }
         future = {
             "post": (40_000_000_000, 1_000_000),
