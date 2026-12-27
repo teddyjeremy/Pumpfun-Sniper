@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
+const PUMP_AMM_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
 const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
 
@@ -195,7 +197,22 @@ export function collectCreatorTransitionCandidates(signatureResults) {
   );
 }
 
-const MIGRATE_BONDING_CURVE_CREATOR_EVENT_DISCRIMINATOR = Buffer.from("9ba768dcd56cf303", "hex");
+const CREATOR_EVENT_DEFINITIONS = [
+  { event_type: "MigrateBondingCurveCreatorEvent", length: 176 },
+  { event_type: "SetCreatorEvent", length: 112 },
+  { event_type: "SetMetaplexCreatorEvent", length: 144 },
+  { event_type: "AdminCtoEvent", length: 176 },
+  { event_type: "MigratePoolCoinCreatorEvent", length: 176 },
+  { event_type: "AdminCtoPoolEvent", length: 144 },
+  { event_type: "SetBondingCurveCoinCreatorEvent", length: 144 },
+  { event_type: "SetMetaplexCoinCreatorEvent", length: 144 }
+].map((definition) => ({
+  ...definition,
+  discriminator: createHash("sha256")
+    .update("event:" + definition.event_type)
+    .digest()
+    .subarray(0, 8)
+}));
 
 export function encodeBase58(bytes) {
   const buffer = Buffer.from(bytes);
@@ -211,7 +228,11 @@ export function encodeBase58(bytes) {
   return "1".repeat(leadingZeroes) + encoded;
 }
 
-export function decodeMigrateBondingCurveCreatorEvents(logs = []) {
+function pubkeyAt(bytes, offset) {
+  return encodeBase58(bytes.subarray(offset, offset + 32));
+}
+
+export function decodeCreatorFieldUpdateEvents(logs = []) {
   const events = [];
   for (const line of logs) {
     const marker = "Program data: ";
@@ -220,20 +241,84 @@ export function decodeMigrateBondingCurveCreatorEvents(logs = []) {
     let bytes;
     try { bytes = Buffer.from(line.slice(index + marker.length).trim(), "base64"); }
     catch { continue; }
-    if (bytes.length < 176
-        || !bytes.subarray(0, 8).equals(MIGRATE_BONDING_CURVE_CREATOR_EVENT_DISCRIMINATOR)) continue;
-    events.push({
-      timestamp: Number(bytes.readBigInt64LE(8)),
-      mint: encodeBase58(bytes.subarray(16, 48)),
-      bonding_curve: encodeBase58(bytes.subarray(48, 80)),
-      sharing_config: encodeBase58(bytes.subarray(80, 112)),
-      old_creator: encodeBase58(bytes.subarray(112, 144)),
-      new_creator: encodeBase58(bytes.subarray(144, 176)),
-      new_creator_equals_sharing_config: encodeBase58(bytes.subarray(80, 112))
-        === encodeBase58(bytes.subarray(144, 176))
-    });
+    const definition = CREATOR_EVENT_DEFINITIONS.find((candidate) =>
+      bytes.length >= candidate.length && bytes.subarray(0, 8).equals(candidate.discriminator)
+    );
+    if (!definition) continue;
+    const timestamp = Number(bytes.readBigInt64LE(8));
+    let event;
+    switch (definition.event_type) {
+      case "MigrateBondingCurveCreatorEvent": {
+        const sharingConfig = pubkeyAt(bytes, 80);
+        const newCreator = pubkeyAt(bytes, 144);
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), bonding_curve: pubkeyAt(bytes, 48),
+          sharing_config: sharingConfig, old_creator: pubkeyAt(bytes, 112),
+          new_creator: newCreator, new_creator_equals_sharing_config: newCreator === sharingConfig
+        };
+        break;
+      }
+      case "SetCreatorEvent":
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), bonding_curve: pubkeyAt(bytes, 48),
+          creator: pubkeyAt(bytes, 80), new_creator: pubkeyAt(bytes, 80)
+        };
+        break;
+      case "SetMetaplexCreatorEvent":
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), bonding_curve: pubkeyAt(bytes, 48),
+          metadata: pubkeyAt(bytes, 80), creator: pubkeyAt(bytes, 112),
+          new_creator: pubkeyAt(bytes, 112)
+        };
+        break;
+      case "AdminCtoEvent":
+        event = {
+          timestamp, authority: pubkeyAt(bytes, 16), mint: pubkeyAt(bytes, 48),
+          bonding_curve: pubkeyAt(bytes, 80), old_creator: pubkeyAt(bytes, 112),
+          new_creator: pubkeyAt(bytes, 144)
+        };
+        break;
+      case "MigratePoolCoinCreatorEvent": {
+        const sharingConfig = pubkeyAt(bytes, 80);
+        const newCreator = pubkeyAt(bytes, 144);
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), pool: pubkeyAt(bytes, 48),
+          sharing_config: sharingConfig, old_creator: pubkeyAt(bytes, 112),
+          new_creator: newCreator, new_creator_equals_sharing_config: newCreator === sharingConfig
+        };
+        break;
+      }
+      case "AdminCtoPoolEvent":
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), pool: pubkeyAt(bytes, 48),
+          old_creator: pubkeyAt(bytes, 80), new_creator: pubkeyAt(bytes, 112)
+        };
+        break;
+      case "SetBondingCurveCoinCreatorEvent":
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), pool: pubkeyAt(bytes, 48),
+          bonding_curve: pubkeyAt(bytes, 80), creator: pubkeyAt(bytes, 112),
+          new_creator: pubkeyAt(bytes, 112)
+        };
+        break;
+      case "SetMetaplexCoinCreatorEvent":
+        event = {
+          timestamp, mint: pubkeyAt(bytes, 16), pool: pubkeyAt(bytes, 48),
+          metadata: pubkeyAt(bytes, 80), creator: pubkeyAt(bytes, 112),
+          new_creator: pubkeyAt(bytes, 112)
+        };
+        break;
+      default:
+        continue;
+    }
+    events.push({ event_type: definition.event_type, ...event });
   }
   return events;
+}
+
+export function decodeMigrateBondingCurveCreatorEvents(logs = []) {
+  return decodeCreatorFieldUpdateEvents(logs)
+    .filter((event) => event.event_type === "MigrateBondingCurveCreatorEvent");
 }
 
 
