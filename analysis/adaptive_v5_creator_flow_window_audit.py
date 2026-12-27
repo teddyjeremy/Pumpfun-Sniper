@@ -32,6 +32,7 @@ def classify_window(events, raw_by_line):
     }
     external_seller_volumes = defaultdict(int)
     creators = set()
+    event_rows = []
     missing_raw = 0
     for event in events:
         totals["event_count"] += 1
@@ -68,6 +69,12 @@ def classify_window(events, raw_by_line):
 
         totals[f"{category}_{side}_count"] += 1
         totals[f"{category}_{side}_lamports"] += amount
+        event_rows.append({
+            "input_line": int(event.get("input_line", -1)),
+            "user": user, "creator": creator,
+            "side": side, "sol_amount_lamports": amount,
+            "identity_classification": category,
+        })
         if category == "confirmed_external":
             totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
             if not is_buy:
@@ -79,6 +86,7 @@ def classify_window(events, raw_by_line):
         "missing_raw_event_count": missing_raw,
         "creator_identity_variant_count": len(creators),
         "creator_identities": sorted(creators),
+        "event_rows": event_rows,
         "unique_confirmed_external_sellers": len(external_seller_volumes),
         "repeat_confirmed_external_sellers": sum(1 for _, n in external_seller_volumes.items() if n > 1),
         "top_confirmed_external_seller_share": (
