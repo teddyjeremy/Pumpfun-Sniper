@@ -52,6 +52,9 @@ class AdaptiveV5ChangedExitAttributionTests(unittest.TestCase):
         self.assertEqual(result["summary"]["identical_exit_return_count"], 1)
         self.assertEqual(result["summary"]["v5_triggered_later_count"], 1)
         self.assertEqual(result["summary"]["same_trigger_index_count"], 1)
+        self.assertEqual(result["summary"]["changed_joint_resolved_pairs"], 1)
+        self.assertEqual(result["summary"]["changed_pairs_flow_condition_entered_count"], 0)
+        self.assertEqual(result["summary"]["changed_pairs_external_sell_count_delta"]["median"], 0)
 
 
 if __name__ == "__main__":
