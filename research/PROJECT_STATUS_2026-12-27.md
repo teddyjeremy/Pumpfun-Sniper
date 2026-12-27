@@ -39,3 +39,21 @@ This correction fixes a material identity attribution error. It does not create 
 5. Use Session 6 only after feature definitions and evaluation protocol are frozen.
 
 No Helius collection was performed for this correction/replay. Live signing and real-money execution remain disabled.
+
+
+## Latest feature-family experiment — 2026-12-27
+
+The prior-only five-session feature-family ablation completed in [run 52110787399](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52110787399), artifact [17975634809](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52110787399/artifacts/17975634809).
+
+- 1,318 replay candidate rows: 888 no-entry abstentions, 430 entry attempts, 121 resolved and 309 entered-unresolved.
+- Session 1 was the normalization warm-up. Sessions 2–5 contributed 110 resolved scored entries (15 positive, 95 non-positive).
+- Declared launch-creator selling was the only family with a statistically significant association with continuous resolved net return after the five-family correction: within-session weighted Spearman +0.270, permutation p=0.0035, BH q=0.0175.
+- This is not a winner signal: within-session AUC was 0.522 in the only session with both outcome classes (52 entries). Treat it as a possible loss-severity/context feature requiring independent confirmation, not an entry rule.
+- Market/curve, external flow and participant families were not significant. Chain observability was not significant.
+- The test still uses the existing first-external-buy entry family. Alternative executable entry timings have not yet been compared.
+
+Full result and limits: [ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md](ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md).
+
+### Next step
+
+Freeze this result. Do not tune creator thresholds on sessions 1–5. Prepare a predeclared Session 6 confirmation of the creator-flow association, and separately design matched exact-chain experiments for genuinely different entry timings. Keep Session 6 sealed until the test protocol is fixed. Live signing/trading remain disabled.
