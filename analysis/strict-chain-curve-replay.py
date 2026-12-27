@@ -238,6 +238,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "event_fee_mode":"protocol + creator bps from each corresponding TradeEvent" if fee_mode == "event" else None,
         "adverse_slippage_bps_each_side":slippage_bps,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
+        "creator_identity_mode":"declared launch creator plus per-TradeEvent creator" if launch_creators is not None else "legacy per-TradeEvent creator only; not suitable for creator-aware research",
         "external_identity_exclusion":"wallet must differ from both declared launch creator (creator_arg, legacy creator fallback) and per-TradeEvent creator role; create payer is not substituted",
         "launch_creator_identity_coverage":"reported per screened mint; when a launches file is supplied, mints without a declared creator are fail-closed as no external-flow candidates",
         "exit":"only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain",
@@ -252,7 +253,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--trade-events",required=True)
     ap.add_argument("--reserve-chains",required=True)
-    ap.add_argument("--launches",help="launches.jsonl used to exclude the immutable declared launch creator from external flow")
+    ap.add_argument("--launches",required=True,help="launches.jsonl required to exclude the immutable declared launch creator from external flow")
     ap.add_argument("--stake-usd",type=float,default=1.0)
     ap.add_argument("--sol-usd",type=float,default=58.0)
     ap.add_argument("--network-fee-lamports",type=int,default=65000)
