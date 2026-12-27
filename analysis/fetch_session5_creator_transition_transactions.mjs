@@ -204,15 +204,28 @@ async function main() {
   const rawPath = args.get("--raw-transactions");
   const outputPath = args.get("--output-jsonl");
   const summaryPath = args.get("--summary");
+  const priorTargetedPath = args.get("--prior-targeted");
   const apiKey = process.env.HELIUS_API_KEY;
   if (!tradePath || !rawPath || !outputPath || !summaryPath || !apiKey) {
     throw new Error("Required: --trade-events, --raw-transactions, --output-jsonl, --summary and HELIUS_API_KEY");
   }
-  const [tradeRows, rawRows] = await Promise.all([readJsonl(tradePath), readJsonl(rawPath)]);
+  const [tradeRows, rawRows, priorRows] = await Promise.all([
+    readJsonl(tradePath), readJsonl(rawPath),
+    priorTargetedPath ? readJsonl(priorTargetedPath) : Promise.resolve([])
+  ]);
   const existing = new Set(rawRows.map((row) => row.signature).filter(Boolean));
   const targets = buildTargets(tradeRows, existing);
+  const reusableBySignature = new Map(priorRows
+    .filter((row) => ["success", "failed"].includes(row.inspection?.status))
+    .map((row) => [row.signature, row]));
+  const reusable = targets
+    .map((target) => reusableBySignature.get(target.signature))
+    .filter(Boolean);
+  const reusableSignatures = new Set(reusable.map((row) => row.signature));
+  const pending = targets.filter((target) => !reusableSignatures.has(target.signature));
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
-  const results = await mapLimit(targets, 1, (target) => fetchOne(endpoint, target));
+  const fetched = await mapLimit(pending, 4, (target) => fetchOne(endpoint, target));
+  const results = [...reusable, ...fetched];
   await fs.writeFile(outputPath, results.map((row) => JSON.stringify(row)).join("\n") + "\n");
   const mismatch = results.filter((row) => row.target.target_kinds.includes("launch_creator_mismatch_sell"));
   const transitions = results.filter((row) => row.target.target_kinds.includes("creator_field_transition_first_event"));
@@ -220,6 +233,8 @@ async function main() {
   const summary = {
     research_only: true,
     target_signature_count: targets.length,
+    requested_now_count: pending.length,
+    reused_prior_transaction_count: reusable.length,
     mismatch_sell_signature_count: mismatch.length,
     transition_first_event_signature_count: transitions.length,
     fetched_transaction_count: results.filter((row) => ["success", "failed"].includes(row.inspection.status)).length,
