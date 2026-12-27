@@ -80,6 +80,10 @@ The original five raw session artifacts were inspected directly (no RPC calls) a
 
 The archived workflow now runs [parsed_stream_metadata_coverage_audit.py](../analysis/parsed_stream_metadata_coverage_audit.py) for each of the five sessions and uploads the results.
 
+PR [#16](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/16) also updates future Parsed Streams TradeEvents to carry transaction-level fee lamports and fee payer, plus optional compute units, block time and transaction index when the stream supplies them. These values are repeated on each TradeEvent from the same signature and must be deduplicated by signature when accounting for transaction costs. Historical archives are unchanged; transaction_index and blockTime remain null where the source did not provide them.
+
+PR [#18](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/18) adds a reserve-chain-ordered entry timing replay. It orders same-slot candidate transactions by linear reserve-chain position, treats multiple same-mint TradeEvents from one signature as one trigger transaction, quotes entry only after that transaction's final same-mint event, and abstains when candidates cannot be ordered. Its archived five-session run is pending.
+
 ### Next step
 
 Use reserve-chain position—not local receipt arrival order—to select triggers when candidates lie in the same linear component. Explicitly abstain when candidate events cannot be ordered across components. Add transaction fee and fee-payer fields to every compact TradeEvent for future collections. Keep the receipt-time 2s/10s admission window labelled provisional until chain-time is available. Any historical RPC fee backfill must be resumable, cached, rate-limited and budget-approved. Do not promote or tune an entry rule on sessions 1–5; keep Session 6 sealed and live signing/trading disabled.
