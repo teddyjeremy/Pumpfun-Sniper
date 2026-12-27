@@ -9,6 +9,8 @@ on:
       - "tests/test_dynamic_exit_replay.py"
       - "analysis/adaptive_v5_occupancy_audit.py"
       - "tests/test_adaptive_v5_occupancy_audit.py"
+      - "analysis/adaptive_exit_independent_shadow.py"
+      - "tests/test_adaptive_exit_independent_shadow.py"
   workflow_dispatch:
 
 permissions:
@@ -89,6 +91,17 @@ jobs:
             --reserve-chains replay-output/reserve_chains.jsonl \
             --max-open-positions 3 \
             --output fee-floor-audit/matched-occupancy-audit.json
+      - name: Run independent per-entry v3/v5 shadow replay
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          python analysis/adaptive_exit_independent_shadow.py \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains replay-output/reserve_chains.jsonl \
+            --fee-mode event --slippage-bps 100 --screen-mode all \
+            --stake-usd 5 --account-equity-usd 1000 --risk-budget-pct 0.1 \
+            --stress-loss-pct 100 --max-exit-impact-bps 20 \
+            --max-open-positions 3 --exit-horizon-ms 0 \
+            --output fee-floor-audit/independent-shadow.json
       - name: Upload session-5 fee-floor sensitivity
         uses: actions/upload-artifact@v4
         with:
