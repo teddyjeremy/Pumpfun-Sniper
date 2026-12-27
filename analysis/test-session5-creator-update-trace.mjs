@@ -128,4 +128,7 @@ assert.equal(inspection.pump_program_instruction_count, 1);
 assert.equal(inspectCreatorTransitionTransaction(null, intervals[0], "missing").status, "not_found");
 
 console.log("Session-5 creator update trace tests passed.");
-\nassert.equal(retryDelayMs(0, 5000), 5000);\nassert.ok(retryDelayMs(0, 0) >= 1600 && retryDelayMs(0, 0) <= 2400);\nassert.ok(retryDelayMs(10, null) <= 72000);\n
+ 
+assert.equal(retryDelayMs(0, 5000), 5000);
+assert.ok(retryDelayMs(0, 0) >= 1600 && retryDelayMs(0, 0) <= 2400);
+assert.ok(retryDelayMs(10, null) <= 36000);
