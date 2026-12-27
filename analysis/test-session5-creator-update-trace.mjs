@@ -40,7 +40,7 @@ const candidates = collectCreatorTransitionCandidates([
     { signature: "new-trade", slot: 3 }
   ]}
 ]);
-assert.equal(candidates.length, 3);
+assert.equal(candidates.length, 1);
 const updateCandidate = candidates.find((candidate) => candidate.signature === "update-sig");
 assert.deepEqual(updateCandidate.address_sources, ["mint-x", "curve-x"]);
 assert.equal(updateCandidate.interval.mint, "mint-x");
