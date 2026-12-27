@@ -147,15 +147,16 @@ def external_event(row, launch):
     wallet = row.get("user") or row.get("trader") or row.get("buyer")
     launch_creator = (launch.get("creator_arg") or launch.get("create_user")
                       or launch.get("creator"))
-    event_creator = row.get("creator")
+    event_creator = row.get("trade_event_creator") or row.get("creator")
     return bool(wallet and wallet != launch_creator and wallet != event_creator)
 
 
-def snapshot_features(chain, launch, snapshot_ms):
-    observed = [row for row in chain if int(row["elapsed_ms"]) <= snapshot_ms]
-    if not observed:
+def snapshot_features(states, flow_events, launch, snapshot_ms):
+    observed_states = [row for row in states if int(row["elapsed_ms"]) <= snapshot_ms]
+    if not observed_states:
         return None
-    external = [row for row in observed if external_event(row, launch)]
+    observed_flow = [row for row in flow_events if int(row["elapsed_ms"]) <= snapshot_ms]
+    external = [row for row in observed_flow if external_event(row, launch)]
     buys = [row for row in external if row.get("is_buy")]
     sells = [row for row in external if not row.get("is_buy")]
     wallet_buy = Counter()
@@ -171,7 +172,7 @@ def snapshot_features(chain, launch, snapshot_ms):
     signed = lambda rows: sum(r["sol"] if r.get("is_buy") else -r["sol"] for r in rows)
     first_net, second_net = signed(first_half), signed(second_half)
     initial = chain[0]["pre"][0] / chain[0]["pre"][1]
-    current = observed[-1]["post"][0] / observed[-1]["post"][1]
+    current = observed_states[-1]["post"][0] / observed_states[-1]["post"][1]
     return {
         "snapshot_ms": snapshot_ms,
         "net_buy_depth": (sum(r["sol"] for r in buys) - sum(r["sol"] for r in sells)) / 30,
@@ -182,7 +183,7 @@ def snapshot_features(chain, launch, snapshot_ms):
         "top_buyer_share": max(shares, default=0),
         "buy_flow_decay": (second_net - first_net) / (abs(first_net) + abs(second_net) + 1e-9),
         "price_multiple": current / initial,
-        "snapshot_slot": max(int(r["slot"]) for r in observed),
+        "snapshot_slot": max(int(r["slot"]) for r in observed_states),
     }
 
 
@@ -240,13 +241,14 @@ def audit(launches_path, trades_path, events_path):
         if any(int(a["elapsed_ms"]) > int(b["elapsed_ms"])
                for a, b in zip(executable, executable[1:])):
             continue
-        chains[mint] = executable
+        chains[mint] = {"events": full_chain, "states": executable}
 
     per_time = {}
     for snapshot_ms in SNAPSHOTS_MS:
         outcomes, features, counts = {}, {}, Counter()
-        for mint, chain in chains.items():
-            feature = snapshot_features(chain, cohort[mint], snapshot_ms)
+        for mint, chain_data in chains.items():
+            chain = chain_data["states"]
+            feature = snapshot_features(chain, chain_data["events"], cohort[mint], snapshot_ms)
             if feature is None:
                 counts["no_snapshot"] += 1
                 continue
