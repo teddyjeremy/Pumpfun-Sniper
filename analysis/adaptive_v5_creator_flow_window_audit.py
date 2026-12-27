@@ -274,7 +274,8 @@ def build_audit(payload, raw_path, chain_path):
                     component_identities[component_id] = component_identity_audit(chain, raw_by_line)
                 trigger_index = int(trigger_index)
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
-                attribution = classify_window(window, raw_by_line)
+                candidate_creator_wallets = set(component_identities[component_id]["creator_identity_event_counts"])
+                attribution = classify_window(window, raw_by_line, candidate_creator_wallets)
             details.append({
                 "mint": trade["mint"], "entry_source_line": entry_line,
                 "entry_slot": trade["entry_slot"], "status": trade.get("status"),
@@ -311,8 +312,14 @@ def build_audit(payload, raw_path, chain_path):
             "v5_legacy_flow_flag": fb.get("legacy_flow_flag"),
             "v3_confirmed_external_flow_flag": fa.get("confirmed_external_flow_flag"),
             "v5_confirmed_external_flow_flag": fb.get("confirmed_external_flow_flag"),
+            "v3_candidate_filtered_flow_flag": fa.get("candidate_filtered_flow_flag"),
+            "v5_candidate_filtered_flow_flag": fb.get("candidate_filtered_flow_flag"),
             "v3_ambiguous_creator_sells": fa.get("ambiguous_creator_sell_count"),
             "v5_ambiguous_creator_sells": fb.get("ambiguous_creator_sell_count"),
+            "v3_creator_identity_variant_sells": fa.get("creator_identity_variant_sell_count"),
+            "v5_creator_identity_variant_sells": fb.get("creator_identity_variant_sell_count"),
+            "v3_component_creator_mismatch_sells": a.get("component_creator_wallet_mismatch_external_sell_count"),
+            "v5_component_creator_mismatch_sells": b.get("component_creator_wallet_mismatch_external_sell_count"),
             "v3_creator_sells": fa.get("creator_sell_count"),
             "v5_creator_sells": fb.get("creator_sell_count"),
         })
