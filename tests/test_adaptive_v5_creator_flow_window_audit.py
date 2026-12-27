@@ -36,7 +36,7 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
                 "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 1,
                 "creator_sell_count": 1, "creator_identity_variant_count": 1,
                 "confirmed_external_sell_count": 1,
-                "ambiguous_creator_sell_share_of_all_sells": 0.25,
+                "ambiguous_creator_sell_event_share_of_all_sell_events": 0.25,
                 "unique_confirmed_external_sellers": 1,
                 "repeat_confirmed_external_sellers": 0,
                 "top_confirmed_external_seller_share": 1.0,
