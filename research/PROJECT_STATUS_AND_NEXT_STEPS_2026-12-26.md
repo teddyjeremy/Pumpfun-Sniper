@@ -1282,17 +1282,18 @@ Do not retune v3/v5 on sessions 4/5. The only valid performance decision require
 
 ## 2026-12-27 — creator identity and external-flow attribution
 
-Completed a point-in-time creator identity audit on session 4 and session 5, plus a complete session-5 raw-transaction signer verification.
+Completed the point-in-time creator identity audit on session 4 and session 5, plus a complete session-5 signer verification and a first creator-migration instruction trace.
 
 - Report: [ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md](ADAPTIVE_V5_CREATOR_IDENTITY_FLOW_ATTRIBUTION_AUDIT_2026-12-27.md).
 - Launch creator is taken from the creator field on the earliest create TradeEvent. Creator wallets considered at each trigger are limited to the launch creator and creator-field values observed in the reserve-chain prefix through that trigger. Future component events are excluded.
 - Session 4 row-level / launch-plus-prefix-filter / launch-creator-only flow flags: v3 38 / 37 / 33; v5 45 / 44 / 40. Session 5: v3 17 / 14 / 14; v5 28 / 21 / 21. No missing raw rows or ambiguous-creator events in measured trigger windows.
 - Session 5: 26 mints had exactly one creator-field transition; in all 26 the initial creator field matched the create-event launch creator. The launch creator appeared as user on 127 events despite a different current creator field, including 121 sells across 24 mints and 19 wallets, totaling 147.5261 SOL.
-- **121/121 mismatch sells are signer-confirmed:** all identify the launch creator as both fee payer and explicit signer. The original archive held 20; targeted RPC recovered the other 101. Four first-post-transition trade transactions were inspected and did not contain explicit creator-update logs; the actual update instruction remains unidentified.
+- **121/121 mismatch sells are signer-confirmed:** all identify the launch creator as both fee payer and explicit signer. The original archive held 20; targeted RPC recovered the other 101.
+- One mint has a directly observed MigrateBondingCurveCreator instruction between the old and new creator-field events. The launch creator signed that migration; the new creator address is passed as an instruction account. This confirms a concrete migration mechanism for one mint, but does not establish that all 26 transitions use it.
+- First transition-history scan: 52 address queries, 50 at the 1,000-signature limit, one rate-limited query, 11 transaction lookup errors, and one migration instruction found. A paginated retry is underway; missing instructions in other intervals are not conclusive.
 - Conclusion: row-level user-differs-from-current-creator can incorrectly label launch-creator sells as external after creator-field changes. Preserve raw row-level, launch-creator-only, and launch-plus-prefix creator-filtered flow separately. This is a data-quality correction, not a proven strategy edge.
-- Validation [52075095282](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095282) passed 186 tests. Session 4/5 audits [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383714) and [52075095294](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095294).
-- Session 6 remains sealed; live signing/trading remain disabled.
+- Validation [52077571627](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52077571627) passed 188 Python tests plus Node parser tests. Session 4/5 signer audits [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383714) and [52075095294](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095294).
 
 ### Next research
 
-Trace the creator-field transition instruction itself, not just the first trade after it. Use each mint's last old-creator slot and first new-creator slot to query point-in-time mint transaction history, isolate non-TradeEvent transactions in that interval, and inspect their program logs/accounts. Only after identifying the transition transaction should we model creator-update authority, and keep that separate from wallet funding and common-control inference.
+Complete the paginated signature scan and inspect last-old-creator boundary transactions for all 26 mints. Verify whether MigrateBondingCurveCreator or another creator-migration instruction explains the remaining creator-field transitions. Keep signer identity, creator identity, funding provenance, and beneficial-control inference separate. Session 6 remains sealed; live signing/trading remain disabled.
