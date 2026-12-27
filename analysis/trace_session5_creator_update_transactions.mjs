@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const PUMP_AMM_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
-const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;\nconst RPC_CONCURRENCY = 1;
+const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
+const RPC_CONCURRENCY = 1;
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?(?:bonding[_\s-]?curve[_\s-]?)?(?:coin[_\s-]?)?creator|creator[_\s-]?update|admin[_\s-]?cto(?:[_\s-]?pool)?|migrate[_\s-]?(?:bonding[_\s-]?curve|pool[_\s-]?coin)[_\s-]?creator/i;
 
 export function parseJsonlContent(content) {
