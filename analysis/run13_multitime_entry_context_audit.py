@@ -171,7 +171,7 @@ def snapshot_features(states, flow_events, launch, snapshot_ms):
     second_half = [r for r in external if int(r["elapsed_ms"]) > snapshot_ms / 2]
     signed = lambda rows: sum(r["sol"] if r.get("is_buy") else -r["sol"] for r in rows)
     first_net, second_net = signed(first_half), signed(second_half)
-    initial = states[0]["pre"][0] / states[0]["pre"][1]
+    initial = flow_events[0]["pre"][0] / flow_events[0]["pre"][1]
     current = observed_states[-1]["post"][0] / observed_states[-1]["post"][1]
     return {
         "snapshot_ms": snapshot_ms,
