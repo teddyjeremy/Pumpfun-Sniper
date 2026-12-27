@@ -33,18 +33,26 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         )
 
 
-    def test_component_identity_audit_detects_multiple_creator_ids_for_one_mint(self):
-        chain = [{"input_line": 1}, {"input_line": 2}, {"input_line": 3}]
+    def test_component_identity_audit_detects_creator_wallet_as_external(self):
+        chain = [{"input_line": i} for i in range(1, 5)]
         raw = {
-            1: {"creator": "creator-a", "user": "wallet-a", "is_buy": True, "mint": "mint-x"},
-            2: {"creator": "creator-b", "user": "wallet-b", "is_buy": False, "mint": "mint-x"},
-            3: {"creator": "creator-a", "user": "creator-a", "is_buy": False, "mint": "mint-x"},
+            1: {"creator": "creator-a", "user": "creator-b", "is_buy": True,
+                "sol_amount": 10, "mint": "mint-x"},
+            2: {"creator": "creator-b", "user": "wallet-b", "is_buy": False,
+                "sol_amount": 20, "mint": "mint-x"},
+            3: {"creator": "creator-a", "user": "creator-a", "is_buy": False,
+                "sol_amount": 30, "mint": "mint-x"},
+            4: {"creator": "creator-a", "user": "creator-b", "is_buy": False,
+                "sol_amount": 40, "mint": "mint-x"},
         }
         result = component_identity_audit(chain, raw)
         self.assertEqual(result["creator_identity_variant_count"], 2)
         self.assertEqual(result["mint_variant_count"], 1)
         self.assertEqual(result["missing_raw_event_count"], 0)
         self.assertEqual(result["creator_sell_counts_by_identity"], {"creator-a": 1})
+        self.assertEqual(result["creator_wallet_user_event_count"], 3)
+        self.assertEqual(result["creator_wallet_mismatch_external_event_count"], 2)
+        self.assertEqual(result["creator_wallet_mismatch_external_sell_count"], 1)
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
