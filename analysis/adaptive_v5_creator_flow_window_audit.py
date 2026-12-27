@@ -13,24 +13,28 @@ BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
 
-def classify_window(events, raw_by_line):
-    """Separate known creator, confirmed external, ambiguous and unattributed events."""
+def classify_window(events, raw_by_line, candidate_creator_wallets=None):
+    """Compare legacy, row-level and component-filtered external-flow attribution."""
+    candidate_creator_wallets = {str(x) for x in (candidate_creator_wallets or set())}
     totals = {
         "event_count": 0, "buy_count": 0, "sell_count": 0,
         "creator_buy_count": 0, "creator_sell_count": 0,
+        "creator_identity_variant_buy_count": 0, "creator_identity_variant_sell_count": 0,
         "confirmed_external_buy_count": 0, "confirmed_external_sell_count": 0,
         "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 0,
         "unattributed_buy_count": 0, "unattributed_sell_count": 0,
         "creator_buy_lamports": 0, "creator_sell_lamports": 0,
+        "creator_identity_variant_buy_lamports": 0, "creator_identity_variant_sell_lamports": 0,
         "confirmed_external_buy_lamports": 0, "confirmed_external_sell_lamports": 0,
         "ambiguous_creator_buy_lamports": 0, "ambiguous_creator_sell_lamports": 0,
         "unattributed_buy_lamports": 0, "unattributed_sell_lamports": 0,
-        "legacy_external_flow_net_lamports": 0,
-        "legacy_external_sell_count": 0,
-        "confirmed_external_flow_net_lamports": 0,
-        "confirmed_external_sell_count": 0,
+        "legacy_external_flow_net_lamports": 0, "legacy_external_sell_count": 0,
+        "confirmed_external_flow_net_lamports": 0, "confirmed_external_sell_count": 0,
+        "candidate_filtered_external_flow_net_lamports": 0,
+        "candidate_filtered_external_sell_count": 0,
     }
-    external_seller_volumes = defaultdict(int)
+    candidate_seller_volumes = defaultdict(int)
+    row_level_seller_volumes = defaultdict(int)
     creators = set()
     event_rows = []
     missing_raw = 0
@@ -51,58 +55,80 @@ def classify_window(events, raw_by_line):
         if creator:
             creators.add(str(creator))
 
-        # Preserve the exact legacy classifier used by dynamic-exit-replay.py.
+        # Exact legacy behavior: a present user differing from the row creator
+        # is external, including rows whose creator field is missing.
         if user and user != creator:
             totals["legacy_external_flow_net_lamports"] += amount if is_buy else -amount
             if not is_buy:
                 totals["legacy_external_sell_count"] += 1
 
+        row_external = bool(user and creator and user != creator)
         if not user:
             category = "unattributed"
         elif not creator:
-            # Legacy flow code treats this as external, but creator identity is unknown.
             category = "ambiguous_creator"
         elif user == creator:
             category = "creator"
+        elif str(user) in candidate_creator_wallets:
+            category = "creator_identity_variant"
         else:
             category = "confirmed_external"
 
         totals[f"{category}_{side}_count"] += 1
         totals[f"{category}_{side}_lamports"] += amount
+        if row_external:
+            totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
+            if not is_buy:
+                totals["confirmed_external_sell_count"] += 1
+                row_level_seller_volumes[str(user)] += amount
+        if category == "confirmed_external":
+            totals["candidate_filtered_external_flow_net_lamports"] += amount if is_buy else -amount
+            if not is_buy:
+                totals["candidate_filtered_external_sell_count"] += 1
+                candidate_seller_volumes[str(user)] += amount
         event_rows.append({
             "input_line": int(event.get("input_line", -1)),
             "user": user, "creator": creator,
             "side": side, "sol_amount_lamports": amount,
             "identity_classification": category,
+            "row_level_external": row_external,
+            "candidate_creator_wallet": bool(user and str(user) in candidate_creator_wallets),
         })
-        if category == "confirmed_external":
-            totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
-            if not is_buy:
-                external_seller_volumes[str(user)] += amount
-    total_external_sell = sum(external_seller_volumes.values())
-    sorted_sellers = sorted(external_seller_volumes.items(), key=lambda x: x[1], reverse=True)
+
+    def seller_stats(volumes):
+        total = sum(volumes.values())
+        sorted_sellers = sorted(volumes.items(), key=lambda x: x[1], reverse=True)
+        return {
+            "unique_sellers": len(volumes),
+            "repeat_sellers": sum(1 for _, n in volumes.items() if n > 1),
+            "top_seller_share": sorted_sellers[0][1] / total if total else None,
+            "sell_volume_lamports": total,
+        }
+
+    candidate_seller_stats = seller_stats(candidate_seller_volumes)
+    row_level_seller_stats = seller_stats(row_level_seller_volumes)
     return {
         **totals,
         "missing_raw_event_count": missing_raw,
         "creator_identity_variant_count": len(creators),
         "creator_identities": sorted(creators),
+        "candidate_creator_wallets": sorted(candidate_creator_wallets),
         "event_rows": event_rows,
-        "unique_confirmed_external_sellers": len(external_seller_volumes),
-        "repeat_confirmed_external_sellers": sum(1 for _, n in external_seller_volumes.items() if n > 1),
-        "top_confirmed_external_seller_share": (
-            sorted_sellers[0][1] / total_external_sell if total_external_sell else None),
-        "confirmed_external_sell_volume_lamports": total_external_sell,
+        "candidate_filtered_external_seller_stats": candidate_seller_stats,
+        "row_level_external_seller_stats": row_level_seller_stats,
         "legacy_flow_flag": (
             totals["legacy_external_flow_net_lamports"] <= 0
             and totals["legacy_external_sell_count"] >= 2),
         "confirmed_external_flow_flag": (
             totals["confirmed_external_flow_net_lamports"] <= 0
             and totals["confirmed_external_sell_count"] >= 2),
+        "candidate_filtered_flow_flag": (
+            totals["candidate_filtered_external_flow_net_lamports"] <= 0
+            and totals["candidate_filtered_external_sell_count"] >= 2),
         "ambiguous_creator_sell_event_share_of_all_sell_events": (
             totals["ambiguous_creator_sell_count"] / totals["sell_count"]
             if totals["sell_count"] else None),
     }
-
 
 def component_identity_audit(chain, raw_by_line):
     creator_counts = Counter()
