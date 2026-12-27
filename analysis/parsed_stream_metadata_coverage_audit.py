@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from collections import defaultdict
 
 TRADE_FIELDS = (
     "signature", "slot", "transaction_index", "instruction_index",
@@ -30,14 +31,41 @@ def timestamp_basis_counts(path):
 def audit(trade_events_path, raw_transactions_path, reserve_summary_path=None):
     trade_rows = 0
     trade_signatures = set()
+    trade_rows_by_signature = defaultdict(list)
     trade_counts = {field: 0 for field in TRADE_FIELDS}
     for _, row in read_jsonl(trade_events_path):
         trade_rows += 1
         if row.get("signature"):
             trade_signatures.add(row["signature"])
+            trade_rows_by_signature[row["signature"]].append(row)
         for field in TRADE_FIELDS:
             if row.get(field) is not None:
                 trade_counts[field] += 1
+
+    signature_metadata = {
+        "unique_signatures": len(trade_signatures),
+        "non_null_any": {},
+        "non_null_all": {},
+        "conflicting_values": {},
+        "interpretation": "Signature-level coverage counts a signature as present when at least one TradeEvent row has the field; all means every row for that signature has it. Conflicts count signatures with multiple distinct non-null values.",
+    }
+    for field in TRADE_FIELDS:
+        any_count = 0
+        all_count = 0
+        conflict_count = 0
+        for rows in trade_rows_by_signature.values():
+            values = [row.get(field) for row in rows]
+            present = [value for value in values if value is not None]
+            any_count += bool(present)
+            all_count += len(present) == len(rows)
+            try:
+                distinct = {json.dumps(value, sort_keys=True) for value in present}
+            except TypeError:
+                distinct = {str(value) for value in present}
+            conflict_count += len(distinct) > 1
+        signature_metadata["non_null_any"][field] = any_count
+        signature_metadata["non_null_all"][field] = all_count
+        signature_metadata["conflicting_values"][field] = conflict_count
 
     raw_rows = 0
     raw_by_signature = {}
@@ -99,6 +127,7 @@ def audit(trade_events_path, raw_transactions_path, reserve_summary_path=None):
             "non_null": trade_counts,
             "coverage_pct": {field: pct(value, trade_rows)
                              for field, value in trade_counts.items()},
+            "signature_level_metadata": signature_metadata,
             "timestamp_basis_counts": timestamp_basis_counts(trade_events_path),
         },
         "raw_transactions": {
