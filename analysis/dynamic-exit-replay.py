@@ -18,7 +18,7 @@ SPEC.loader.exec_module(BASE)
 
 POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop", "adaptive_trailing_stop", "adaptive_trailing_stop_v2",
             "thesis_invalidation", "trailing", "flow_exhaustion",
-            "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth")
+            "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
 
 
 def adaptive_trailing_boundary(peak_pct, volatility_pct, current_impact_bps,
@@ -323,10 +323,15 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     previous_observed_slot = entry["_slot"]
     previous_observed_ms = entry.get("_ms")
     previous_observed_net_pct = None
+    previous_observed_policy_pct = None
+    fee_share_pct = (2 * network_fee / stake * 100.0) if stake > 0 else 0.0
+    fee_independent_policy = policy == "adaptive_combined_v5_fee_independent"
     if entry_proceeds is not None:
         entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
         previous_observed_net_pct = entry_mark
-        mark_history.append({"slot": entry["_slot"], "net_pct": entry_mark, "kind": "entry_mark"})
+        previous_observed_policy_pct = entry_mark + fee_share_pct if fee_independent_policy else entry_mark
+        mark_history.append({"slot": entry["_slot"], "net_pct": entry_mark,
+                             "risk_pct": entry_mark + fee_share_pct, "kind": "entry_mark"})
 
     for idx in range(position["entry_pos"] + 1, len(chain)):
         event = chain[idx]
@@ -356,15 +361,18 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         prior_observed_slot = previous_observed_slot
         prior_observed_ms = previous_observed_ms
         prior_observed_net_pct = previous_observed_net_pct
+        risk_pct = net_pct + fee_share_pct if fee_independent_policy else net_pct
+        prior_observed_policy_pct = previous_observed_policy_pct
         prior_trailing_boundary = trailing_boundary
         prior_protective_boundary = protective_boundary
         observations += 1
         last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
-        mark_history.append({"slot": slot, "net_pct": net_pct, "kind": "post_entry_mark"})
-        marks.append(net_pct)
+        mark_history.append({"slot": slot, "net_pct": net_pct, "risk_pct": risk_pct, "kind": "post_entry_mark"})
+        marks.append(risk_pct if fee_independent_policy else net_pct)
         if len(marks) > 6:
             marks.pop(0)
-        peak = net_pct if peak is None else max(peak, net_pct)
+        policy_mark_pct = risk_pct if fee_independent_policy else net_pct
+        peak = policy_mark_pct if peak is None else max(peak, policy_mark_pct)
         history.append(event)
         flow_net, flow_sells = external_flow(history[-5:])
         mark_changes = [marks[i] - marks[i - 1] for i in range(1, len(marks))]
@@ -408,7 +416,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 reason = "hard_loss_cap"
             elif trailing_diagnostics.get("active") and net_pct <= trailing_boundary:
                 reason = "adaptive_trailing_stop_v2"
-        elif policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth"):
+        elif policy in ("adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent"):
             current_impact_integer = estimate_exit_impact_bps(tokens, y)
             current_impact = (
                 estimate_exit_impact_bps_precise(tokens, y)
@@ -428,20 +436,20 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 flow_net, flow_sells, hard_cap_pct, trailing_boundary,
                 activation_pct=4.0, base_giveback_fraction=0.35)
             protective_crossed = (
-                prior_observed_net_pct is not None
-                and prior_observed_net_pct > protective_boundary
-                and net_pct <= protective_boundary
+                prior_observed_policy_pct is not None
+                and prior_observed_policy_pct > protective_boundary
+                and policy_mark_pct <= protective_boundary
             )
             protective_boundary_tightened_past_previous_mark = (
-                prior_observed_net_pct is not None
-                and prior_observed_net_pct <= protective_boundary
-                and prior_observed_net_pct > prior_protective_boundary
+                prior_observed_policy_pct is not None
+                and prior_observed_policy_pct <= protective_boundary
+                and prior_observed_policy_pct > prior_protective_boundary
             )
             trailing_crossed = (
                 trailing_diagnostics.get("active", False)
-                and prior_observed_net_pct is not None
-                and prior_observed_net_pct > trailing_boundary
-                and net_pct <= trailing_boundary
+                and prior_observed_policy_pct is not None
+                and prior_observed_policy_pct > trailing_boundary
+                and policy_mark_pct <= trailing_boundary
             )
             current_impact_precise = estimate_exit_impact_bps_precise(tokens, y)
             entry_impact_precise = position.get("entry_exit_impact_bps_precise")
@@ -461,10 +469,12 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "slot": slot,
                 "elapsed_ms": event_ms,
                 "net_pct": net_pct,
+                "risk_pct": policy_mark_pct,
                 "previous_net_pct": prior_observed_net_pct,
+                "previous_risk_pct": prior_observed_policy_pct,
                 "mark_change_pct_points": (
-                    net_pct - prior_observed_net_pct
-                    if prior_observed_net_pct is not None else None
+                    policy_mark_pct - prior_observed_policy_pct
+                    if prior_observed_policy_pct is not None else None
                 ),
                 "peak_net_pct": peak,
                 "volatility_pct": volatility,
@@ -481,46 +491,38 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 "protective_boundary_crossed_between_observations": protective_crossed,
                 "protective_boundary_tightened_past_previous_mark": protective_boundary_tightened_past_previous_mark,
                 "protective_crossing_gap_pct_points": (
-                    net_pct - prior_observed_net_pct
+                    policy_mark_pct - prior_observed_policy_pct
                     if protective_crossed else None
                 ),
                 "trailing_boundary_pct": trailing_boundary,
                 "previous_trailing_boundary_pct": prior_trailing_boundary,
                 "trailing_boundary_crossed_between_observations": trailing_crossed,
                 "trailing_crossing_gap_pct_points": (
-                    net_pct - prior_observed_net_pct
+                    policy_mark_pct - prior_observed_policy_pct
                     if trailing_crossed else None
                 ),
-                "hard_loss_cap_breached": net_pct <= -hard_cap_pct,
+                "hard_loss_cap_breached": policy_mark_pct <= -hard_cap_pct,
                 "protective_diagnostics": protective_diagnostics,
                 "trailing_diagnostics": trailing_diagnostics,
             })
-            if net_pct <= -hard_cap_pct:
-                reason = "hard_loss_cap"
-            elif net_pct <= protective_boundary:
-                reason = (
-                    "adaptive_protective_stop_v4_precise_depth"
-                    if policy == "adaptive_combined_v4_precise_depth"
-                    else "adaptive_protective_stop_v3"
-                )
-            elif trailing_diagnostics.get("active") and net_pct <= trailing_boundary:
-                reason = (
-                    "adaptive_trailing_stop_v4_precise_depth"
-                    if policy == "adaptive_combined_v4_precise_depth"
-                    else "adaptive_trailing_stop_v3"
-                )
-            elif net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
-                reason = (
-                    "positive_flow_exhaustion_v4_precise_depth"
-                    if policy == "adaptive_combined_v4_precise_depth"
-                    else "positive_flow_exhaustion_v3"
-                )
+            if policy_mark_pct <= -hard_cap_pct:
+                reason = "hard_loss_cap_v5_fee_independent" if fee_independent_policy else "hard_loss_cap"
+            elif policy_mark_pct <= protective_boundary:
+                reason = ("adaptive_protective_stop_v5_fee_independent" if fee_independent_policy
+                          else "adaptive_protective_stop_v4_precise_depth"
+                          if policy == "adaptive_combined_v4_precise_depth" else "adaptive_protective_stop_v3")
+            elif trailing_diagnostics.get("active") and policy_mark_pct <= trailing_boundary:
+                reason = ("adaptive_trailing_stop_v5_fee_independent" if fee_independent_policy
+                          else "adaptive_trailing_stop_v4_precise_depth"
+                          if policy == "adaptive_combined_v4_precise_depth" else "adaptive_trailing_stop_v3")
+            elif policy_mark_pct > 0 and flow_net <= 0 and flow_sells >= 2:
+                reason = ("positive_flow_exhaustion_v5_fee_independent" if fee_independent_policy
+                          else "positive_flow_exhaustion_v4_precise_depth"
+                          if policy == "adaptive_combined_v4_precise_depth" else "positive_flow_exhaustion_v3")
             elif flow_net <= 0 and flow_sells >= 2:
-                reason = (
-                    "entry_flow_thesis_invalidated_v4_precise_depth"
-                    if policy == "adaptive_combined_v4_precise_depth"
-                    else "entry_flow_thesis_invalidated_v3"
-                )
+                reason = ("entry_flow_thesis_invalidated_v5_fee_independent" if fee_independent_policy
+                          else "entry_flow_thesis_invalidated_v4_precise_depth"
+                          if policy == "adaptive_combined_v4_precise_depth" else "entry_flow_thesis_invalidated_v3")
         elif policy == "flow_exhaustion":
             if net_pct > 0 and flow_net <= 0 and flow_sells >= 2:
                 reason = "positive_flow_exhaustion"
@@ -556,6 +558,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if reason:
             trigger = {"trigger_index": idx, "trigger_slot": slot,
                        "trigger_ms": event_ms, "trigger_net_pct": net_pct,
+                       "trigger_risk_pct": policy_mark_pct,
+                       "fixed_network_fee_share_pct": fee_share_pct,
                        "previous_observed_slot": prior_observed_slot,
                        "previous_observed_ms": prior_observed_ms,
                        "previous_observed_net_pct": prior_observed_net_pct,
@@ -567,11 +571,11 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                        "trailing_boundary_breached": (
                            trailing_diagnostics.get("active", False)
                            and net_pct <= trailing_boundary
-                           if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth")
+                           if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
                            else False
                        ),
                        "previous_trailing_boundary_pct": (
-                           prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None),
+                           prior_trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent") else None),
                        "trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
                        "trailing_diagnostics": trailing_diagnostics if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth") else None,
                        "protective_boundary_breached": (
@@ -586,6 +590,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         previous_observed_slot = slot
         previous_observed_ms = event_ms
         previous_observed_net_pct = net_pct
+        previous_observed_policy_pct = policy_mark_pct
 
     if trigger is None:
         reason = "no_executable_post_entry_state" if observations == 0 else "no_exit_trigger_observed"
