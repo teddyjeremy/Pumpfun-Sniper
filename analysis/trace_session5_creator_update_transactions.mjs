@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
+const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?creator|creator[_\s-]?update|migrate[_\s-]?bonding[_\s-]?curve[_\s-]?creator/i;
 
 export function parseJsonlContent(content) {
@@ -286,7 +287,7 @@ export function signaturePageCoversInterval(batch, intervalLow) {
   return Number.isFinite(oldestSlot) && oldestSlot < intervalLow;
 }
 
-async function fetchAddressSignatureRange(endpoint, interval, address, maxPages = 10) {
+async function fetchAddressSignatureRange(endpoint, interval, address, maxPages = MAX_SIGNATURE_PAGES_PER_ADDRESS) {
   const signatures = [];
   let before = null;
   let pages = 0;
@@ -353,7 +354,7 @@ async function main() {
   );
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
   const signatureResults = await mapLimit(addressQueries, 2, ({ interval, address }) =>
-    fetchAddressSignatureRange(endpoint, interval, address, 10)
+    fetchAddressSignatureRange(endpoint, interval, address, MAX_SIGNATURE_PAGES_PER_ADDRESS)
   );
 
   const candidates = collectCreatorTransitionCandidates(signatureResults);
@@ -461,7 +462,8 @@ async function main() {
     additional_signature_pages: signatureResults.reduce((sum, row) => sum + Math.max(0, row.pages - 1), 0),
     address_queries_interval_coverage_complete: signatureResults.filter((row) => row.complete).length,
     address_queries_interval_coverage_incomplete: signatureResults.filter((row) => !row.complete).length,
-    address_queries_at_page_cap: signatureResults.filter((row) => row.pages === 10 && !row.complete).length,
+    address_queries_at_page_cap: signatureResults.filter((row) => row.pages === MAX_SIGNATURE_PAGES_PER_ADDRESS && !row.complete).length,
+    max_signature_pages_per_address: MAX_SIGNATURE_PAGES_PER_ADDRESS,
     address_query_coverage_details: signatureResults.filter((row) => !row.complete).map((row) => ({
       address: row.address, mint: row.interval.mint, pages: row.pages, oldest_slot: row.oldest_slot,
       interval_low_slot: row.interval.last_old_creator_slot, error: row.error
