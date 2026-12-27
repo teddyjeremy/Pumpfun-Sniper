@@ -66,6 +66,35 @@ class FixedNetworkFeeAttributionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.audit_payload(self.payload, network_fee_lamports=-1)
 
+    def test_reports_flow_and_depth_context_at_trigger(self):
+        payload = {
+            "policies": {
+                "adaptive_combined_v3": {
+                    "trades": [
+                        {
+                            "stake_lamports": 1_000_000,
+                            "status": "resolved",
+                            "reason": "hard_loss_cap",
+                            "exit_net_pct": -10.0,
+                            "trigger": {"trigger_net_pct": -9.0},
+                            "trigger_to_fill_gap_pct_points": -1.0,
+                            "adaptive_state_history": [{
+                                "external_flow_net_lamports_last_5": -100,
+                                "external_sell_count_last_5": 2,
+                                "exit_impact_ratio_precise": 0.5,
+                                "volatility_pct": 1.2,
+                            }],
+                        }
+                    ]
+                }
+            }
+        }
+        result = mod.audit_payload(payload)
+        group = result["by_exit_reason"]["hard_loss_cap"]
+        self.assertEqual(group["negative_external_flow_count_at_trigger"], 1)
+        self.assertEqual(group["two_or_more_external_sells_count_at_trigger"], 1)
+        self.assertAlmostEqual(group["median_precise_exit_impact_ratio_at_trigger"], 0.5)
+
     def test_correlation_uses_only_resolved_trade_pairs(self):
         payload = {
             "policies": {
