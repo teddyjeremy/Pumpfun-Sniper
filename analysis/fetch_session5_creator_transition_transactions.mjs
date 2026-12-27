@@ -119,7 +119,12 @@ export function inspectTransaction(result, target) {
   };
 }
 
+let lastRpcRequestAt = 0;
+
 async function rpcGetTransaction(endpoint, signature, commitment) {
+  const elapsed = Date.now() - lastRpcRequestAt;
+  if (elapsed < 1000) await new Promise((resolve) => setTimeout(resolve, 1000 - elapsed));
+  lastRpcRequestAt = Date.now();
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -207,7 +212,7 @@ async function main() {
   const existing = new Set(rawRows.map((row) => row.signature).filter(Boolean));
   const targets = buildTargets(tradeRows, existing);
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
-  const results = await mapLimit(targets, 4, (target) => fetchOne(endpoint, target));
+  const results = await mapLimit(targets, 1, (target) => fetchOne(endpoint, target));
   await fs.writeFile(outputPath, results.map((row) => JSON.stringify(row)).join("\n") + "\n");
   const mismatch = results.filter((row) => row.target.target_kinds.includes("launch_creator_mismatch_sell"));
   const transitions = results.filter((row) => row.target.target_kinds.includes("creator_field_transition_first_event"));
@@ -220,6 +225,14 @@ async function main() {
     fetched_transaction_count: results.filter((row) => ["success", "failed"].includes(row.inspection.status)).length,
     not_found_count: results.filter((row) => row.inspection.status === "not_found").length,
     rpc_error_count: results.filter((row) => row.inspection.status === "rpc_error").length,
+    rpc_error_messages: Object.fromEntries(
+      [...results.filter((row) => row.inspection.status === "rpc_error")
+        .reduce((counts, row) => {
+          const message = row.inspection.error ?? "unknown";
+          counts.set(message, (counts.get(message) ?? 0) + 1);
+          return counts;
+        }, new Map()).entries()]
+    ),
     mismatch_sell_transactions_fetched: fetchedMismatch.length,
     mismatch_launch_creator_fee_payer_matches: fetchedMismatch.filter((row) => row.inspection.launch_creator_is_fee_payer).length,
     mismatch_launch_creator_signer_matches: fetchedMismatch.filter((row) => row.inspection.launch_creator_is_signer).length,
@@ -229,7 +242,7 @@ async function main() {
   };
   await fs.writeFile(summaryPath, JSON.stringify(summary, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
-  if (summary.rpc_error_count > 0) process.exitCode = 1;
+  if (summary.rpc_error_count === targets.length && targets.length > 0) process.exitCode = 1;
 }
 
 if (process.argv[1]?.endsWith("fetch_session5_creator_transition_transactions.mjs")) {
