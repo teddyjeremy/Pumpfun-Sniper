@@ -15,6 +15,8 @@ on:
       - "tests/test_adaptive_v5_changed_exit_attribution.py"
       - "analysis/adaptive_v5_creator_flow_window_audit.py"
       - "tests/test_adaptive_v5_creator_flow_window_audit.py"
+      - "analysis/session5_creator_identity_signer_audit.py"
+      - "tests/test_session5_creator_identity_signer_audit.py"
   workflow_dispatch:
 
 permissions:
@@ -119,6 +121,15 @@ jobs:
             --trade-events "$TRADE_EVENTS" \
             --reserve-chains replay-output/reserve_chains.jsonl \
             --output fee-floor-audit/creator-flow-window-audit.json
+      - name: Verify launch-creator mismatch sells against raw transaction signers
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          RAW_TRANSACTIONS="$(find prior -type f -name raw_transactions.jsonl -print -quit)"
+          test -n "$RAW_TRANSACTIONS"
+          python analysis/session5_creator_identity_signer_audit.py \
+            --trade-events "$TRADE_EVENTS" \
+            --raw-transactions "$RAW_TRANSACTIONS" \
+            --output fee-floor-audit/creator-identity-signer-audit.json
       - name: Upload session-5 fee-floor sensitivity
         uses: actions/upload-artifact@v4
         with:
