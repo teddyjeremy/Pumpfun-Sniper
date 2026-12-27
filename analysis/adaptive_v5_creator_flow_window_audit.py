@@ -29,7 +29,7 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
         "ambiguous_creator_buy_lamports": 0, "ambiguous_creator_sell_lamports": 0,
         "unattributed_buy_lamports": 0, "unattributed_sell_lamports": 0,
         "legacy_external_flow_net_lamports": 0, "legacy_external_sell_count": 0,
-        "confirmed_external_flow_net_lamports": 0, "confirmed_external_sell_count": 0,
+        "confirmed_external_flow_net_lamports": 0, "row_level_external_sell_count": 0,
         "candidate_filtered_external_flow_net_lamports": 0,
         "candidate_filtered_external_sell_count": 0,
     }
@@ -79,7 +79,7 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
         if row_external:
             totals["confirmed_external_flow_net_lamports"] += amount if is_buy else -amount
             if not is_buy:
-                totals["confirmed_external_sell_count"] += 1
+                totals["row_level_external_sell_count"] += 1
                 row_level_seller_volumes[str(user)] += amount
         if category == "confirmed_external":
             totals["candidate_filtered_external_flow_net_lamports"] += amount if is_buy else -amount
@@ -121,7 +121,7 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
             and totals["legacy_external_sell_count"] >= 2),
         "confirmed_external_flow_flag": (
             totals["confirmed_external_flow_net_lamports"] <= 0
-            and totals["confirmed_external_sell_count"] >= 2),
+            and totals["row_level_external_sell_count"] >= 2),
         "candidate_filtered_flow_flag": (
             totals["candidate_filtered_external_flow_net_lamports"] <= 0
             and totals["candidate_filtered_external_sell_count"] >= 2),
@@ -236,7 +236,7 @@ def summarize(rows):
         "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
         "total_creator_identity_variant_sells": sum(w["creator_identity_variant_sell_count"] for w in valid),
-        "total_row_level_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
+        "total_row_level_external_sells": sum(w["row_level_external_sell_count"] for w in valid),
         "total_candidate_filtered_external_sells": sum(w["candidate_filtered_external_sell_count"] for w in valid),
         "median_ambiguous_creator_sell_event_share": statistics.median(
             [w["ambiguous_creator_sell_event_share_of_all_sell_events"] for w in valid
