@@ -24,7 +24,7 @@ def make_trade(mint, sig, wallet, slot, ms, buy, xpre, ypre, sol, tok, creator="
          "fee_basis_points":95,"creator_fee_basis_points":0}
 
 class StrictChainReplayTests(unittest.TestCase):
-    def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed", launch_creators=None):
+    def run_fixture(self, trades, chain_events, screen_mode="frozen", exit_horizon_ms=10_000, fee_mode="fixed", launch_creators=None, max_hold_ms=0):
         with tempfile.TemporaryDirectory() as tmp:
             raw=Path(tmp)/"trade_events.jsonl"
             chains=Path(tmp)/"reserve_chains.jsonl"
@@ -37,7 +37,7 @@ class StrictChainReplayTests(unittest.TestCase):
             creators = (launch_creators if launch_creators is not None
                         else {trades[0]["mint"]: trades[0].get("creator")})
             return mod.replay(raw,chains,1.0,58.0,65000,95,100,
-                              screen_mode,exit_horizon_ms,fee_mode,creators)
+                              screen_mode,exit_horizon_ms,fee_mode,creators,max_hold_ms)
 
     def fixture(self, include_exit=True):
         mint="MintA"; x=30_000_000_000; y=1_000_000_000_000_000
@@ -215,6 +215,53 @@ class StrictChainReplayTests(unittest.TestCase):
                          "no_external_buy_after_two_slot_wait")
         self.assertEqual(result["summary"]["launch_creator_identity_known_mints"], 0)
         self.assertEqual(result["summary"]["launch_creator_identity_missing_mints"], 1)
+
+    def _time_exit_fixture(self, include_deadline=True):
+        mint = "MintTimeExit"
+        x = 30_000_000_000
+        y = 1_000_000_000_000_000
+        trades = []
+        chain = []
+        specs = [
+            ("early-a", "WalletA", 10, 500, True, 400_000_000, 10_000_000_000),
+            ("early-b", "WalletB", 11, 1800, True, 300_000_000, 9_000_000_000),
+            ("entry", "WalletC", 13, 2200, True, 100_000_000, 3_000_000_000),
+            ("pre-deadline", "WalletD", 14, 50000, True, 10_000_000, 300_000_000),
+        ]
+        if include_deadline:
+            # This large buy would cross the TP threshold, but the hard deadline
+            # must take priority and record a TIME exit at this first deadline mark.
+            specs.append(("deadline", "WalletE", 15, 62200, True,
+                          5_000_000_000, 140_000_000_000_000))
+            specs.append(("after-deadline", "WalletF", 16, 64000, True,
+                          5_000_000_000, 140_000_000_000_000))
+        for sig, wallet, slot, ms, buy, sol, tok in specs:
+            row, event = make_trade(mint, sig, wallet, slot, ms, buy, x, y, sol, tok)
+            trades.append(row)
+            chain.append(event)
+            x, y = event["post_state"]
+        return trades, chain
+
+    def test_hard_time_exit_uses_first_observed_later_slot_at_deadline(self):
+        trades, chain = self._time_exit_fixture(True)
+        result = self.run_fixture(trades, chain, "all", 0, "fixed",
+                                  max_hold_ms=60_000)
+        self.assertEqual(result["trades"][0]["entry_ms"], 2200)
+        self.assertEqual(result["trades"][0]["exit"], "TIME")
+        self.assertEqual(result["trades"][0]["exit_ms"], 62200)
+        self.assertEqual(result["summary"]["resolved_total"], 1)
+        self.assertEqual(result["summary"]["resolved_TP_SL"], 0)
+        self.assertEqual(result["summary"]["resolved_TIME"], 1)
+
+    def test_hard_time_exit_without_deadline_mark_remains_unresolved(self):
+        trades, chain = self._time_exit_fixture(False)
+        result = self.run_fixture(trades, chain, "all", 0, "fixed",
+                                  max_hold_ms=60_000)
+        self.assertEqual(result["summary"]["resolved_total"], 0)
+        self.assertEqual(result["summary"]["resolved_TIME"], 0)
+        self.assertEqual(result["trades"][0]["status"], "unresolved")
+        self.assertEqual(result["trades"][0]["reason"],
+                         "no_continuous_later_slot_TP_SL_or_time_exit")
 
     def test_continuous_later_slot_tp_resolves(self):
         trades,chain=self.fixture(True)

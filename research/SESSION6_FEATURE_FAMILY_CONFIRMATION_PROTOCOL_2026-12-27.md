@@ -44,9 +44,11 @@ Use the same model as the S1–S5 prior-only feature-family experiment, with cor
 - Pump fees: protocol plus creator fee basis points from the corresponding TradeEvent.
 - Adverse slippage: 100 bps on each side.
 - Network fee: fixed 65,000 lamports per entry and exit transaction, matching the prior S1–S5 feature-family replay.
-- Exit: first later-slot state in the same exact linear reserve component reaching +8% net TP or -5% net SL.
-- Exit observation horizon: unbounded within the retained session tape (`--exit-horizon-ms 0`); no stale marks, disconnected states or fabricated time exits.
-- Missing fee schedules, entry quotes or continuous TP/SL successors remain unresolved. They are never converted to zero returns or losses.
+- Exit: first later-slot state in the same exact linear reserve component reaching +8% net TP or -5% net SL before the hard deadline.
+- Hard maximum hold: 60,000ms from entry. If neither TP nor SL has occurred, exit at the first observed later-slot state at or after entry + 60,000ms (`--max-hold-ms 60000`).
+- The hard time exit takes priority over TP/SL if the first observed mark at or after the deadline also crosses a threshold.
+- Exit observation horizon: use all available events in the retained session tape (`--exit-horizon-ms 0`) to locate the 60-second mark. No stale marks or disconnected states are used.
+- Missing entry/exit fee schedules, entry quotes or a valid later-slot mark at/after the deadline remain unresolved. They are never converted to zero returns or losses.
 
 This is a reserve-based constant-product paper approximation, not a Pump SDK quote, actual fill, or latency simulation. It does not model priority-fee variability, ATA/rent, failed landing, or all Pump fee components.
 
@@ -79,10 +81,10 @@ The creator family is the declared launch creator only. The per-TradeEvent creat
 
 For each of the five families, report:
 - resolved sample size and positive/non-positive outcome counts;
-- within-session Spearman correlation between family score and resolved net return;
+- within-session Spearman correlation between family score and resolved net return (TP, SL and TIME exits);
 - two-sided within-session permutation p-value using 2,000 permutations and the fixed per-family seeds in the evaluator;
 - Benjamini–Hochberg q-value across all five family tests;
-- within-session AUC only if both outcome classes are present;
+- within-session AUC only if both positive and non-positive net outcomes are present;
 - feature-score coverage and the complete candidate / abstention / entry / unresolved / resolved accounting.
 
 All five family tests are evaluated together. A family association is considered replicated only if its direction is positive, its two-sided permutation p-value is below 0.05, and its BH q-value is below 0.05. This is a feature-association result only; it does not prove that the family identifies winners or produces positive portfolio returns.
@@ -117,7 +119,7 @@ python analysis/strict-chain-curve-replay.py \
   --launches "$SESSION_DIR/launches.jsonl" \
   --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
   --fee-bps 95 --fee-mode event --slippage-bps 100 \
-  --screen-mode all --exit-horizon-ms 0 \
+  --screen-mode all --exit-horizon-ms 0 --max-hold-ms 60000 \
   --output "$SESSION_DIR/strict-chain-replay/all-event-slippage-100bps.json"
 ```
 

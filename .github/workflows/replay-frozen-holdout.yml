@@ -104,8 +104,8 @@ jobs:
               --reserve-chains "$HOLDOUT_DIR/reserve-transition/reserve_chains.jsonl" \
               --launches "$HOLDOUT_DIR/launches.jsonl" \
               --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
-              --fee-bps 95 --slippage-bps "$slippage" \
-              --output "$HOLDOUT_DIR/strict-chain-replay/slippage-${slippage}bps.json"
+              --fee-bps 95 --slippage-bps "$slippage" --exit-horizon-ms 0 --max-hold-ms 60000 \
+              --output "$HOLDOUT_DIR/strict-chain-replay/slippage-${slippage}bps-maxhold-60s.json"
           done
       - name: Run legacy fixed-$1 replay (receipt-time approximation; not chain-validated)
         run: |

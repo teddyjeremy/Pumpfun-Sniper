@@ -889,3 +889,12 @@ The earlier S1–S5 feature-family association report and dynamic walk-forward o
 The feature-family evaluator also now supports a final-session-only evaluation mode: prior sessions train the normalizer, while inferential statistics are computed only for the final holdout session. The preregistered Session 6 procedure is in [SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md](SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md).
 
 **Next:** validate and merge this correction; rerun S1–S5 from their existing GitHub Actions artifacts only; audit creator identity coverage, no-entry abstentions, entered-unresolved outcomes and revised family statistics. Keep Session 6 sealed until that corrected development replay is complete. No new collection, RPC backfill, Session 6 access, wallet signing or live trading.
+
+
+## Creator-aware replay and 60-second outcome horizon — 2026-12-27
+
+The creator-aware strict-chain correction was merged and the archived S1–S5 walk-forward completed successfully (GitHub Actions run `52165342426`). It used no new collection or RPC calls. The corrected 100 bps all-candidate replay covered 1,318 rows with 100% declared launch-creator identity coverage: 889 no-entry abstentions, 429 entry attempts, 121 resolved (16 TP / 105 SL), and 308 entered-unresolved. Resolved-only mean was -6.20% and median -5.29%.
+
+The creator feature family retained a positive within-session rank association across S2–S5 (rho 0.270, permutation p 0.0035, BH q 0.0175), but winner AUC was only 0.522 on the one session with both outcome classes. This is a continuous-return association, not a useful winner classifier or an ENTER rule. The other four families did not survive multiple-testing correction. Dynamic walk-forward paper candidate count remained zero across all tested slippage levels.
+
+The unbounded TP/SL replay still does not match the short-hold sniper. A separate 60-second hard-hold replay is being added: TP/SL before the deadline, otherwise the first observed later-slot mark at/after entry + 60s is a TIME exit; missing deadline marks/fees remain unresolved. This short-hold replay will be used for the final S1–S5 feature-family audit and the preregistered Session 6 confirmation. Session 6 remains sealed until that development replay is validated. No new collection or RPC backfill.

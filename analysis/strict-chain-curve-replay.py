@@ -146,9 +146,10 @@ def screen_mints(rows, mode="frozen"):
             passed[mint]=arr
     return passed,metrics
 
-def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed",launch_creators=None):
+def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bps,screen_mode="frozen",exit_horizon_ms=10_000,fee_mode="fixed",launch_creators=None,max_hold_ms=0):
     if fee_mode not in {"fixed", "event"}: raise ValueError("fee_mode must be fixed or event")
     if screen_mode not in {"frozen", "all"}: raise ValueError("screen_mode must be frozen or all")
+    if max_hold_ms < 0: raise ValueError("max_hold_ms must be >= 0")
     rows=load_raw(raw_path,exit_horizon_ms,launch_creators); raw_by_line={r["_line"]:r for r in rows}; chain_by_line=load_chains(chain_path)
     passed,metrics=screen_mints(rows,screen_mode)
     stake=round(stake_usd/sol_usd*LAMPORTS)
@@ -185,6 +186,7 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             continue
         exit_record=None
         later_slot_events=[]
+        time_exit_failure_reason=None
         for e in chain[pos+1:]:
             event_ms=e.get("elapsed_ms")
             if exit_horizon_ms and event_ms is not None and int(event_ms)>=exit_horizon_ms: continue
@@ -193,16 +195,32 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
             x,y=map(int,e["post_state"])
             raw_exit_event = raw_by_line.get(int(e.get("input_line", 0)))
             # Prefer the source TradeEvent fee schedule, but fall back to fee metadata
-            # embedded in the reserve-chain event. This avoids silently discarding
-            # otherwise valid chain states if line-number joins differ after filtering.
+            # embedded in the reserve-chain event.
             exit_fee_bps = fee_bps if fee_mode == "fixed" else event_fee_bps(raw_exit_event or e)
+            is_time_exit = bool(
+                max_hold_ms and event_ms is not None and
+                int(event_ms) >= entry["_ms"] + max_hold_ms
+            )
             if exit_fee_bps is None:
+                if is_time_exit:
+                    time_exit_failure_reason="time_exit_fee_schedule_missing"
+                    break
                 continue
             proceeds=sell_lamports(tokens,x,y,exit_fee_bps,slippage_bps)
-            if proceeds is None: continue
+            if proceeds is None:
+                if is_time_exit:
+                    time_exit_failure_reason="time_exit_quote_failed"
+                    break
+                continue
             net_pct=((proceeds-2*network_fee)/stake-1)*100
             later_slot_events.append({"slot":eslot,"elapsed_ms":e.get("elapsed_ms"),"net_pct":net_pct,
                 "exit_fee_bps":exit_fee_bps})
+            # The hard time exit takes priority at the first observed later-slot
+            # mark at/after the deadline, even if that mark also crosses TP or SL.
+            if is_time_exit:
+                exit_record={"exit":"TIME","exit_slot":eslot,"exit_ms":e.get("elapsed_ms"),
+                    "exit_net_pct":net_pct,"exit_lamports":proceeds}
+                break
             if net_pct>=8:
                 exit_record={"exit":"TP","exit_slot":eslot,"exit_ms":e.get("elapsed_ms"),
                     "exit_net_pct":net_pct,"exit_lamports":proceeds}; break
@@ -215,16 +233,24 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
                 "entry_wallet":entry["_wallet"],"entry_tokens":tokens,
                 "fee_mode":fee_mode,"entry_fee_bps":entry_fee_bps,
                 "exit_fee_bps":exit_fee_bps,"slippage_bps_each_side":slippage_bps,
-                **exit_record})
+                "max_hold_ms":max_hold_ms or None, **exit_record})
         else:
-            trades.append({"mint":mint,"status":"unresolved","reason":"no_continuous_later_slot_TP_or_SL",
+            reason=time_exit_failure_reason or (
+                "no_continuous_later_slot_TP_SL_or_time_exit" if max_hold_ms
+                else "no_continuous_later_slot_TP_or_SL"
+            )
+            trades.append({"mint":mint,"status":"unresolved","reason":reason,
                 "chain_id":chain_id,"entry_slot":entry["_slot"],"entry_ms":entry["_ms"],
                 "entry_line":entry["_line"],"later_continuous_states":len(later_slot_events),
                 "last_continuous_mark_net_pct":later_slot_events[-1]["net_pct"] if later_slot_events else None})
     resolved=[t for t in trades if t["status"]=="resolved"]
     vals=[t["exit_net_pct"] for t in resolved]
-    summary={"screen_mode":screen_mode,"fee_mode":fee_mode,"exit_horizon_ms":exit_horizon_ms,"screen_passes":len(passed),"entry_attempts":len(trades),
-        "resolved_TP_SL":len(resolved),"unresolved":len(trades)-len(resolved),
+    summary={"screen_mode":screen_mode,"fee_mode":fee_mode,"exit_horizon_ms":exit_horizon_ms,
+        "max_hold_ms":max_hold_ms,"screen_passes":len(passed),"entry_attempts":len(trades),
+        "resolved_total":len(resolved),
+        "resolved_TP_SL":sum(t.get("exit") in {"TP","SL"} for t in resolved),
+        "resolved_TIME":sum(t.get("exit")=="TIME" for t in resolved),
+        "unresolved":len(trades)-len(resolved),
         "TP":sum(t.get("exit")=="TP" for t in resolved),
         "SL":sum(t.get("exit")=="SL" for t in resolved),
         "mean_resolved_net_pct":statistics.mean(vals) if vals else None,
@@ -237,12 +263,14 @@ def replay(raw_path,chain_path,stake_usd,sol_usd,network_fee,fee_bps,slippage_bp
         "fixed_fee_bps_each_side":fee_bps if fee_mode == "fixed" else None,
         "event_fee_mode":"protocol + creator bps from each corresponding TradeEvent" if fee_mode == "event" else None,
         "adverse_slippage_bps_each_side":slippage_bps,
+        "max_hold_ms":max_hold_ms or None,
         "entry":"first observed external buy after max first-2s slot + 2 slots; hypothetical buy quoted at trigger event post-reserves",
         "creator_identity_mode":"declared launch creator plus per-TradeEvent creator" if launch_creators is not None else "legacy per-TradeEvent creator only; not suitable for creator-aware research",
         "external_identity_exclusion":"wallet must differ from both declared launch creator (creator_arg, legacy creator fallback) and per-TradeEvent creator role; create payer is not substituted",
         "launch_creator_identity_coverage":"reported per screened mint; when a launches file is supplied, mints without a declared creator are fail-closed as no external-flow candidates",
-        "exit":"only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain",
-        "no_time_exit":"no stale mark or disconnected state is used as an exit; trades without continuous TP/SL remain unresolved",
+        "exit":("first +8% TP or -5% SL, otherwise first observed later-slot mark at or after entry + max_hold_ms" if max_hold_ms else "only first +8% TP or -5% SL on a later-slot event in same exact linear reserve chain"),
+        "time_exit_priority":"when max_hold_ms is set, the first observed later-slot mark at/after the deadline is a TIME exit before evaluating TP/SL at that mark",
+        "unresolved_time_exit":"if no valid later-slot mark with an applicable fee exists at/after the deadline, remain unresolved; never use a stale or disconnected state",
         "limitations":["constant-product curve approximation, not SDK quote","fixed network fee, no priority-fee variability",
         "no ATA/rent costs","no execution inclusion or latency model","fixed mode retains the historical flat fee assumption; event mode uses protocol + creator bps from each corresponding TradeEvent",
         "event mode does not yet add buyback, cashback, block-zero, or quote-transfer fees; these require instruction-specific accounting",
@@ -262,12 +290,13 @@ def main():
     ap.add_argument("--slippage-bps",type=int,default=100)
     ap.add_argument("--screen-mode",choices=["frozen","all"],default="frozen",help="frozen applies the early-flow screen; all labels every mint with a first-2s observation")
     ap.add_argument("--exit-horizon-ms",type=int,default=10_000,help="exit observation horizon from launch; 0 uses all available events. Entry remains restricted to first 10 seconds.")
+    ap.add_argument("--max-hold-ms",type=int,default=0,help="hard maximum hold duration from entry; 0 disables time exit")
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
     launch_creators=load_launch_creators(args.launches) if args.launches else None
     result=replay(args.trade_events,args.reserve_chains,args.stake_usd,args.sol_usd,
         args.network_fee_lamports,args.fee_bps,args.slippage_bps,args.screen_mode,args.exit_horizon_ms,args.fee_mode,
-        launch_creators)
+        launch_creators,args.max_hold_ms)
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["summary"],indent=2))
 

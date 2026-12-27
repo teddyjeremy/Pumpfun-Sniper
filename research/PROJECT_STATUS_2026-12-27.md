@@ -243,3 +243,27 @@ Correction prepared in branch `research/session6-feature-family-preregistration`
 The old [feature-family report](ENTRY_FEATURE_FAMILY_ABLATION_RESULTS_2026-12-27.md) is marked provisional. Do not rely on its prior creator-family association or outcome counts until the corrected S1–S5 replay is complete.
 
 The preregistered [Session 6 confirmation protocol](SESSION6_FEATURE_FAMILY_CONFIRMATION_PROTOCOL_2026-12-27.md) is in place, but Session 6 remains sealed. Next: validate and merge the correction, let the existing S1–S5 workflow rebuild from archived artifacts only, inspect the new coverage and outcomes, and only then decide whether the frozen Session 6 test can proceed. No new collection, RPC backfill, Session 6 access, wallet signing or live trading occurred.
+
+
+## Creator-aware S1–S5 replay completed; short-hold horizon correction underway — 2026-12-27
+
+PR #31 merged the declared-launch-creator correction. Validation passed all 232 tests. The existing S1–S5 dynamic walk-forward then completed successfully in GitHub Actions run `52165342426`, using only the five archived session artifacts (no Helius/RPC calls).
+
+At 100 bps slippage, the corrected unbounded TP/SL replay had 100% declared launch-creator identity coverage across 1,318 candidate rows:
+- 889 no-entry abstentions;
+- 429 entry attempts;
+- 121 resolved outcomes (16 TP, 105 SL);
+- 308 entered-unresolved outcomes;
+- resolved-only mean -6.20%, median -5.29%.
+
+The five-family prior-only analysis on its scored sessions (S2–S5) found the creator family association positive across all four sessions (weighted within-session rho 0.270; permutation p 0.0035; BH q 0.0175). Its AUC on the only session with both outcome classes was 0.522, near chance. Other four families did not survive multiple-testing correction. The dynamic walk-forward produced zero paper candidates at every tested slippage level.
+
+These are corrected creator-identity results, but the replay had no hard time exit. That left 308/429 entry attempts unresolved and did not match the intended short-hold sniper. They are not sufficient to select coins. The median-split creator score is not promoted as a gate; it does not provide a reliable winner classifier.
+
+A new 60-second short-hold replay mode is being added for the feature-family analysis:
+- TP/SL remain active before the deadline;
+- at the first observed later-slot mark at or after entry + 60 seconds, exit as TIME, prioritizing the hard deadline over TP/SL at that mark;
+- if no valid deadline mark and fee schedule exist, retain unresolved;
+- use the existing archived S1–S5 artifacts, creator-aware identity mapping, event fee schedule and 100 bps slippage.
+
+The Session 6 protocol has been updated to this 60-second horizon. Session 6 remains sealed until the new S1–S5 short-hold replay and family audit pass and are reviewed. No new collection or historical backfill is authorized.

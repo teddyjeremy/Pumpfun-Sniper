@@ -109,6 +109,23 @@ jobs:
               done
             done
           done
+      - name: Build 60-second short-hold labels for feature-family analysis
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3 s4 s5; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            mkdir -p "$dir/short-hold-replay"
+            python analysis/strict-chain-curve-replay.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+              --launches "$dir/launches.jsonl" \
+              --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+              --fee-bps 95 --fee-mode event --slippage-bps 100 --screen-mode all \
+              --exit-horizon-ms 0 --max-hold-ms 60000 \
+              --output "$dir/short-hold-replay/all-event-slippage-100bps-maxhold-60s.json"
+          done
+
       - name: Run chronological walk-forward for each slippage assumption
         run: |
           set -euo pipefail
@@ -143,9 +160,29 @@ jobs:
       - name: Audit prior-only pre-entry feature families
         run: |
           set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          sessions = [
+            ("2026-12-22_1435", os.environ["S1_DIR"]),
+            ("2026-12-22_1619", os.environ["S2_DIR"]),
+            ("2026-12-22_1719", os.environ["S3_DIR"]),
+            ("2026-12-25_0751_full_exit_tape", os.environ["S4_DIR"]),
+            ("2026-12-26_1113_full_trade_tape", os.environ["S5_DIR"]),
+          ]
+          manifest = [{
+            "session_id": name,
+            "features": str(Path(directory) / "dynamic_features.jsonl"),
+            "outcomes": str(Path(directory) / "short-hold-replay" / "all-event-slippage-100bps-maxhold-60s.json"),
+          } for name, directory in sessions]
+          Path("sessions-event-100bps-maxhold-60s.json").write_text(json.dumps(manifest, indent=2))
+          PY
           python analysis/entry_feature_family_walkforward.py \
             --manifest sessions-event-100bps.json \
             --output entry-feature-family-ablation-event-100bps.json
+          python analysis/entry_feature_family_walkforward.py \
+            --manifest sessions-event-100bps-maxhold-60s.json \
+            --output entry-feature-family-ablation-event-100bps-maxhold-60s.json
 
       - name: Run matched exact-chain entry-timing comparison
         run: |
@@ -237,6 +274,13 @@ jobs:
             dynamic-walkforward-*.json
             dynamic-walkforward-summary.json
             entry-feature-family-ablation-event-100bps.json
+            entry-feature-family-ablation-event-100bps-maxhold-60s.json
+            sessions-event-100bps-maxhold-60s.json
+            imported/s1/**/short-hold-replay/*.json
+            imported/s2/**/short-hold-replay/*.json
+            imported/s3/**/short-hold-replay/*.json
+            imported/s4/**/short-hold-replay/*.json
+            imported/s5/**/short-hold-replay/*.json
             matched-entry-timing-s*.json
             parsed-stream-metadata-s*.json
             matched-chain-order-entry-timing-s*.json
