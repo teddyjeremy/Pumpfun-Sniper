@@ -52,13 +52,13 @@ For jointly resolved entries whose exit returns differed, the last-five-event ex
 |---|---:|---:|
 | Changed into non-positive net flow + at least 2 external sells | 9 | 12 |
 | Changed out of that condition | 2 | 1 |
-| External sell count increased | 8 | 16 |
+| External sell count increased | 9 | 16 |
 | External sell count unchanged | 2 | 1 |
 | External sell count decreased | 2 | 1 |
 | Median precise exit-impact ratio, v3 → v5 | 0.991 → 0.990 | 0.998 → 0.986 |
 | Median volatility at trigger, v3 → v5 | 0.00 → 1.11 | 1.46 → 1.97 |
 
-This supports a narrow descriptive observation: v5's later trigger state often contains more external sells in its rolling window, making the flow-thesis condition eligible more often. It does not show that the sell window predicts future returns. The windows are sampled at different times by design, and user/creator identity classification can misclassify creator trades as external or vice versa. The impact ratios remain close to their entry baselines in these changed subsets; broad depth deterioration is not the dominant common feature.
+The net-flow sign flipped from positive to non-positive in 1 session-4 pair and 5 session-5 pairs; it flipped in the opposite direction in 3 and 1 pairs respectively. This supports a narrow descriptive observation: v5's later trigger state often contains more external sells in its rolling window, making the flow-thesis condition eligible more often. It does not show that the sell window predicts future returns. The windows are sampled at different times by design, and user/creator identity classification can misclassify creator trades as external or vice versa. The impact ratios remain close to their entry baselines in these changed subsets; broad depth deterioration is not the dominant common feature.
 
 The volatility differences also describe different trigger times. A constant fee add-back does not itself increase volatility at the same chain state, because it cancels in mark-to-mark changes.
 
