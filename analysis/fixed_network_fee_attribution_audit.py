@@ -61,6 +61,8 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
         trigger = trade.get("trigger") or {}
         trigger_net = trigger.get("trigger_net_pct")
         gap = trade.get("trigger_to_fill_gap_pct_points")
+        history = trade.get("adaptive_state_history") or []
+        trigger_state = history[-1] if history else {}
         rows.append({
             "reason": trade.get("reason", "unknown"),
             "status": trade.get("status", "unknown"),
@@ -75,6 +77,10 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
                 float(trigger_net) + fee_share if trigger_net is not None else None
             ),
             "trigger_to_fill_gap_pct_points": gap,
+            "trigger_external_flow_net_lamports_last_5": trigger_state.get("external_flow_net_lamports_last_5"),
+            "trigger_external_sell_count_last_5": trigger_state.get("external_sell_count_last_5"),
+            "trigger_exit_impact_ratio_precise": trigger_state.get("exit_impact_ratio_precise"),
+            "trigger_volatility_pct": trigger_state.get("volatility_pct"),
         })
 
     def vals(key):
@@ -91,11 +97,20 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
                     if r["exit_before_fixed_network_fee_pct"] is not None]
         gaps = [r["trigger_to_fill_gap_pct_points"] for r in group
                 if r["trigger_to_fill_gap_pct_points"] is not None]
+        flow = [r["trigger_external_flow_net_lamports_last_5"] for r in group
+                if r["trigger_external_flow_net_lamports_last_5"] is not None]
+        sells = [r["trigger_external_sell_count_last_5"] for r in group
+                 if r["trigger_external_sell_count_last_5"] is not None]
+        impact = [r["trigger_exit_impact_ratio_precise"] for r in group
+                  if r["trigger_exit_impact_ratio_precise"] is not None]
         reason_summary[reason] = {
             "count": len(group),
             "mean_net_exit_pct": mean(net),
             "mean_exit_before_fixed_network_fee_pct": mean(adjusted),
             "median_trigger_to_fill_gap_pct_points": median(gaps),
+            "negative_external_flow_count_at_trigger": sum(v <= 0 for v in flow),
+            "two_or_more_external_sells_count_at_trigger": sum(v >= 2 for v in sells),
+            "median_precise_exit_impact_ratio_at_trigger": median(impact),
         }
 
     fee_shares = vals("fixed_network_fee_share_pct")
