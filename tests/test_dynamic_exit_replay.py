@@ -365,6 +365,13 @@ class DynamicExitReplayTests(unittest.TestCase):
             self.assertAlmostEqual(large["trigger"]["trigger_net_pct"], -10.3)
             self.assertEqual(small["reason"], "hard_loss_cap_v5_fee_independent")
             self.assertEqual(large["reason"], "hard_loss_cap_v5_fee_independent")
+            self.assertIsNotNone(small["trigger"]["protective_boundary_pct"])
+            self.assertIsNotNone(small["trigger"]["trailing_boundary_pct"])
+            self.assertIsNotNone(small["trigger"]["protective_diagnostics"])
+            self.assertIsNotNone(small["trigger"]["trailing_diagnostics"])
+            self.assertTrue(small["trigger"]["protective_boundary_breached"])
+            self.assertIsNotNone(small["final_protective_boundary_pct"])
+            self.assertIsNotNone(small["final_trailing_boundary_pct"])
             self.assertAlmostEqual(small["exit_net_pct"], -23.0)
             self.assertAlmostEqual(large["exit_net_pct"], -11.3)
         finally:
