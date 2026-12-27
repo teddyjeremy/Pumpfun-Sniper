@@ -117,16 +117,31 @@ def pearson(x, y):
 
 
 def stratified_spearman(rows, score_key):
-    xs, ys = [], []
+    session_rhos = []
+    total_n = 0
     for session in sorted({r["session_id"] for r in rows}):
         group = [r for r in rows if r["session_id"] == session
                  and r.get(score_key) is not None
                  and r.get("exit_net_pct") is not None]
         if len(group) < 3:
             continue
-        xs.extend(average_ranks([float(r[score_key]) for r in group]))
-        ys.extend(average_ranks([float(r["exit_net_pct"]) for r in group]))
-    return {"n": len(xs), "rho": pearson(xs, ys)}
+        rho = pearson(
+            average_ranks([float(r[score_key]) for r in group]),
+            average_ranks([float(r["exit_net_pct"]) for r in group]),
+        )
+        if rho is not None:
+            weight = len(group) - 1
+            session_rhos.append((rho, weight, len(group)))
+            total_n += len(group)
+    weight_sum = sum(weight for _, weight, _ in session_rhos)
+    rho = (sum(value * weight for value, weight, _ in session_rhos) / weight_sum
+           if weight_sum else None)
+    return {
+        "n": total_n,
+        "rho": rho,
+        "evaluable_sessions": len(session_rhos),
+        "aggregation": "sample_size_weighted_mean_of_within_session_spearman",
+    }
 
 
 def auc(rows, score_key):
@@ -139,6 +154,25 @@ def auc(rows, score_key):
     wins = sum(1.0 if p > n else 0.5 if p == n else 0.0
                for p in positives for n in negatives)
     return wins / (len(positives) * len(negatives))
+
+
+def session_stratified_auc(rows, score_key):
+    values = {}
+    for session in sorted({r["session_id"] for r in rows}):
+        group = [r for r in rows if r["session_id"] == session
+                 and r.get(score_key) is not None
+                 and r.get("exit_net_pct") is not None]
+        value = auc(group, score_key)
+        if value is not None:
+            values[session] = {"n": len(group), "auc": value}
+    mean_auc = (sum(v["auc"] for v in values.values()) / len(values)
+                if values else None)
+    return {
+        "mean_auc": mean_auc,
+        "evaluable_sessions": len(values),
+        "per_session": values,
+        "aggregation": "unweighted_mean_over_sessions_with_both_outcome_classes",
+    }
 
 
 def permutation_p(rows, score_key, observed, permutations=2000, seed=20261227):
@@ -288,7 +322,7 @@ def analyze(manifest, min_prior=30, permutations=2000):
             "wins": sum(float(r["exit_net_pct"]) > 0 for r in family_rows),
             "losses": sum(float(r["exit_net_pct"]) <= 0 for r in family_rows),
             "session_stratified_spearman": assoc,
-            "pooled_auc": auc(family_rows, family),
+            "session_stratified_auc": session_stratified_auc(family_rows, family),
             "permutation_p": p,
             "per_session": {
                 s["session_id"]: {

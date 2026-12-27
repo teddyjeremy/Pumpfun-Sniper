@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analysis.entry_feature_family_walkforward import analyze, median_scale
+from analysis.entry_feature_family_walkforward import analyze, median_scale, session_stratified_auc
 
 
 class EntryFeatureFamilyWalkforwardTests(unittest.TestCase):
@@ -66,6 +66,20 @@ class EntryFeatureFamilyWalkforwardTests(unittest.TestCase):
             self.assertEqual(result["entry_attempts"], 6)
             self.assertEqual(result["resolved"], 4)
             self.assertEqual(result["entered_unresolved"], 2)
+
+
+    def test_auc_is_evaluated_within_sessions_only(self):
+        rows = [
+            {"session_id": "s1", "market_curve": 1.0, "exit_net_pct": 2.0},
+            {"session_id": "s1", "market_curve": 2.0, "exit_net_pct": 1.0},
+            {"session_id": "s1", "market_curve": 3.0, "exit_net_pct": -1.0},
+            {"session_id": "s2", "market_curve": 100.0, "exit_net_pct": -1.0},
+            {"session_id": "s2", "market_curve": 101.0, "exit_net_pct": -2.0},
+        ]
+        result = session_stratified_auc(rows, "market_curve")
+        self.assertEqual(result["evaluable_sessions"], 1)
+        self.assertAlmostEqual(result["mean_auc"], 0.0)
+        self.assertEqual(list(result["per_session"]), ["s1"])
 
     def test_mad_scale_has_stable_fallback(self):
         stat = median_scale([5, 5, 5, 5])

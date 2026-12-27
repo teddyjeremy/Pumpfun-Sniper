@@ -36,8 +36,8 @@ No labels, current-session distributions, fitted coefficients or threshold optim
 
 ## Evaluation
 
-- Session-stratified Spearman correlation of family score against resolved net exit return.
-- Pooled AUC for positive versus non-positive resolved net outcomes.
+- Sample-size-weighted mean of within-session Spearman correlations between family score and resolved net exit return.
+- Session-stratified AUC, averaged only over sessions containing both positive and non-positive resolved outcomes. Sessions with one outcome class are explicitly non-evaluable; no cross-session pooled AUC is reported.
 - Within-session outcome permutation test with a fixed seed and 2,000 permutations.
 - Benjamini-Hochberg q-values across the five family tests.
 - Per-session sample counts and association statistics.
@@ -47,6 +47,6 @@ No labels, current-session distributions, fitted coefficients or threshold optim
 
 This test evaluates feature-family ranking on one fixed entry family. It cannot establish that a family produces a better executable entry time, fill, portfolio outcome or profitable strategy. It is a diagnostic for whether a family warrants a separate entry-construction experiment.
 
-Repeated wallet participation across launches can violate independence. The small number of resolved winners also limits statistical power. No family is promoted on this audit alone.
+Repeated wallet participation across launches can violate independence. The small number of resolved winners also limits statistical power. A pooled AUC across sessions can be confounded by session-level outcome prevalence and score-distribution shifts, so the corrected implementation reports within-session AUC only. No family is promoted on this audit alone.
 
 No Helius calls, new data collection, wallet signing or live trading. Session 6 remains untouched.
