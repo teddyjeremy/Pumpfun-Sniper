@@ -63,6 +63,16 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
         gap = trade.get("trigger_to_fill_gap_pct_points")
         history = trade.get("adaptive_state_history") or []
         trigger_state = history[-1] if history else {}
+        history_gross_crossings = {}
+        for threshold in (-5.0, -8.0, -10.0):
+            history_gross_crossings[str(int(threshold))] = any(
+                state.get("net_pct") is not None
+                and float(state["net_pct"]) + fee_share <= threshold
+                for state in (trade.get("adaptive_state_history") or [])
+            )
+        gross_trigger = (
+            float(trigger_net) + fee_share if trigger_net is not None else None
+        )
         rows.append({
             "reason": trade.get("reason", "unknown"),
             "status": trade.get("status", "unknown"),
@@ -73,9 +83,8 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
                 float(exit_net) + fee_share if exit_net is not None else None
             ),
             "trigger_net_pct": trigger_net,
-            "trigger_before_fixed_network_fee_pct": (
-                float(trigger_net) + fee_share if trigger_net is not None else None
-            ),
+            "trigger_before_fixed_network_fee_pct": gross_trigger,
+            "history_gross_stop_crossings": history_gross_crossings,
             "trigger_to_fill_gap_pct_points": gap,
             "trigger_external_flow_net_lamports_last_5": trigger_state.get("external_flow_net_lamports_last_5"),
             "trigger_external_sell_count_last_5": trigger_state.get("external_sell_count_last_5"),
@@ -155,6 +164,32 @@ def audit_payload(payload, policy="adaptive_combined_v3", network_fee_lamports=6
         "fee_share_threshold_counts": {
             str(limit): sum(value > limit for value in fee_shares)
             for limit in (5, 10, 20, 50, 100)
+        },
+        "hard_loss_cap_fee_basis_diagnostic": {
+            "warning": "Counts only whether the recorded pre-trigger history had crossed the hypothetical gross-return threshold by the original trigger; it does not simulate an alternative fill or later path.",
+            "hard_loss_cap_trade_count": sum(r["reason"] == "hard_loss_cap" for r in rows),
+            "gross_trigger_return_pct": {
+                "mean": mean([r["trigger_before_fixed_network_fee_pct"] for r in rows
+                              if r["reason"] == "hard_loss_cap" and r["trigger_before_fixed_network_fee_pct"] is not None]),
+                "median": median([r["trigger_before_fixed_network_fee_pct"] for r in rows
+                                  if r["reason"] == "hard_loss_cap" and r["trigger_before_fixed_network_fee_pct"] is not None]),
+                "min": min([r["trigger_before_fixed_network_fee_pct"] for r in rows
+                            if r["reason"] == "hard_loss_cap" and r["trigger_before_fixed_network_fee_pct"] is not None], default=None),
+            },
+            "history_crossed_gross_threshold_by_original_trigger": {
+                str(int(threshold)): sum(
+                    r["reason"] == "hard_loss_cap" and r["history_gross_stop_crossings"][str(int(threshold))]
+                    for r in rows
+                )
+                for threshold in (-5.0, -8.0, -10.0)
+            },
+            "history_not_crossed_gross_threshold_by_original_trigger": {
+                str(int(threshold)): sum(
+                    r["reason"] == "hard_loss_cap" and not r["history_gross_stop_crossings"][str(int(threshold))]
+                    for r in rows
+                )
+                for threshold in (-5.0, -8.0, -10.0)
+            },
         },
         "by_exit_reason": reason_summary,
         "trades": rows,
