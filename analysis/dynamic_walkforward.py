@@ -23,7 +23,8 @@ FEATURE_NAMES = (
     "effective_buyers", "top_buyer_share", "largest_buy_depth",
     "buy_acceleration", "late_net_flow", "sell_acceleration",
     "buy_flow_decay", "negative_net_flow", "creator_net_sell",
-    "price_impact", "price_reclaim", "same_slot_buyer_breadth",
+    "launch_creator_net_sell", "trade_event_creator_net_sell",
+    "creator_identity_coverage", "price_impact", "price_reclaim", "same_slot_buyer_breadth",
     "wallet_recurrence",
 )
 
