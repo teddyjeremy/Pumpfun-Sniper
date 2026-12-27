@@ -198,8 +198,6 @@ def replay_entry(chain, entry, entry_ms):
     for row in chain:
         if int(row["elapsed_ms"]) <= entry_ms or int(row["slot"]) <= int(entry["slot"]):
             continue
-        if int(row["elapsed_ms"]) > entry_ms + HOLD_MS:
-            break
         network_fee = tx_fee(row)
         proceeds = sell_quote(tokens, row)
         if network_fee is None or proceeds is None:
@@ -211,6 +209,9 @@ def replay_entry(chain, entry, entry_ms):
                     "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
         if net_pct <= SL_NET_PCT:
             return {"status": "resolved", "exit": "SL", "net_pct": net_pct,
+                    "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
+        if int(row["elapsed_ms"]) >= entry_ms + HOLD_MS:
+            return {"status": "resolved", "exit": "TIME", "net_pct": net_pct,
                     "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
     # A time exit is valid only when a state at/after the configured hold
     # deadline was actually observed. Do not substitute the last earlier mark.
