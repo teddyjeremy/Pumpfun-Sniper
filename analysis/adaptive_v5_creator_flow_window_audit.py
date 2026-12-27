@@ -90,7 +90,7 @@ def classify_window(events, raw_by_line):
         "confirmed_external_flow_flag": (
             totals["confirmed_external_flow_net_lamports"] <= 0
             and totals["confirmed_external_sell_count"] >= 2),
-        "ambiguous_creator_sell_share_of_all_sells": (
+        "ambiguous_creator_sell_event_share_of_all_sell_events": (
             totals["ambiguous_creator_sell_count"] / totals["sell_count"]
             if totals["sell_count"] else None),
     }
@@ -126,7 +126,7 @@ def summarize(rows):
         "total_ambiguous_creator_sells": sum(w["ambiguous_creator_sell_count"] for w in valid),
         "total_creator_sells": sum(w["creator_sell_count"] for w in valid),
         "total_confirmed_external_sells": sum(w["confirmed_external_sell_count"] for w in valid),
-        "median_ambiguous_creator_sell_share": statistics.median(
+        "median_ambiguous_creator_sell_event_share": statistics.median(
             [w["ambiguous_creator_sell_share_of_all_sells"] for w in valid
              if w["ambiguous_creator_sell_share_of_all_sells"] is not None]) if any(
                  w["ambiguous_creator_sell_share_of_all_sells"] is not None for w in valid) else None,
