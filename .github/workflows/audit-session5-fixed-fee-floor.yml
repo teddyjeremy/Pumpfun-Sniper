@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/audit-session5-fixed-fee-floor.yml"
+      - "analysis/dynamic-exit-replay.py"
+      - "tests/test_dynamic_exit_replay.py"
   workflow_dispatch:
 
 permissions:
