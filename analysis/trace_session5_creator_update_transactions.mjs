@@ -201,7 +201,7 @@ async function main() {
         launch_creator: result.interval.launch_creator,
         new_trade_event_creator: result.interval.new_trade_event_creator,
         address_sources: [],
-        interval
+        interval: result.interval
       };
       if (!current.address_sources.includes(result.address)) current.address_sources.push(result.address);
       candidateMap.set(candidateKey, current);
