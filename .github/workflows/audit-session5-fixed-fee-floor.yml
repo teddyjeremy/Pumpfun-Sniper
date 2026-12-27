@@ -7,6 +7,8 @@ on:
       - ".github/workflows/audit-session5-fixed-fee-floor.yml"
       - "analysis/dynamic-exit-replay.py"
       - "tests/test_dynamic_exit_replay.py"
+      - "analysis/adaptive_v5_occupancy_audit.py"
+      - "tests/test_adaptive_v5_occupancy_audit.py"
   workflow_dispatch:
 
 permissions:
@@ -78,6 +80,15 @@ jobs:
           Path("fee-floor-audit/comparison.json").write_text(json.dumps(out, indent=2) + "\n")
           print(json.dumps({k: v["policies"] for k, v in out.items()}, indent=2))
           PY
+      - name: Audit matched triggers, successor fills and slot occupancy
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          python analysis/adaptive_v5_occupancy_audit.py \
+            --replay fee-floor-audit/session-risk-baseline.json \
+            --trade-events "$TRADE_EVENTS" \
+            --reserve-chains replay-output/reserve_chains.jsonl \
+            --max-open-positions 3 \
+            --output fee-floor-audit/matched-occupancy-audit.json
       - name: Upload session-5 fee-floor sensitivity
         uses: actions/upload-artifact@v4
         with:
