@@ -34,7 +34,8 @@ class StrictChainReplayTests(unittest.TestCase):
             for e in chain_events:
                 e["input_line"] = next(i for i,r in enumerate(trades,1) if r["signature"]==e["signature"])
             chains.write_text(json.dumps({"component_id":"M:1","status":"linear","events":chain_events})+"\n",encoding="utf-8")
-            creators = launch_creators or {trades[0]["mint"]: trades[0].get("creator")}
+            creators = (launch_creators if launch_creators is not None
+                        else {trades[0]["mint"]: trades[0].get("creator")})
             return mod.replay(raw,chains,1.0,58.0,65000,95,100,
                               screen_mode,exit_horizon_ms,fee_mode,creators)
 
@@ -173,6 +174,28 @@ class StrictChainReplayTests(unittest.TestCase):
                          "no_external_buy_after_two_slot_wait")
         self.assertEqual(result["summary"]["launch_creator_identity_known_mints"], 1)
         self.assertEqual(result["summary"]["launch_creator_identity_missing_mints"], 0)
+
+    def test_missing_declared_launch_creator_fails_closed(self):
+        mint = "MintUnknownCreator"
+        x = 30_000_000_000
+        y = 1_000_000_000_000_000
+        trades = []
+        chain = []
+        specs = [
+            ("early", "WalletA", 10, 500, True, 400_000_000, 10_000_000_000),
+            ("entry", "WalletB", 13, 2200, True, 100_000_000, 3_000_000_000),
+        ]
+        for sig, wallet, slot, ms, buy, sol, tok in specs:
+            row, event = make_trade(mint, sig, wallet, slot, ms, buy, x, y, sol, tok)
+            trades.append(row)
+            chain.append(event)
+            x, y = event["post_state"]
+
+        result = self.run_fixture(trades, chain, "all", launch_creators={mint: None})
+        self.assertEqual(result["trades"][0]["reason"],
+                         "no_external_buy_after_two_slot_wait")
+        self.assertEqual(result["summary"]["launch_creator_identity_known_mints"], 0)
+        self.assertEqual(result["summary"]["launch_creator_identity_missing_mints"], 1)
 
     def test_continuous_later_slot_tp_resolves(self):
         trades,chain=self.fixture(True)
