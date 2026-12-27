@@ -13,7 +13,11 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from analysis.launch_window_price_path_audit import chain_components
+try:
+    from analysis.launch_window_price_path_audit import chain_components
+except ModuleNotFoundError:
+    # Direct execution sets sys.path[0] to analysis/, not the repository root.
+    from launch_window_price_path_audit import chain_components
 
 LAMPORTS = 1_000_000_000
 SNAPSHOTS_MS = (500, 1000, 1500, 2000)
