@@ -212,12 +212,13 @@ def replay_entry(chain, entry, entry_ms):
         if net_pct <= SL_NET_PCT:
             return {"status": "resolved", "exit": "SL", "net_pct": net_pct,
                     "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
+    # A time exit is valid only when a state at/after the configured hold
+    # deadline was actually observed. Do not substitute the last earlier mark.
     if not marks:
         return {"status": "unresolved", "reason": "no_forward_fee_mark",
                 "entry_ms": entry_ms}
-    row, net_pct = marks[-1]
-    return {"status": "resolved", "exit": "TIME", "net_pct": net_pct,
-            "entry_ms": entry_ms, "exit_ms": int(row["elapsed_ms"])}
+    return {"status": "unresolved", "reason": "no_time_exit_state_within_60s",
+            "entry_ms": entry_ms, "last_mark_ms": int(marks[-1][0]["elapsed_ms"])}
 
 
 def audit(launches_path, trades_path, events_path):
