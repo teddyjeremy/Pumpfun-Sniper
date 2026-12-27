@@ -8,7 +8,7 @@ For the adaptive-combined-v3 cumulative session-risk replay (73 matched entries;
 
 - 63/73 exits were labelled `hard_loss_cap`.
 - Mean net exit return was -32.45%; median -12.58%.
-- The round-trip fixed network fee share averaged 28.03% of stake (median 6.69%; p90 32.76%; maximum 870.79%).
+- The round-trip fixed network fee share averaged 28.03% of stake (median 6.69%; p90 36.36%; maximum 870.79%).
 - Adding back **only** the modeled 130,000-lamport round-trip network fee gives mean return -4.42% and median -4.32%. These adjusted returns still include modeled curve/protocol fees and slippage; they are not pure price returns.
 - Across all trades, fixed-fee share and net return have Pearson correlation -0.999. This near-perfect relationship is a mechanical denominator effect, not evidence of a market predictor.
 - Mean trigger-to-fill gap was +0.087 percentage points; median +0.049 points; p90 +2.74 points. This is material for some trades, but far smaller than the fee distortion in the extreme outcomes.
@@ -36,7 +36,7 @@ The policy triggers on an observed event and fills at the next eligible exact-re
 |---|---:|
 | Mean | +0.087 pp |
 | Median | +0.049 pp |
-| p90 | +2.74 pp |
+| p90 | +3.82 pp |
 | Minimum | -14.97 pp |
 | Maximum | +9.29 pp |
 
