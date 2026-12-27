@@ -130,6 +130,16 @@ def classify_window(events, raw_by_line, candidate_creator_wallets=None):
             if totals["sell_count"] else None),
     }
 
+def creator_wallets_observed(chain_prefix, raw_by_line):
+    """Return creator identities observed no later than this trigger prefix."""
+    wallets = set()
+    for event in chain_prefix:
+        raw = raw_by_line.get(int(event.get("input_line", -1)))
+        if raw and raw.get("creator"):
+            wallets.add(str(raw["creator"]))
+    return wallets
+
+
 def component_identity_audit(chain, raw_by_line):
     creator_counts = Counter()
     creator_sells = Counter()
@@ -273,8 +283,9 @@ def build_audit(payload, raw_path, chain_path):
                 if component_id not in component_identities:
                     component_identities[component_id] = component_identity_audit(chain, raw_by_line)
                 trigger_index = int(trigger_index)
+                trigger_prefix = chain[:trigger_index + 1]
                 window = chain[max(entry_pos + 1, trigger_index - 4):trigger_index + 1]
-                candidate_creator_wallets = set(component_identities[component_id]["creator_identity_event_counts"])
+                candidate_creator_wallets = creator_wallets_observed(trigger_prefix, raw_by_line)
                 attribution = classify_window(window, raw_by_line, candidate_creator_wallets)
             details.append({
                 "mint": trade["mint"], "entry_source_line": entry_line,
@@ -289,6 +300,8 @@ def build_audit(payload, raw_path, chain_path):
                 "component_creator_wallet_mismatch_external_sell_count": (
                     component_identities.get(component_id, {}).get("creator_wallet_mismatch_external_sell_count")
                     if component_id is not None else None),
+                "creator_wallets_observed_by_trigger_count": (
+                    len(candidate_creator_wallets) if trigger_index is not None and chain_info is not None else None),
                 "policy_flow_net_lamports": (
                     (trade.get("adaptive_state_history") or [{}])[-1].get(
                         "external_flow_net_lamports_last_5")),
