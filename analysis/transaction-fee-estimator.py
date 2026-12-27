@@ -102,3 +102,30 @@ def fee_for_event(event, records, lookback_slots=32, minimum_samples=5,
         **estimate,
         "source": "prior_slot_p50" if percentile == 50 else "prior_slot_p90",
     }
+
+def round_trip_net_pct(proceeds_lamports, stake_lamports,
+                       entry_fee_lamports, exit_fee_lamports):
+    """Net return after separately charging entry and exit transaction fees."""
+    stake = int(stake_lamports)
+    entry_fee = int(entry_fee_lamports)
+    exit_fee = int(exit_fee_lamports)
+    proceeds = int(proceeds_lamports)
+    if stake <= 0:
+        raise ValueError("stake_lamports must be positive")
+    if min(proceeds, entry_fee, exit_fee) < 0:
+        raise ValueError("proceeds and transaction fees must be non-negative")
+    return ((proceeds - entry_fee - exit_fee) / stake - 1.0) * 100.0
+
+
+def round_trip_fee_share_pct(stake_lamports, entry_fee_lamports,
+                             expected_exit_fee_lamports):
+    """Expected round-trip transaction-fee burden as a share of entry stake."""
+    stake = int(stake_lamports)
+    entry_fee = int(entry_fee_lamports)
+    exit_fee = int(expected_exit_fee_lamports)
+    if stake <= 0:
+        raise ValueError("stake_lamports must be positive")
+    if min(entry_fee, exit_fee) < 0:
+        raise ValueError("transaction fees must be non-negative")
+    return (entry_fee + exit_fee) / stake * 100.0
+
