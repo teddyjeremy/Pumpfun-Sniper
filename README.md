@@ -1,6 +1,6 @@
 # Pumpfun-Sniper
 
-## Current research status — 2026-12-26
+## Current research status — 2026-12-27
 
 Five chronological collection sessions are archived. Two sessions (Dec 25 and Dec 26) have longer full-lifecycle tapes and have now been replayed with the committed matched dynamic-exit evaluator. **No profitable or production-ready strategy has been validated.** Research remains offline/paper-replay only; no wallet signing or live trades.
 
@@ -697,3 +697,12 @@ A follow-up audit separates the fixed 130,000-lamport round-trip network fee fro
 - This corrects flow attribution, not trading edge. Keep launch creator and current creator field distinct; do not infer common beneficial ownership from metadata or funding alone. No strategy rule promoted.
 - Validation [52077571627](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52077571627) passed 188 Python tests plus Node parser tests. Session 4 [52073383714](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52073383714), session 5 signer audit [52075095294](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52075095294).
 - Session 6 remains untouched; live signing/trading remain disabled.
+
+
+### Transaction-fee-aware replay integration — 2026-12-27
+
+PR [#20](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/20) adds a signature-deduplicated causal transaction-fee estimator. PR [#21](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/21) adds explicit entry/exit fee accounting. PR [#22](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/22) integrates that accounting into the dynamic portfolio replay with a separate `--network-fee-mode transaction` option; the default `fixed` mode remains the comparison baseline. Pump protocol/creator fee bps remain separate.
+
+Transaction mode uses exact signature fees or nearest-rank p90 from at least five unique signatures in the latest 32 strictly prior slots. It subtracts entry and exit transaction fees independently and abstains when entry or expected exit fee evidence is insufficient. Existing position-cap and risk-budget controls are retained.
+
+**Do not interpret this as a new profitable result.** The archived S1–S5 compact TradeEvents lack transaction fee fields, and raw transaction fee joins cover only 33.33% of unique TradeEvent signatures. The mode must be evaluated on a future Parsed Streams collection only after the automatic metadata coverage audit confirms adequate signature-level coverage. No collection was started; Session 6 remains sealed.
