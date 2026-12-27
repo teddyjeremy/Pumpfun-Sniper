@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const PUMP_AMM_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
-const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;
+const MAX_SIGNATURE_PAGES_PER_ADDRESS = 2;\nconst RPC_CONCURRENCY = 1;
 const CREATOR_UPDATE_PATTERN = /set[_\s-]?(?:metaplex[_\s-]?)?(?:bonding[_\s-]?curve[_\s-]?)?(?:coin[_\s-]?)?creator|creator[_\s-]?update|admin[_\s-]?cto(?:[_\s-]?pool)?|migrate[_\s-]?(?:bonding[_\s-]?curve|pool[_\s-]?coin)[_\s-]?creator/i;
 
 export function parseJsonlContent(content) {
@@ -74,7 +74,15 @@ async function mapLimit(items, limit, mapper) {
   return output;
 }
 
-async function withRetry(fn, attempts = 5) {
+export function retryDelayMs(attempt, retryAfterMs = null) {
+  if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+    return Math.min(Math.max(retryAfterMs, 1000), 120000);
+  }
+  const base = Math.min(2000 * (2 ** attempt), 60000);
+  return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+async function withRetry(fn, attempts = 7) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -84,7 +92,9 @@ async function withRetry(fn, attempts = 5) {
       const retryable = [429, 500, 502, 503, 504].includes(error.status)
         || /rate.?limit|too many requests|temporar|timeout/i.test(error.message ?? "");
       if (!retryable || attempt === attempts - 1) break;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** attempt), 12000)));
+      const delay = retryDelayMs(attempt, error.retryAfterMs);
+      console.warn(JSON.stringify({ event: "helius_rpc_retry", attempt: attempt + 1, status: error.status ?? null, delay_ms: delay, message: error.message }));
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
   throw lastError ?? new Error("RPC request failed");
@@ -101,6 +111,12 @@ async function rpc(endpoint, method, params) {
   if (!response.ok || body.error) {
     const error = new Error(body.error?.message ?? `HTTP ${response.status}`);
     error.status = response.status;
+    const retryAfter = response.headers.get("retry-after");
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      const dateDelay = Date.parse(retryAfter) - Date.now();
+      error.retryAfterMs = Number.isFinite(seconds) ? seconds * 1000 : Math.max(0, dateDelay);
+    }
     throw error;
   }
   return body.result;
@@ -449,12 +465,12 @@ async function main() {
     interval.query_addresses.map((address) => ({ interval, address }))
   );
   const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
-  const signatureResults = await mapLimit(addressQueries, 2, ({ interval, address }) =>
+  const signatureResults = await mapLimit(addressQueries, RPC_CONCURRENCY, ({ interval, address }) =>
     fetchAddressSignatureRange(endpoint, interval, address, MAX_SIGNATURE_PAGES_PER_ADDRESS)
   );
 
   const candidates = collectCreatorTransitionCandidates(signatureResults);
-  const results = await mapLimit(candidates, 2, async (candidate) => {
+  const results = await mapLimit(candidates, RPC_CONCURRENCY, async (candidate) => {
     const archived = archivedBySignature.get(candidate.signature);
     const prior = priorBySignature.get(candidate.signature);
     const priorHistory = priorHistoryBySignature.get(candidate.signature);
