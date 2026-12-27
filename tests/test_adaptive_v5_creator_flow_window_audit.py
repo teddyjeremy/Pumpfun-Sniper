@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-from adaptive_v5_creator_flow_window_audit import classify_window, component_identity_audit, summarize
+from adaptive_v5_creator_flow_window_audit import classify_window, component_identity_audit, creator_wallets_observed, summarize
 
 
 class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
@@ -54,6 +54,17 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["candidate_filtered_external_sell_count"], 1)
         self.assertEqual(result["confirmed_external_sell_count"], 1)
         self.assertEqual(result["row_level_external_sell_count"], 2)
+
+    def test_creator_wallet_candidates_exclude_identities_first_seen_after_trigger(self):
+        chain = [{"input_line": 1}, {"input_line": 2}, {"input_line": 3}]
+        raw = {
+            1: {"creator": "creator-a", "user": "wallet-a", "is_buy": True},
+            2: {"creator": "creator-a", "user": "wallet-b", "is_buy": False},
+            3: {"creator": "creator-b", "user": "creator-b", "is_buy": False},
+        }
+        observed_at_trigger = creator_wallets_observed(chain[:2], raw)
+        self.assertEqual(observed_at_trigger, {"creator-a"})
+        self.assertNotIn("creator-b", observed_at_trigger)
 
     def test_component_identity_audit_detects_creator_wallet_as_external(self):
         chain = [{"input_line": i} for i in range(1, 5)]
