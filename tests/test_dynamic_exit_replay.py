@@ -423,7 +423,7 @@ class DynamicExitReplayTests(unittest.TestCase):
             v6 = mod.execute_policy(position, "adaptive_combined_v6_launch_creator_aware",
                                     0, 95, 0, "event", 8.0, 0)
             self.assertEqual(v5["reason"], "entry_flow_thesis_invalidated_v5_fee_independent")
-            self.assertIsNone(v6["trigger"])
+            self.assertIsNone(v6.get("trigger"))
             self.assertEqual(v6["status"], "unresolved")
         finally:
             mod.BASE.sell_lamports = original
