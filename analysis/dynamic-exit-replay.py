@@ -425,7 +425,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             )
             entry_impact_for_policy = (
                 position.get("entry_exit_impact_bps_precise")
-                if policy == "adaptive_combined_v4_precise_depth"
+                if policy in ("adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent")
                 else position.get("entry_exit_impact_bps")
             )
             protective_boundary, protective_diagnostics = adaptive_protective_boundary(
