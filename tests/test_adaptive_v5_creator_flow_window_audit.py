@@ -34,7 +34,7 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         )
 
 
-    def test_first_seen_creator_wallet_reclassifies_later_creator_sells(self):
+    def test_launch_creator_wallet_reclassifies_later_creator_sells(self):
         events = [{"input_line": i} for i in range(1, 4)]
         raw = {
             1: {"creator": "creator-a", "user": "creator-a", "is_buy": True,
@@ -45,13 +45,13 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
                 "sol_amount": 50, "mint": "mint-x"},
         }
         result = classify_window(
-            events, raw, {"creator-a", "creator-b"}, canonical_creator_wallet="creator-a")
+            events, raw, {"creator-a", "creator-b"}, launch_creator_wallet="creator-a")
         self.assertTrue(result["legacy_flow_flag"])
         self.assertTrue(result["confirmed_external_flow_flag"])
         self.assertFalse(result["candidate_filtered_flow_flag"])
-        self.assertFalse(result["canonical_flow_flag"])
-        self.assertEqual(result["canonical_creator_sell_count"], 1)
-        self.assertEqual(result["canonical_external_sell_count"], 1)
+        self.assertFalse(result["launch_creator_flow_flag"])
+        self.assertEqual(result["launch_creator_sell_count"], 1)
+        self.assertEqual(result["launch_external_sell_count"], 1)
 
     def test_component_creator_wallet_set_can_remove_false_external_sell_flag(self):
         events = [{"input_line": i} for i in range(1, 5)]
@@ -135,10 +135,10 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
                 "missing_raw_event_count": 0, "legacy_flow_flag": True,
                 "confirmed_external_flow_flag": True,
                 "candidate_filtered_flow_flag": False,
-                "canonical_flow_flag": False,
-                "canonical_creator_sell_count": 1,
-                "canonical_external_sell_count": 1,
-                "canonical_external_seller_stats": {
+                "launch_creator_flow_flag": False,
+                "launch_creator_sell_count": 1,
+                "launch_external_sell_count": 1,
+                "launch_external_seller_stats": {
                     "unique_sellers": 1, "repeat_sellers": 0, "top_seller_share": 1.0
                 },
                 "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 1,
