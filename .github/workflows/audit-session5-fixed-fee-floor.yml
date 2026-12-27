@@ -156,6 +156,15 @@ jobs:
             --prior-targeted prior-targeted/fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --output-jsonl fee-floor-audit/creator-transition-targeted-transactions.jsonl \
             --summary fee-floor-audit/creator-transition-targeted-summary.json
+      - name: Consolidate archived and targeted launch-creator signer evidence
+        run: |
+          TRADE_EVENTS="$(find prior -type f -name trade_events.jsonl -print -quit)"
+          RAW_TRANSACTIONS="$(find prior -type f -name raw_transactions.jsonl -print -quit)"
+          python analysis/session5_creator_identity_signer_audit.py \
+            --trade-events "$TRADE_EVENTS" \
+            --raw-transactions "$RAW_TRANSACTIONS" \
+            --targeted-transactions fee-floor-audit/creator-transition-targeted-transactions.jsonl \
+            --output fee-floor-audit/creator-identity-signer-combined-audit.json
       - name: Upload session-5 fee-floor sensitivity
         if: always()
         uses: actions/upload-artifact@v4
