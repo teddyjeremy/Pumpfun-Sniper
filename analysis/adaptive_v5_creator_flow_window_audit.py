@@ -329,6 +329,8 @@ def summarize(rows):
     valid = [w for w in windows if w.get("missing_raw_event_count", 0) == 0]
     return {
         "triggered_trades": len(triggered),
+        "triggered_trades_with_launch_creator_identity": sum(bool(r.get("launch_creator_wallet")) for r in triggered),
+        "triggered_trades_without_launch_creator_identity": sum(not r.get("launch_creator_wallet") for r in triggered),
         "windows_reconstructed": len(windows),
         "windows_with_missing_raw_events": sum(w.get("missing_raw_event_count", 0) > 0 for w in windows),
         "legacy_flow_flag_count": sum(w["legacy_flow_flag"] for w in valid),
@@ -419,6 +421,9 @@ def build_audit(payload, raw_path, chain_path):
                 "reason": trade.get("reason"),
                 "trigger_index": trigger_index,
                 "trigger_slot": trigger.get("trigger_slot"),
+                "launch_creator_wallet": (
+                    launch_creator_by_mint.get(str(trade["mint"]))
+                    if trigger_index is not None else None),
                 "component_id": component_id,
                 "component_creator_identity_variant_count": (
                     component_identities.get(component_id, {}).get("creator_identity_variant_count")
@@ -474,11 +479,13 @@ def build_audit(payload, raw_path, chain_path):
             "creator_classifier": "user equals the TradeEvent creator field",
             "creator_identity_variant_classifier": "user equals the launch creator or a creator identity observed in the component prefix through the trigger, but differs from the current row creator",
             "launch_creator_source": "creator field on the earliest raw create TradeEvent for the mint; no future trade rows are used",
+            "launch_creator_mints_with_create_event": len(launch_creator_by_mint),
             "ambiguous_classifier": "user present but creator missing and no creator identity match is available",
             "unattributed_classifier": "user missing",
             "window": "last five post-entry events ending at the policy trigger event",
             "limitations": [
-                "creator identity is only as reliable as the creator field recorded on each TradeEvent",
+                "the launch creator is anchored to the earliest create TradeEvent; later creator updates are retained as separate observed identities",
+                "creator-field updates may be legitimate and are not, by themselves, proof of common control",
                 "multiple creator IDs in a five-event window are flagged but not reconciled",
                 "wallet addresses are observable pseudonyms, not proof of distinct beneficial owners",
                 "flow windows are sampled at different trigger times under v3 and v5",
