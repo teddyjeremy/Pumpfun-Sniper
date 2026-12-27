@@ -55,6 +55,31 @@ class Session5CreatorIdentitySignerAuditTests(unittest.TestCase):
         self.assertEqual(result["summary"]["matched_wallet_fee_payer_count"], 1)
         self.assertEqual(result["summary"]["matched_wallet_explicit_signer_count"], 1)
 
+    def test_targeted_rpc_signer_evidence_completes_missing_archive_coverage(self):
+        trade_rows = [
+            (1, {"mint": "mint-x", "slot": 1, "is_create_transaction": True,
+                 "classification": ["create"], "creator": "launch-creator"}),
+            (2, {"mint": "mint-x", "slot": 2, "classification": ["sell"],
+                 "creator": "updated-creator", "user": "launch-creator",
+                 "is_buy": False, "sol_amount": 50, "signature": "sell-sig"}),
+        ]
+        targeted_rows = [{
+            "signature": "sell-sig",
+            "inspection": {
+                "status": "success",
+                "fee_payer": "launch-creator",
+                "launch_creator_is_fee_payer": True,
+                "launch_creator_is_signer": True,
+                "signer_count": 1,
+            },
+        }]
+        result = build_audit(trade_rows, [], targeted_rows)
+        self.assertEqual(result["summary"]["raw_transactions_found"], 0)
+        self.assertEqual(result["summary"]["targeted_rpc_transactions_found"], 1)
+        self.assertEqual(result["summary"]["transactions_with_any_detail"], 1)
+        self.assertEqual(result["summary"]["signer_confirmed_mismatch_sells"], 1)
+        self.assertEqual(result["mismatch_sells"][0]["transaction_evidence_source"], "targeted_getTransaction")
+
     def test_missing_raw_transaction_is_not_counted_as_non_signer(self):
         trade_rows = [
             (1, {"mint": "mint-x", "slot": 1, "is_create_transaction": True,
@@ -64,7 +89,7 @@ class Session5CreatorIdentitySignerAuditTests(unittest.TestCase):
                  "is_buy": False, "sol_amount": 50, "signature": "missing"}),
         ]
         result = build_audit(trade_rows, [])
-        self.assertEqual(result["summary"]["raw_transactions_missing"], 1)
+        self.assertEqual(result["summary"]["transactions_missing_detail"], 1)
         self.assertEqual(result["summary"]["matched_wallet_fee_payer_count"], 0)
 
 
