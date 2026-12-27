@@ -86,6 +86,9 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["creator_wallet_user_event_count"], 3)
         self.assertEqual(result["creator_wallet_mismatch_external_event_count"], 2)
         self.assertEqual(result["creator_wallet_mismatch_external_sell_count"], 1)
+        self.assertEqual(result["majority_creator_field_value"], "creator-a")
+        self.assertEqual(len(result["creator_identity_variant_event_rows"]), 1)
+        self.assertEqual(result["creator_identity_variant_event_rows"][0]["input_line"], 2)
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
