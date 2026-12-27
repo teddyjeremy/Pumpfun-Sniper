@@ -88,7 +88,7 @@ export function inspectCreatorTransitionTransaction(transaction, interval, signa
     ...logs.filter((line) => /Instruction:/i.test(line)),
     ...instructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
   ];
-  const creatorUpdatePattern = /set.?creator|creator.?update|migrate.?bonding.?curve.?creator/i;
+  const creatorUpdatePattern = /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i;
   return {
     status: transaction.meta?.err == null ? "success" : "failed",
     signature,
@@ -193,7 +193,8 @@ async function main() {
       const slot = Number(signatureRow.slot);
       if (slot < result.interval.last_old_creator_slot || slot > result.interval.first_new_creator_slot) continue;
       const signature = signatureRow.signature;
-      const current = candidateMap.get(signature) ?? {
+      const candidateKey = result.interval.mint + "::" + signature;
+      const current = candidateMap.get(candidateKey) ?? {
         signature,
         slot,
         mint: result.interval.mint,
@@ -203,7 +204,7 @@ async function main() {
         interval
       };
       if (!current.address_sources.includes(result.address)) current.address_sources.push(result.address);
-      candidateMap.set(signature, current);
+      candidateMap.set(candidateKey, current);
     }
   }
 
@@ -218,7 +219,7 @@ async function main() {
     if (archived) {
       const parsed = archived.parsed_instructions ?? [];
       const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
-      const creatorMatches = names.filter((name) => /set.?creator|creator.?update|migrate.?bonding.?curve.?creator/i.test(name));
+      const creatorMatches = names.filter((name) => /set[_\\s-]?(?:metaplex[_\\s-]?)?creator|creator[_\\s-]?update|migrate[_\\s-]?bonding[_\\s-]?curve[_\\s-]?creator/i.test(name));
       return {
         ...candidate, source: "raw_transaction_archive",
         inspection: {
@@ -259,6 +260,7 @@ async function main() {
     address_queries_with_errors: signatureResults.filter((row) => row.error).length,
     address_query_errors: signatureResults.filter((row) => row.error).map((row) => ({ address: row.address, error: row.error })),
     signature_rows_returned: signatureResults.reduce((sum, row) => sum + row.signatures.length, 0),
+    address_queries_at_limit: signatureResults.filter((row) => row.signatures.length === 1000).length,
     candidate_transaction_count: candidates.length,
     candidate_transactions_from_raw_archive: results.filter((row) => row.source === "raw_transaction_archive").length,
     candidate_transactions_from_prior_targeted: results.filter((row) => row.source === "prior_targeted_getTransaction").length,
