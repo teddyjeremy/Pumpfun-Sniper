@@ -27,6 +27,10 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertTrue(result["legacy_flow_flag"])
         self.assertFalse(result["confirmed_external_flow_flag"])
         self.assertAlmostEqual(result["ambiguous_creator_sell_event_share_of_all_sell_events"], 0.25)
+        self.assertEqual(
+            [row["identity_classification"] for row in result["event_rows"]],
+            ["confirmed_external", "creator", "ambiguous_creator", "unattributed", "confirmed_external"],
+        )
 
     def test_summary_counts_windows_that_lose_flow_flag_after_identity_filter(self):
         rows = [
