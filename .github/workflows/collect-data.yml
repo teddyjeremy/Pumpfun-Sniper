@@ -52,6 +52,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Set up Python for Parsed Streams metadata audit
+        if: ${{ env.COLLECTOR_MODE == 'parsed' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate configuration
         run: |
           if [ -z "$HELIUS_API_KEY" ]; then
@@ -76,6 +82,9 @@ jobs:
           node --check collector/index.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/creator-updates.mjs
+          node --check collector/transaction-metadata.mjs
+          node --check collector/test-transaction-metadata.mjs
+          node collector/test-transaction-metadata.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
@@ -86,6 +95,25 @@ jobs:
             node collector/parsed-stream.mjs
           else
             node collector/index.mjs
+          fi
+
+      - name: Audit Parsed Streams transaction metadata coverage
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=0
+          for dir in data/*; do
+            [ -f "$dir/trade_events.jsonl" ] || continue
+            [ -f "$dir/raw_transactions.jsonl" ] || continue
+            found=1
+            python analysis/parsed_stream_metadata_coverage_audit.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --raw-transactions "$dir/raw_transactions.jsonl" \
+              --output "$dir/parsed_stream_metadata_coverage.json"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::warning::No Parsed Streams trade_events/raw_transactions pair was available for metadata coverage audit."
           fi
 
       - name: Skip automatic RPC recovery in Parsed mode
