@@ -21,6 +21,7 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertEqual(result["ambiguous_creator_sell_count"], 1)
         self.assertEqual(result["unattributed_sell_count"], 1)
         self.assertEqual(result["confirmed_external_sell_count"], 1)
+        self.assertEqual(result["row_level_external_sell_count"], 1)
         self.assertEqual(result["legacy_external_sell_count"], 2)
         self.assertEqual(result["legacy_external_flow_net_lamports"], -30)
         self.assertEqual(result["confirmed_external_flow_net_lamports"], 50)
@@ -51,7 +52,8 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
         self.assertFalse(result["candidate_filtered_flow_flag"])
         self.assertEqual(result["creator_identity_variant_sell_count"], 1)
         self.assertEqual(result["candidate_filtered_external_sell_count"], 1)
-        self.assertEqual(result["confirmed_external_sell_count"], 2)
+        self.assertEqual(result["confirmed_external_sell_count"], 1)
+        self.assertEqual(result["row_level_external_sell_count"], 2)
 
     def test_component_identity_audit_detects_creator_wallet_as_external(self):
         chain = [{"input_line": i} for i in range(1, 5)]
@@ -83,7 +85,8 @@ class AdaptiveV5CreatorFlowWindowAuditTests(unittest.TestCase):
                 "ambiguous_creator_buy_count": 0, "ambiguous_creator_sell_count": 1,
                 "creator_sell_count": 1, "creator_identity_variant_count": 1,
                 "creator_identity_variant_sell_count": 1,
-                "confirmed_external_sell_count": 2,
+                "confirmed_external_sell_count": 1,
+                "row_level_external_sell_count": 2,
                 "candidate_filtered_external_sell_count": 1,
                 "ambiguous_creator_sell_event_share_of_all_sell_events": 0.25,
                 "candidate_filtered_external_seller_stats": {
