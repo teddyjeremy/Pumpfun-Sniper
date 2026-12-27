@@ -32,7 +32,7 @@ class Run13MultitimeEntryContextTests(unittest.TestCase):
              "post": (32, 980), "is_buy": True, "sol": 2.0,
              "user": "external-b", "creator": "mutable-creator"},
         ]
-        result = snapshot_features(chain, launch, 500)
+        result = snapshot_features(chain, chain, launch, 500)
         self.assertEqual(result["unique_buyers"], 2)
         self.assertAlmostEqual(result["buy_sol"], 3.0)
         self.assertAlmostEqual(result["net_buy_depth"], 0.1)
