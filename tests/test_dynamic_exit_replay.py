@@ -330,5 +330,45 @@ class DynamicExitReplayTests(unittest.TestCase):
         self.assertAlmostEqual(summary["terminal_realized_plus_post_entry_mark_pnl_estimate_usd"],0.0)
         self.assertEqual(summary["unpriced_unresolved_stake_usd"],0.0)
 
+
+    def test_v5_fee_independent_stop_uses_market_return_not_fixed_fee_burden(self):
+        original = mod.BASE.sell_lamports
+        try:
+            def replay(stake):
+                fractions = iter([1.00, 0.95, 0.94, 0.91, 0.90])
+                mod.BASE.sell_lamports = lambda *args: int(stake * next(fractions))
+                entry = {"_slot": 1, "_ms": 1000, "_post": (1, 1)}
+                chain = [
+                    {"slot": 1, "elapsed_ms": 1000, "post_state": [1, 1]},
+                    *[
+                        {"slot": slot, "elapsed_ms": slot * 1000,
+                         "post_state": [1, 1], "fee_basis_points": 95,
+                         "creator_fee_basis_points": 0}
+                        for slot in range(2, 6)
+                    ],
+                ]
+                position = {"chain": chain, "entry": entry, "entry_pos": 0,
+                            "tokens": 10, "stake": stake, "entry_fee_bps": 95,
+                            "exit_horizon_ms": 0, "entry_exit_impact_bps": 1,
+                            "entry_exit_impact_bps_precise": 1}
+                return mod.execute_policy(
+                    position, "adaptive_combined_v5_fee_independent",
+                    65000, 95, 0, "event", 8.0, 0)
+
+            small = replay(1_000_000)
+            large = replay(10_000_000)
+            self.assertEqual(small["trigger"]["trigger_slot"], 4)
+            self.assertEqual(large["trigger"]["trigger_slot"], 4)
+            self.assertAlmostEqual(small["trigger"]["trigger_risk_pct"], -9.0)
+            self.assertAlmostEqual(large["trigger"]["trigger_risk_pct"], -9.0)
+            self.assertAlmostEqual(small["trigger"]["trigger_net_pct"], -22.0)
+            self.assertAlmostEqual(large["trigger"]["trigger_net_pct"], -10.3)
+            self.assertEqual(small["reason"], "hard_loss_cap_v5_fee_independent")
+            self.assertEqual(large["reason"], "hard_loss_cap_v5_fee_independent")
+            self.assertAlmostEqual(small["exit_net_pct"], -23.0)
+            self.assertAlmostEqual(large["exit_net_pct"], -11.3)
+        finally:
+            mod.BASE.sell_lamports = original
+
 if __name__ == "__main__":
     unittest.main()
