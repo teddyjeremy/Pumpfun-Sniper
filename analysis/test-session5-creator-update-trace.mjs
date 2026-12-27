@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import {
+  buildCreatorTransitionIntervals,
+  inspectCreatorTransitionTransaction
+} from "./trace_session5_creator_update_transactions.mjs";
+
+const tradeRows = [
+  { mint: "mint-x", slot: 3, signature: "new-trade", creator: "new-creator",
+    user: "wallet-b", classification: ["buy"], is_buy: true },
+  { mint: "mint-x", slot: 1, signature: "create", creator: "launch-creator",
+    user: "buyer", classification: ["create", "buy"], is_create_transaction: true },
+  { mint: "mint-x", slot: 2, signature: "old-trade", creator: "launch-creator",
+    user: "wallet-a", classification: ["sell"], is_buy: false }
+];
+const intervals = buildCreatorTransitionIntervals(tradeRows, [
+  { mint: "mint-x", bonding_curve: "curve-x" }
+]);
+assert.equal(intervals.length, 1);
+assert.equal(intervals[0].launch_creator, "launch-creator");
+assert.equal(intervals[0].new_trade_event_creator, "new-creator");
+assert.equal(intervals[0].last_old_creator_slot, 2);
+assert.equal(intervals[0].first_new_creator_slot, 3);
+assert.deepEqual(intervals[0].query_addresses, ["mint-x", "curve-x"]);
+assert.deepEqual(intervals[0].known_trade_signatures, ["old-trade", "new-trade"]);
+
+const inspection = inspectCreatorTransitionTransaction({
+  slot: 3,
+  transaction: { message: {
+    accountKeys: [
+      { pubkey: "launch-creator", signer: true },
+      { pubkey: "new-creator", signer: false }
+    ],
+    instructions: [{ programId: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", data: "abc", accounts: [0, 1] }]
+  }},
+  meta: { err: null, logMessages: ["Program log: Instruction: SetCreator"] }
+}, intervals[0], "update-sig");
+assert.equal(inspection.status, "success");
+assert.equal(inspection.launch_creator_is_signer, true);
+assert.equal(inspection.new_creator_is_signer, false);
+assert.equal(inspection.creator_update_log_matches.length, 1);
+assert.equal(inspection.pump_program_instruction_count, 1);
+assert.equal(inspectCreatorTransitionTransaction(null, intervals[0], "missing").status, "not_found");
+
+console.log("Session-5 creator update trace tests passed.");
