@@ -135,7 +135,7 @@ async function rpcGetTransaction(endpoint, signature, commitment) {
       params: [signature, {
         encoding: "jsonParsed",
         commitment,
-        maxSupportedTransactionVersion: 0
+        maxSupportedTransactionVersion: 1
       }]
     }),
     signal: AbortSignal.timeout(30000)
