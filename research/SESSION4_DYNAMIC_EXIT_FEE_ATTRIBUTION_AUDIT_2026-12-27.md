@@ -54,7 +54,7 @@ Positive values mean the successor fill was worse than the trigger mark; negativ
 The trailing winners are only three observations. They do not establish a trailing-stop edge. The protective-stop group is six observations. No threshold or policy is promoted.
 
 
-## 5. Archived session-5 cross-check
+## 4. Archived session-5 cross-check
 
 The same attribution was run on the archived session-5 adaptive-combined-v3 cumulative-risk replay, using the same 65,000-lamport-per-side fixed network fee. This is a cross-session consistency check, not a pristine holdout: session 5 has already been used in earlier research.
 
@@ -68,7 +68,7 @@ The same attribution was run on the archived session-5 adaptive-combined-v3 cumu
 
 The cross-session conclusion is narrow: fixed network fees materially distort percentage returns in both sessions, but removing only that fixed fee does not turn either cohort profitable. Keep fee feasibility separate from market/exit signals.
 
-## 4. Decision and next experiments
+## 5. Decision and next experiments
 
 1. Keep fixed-fee share as a separate **position feasibility / sizing constraint**, not as a market signal and not as a stop-loss substitute.
 2. Do not compare stop policies solely on net percentage returns when stake sizes differ; report dollar PnL, fee dollars, fee share, modeled reserve-price return, and trigger-to-fill gap separately.
