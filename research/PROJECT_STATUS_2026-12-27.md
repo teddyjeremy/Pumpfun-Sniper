@@ -138,3 +138,23 @@ PR [#24](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/24) adds an end-to-e
 - The test-only PR passed the full repository validation workflow [52142658341](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52142658341) and was squash-merged as `86c6658523cf4d6a56a495482902d5bda941ef3c`.
 
 This adds regression coverage; it does not change production replay logic or establish profitability. No historical data was changed, no Helius/RPC collection was started, live signing/trading remains disabled, and Session 6 remains sealed.
+
+
+## Signature-level transaction metadata audit — 2026-12-27
+
+PR [#25](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/25) extends the Parsed Streams metadata coverage report beyond row-level percentages.
+
+Transaction-scoped values (especially network fees) are repeated across compact TradeEvent rows and must be assessed by unique signature. The report now includes, for each metadata field:
+- unique signatures with a non-null value on at least one TradeEvent row;
+- unique signatures with a non-null value on every row for that signature;
+- unique signatures with conflicting distinct non-null values across their rows.
+
+Existing row-level coverage and raw-transaction-to-TradeEvent signature join metrics remain intact. Validation [52145239296](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52145239296) passed and PR #25 was squash-merged as `53bc26a1814ede4b59e588cf25b4201ad7169abb`.
+
+This makes future collection audits more informative; it does not improve the 33.33% historical signature join, alter archived data, or prove fee-aware profitability. No collection or RPC calls were started, live signing/trading remains disabled, and Session 6 remains sealed.
+
+## Recommended next evidence gate
+
+Before any fee-aware portfolio replay is interpreted, a new Parsed Streams session should pass a data-quality gate using the generated metadata coverage report. At minimum, inspect unique-signature fee coverage, within-signature fee conflicts, raw-transaction join coverage, timestamp basis, and reserve-chain connectivity. If fee coverage is too sparse or conflicts exist, stop and diagnose the collector/source rather than silently falling back to fixed fees or presenting partial results as representative.
+
+Collection has not been started; a separate explicit go-ahead is required before invoking the Helius-backed collection workflow.
