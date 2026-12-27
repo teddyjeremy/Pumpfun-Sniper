@@ -1,0 +1,284 @@
+import fs from "node:fs/promises";
+
+function readJsonl(path) {
+  return fs.readFile(path, "utf8").then((content) =>
+    content.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
+  );
+}
+
+export function buildCreatorTransitionIntervals(tradeRows, launchRows = []) {
+  const createRows = tradeRows
+    .filter((row) => row.is_create_transaction || (row.classification ?? []).includes("create"))
+    .filter((row) => row.mint && row.creator)
+    .map((row, index) => ({
+      slot: Number(row.slot ?? Number.MAX_SAFE_INTEGER),
+      index,
+      mint: String(row.mint),
+      creator: String(row.creator)
+    }))
+    .sort((a, b) => a.slot - b.slot || a.index - b.index);
+  const launchCreatorByMint = new Map();
+  for (const row of createRows) {
+    if (!launchCreatorByMint.has(row.mint)) launchCreatorByMint.set(row.mint, row.creator);
+  }
+  const bondingCurveByMint = new Map();
+  for (const row of launchRows) {
+    if (row.mint && row.bonding_curve) bondingCurveByMint.set(String(row.mint), String(row.bonding_curve));
+  }
+  const byMint = new Map();
+  for (const [index, row] of tradeRows.entries()) {
+    if (!row.mint || !row.creator || row.slot == null) continue;
+    const mint = String(row.mint);
+    const list = byMint.get(mint) ?? [];
+    list.push({ row, index });
+    byMint.set(mint, list);
+  }
+  const output = [];
+  for (const [mint, values] of byMint) {
+    const launchCreator = launchCreatorByMint.get(mint);
+    if (!launchCreator) continue;
+    const ordered = values.sort((a, b) =>
+      Number(a.row.slot) - Number(b.row.slot) || a.index - b.index
+    );
+    const transitionIndex = ordered.findIndex(({ row }) => String(row.creator) !== launchCreator);
+    if (transitionIndex <= 0) continue;
+    const oldRow = [...ordered.slice(0, transitionIndex)].reverse()
+      .find(({ row }) => String(row.creator) === launchCreator)?.row;
+    const newRow = ordered[transitionIndex].row;
+    if (!oldRow || !newRow.signature) continue;
+    const low = Number(oldRow.slot);
+    const high = Number(newRow.slot);
+    const knownTradeSignatures = [...new Set(ordered
+      .filter(({ row }) => Number(row.slot) >= low && Number(row.slot) <= high)
+      .map(({ row }) => row.signature).filter(Boolean))];
+    const addresses = [...new Set([
+      mint,
+      bondingCurveByMint.get(mint)
+    ].filter(Boolean))];
+    output.push({
+      mint,
+      launch_creator: launchCreator,
+      new_trade_event_creator: String(newRow.creator),
+      last_old_creator_slot: low,
+      first_new_creator_slot: high,
+      slot_gap: high - low,
+      first_new_creator_signature: newRow.signature,
+      known_trade_signatures: knownTradeSignatures,
+      query_addresses: addresses
+    });
+  }
+  return output.sort((a, b) => a.first_new_creator_slot - b.first_new_creator_slot);
+}
+
+export function inspectCreatorTransitionTransaction(transaction, interval, signature) {
+  if (!transaction) return { status: "not_found", signature };
+  const message = transaction.transaction?.message ?? {};
+  const accountKeys = message.accountKeys ?? [];
+  const normalizedKeys = accountKeys.map((key) =>
+    typeof key === "string" ? { pubkey: key, signer: null } : key
+  );
+  const signers = normalizedKeys.filter((key) => key?.signer === true)
+    .map((key) => String(key.pubkey));
+  const logs = transaction.meta?.logMessages ?? [];
+  const instructions = message.instructions ?? [];
+  const programInstructions = instructions.filter((ix) =>
+    ix.programId === "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+  );
+  const instructionNames = [
+    ...logs.filter((line) => /Instruction:/i.test(line)),
+    ...instructions.map((ix) => ix.parsed?.type ?? ix.parsed?.info?.instruction ?? null).filter(Boolean)
+  ];
+  const creatorUpdatePattern = /set.?creator|creator.?update|migrate.?bonding.?curve.?creator/i;
+  return {
+    status: transaction.meta?.err == null ? "success" : "failed",
+    signature,
+    slot: transaction.slot ?? null,
+    fee_payer: normalizedKeys[0]?.pubkey ?? null,
+    signer_wallets: signers,
+    launch_creator_is_signer: signers.includes(interval.launch_creator),
+    new_creator_is_signer: signers.includes(interval.new_trade_event_creator),
+    launch_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.launch_creator),
+    new_creator_in_account_keys: normalizedKeys.some((key) => key?.pubkey === interval.new_trade_event_creator),
+    creator_update_log_matches: logs.filter((line) => creatorUpdatePattern.test(line)),
+    instruction_names: instructionNames,
+    pump_program_instruction_count: programInstructions.length,
+    pump_program_instruction_data: programInstructions.map((ix) => ({
+      data: ix.data ?? null,
+      accounts: ix.accounts ?? null
+    })),
+    logs
+  };
+}
+
+async function rpc(endpoint, method, params) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: method, method, params }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const body = await response.json();
+  if (!response.ok || body.error) {
+    const error = new Error(body.error?.message ?? `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return body.result;
+}
+
+async function withRetry(fn) {
+  let lastError;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try { return await fn(); }
+    catch (error) {
+      lastError = error;
+      if (attempt === 4 || (error.status && error.status !== 429 && error.status < 500)) break;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** attempt), 12000)));
+    }
+  }
+  throw lastError;
+}
+
+async function mapLimit(items, limit, fn) {
+  const output = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      output[index] = await fn(items[index]);
+    }
+  }));
+  return output;
+}
+
+async function main() {
+  const args = new Map();
+  for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+  const tradePath = args.get("--trade-events");
+  const launchPath = args.get("--launches");
+  const rawPath = args.get("--raw-transactions");
+  const priorPath = args.get("--prior-targeted");
+  const outputPath = args.get("--output-jsonl");
+  const summaryPath = args.get("--summary");
+  const apiKey = process.env.HELIUS_API_KEY;
+  if (!tradePath || !launchPath || !rawPath || !outputPath || !summaryPath || !apiKey) {
+    throw new Error("Required: --trade-events, --launches, --raw-transactions, --output-jsonl, --summary and HELIUS_API_KEY");
+  }
+  const [tradeRows, launchRows, rawRows, priorRows] = await Promise.all([
+    readJsonl(tradePath), readJsonl(launchPath), readJsonl(rawPath),
+    priorPath ? readJsonl(priorPath) : Promise.resolve([])
+  ]);
+  const intervals = buildCreatorTransitionIntervals(tradeRows, launchRows);
+  const archivedBySignature = new Map(rawRows.filter((row) => row.signature).map((row) => [row.signature, row]));
+  const priorBySignature = new Map(priorRows.filter((row) => row.signature).map((row) => [row.signature, row]));
+  const addressQueries = intervals.flatMap((interval) =>
+    interval.query_addresses.map((address) => ({ interval, address }))
+  );
+  const endpoint = "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+  const signatureResults = await mapLimit(addressQueries, 4, async ({ interval, address }) => {
+    try {
+      const result = await withRetry(() => rpc(endpoint, "getSignaturesForAddress", [
+        address, { limit: 1000, commitment: "finalized" }
+      ]));
+      return { interval, address, signatures: Array.isArray(result) ? result : [], error: null };
+    } catch (error) {
+      return { interval, address, signatures: [], error: error.message };
+    }
+  });
+
+  const candidateMap = new Map();
+  for (const result of signatureResults) {
+    for (const signatureRow of result.signatures) {
+      const slot = Number(signatureRow.slot);
+      if (slot < result.interval.last_old_creator_slot || slot > result.interval.first_new_creator_slot) continue;
+      const signature = signatureRow.signature;
+      const current = candidateMap.get(signature) ?? {
+        signature,
+        slot,
+        mint: result.interval.mint,
+        launch_creator: result.interval.launch_creator,
+        new_trade_event_creator: result.interval.new_trade_event_creator,
+        address_sources: [],
+        interval
+      };
+      if (!current.address_sources.includes(result.address)) current.address_sources.push(result.address);
+      candidateMap.set(signature, current);
+    }
+  }
+
+  const candidates = [...candidateMap.values()];
+  const results = await mapLimit(candidates, 4, async (candidate) => {
+    const archived = archivedBySignature.get(candidate.signature);
+    const prior = priorBySignature.get(candidate.signature);
+    if (prior?.transaction) {
+      const inspection = inspectCreatorTransitionTransaction(prior.transaction, candidate.interval, candidate.signature);
+      return { ...candidate, source: "prior_targeted_getTransaction", inspection, transaction: prior.transaction };
+    }
+    if (archived) {
+      const parsed = archived.parsed_instructions ?? [];
+      const names = parsed.map((ix) => ix.instructionName).filter(Boolean);
+      const creatorMatches = names.filter((name) => /set.?creator|creator.?update|migrate.?bonding.?curve.?creator/i.test(name));
+      return {
+        ...candidate, source: "raw_transaction_archive",
+        inspection: {
+          status: archived.failed ? "failed" : "success",
+          signature: candidate.signature,
+          slot: archived.slot ?? candidate.slot,
+          instruction_names: names,
+          creator_update_log_matches: creatorMatches,
+          launch_creator_is_signer: archived.account_keys_full?.includes(candidate.launch_creator) ?? false,
+          new_creator_is_signer: archived.account_keys_full?.includes(candidate.new_trade_event_creator) ?? false,
+          pump_program_instruction_count: names.filter((name) => /buy|sell|set.?creator|migrate/i.test(name)).length
+        },
+        transaction: null
+      };
+    }
+    try {
+      const transaction = await withRetry(() => rpc(endpoint, "getTransaction", [
+        candidate.signature, {
+          encoding: "jsonParsed", commitment: "finalized",
+          maxSupportedTransactionVersion: 1
+        }
+      ]));
+      return {
+        ...candidate, source: "targeted_getTransaction",
+        inspection: inspectCreatorTransitionTransaction(transaction, candidate.interval, candidate.signature),
+        transaction
+      };
+    } catch (error) {
+      return { ...candidate, source: "targeted_getTransaction", inspection: { status: "rpc_error", error: error.message }, transaction: null };
+    }
+  });
+
+  const updateHits = results.filter((row) => row.inspection.creator_update_log_matches?.length > 0);
+  const summary = {
+    research_only: true,
+    creator_transition_mint_count: intervals.length,
+    address_query_count: addressQueries.length,
+    address_queries_with_errors: signatureResults.filter((row) => row.error).length,
+    address_query_errors: signatureResults.filter((row) => row.error).map((row) => ({ address: row.address, error: row.error })),
+    signature_rows_returned: signatureResults.reduce((sum, row) => sum + row.signatures.length, 0),
+    candidate_transaction_count: candidates.length,
+    candidate_transactions_from_raw_archive: results.filter((row) => row.source === "raw_transaction_archive").length,
+    candidate_transactions_from_prior_targeted: results.filter((row) => row.source === "prior_targeted_getTransaction").length,
+    candidate_transactions_fetched_now: results.filter((row) => row.source === "targeted_getTransaction" && ["success", "failed"].includes(row.inspection.status)).length,
+    candidate_transaction_rpc_errors: results.filter((row) => row.inspection.status === "rpc_error").length,
+    creator_update_instruction_candidates_found: updateHits.length,
+    creator_update_log_matches: updateHits.map((row) => ({
+      mint: row.mint, signature: row.signature, slot: row.slot,
+      matches: row.inspection.creator_update_log_matches
+    })),
+    intervals_with_no_nontrade_candidate: intervals.filter((interval) =>
+      !candidates.some((candidate) => candidate.mint === interval.mint
+        && !interval.known_trade_signatures.includes(candidate.signature))).length
+  };
+  await fs.writeFile(outputPath, results.map((row) => JSON.stringify(row)).join("\n") + (results.length ? "\n" : ""));
+  await fs.writeFile(summaryPath, JSON.stringify(summary, null, 2) + "\n");
+  console.log(JSON.stringify(summary, null, 2));
+  if (summary.address_queries_with_errors > 0 || summary.candidate_transaction_rpc_errors > 0) process.exitCode = 1;
+}
+
+if (process.argv[1]?.endsWith("trace_session5_creator_update_transactions.mjs")) {
+  main().catch((error) => { console.error(error); process.exitCode = 1; });
+}
