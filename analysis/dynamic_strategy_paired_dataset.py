@@ -289,8 +289,6 @@ def build_dataset(components, launch_metadata, output_dir,
     with decisions_path.open("w", encoding="utf-8") as decisions, \
          states_path.open("w", encoding="utf-8") as states:
         for component_id, chain in components:
-            if len(chain) < 2:
-                continue
             mint = chain[0].get("mint")
             metadata = launch_metadata.get(mint, {})
             launch_creator = metadata.get("creator_arg")
