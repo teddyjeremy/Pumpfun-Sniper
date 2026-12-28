@@ -67,6 +67,13 @@ class DynamicExitEntryWindowTests(unittest.TestCase):
             {"slot": 12, "signature": "next-fill"}, records, "prior_slot_p90"
         )
         self.assertEqual(fill_estimate["fee_lamports"], 10_000)
+        p50_cache = mod.build_prior_slot_fee_cache(records, [11, 12], percentile=50)
+        p50 = mod.hypothetical_network_fee_observation(
+            {"slot": 11, "signature": "current-trader"},
+            records, "prior_slot_p50", p50_cache
+        )
+        self.assertEqual(p50["fee_lamports"], 10_000)
+        self.assertEqual(p50["source"], "prior_slot_p50")
 
     def test_cached_prior_slot_p90_matches_causal_estimator_and_ignores_same_slot(self):
         records = {
