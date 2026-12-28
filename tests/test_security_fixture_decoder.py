@@ -124,7 +124,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["trailing_bytes_length"], 32)
 
     def test_pumpswap_pool_decodes_current_documented_layout(self):
-        raw = bytearray(271)
+        raw = bytearray(300)
         raw[:8] = PUMPSWAP_POOL_DISCRIMINATOR
         raw[8] = 254
         raw[9:11] = (0).to_bytes(2, "little")
@@ -142,6 +142,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw[261:269] = (30).to_bytes(8, "little")
         raw[269] = 0
         raw[270] = 1
+        raw[271:] = bytes([0xAA]) * 29
         account = {"owner": PUMPSWAP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_pumpswap_pool_account(account)
         self.assertEqual(result["status"], "decoded")
@@ -150,6 +151,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["creator_fee_bps_raw"], "30")
         self.assertTrue(result["is_holder_reward"])
         self.assertIn("current LP mint supply", result["lp_supply_semantics"])
+        self.assertEqual(len(result["uninterpreted_trailing_bytes_hex"]) // 2, 29)
 
     def test_pumpswap_pool_rejects_wrong_owner(self):
         account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(bytes(271)).decode(), "base64"]}
