@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Capture one official PumpSwap example pool and linked accounts in one RPC call.
+This bounded batch is intentionally independent of the Run13 launch fixture batch.
 
 Hard limits: one getMultipleAccounts request, six known accounts, no retries,
 pagination, transaction scans or key rotation. Source addresses are taken from
