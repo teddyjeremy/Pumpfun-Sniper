@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 
+from analysis import dynamic_strategy_walkforward_adapter as adapter
 from analysis.dynamic_strategy_walkforward_adapter import evaluate_snapshot_entry
 
 
@@ -16,6 +18,9 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
                 "method_version": "1",
                 "validation_id": "fixture-validation",
                 "validation_protocol": "unit-test-only",
+                "validation_report_sha256": "a" * 64,
+                "training_dataset_id": "training-fixture",
+                "validation_dataset_id": "holdout-fixture",
                 "calibration_status": "validated",
                 "entry_authorization": True,
                 "unit": "stake_bps",
@@ -55,11 +60,47 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertIn("unversioned_utility_estimate_rejected", result["utility"]["reason_codes"])
 
-    def test_explicit_validated_costed_forecast_flows_through_contract(self):
+    def test_self_asserted_validation_cannot_authorize_entry(self):
         result = evaluate_snapshot_entry(self.row(), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_model_not_in_approved_registry",
+                      result["utility"]["reason_codes"])
+
+    def test_registry_approved_forecast_flows_through_costed_contract(self):
+        context = self.context()
+        forecast = context["gross_edge_forecast"]
+        approval = {
+            "validation_id": forecast["validation_id"],
+            "validation_protocol": forecast["validation_protocol"],
+            "validation_report_sha256": forecast["validation_report_sha256"],
+            "training_dataset_id": forecast["training_dataset_id"],
+            "validation_dataset_id": forecast["validation_dataset_id"],
+            "minimum_holdout_mints": 10,
+        }
+        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
+                        {("synthetic-contract-fixture", "1"): approval}):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "enter")
         self.assertEqual(result["utility"]["status"], "pass")
         self.assertGreater(result["utility"]["net_utility_lcb_bps"], 0)
+
+    def test_registry_mismatch_abstains(self):
+        context = self.context()
+        forecast = context["gross_edge_forecast"]
+        approval = {
+            "validation_id": "different-validation",
+            "validation_protocol": forecast["validation_protocol"],
+            "validation_report_sha256": forecast["validation_report_sha256"],
+            "training_dataset_id": forecast["training_dataset_id"],
+            "validation_dataset_id": forecast["validation_dataset_id"],
+            "minimum_holdout_mints": 10,
+        }
+        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
+                        {("synthetic-contract-fixture", "1"): approval}):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_validation_evidence_not_approved",
+                      result["utility"]["reason_codes"])
 
     def test_model_output_with_entry_authorization_false_abstains(self):
         context = self.context()
