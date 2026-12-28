@@ -54,6 +54,22 @@ Do not add another wallet-history builder, creator score, generic dynamic exit s
 - Six reconnect gaps total 6.681 seconds.
 - The v0.2 filter is a collection-retention cohort label, not a security or profitability label.
 
+## 2A. Security-state evidence gap
+
+The Run13 launch record includes the mint address, bonding-curve addresses, creator roles, create-instruction name and account keys (including a mint-authority account address). It does **not** itself establish the current on-chain mint-authority state, freeze-authority state, metadata/update authority, Token-2022 extensions, transfer restrictions, or a verified LP-lock state after migration.
+
+Therefore the current historical launch archive cannot certify a token as "secure" from the presence of a bonding-curve account or mint-authority account key alone. Those are identity/account references, not a complete authority-state proof. The collector's current Pump.fun Parsed Streams profile also does not subscribe to PumpSwap pool activity, so it cannot independently certify post-migration pool liquidity/lock status from this tape.
+
+For the user's security-first pipeline, these checks must be separate fail-closed evidence sources with:
+- exact account/program and mint identity;
+- observed slot/block context and fetch timestamp;
+- decoded authority/extension state and decoder version;
+- freshness/expiry rules;
+- explicit verified / failed / unknown / stale status;
+- a direct liquidity/lock proof for migrated pools, where applicable.
+
+No such new state fetch was performed for this audit. Do not label Run13 tokens safe or unsafe based only on these historical records.
+
 ## 3. Workflow safety review (selected high-risk workflows)
 
 Fourteen workflow files were inspected directly, including collection, holdout, wallet backfill, creator backfill, dynamic walk-forward, replay and validation workflows.
