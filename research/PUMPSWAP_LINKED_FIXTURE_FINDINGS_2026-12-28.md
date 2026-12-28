@@ -62,3 +62,6 @@ The Pool account is 300 bytes. The documented layout through `is_holder_reward` 
 - No live sell simulation or route execution was performed.
 
 This fixture does not certify the pool as safe or the token as profitable. The next bounded read should enumerate Token-2022 token accounts for the LP mint, then reconcile account balances to the current LP mint supply. See the official [PumpSwap program documentation](https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_SWAP_README.md), especially Pool layout, canonical index 0, `lp_supply` semantics and effective quote reserves.
+
+
+The exact Pump/PumpSwap IDL pins and offsets are documented in `research/PROGRAM_IDL_DECODER_PIN_2026-12-28.md`.
