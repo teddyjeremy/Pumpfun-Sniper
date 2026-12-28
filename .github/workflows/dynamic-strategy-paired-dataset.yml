@@ -1,4 +1,5 @@
 name: Build paired causal Run13 dataset
+# Research-only artifact processing; no RPC or external data collection.
 
 on:
   push:
