@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
 
       - name: Download Run 13 archive for short-hold replay
-        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-target-stop-order'
         uses: actions/download-artifact@v4
         with:
           name: pumpfun-raw-52148521337-1
@@ -95,7 +95,7 @@ jobs:
           path: artifacts/run13
 
       - name: Replay Run 13 with 60-second and 5-minute hard holds
-        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-target-stop-order'
         shell: bash
         run: |
           set -euo pipefail
@@ -145,7 +145,7 @@ jobs:
           done
 
       - name: Compare Run 13 entry snapshots at 500ms, 1s, 1.5s and 2s
-        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-target-stop-order'
         shell: bash
         run: |
           set -euo pipefail
@@ -157,7 +157,7 @@ jobs:
             --output run13-multitime-entry-context.json
 
       - name: Measure 1.7x net target reachability from early entries
-        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-target-stop-order'
         shell: bash
         run: |
           set -euo pipefail
@@ -169,7 +169,7 @@ jobs:
             --output run13-entry-target-reachability.json
 
       - name: Upload Run 13 short-hold replay reports
-        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-target-stop-order'
         uses: actions/upload-artifact@v4
         with:
           name: run13-short-hold-replay
