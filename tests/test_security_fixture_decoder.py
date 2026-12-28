@@ -3,8 +3,10 @@ import json
 import unittest
 
 from analysis.security_fixture_decoder import (
-    TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, CURVE_DISCRIMINATOR,
-    decode_mint_account, decode_bonding_curve_account, decode_snapshot,
+    TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM,
+    CURVE_DISCRIMINATOR, PUMPSWAP_POOL_DISCRIMINATOR,
+    decode_mint_account, decode_bonding_curve_account,
+    decode_pumpswap_pool_account, decode_token_account, decode_snapshot,
 )
 
 
@@ -120,6 +122,50 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["virtual_sol_reserves"], "200")
         self.assertTrue(result["complete"])
         self.assertEqual(result["trailing_bytes_length"], 32)
+
+    def test_pumpswap_pool_decodes_current_documented_layout(self):
+        raw = bytearray(271)
+        raw[:8] = PUMPSWAP_POOL_DISCRIMINATOR
+        raw[8] = 254
+        raw[9:11] = (0).to_bytes(2, "little")
+        raw[11:43] = bytes([3]) * 32
+        raw[43:75] = bytes([4]) * 32
+        raw[75:107] = bytes([5]) * 32
+        raw[107:139] = bytes([6]) * 32
+        raw[139:171] = bytes([7]) * 32
+        raw[171:203] = bytes([8]) * 32
+        raw[203:211] = (123456).to_bytes(8, "little")
+        raw[211:243] = bytes([9]) * 32
+        raw[243] = 0
+        raw[244] = 0
+        raw[245:261] = (0).to_bytes(16, "little", signed=True)
+        raw[261:269] = (30).to_bytes(8, "little")
+        raw[269] = 0
+        raw[270] = 1
+        account = {"owner": PUMPSWAP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_pumpswap_pool_account(account)
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(result["index"], 0)
+        self.assertEqual(result["lp_supply_recorded_raw"], "123456")
+        self.assertEqual(result["creator_fee_bps_raw"], "30")
+        self.assertTrue(result["is_holder_reward"])
+        self.assertIn("not the current LP mint supply", result["lp_supply_semantics"])
+
+    def test_pumpswap_pool_rejects_wrong_owner(self):
+        account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(bytes(271)).decode(), "base64"]}
+        self.assertEqual(decode_pumpswap_pool_account(account)["status"], "unknown")
+
+    def test_spl_token_account_decodes_vault_balance_and_owner(self):
+        raw = bytearray(165)
+        raw[0:32] = bytes([1]) * 32
+        raw[32:64] = bytes([2]) * 32
+        raw[64:72] = (987654321).to_bytes(8, "little")
+        raw[108] = 1
+        account = {"owner": TOKEN_LEGACY, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_token_account(account)
+        self.assertEqual(result["status"], "decoded_base_only")
+        self.assertEqual(result["amount_raw"], "987654321")
+        self.assertEqual(result["state"], "initialized")
 
     def test_wrong_program_owner_is_not_decoded(self):
         account = {"owner": "wrong", "data": [base64.b64encode(bytes(82)).decode(), "base64"]}
