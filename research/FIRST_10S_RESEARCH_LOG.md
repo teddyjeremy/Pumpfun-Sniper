@@ -909,3 +909,36 @@ S1/S2/S3: 99/62/95 unresolved entries respectively; none had a same-mint raw eve
 The short-hold family report therefore remained unchanged from TP/SL-only labels: 110 resolved outcomes (15 positive, 95 non-positive) and 308 entered-unresolved. The creator family had rho 0.270 (BH q 0.0175) but winner AUC 0.522; this is not a winner classifier and is not promoted as an entry signal. Do not substitute disconnected components or stale prices.
 
 Run 13's existing approved 30-minute archive is now being tested separately with fully observed 60-second and 5-minute launch cohorts. No new collection or RPC calls. Session 6 remains sealed.
+
+
+## Run 13 short-hold, multi-timepoint and 1.7x target tests — 2026-12-28
+
+All analyses below reuse the already-collected Run 13 artifact `52148521337`; no new Helius/RPC calls.
+
+**Fixed +8% / -5% replay with hard time exit**
+- 60-second eligible cohort: 423 non-Mayhem launches; 152 actual entries; 27 TP, 122 SL, 3 TIME; mean net -4.28%, median -5.60%.
+- 5-minute eligible cohort: 346 non-Mayhem launches; 120 actual entries; 19 TP, 100 SL, 1 TIME; mean net -5.05%, median -5.59%.
+- Frozen early-flow screen: 21 entries at 60s (4 TP / 17 SL; mean -4.36%) and 14 entries at 5m (1 TP / 13 SL; mean -6.34%).
+All actual entries in these two cohorts have resolved exits; the remaining rows in replay summaries are no-entry abstentions, not entered-unresolved positions. Model: event protocol/creator fees, 100 bps adverse slippage each side, $1 stake at $58/SOL, fixed 65,000-lamport network fee per side. Constant-product approximation only.
+
+**Matched entry snapshots**
+The first-five-minute exact-chain audit used the 281 launches with full 10-minute observation; 205 mints had trade rows, 188 had one linear chain and 17 were fragmented/ambiguous. The same 72 mints resolved at all four entry snapshots:
+- 500ms: 7 TP / 64 SL / 1 TIME; mean -7.44%.
+- 1,000ms: 7 TP / 64 SL / 1 TIME; mean -10.68%.
+- 1,500ms: 9 TP / 62 SL / 1 TIME; mean -7.11%.
+- 2,000ms: 5 TP / 66 SL / 1 TIME; mean -8.22%.
+No snapshot was profitable. The least-negative 1,500ms result is not a validated timing improvement.
+
+**1.7x net target reachability**
+A separate target-touch audit used the same 281-launch complete-10-minute cohort, 6-minute trade windows, 187 single linear chains and 18 fragmented/ambiguous mints. The target is net sell proceeds >=1.70x stake after event protocol/creator fees, transaction fees and 100 bps adverse slippage on both sides. It uses the first external buy after each fixed snapshot plus two slots, before 10 seconds.
+
+| Snapshot | Entries | 1.7x touches <=60s | 60s confirmed non-touch | 60s unknown | 1.7x touches <=5m | 5m confirmed non-touch | 5m unknown |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 500ms | 95 | 4 | 65 | 26 | 6 | 22 | 67 |
+| 1,000ms | 85 | 4 | 61 | 20 | 6 | 22 | 57 |
+| 1,500ms | 75 | 2 | 56 | 17 | 4 | 19 | 52 |
+| 2,000ms | 74 | 2 | 56 | 16 | 4 | 19 | 51 |
+
+Confirmed non-touch requires a valid first observed deadline mark in the entry's exact linear component. Unknowns are not counted as misses. Among the 73 mints with entries at all four snapshots, confirmed target touches were 4/4/2/2 at 60s and 6/6/4/4 at 5m. This is a small one-session diagnostic with substantial unknown coverage; it does not establish the true target hit rate or an entry rule.
+
+**Conclusion:** current entry timing and the frozen early-flow screen remain unprofitable under the fixed +8/-5 replay. Confirmed 1.7x touches exist, but they are few and many paths are incomplete. No thresholds are promoted. Session 6 remains sealed.
