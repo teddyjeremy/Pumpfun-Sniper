@@ -111,10 +111,12 @@ class SecurityPolicyV1Tests(unittest.TestCase):
     def test_token2022_mutable_pointer_rejects(self):
         mint = decoded_mint(TOKEN_2022)
         mint["metadata_pointer"] = {"authority": "PointerAuthority111", "metadata_address": MINT_ADDRESS}
-        mint["extensions"] = [{
-            "type_id": 19, "semantic_decode": "decoded",
-            "decoded": {"mint": MINT_ADDRESS, "update_authority": None},
-        }]
+        mint["extensions"] = [
+            {"type_id": 18, "semantic_decode": "decoded",
+             "decoded": {"authority": "PointerAuthority111", "metadata_address": MINT_ADDRESS}},
+            {"type_id": 19, "semantic_decode": "decoded",
+             "decoded": {"mint": MINT_ADDRESS, "update_authority": None}},
+        ]
         self.assertEqual(evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))["decision"], "reject")
 
     def test_partial_curve_or_unverified_pda_abstains(self):
