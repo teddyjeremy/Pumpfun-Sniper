@@ -52,11 +52,11 @@ The returned 100-transaction window spans slots 346,106,605 through 435,724,931 
 
 ## Comparison with Pool::lp_supply
 
-The linked Pool account recorded `lp_supply=4,194,352,106,721` raw units, while current LP mint supply and all token-account balances reconcile to `919,287,139` raw units. The gap is 4,193,432,919,582 raw units, approximately 99.9781% of the recorded pool supply.
+The linked Pool account recorded `lp_supply=4,194,352,106,721` raw units, while current LP mint supply and all token-account balances reconcile to `919,287,139` raw units. The gap is 4,193,432,819,582 raw units, approximately 99.9781% of the recorded pool supply.
 
 Pump.fun's PumpSwap documentation states that `Pool::lp_supply` is the recorded supply before direct LP-token burns and can remain unchanged when LP tokens are burnt directly. The large gap is consistent with extensive LP-token burning. The current outstanding supply is entirely in one key-controlled token account.
 
-This does not identify the transaction or actor responsible for the burns. It also does not establish who beneficially controls the signing key.
+The earliest pool transaction page now proves a same-transaction Pump.fun `Migrate`, PumpSwap `CreatePool`, Token-2022 `MintTo` and equal-amount `Burn` for 4,193,388,284,700 raw LP units. The remaining 44,534,882 raw-unit residual is not attributed. Beneficial identity of the signing key remains unknown.
 
 ## Classification
 
@@ -72,7 +72,6 @@ Do not label this LP as time-locked. Current evidence indicates the remaining LP
 
 ## What remains
 
-1. Capture the pool's earliest bounded transactions to find its creation/migration instruction and signature.
-2. Verify the Pump.fun migration instruction and canonical PumpSwap pool linkage from transaction evidence.
-3. Keep beneficial ownership unknown unless supported by explicit on-chain attribution.
-4. Do not send a transfer, burn, withdraw or sell transaction as part of this research.
+1. Attribute the residual 44,534,882 raw-unit difference through a bounded transaction-level analysis if it materially matters.
+2. Keep beneficial ownership unknown unless supported by explicit on-chain attribution.
+3. Do not send a transfer, burn, withdraw or sell transaction as part of this research.
