@@ -1,3 +1,4 @@
+# Includes prior-only continuation-value and matched-exit diagnostics.
 name: Build paired causal Run13 and Session5 datasets
 # Research-only artifact processing; no RPC or external data collection.
 
