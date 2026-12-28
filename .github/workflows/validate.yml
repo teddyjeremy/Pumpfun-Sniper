@@ -65,8 +65,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DATA_DIR="$(dirname "$(find artifacts/run13-dynamic -name collector_status.json -print -quit)")"
-          test -n "$DATA_DIR"
+          STATUS_FILE="$(find artifacts/run13-dynamic -name collector_status.json -print -quit)"
+          test -n "$STATUS_FILE"
+          DATA_DIR="$(dirname "$STATUS_FILE")"
           python - "$DATA_DIR" <<'PY'
           import json, sys
           from datetime import datetime, timedelta
@@ -83,10 +84,10 @@ jobs:
           mints = {row["mint"] for row in eligible}
           out = root / "complete-ten-minute"
           out.mkdir(exist_ok=True)
-          (out / "launches.jsonl").write_text("".join(json.dumps(row) + "\\n" for row in eligible))
+          (out / "launches.jsonl").write_text("".join(json.dumps(row) + "\n" for row in eligible))
           trade_rows = [json.loads(line) for line in (root / "trade_events.jsonl").read_text().splitlines() if line.strip()]
           selected = [row for row in trade_rows if row.get("mint") in mints and row.get("mayhem_mode") is False]
-          (out / "trade_events.jsonl").write_text("".join(json.dumps(row) + "\\n" for row in selected))
+          (out / "trade_events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in selected))
           print(json.dumps({"complete_non_mayhem_launches": len(mints), "trade_event_rows": len(selected)}))
           PY
           echo "RUN13_DYNAMIC_DATA=$DATA_DIR/complete-ten-minute" >> "$GITHUB_ENV"
