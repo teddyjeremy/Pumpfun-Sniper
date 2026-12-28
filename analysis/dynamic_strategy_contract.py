@@ -32,7 +32,7 @@ def evaluate_entry(*, security_decision, sellability_status, regime_state,
     """
     if security_decision == "reject":
         return _result("reject", "verified_security_failure")
-    if security_decision != "eligible":
+    if security_decision != "eligible_for_strategy_screen":
         return _result("abstain", "security_not_eligible_or_unknown")
     if sellability_status != "pass":
         return _result("abstain", "sellability_not_verified")
@@ -106,7 +106,10 @@ def validate_decision_event(record):
         errors.append("feature_snapshot_invalid")
     else:
         as_of = feature.get("as_of_ms")
-        if not isinstance(as_of, int) or isinstance(as_of, bool) or as_of > record.get("observed_at_ms", -1):
+        observed_at = record.get("observed_at_ms")
+        if (not isinstance(as_of, int) or isinstance(as_of, bool)
+                or not isinstance(observed_at, int) or isinstance(observed_at, bool)
+                or as_of > observed_at):
             errors.append("feature_snapshot_not_point_in_time")
         if not isinstance(feature.get("values"), dict):
             errors.append("feature_values_invalid")
