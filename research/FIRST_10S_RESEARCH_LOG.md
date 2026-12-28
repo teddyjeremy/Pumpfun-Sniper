@@ -898,3 +898,14 @@ The creator-aware strict-chain correction was merged and the archived S1–S5 wa
 The creator feature family retained a positive within-session rank association across S2–S5 (rho 0.270, permutation p 0.0035, BH q 0.0175), but winner AUC was only 0.522 on the one session with both outcome classes. This is a continuous-return association, not a useful winner classifier or an ENTER rule. The other four families did not survive multiple-testing correction. Dynamic walk-forward paper candidate count remained zero across all tested slippage levels.
 
 The unbounded TP/SL replay still does not match the short-hold sniper. A separate 60-second hard-hold replay is being added: TP/SL before the deadline, otherwise the first observed later-slot mark at/after entry + 60s is a TIME exit; missing deadline marks/fees remain unresolved. This short-hold replay will be used for the final S1–S5 feature-family audit and the preregistered Session 6 confirmation. Session 6 remains sealed until that development replay is validated. No new collection or RPC backfill.
+
+
+## S1–S5 60-second deadline coverage audit — 2026-12-28
+
+Workflow run `52235176495` completed the 60-second replay and the new exact-component coverage audit. Across 429 actual entry attempts there were 16 TP, 105 SL and 308 unresolved entries; no TIME exits occurred. The 308 unresolved entries all lacked a valid 60-second mark in the entry's exact linear reserve component.
+
+S1/S2/S3: 99/62/95 unresolved entries respectively; none had a same-mint raw event at/after the 60-second deadline. S4: 51 unresolved, of which 41 had later same-mint raw events disconnected from the entry component and 10 had no same-mint raw event at the deadline. S5: one unresolved entry and no same-mint raw event at the deadline.
+
+The short-hold family report therefore remained unchanged from TP/SL-only labels: 110 resolved outcomes (15 positive, 95 non-positive) and 308 entered-unresolved. The creator family had rho 0.270 (BH q 0.0175) but winner AUC 0.522; this is not a winner classifier and is not promoted as an entry signal. Do not substitute disconnected components or stale prices.
+
+Run 13's existing approved 30-minute archive is now being tested separately with fully observed 60-second and 5-minute launch cohorts. No new collection or RPC calls. Session 6 remains sealed.
