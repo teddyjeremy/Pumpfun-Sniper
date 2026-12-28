@@ -38,7 +38,7 @@ class DynamicStrategyContractTests(unittest.TestCase):
 
     def test_entry_enters_only_on_positive_conservative_net_utility(self):
         base = dict(
-            security_decision="eligible", sellability_status="pass",
+            security_decision="eligible_for_strategy_screen", sellability_status="pass",
             regime_state="organic_expansion", execution_cost_status="pass",
             capacity_available=True,
         )
