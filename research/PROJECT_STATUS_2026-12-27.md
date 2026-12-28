@@ -328,3 +328,23 @@ The 73 mints with entries at all four snapshots produced the same confirmed-touc
 ### Decision
 
 No entry rule is validated. The existing +8% / -5% model loses on Run 13; the 1.7x target was confirmed only on a small number of entries, with substantial incomplete-chain uncertainty; and no tested early feature survived multiple-test correction. Do not promote the 1.5-second snapshot or any other threshold. Session 6 remains sealed and must not be used for further tuning.
+
+
+## Run 13 1.7x target-versus-stop ordering — 2026-12-28
+
+The follow-up stop-order audit completed successfully in workflow run `52237426114`. It records the first valid net 1.70x target mark and the first valid net 0.95x mark (-5% stop) on the same exact linear reserve component.
+
+| Snapshot | Horizon | Confirmed 1.7x touches | Target before -5% stop | Stop before target |
+|---|---:|---:|---:|---:|
+| 500ms | 60s | 4 | 1 | 3 |
+| 1,000ms | 60s | 4 | 1 | 3 |
+| 1,500ms | 60s | 2 | 0 | 2 |
+| 2,000ms | 60s | 2 | 0 | 2 |
+| 500ms | 5m | 6 | 1 | 5 |
+| 1,000ms | 5m | 6 | 1 | 5 |
+| 1,500ms | 5m | 4 | 0 | 4 |
+| 2,000ms | 5m | 4 | 0 | 4 |
+
+Among the 73 mints with an entry at all four snapshots, only one mint (`44PsPxs3...`) had a confirmed 1.70x target mark before a -5% stop, and only with the 500ms/1,000ms entry (same observed entry transaction). Its net multiple reached approximately 1.719x. All other confirmed 1.70x touches occurred after the -5% stop would already have fired. At 1,500ms and 2,000ms, none of the confirmed target touches preceded the stop.
+
+This distinction is decisive: a coin that reaches 1.70x only after first crossing the risk stop is not a valid target-first entry under that risk limit. The one target-first case is a single historical outlier, not a selection rule. Do not infer a wallet/flow threshold from it. Session 6 remains sealed.
