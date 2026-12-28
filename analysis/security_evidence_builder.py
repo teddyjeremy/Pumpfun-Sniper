@@ -92,7 +92,7 @@ def build_security_evidence_records(raw_snapshot, decoded_snapshot=None):
                 source = _source(
                     source_item, provider, method,
                     fallback_account=curve_item.get("address") if curve_item else None,
-                    fallback_program=PUMP_PROGRAM,
+                    fallback_program=PUMP_PROGRAM if curve_item else None,
                 )
             else:
                 source = _source(source_item, provider, method)
