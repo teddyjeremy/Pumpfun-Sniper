@@ -46,3 +46,12 @@ The PR-only re-decode of capture run `52281661712` (workflow run `52282744576`, 
 ## Workflow integration
 
 Both the bounded capture's push path and the PR-only re-decode path now call the evidence builder after decoding. The push path uses the raw snapshot it just captured and writes `security_evidence_records.json` into the same artifact; it does not make another RPC request. The PR path downloads the pinned existing artifact and performs the same normalization with zero RPC calls. The workflow reports record count, contract-valid count and aggregate policy decisions.
+
+
+## Migration-state verification update
+
+The builder now invokes `verify_curve_migration_state` using the decoded curve, its program owner, full pinned IDL status and derived PDA match. The verifier follows the Pump program README pinned to commit `e244b35ba70864c029411e81ed1bbd4dee4d2926`: `complete` becomes true only when real token reserves reach zero, and the migration instruction requires that completed state.
+
+A full, correctly linked curve with `complete=false` and positive real token reserves proves **not migrated at that observed slot**. The evidence records the exact flag, reserve amount and pinned protocol source. A completed curve (`complete=true`, zero real tokens) is not enough to claim migration; the verifier abstains until the corresponding PumpSwap pool linkage is established. Missing pool account evidence is never interpreted as not migrated.
+
+The builder fixture now verifies that the strict pre-migration result causes liquidity to be marked `not_applicable`, while the overall record still abstains because sellability is unproven. This is point-in-time account evidence, not historical launch-state proof.
