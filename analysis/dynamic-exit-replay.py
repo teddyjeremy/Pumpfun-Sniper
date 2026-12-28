@@ -797,8 +797,8 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
         elif network_fee_mode == "prior_slot_p90":
-            transaction_fee = FEE_ESTIMATOR.estimate_prior_slot_fee(
-                position["fee_records"], slot, percentile=90)
+            transaction_fee = hypothetical_network_fee_observation(
+                event, position["fee_records"], network_fee_mode)
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
                 continue
