@@ -268,12 +268,14 @@ def score_model(model, rows, feature_set):
     exit_rows = []
     continue_rows = []
     seen_mints = set()
+    evaluation_rows = []
     for row in rows:
         # Primary predictive diagnostic uses one initial post-entry transition
         # per mint; long chains must not dominate the evaluation denominator.
         if row["mint"] in seen_mints:
             continue
         seen_mints.add(row["mint"])
+        evaluation_rows.append(row)
         features = row["market_features"]
         if feature_set == "market_plus_wallet":
             features = {**features, **row["wallet_features"]}
@@ -290,8 +292,8 @@ def score_model(model, rows, feature_set):
             continue_rows.append(actual)
     return {
         "supported_test_transitions": len(errors),
-        "test_transitions": len(rows),
-        "distinct_test_mints": len({row["mint"] for row in rows}),
+        "test_transitions": len(evaluation_rows),
+        "distinct_test_mints": len({row["mint"] for row in evaluation_rows}),
         "evaluation_scope": "first_post_entry_transition_per_mint",
         "mean_absolute_error_bps": statistics.mean(errors) if errors else None,
         "mean_prediction_sign_accuracy": (
@@ -304,8 +306,8 @@ def score_model(model, rows, feature_set):
             statistics.mean(continue_rows) if continue_rows else None),
         "wallet_feature_coverage": (
             sum(all(number(row["wallet_features"].get(k)) is not None
-                    for k in WALLET_FEATURES) for row in rows) / len(rows)
-            if rows else None),
+                    for k in WALLET_FEATURES) for row in evaluation_rows)
+            / len(evaluation_rows) if evaluation_rows else None),
     }
 
 
