@@ -75,6 +75,46 @@ jobs:
               "rpc_requests_used": raw["request_budget"]["rpc_requests_used"]
           }))
           PY
+      - name: Download the already captured raw security fixture (decode only; no RPC)
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-security-fixtures-52274597577-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52274597577
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/previous-security-fixture
+      - name: Re-decode captured account bytes with the current decoder
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          raw="$(find artifacts/previous-security-fixture -name raw_account_snapshot.json -print -quit)"
+          test -n "$raw"
+          python - "$raw" <<'PY'
+          import json, sys
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          snapshot = json.loads(Path(sys.argv[1]).read_text())
+          decoded = decode_snapshot(snapshot)
+          out = Path("security-fixtures/decoded_account_snapshot.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(decoded, indent=2) + "\n")
+          print(json.dumps({
+              "context_slot": snapshot["context"]["slot"],
+              "decoded_items": len(decoded["items"]),
+              "mint_items": sum(x["role"] == "mint" for x in decoded["items"]),
+              "curve_items": sum(x["role"] == "bonding_curve" for x in decoded["items"]),
+              "rpc_requests_used_for_this_step": 0
+          }))
+          PY
+      - name: Upload re-decoded existing fixture (no new RPC)
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-security-fixtures-decoded-${{ github.run_id }}-${{ github.run_attempt }}
+          path: security-fixtures/decoded_account_snapshot.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload raw and decoded security fixtures
         if: always() && github.event_name == 'push'
         uses: actions/upload-artifact@v4
