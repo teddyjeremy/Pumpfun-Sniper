@@ -215,12 +215,24 @@ def normalize_chain_entry(chain_event, entry_candidate):
     return normalized
 
 
+def eligible_entry_candidates(rows, screen_slot, entry_min_ms=2000, entry_max_ms=10000):
+    """Select one external buy strictly inside the configured launch-age window."""
+    if entry_min_ms < 0 or entry_max_ms <= entry_min_ms:
+        raise ValueError("entry window must satisfy 0 <= min < max")
+    return [
+        row for row in rows
+        if row["_external"] and row.get("is_buy")
+        and entry_min_ms < row["_ms"] < entry_max_ms
+        and row["_slot"] >= screen_slot + 2
+    ]
+
+
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
                   max_fixed_fee_share_pct=None, network_fee_mode="fixed",
-                  launches_path=None):
+                  launches_path=None, entry_min_ms=2000, entry_max_ms=10000):
     launch_creator_by_mint = load_launch_creator_map(launches_path)
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0,
                          launch_creators=launch_creator_by_mint)
@@ -231,6 +243,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
     risk_budget_usd = account_equity_usd * risk_budget_pct / 100.0
     entries = []
     coverage = {
+        "entry_window_ms": {"min_exclusive": entry_min_ms, "max_exclusive": entry_max_ms},
         "successful_sol_trade_rows": len(rows),
         "screen_passes": len(passed),
         "no_entry_candidate": 0,
@@ -253,9 +266,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["no_entry_candidate"] += 1
             continue
         screen_slot = max(r["_slot"] for r in early)
-        candidates = [r for r in arr if r["_external"] and r.get("is_buy")
-                      and 2000 < r["_ms"] < 10_000
-                      and r["_slot"] >= screen_slot + 2]
+        candidates = eligible_entry_candidates(
+            arr, screen_slot, entry_min_ms, entry_max_ms)
         if not candidates:
             coverage["no_entry_candidate"] += 1
             continue
@@ -955,7 +967,7 @@ def run(args):
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
         args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
         args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode,
-        args.launches)
+        args.launches, args.entry_min_ms, args.entry_max_ms)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -1208,12 +1220,18 @@ def main():
     parser.add_argument("--fee-mode", choices=("fixed", "event"), default="event")
     parser.add_argument("--slippage-bps", type=int, default=100)
     parser.add_argument("--screen-mode", choices=("frozen", "all"), default="frozen")
+    parser.add_argument("--entry-min-ms", type=int, default=2000,
+                        help="Exclusive lower launch-age bound for entry candidates; default preserves the original 2s screen")
+    parser.add_argument("--entry-max-ms", type=int, default=10000,
+                        help="Exclusive upper launch-age bound for entry candidates; default preserves the original 10s limit")
     parser.add_argument("--exit-horizon-ms", type=int, default=0,
                         help="0 uses all available post-entry chain events")
     parser.add_argument("--hard-loss-cap-pct", type=float, default=8.0)
     parser.add_argument("--exit-delay-states", type=int, default=0,
                         help="Additional eligible successor states to wait after a stop trigger before selling")
     args = parser.parse_args()
+    if args.entry_min_ms < 0 or args.entry_max_ms <= args.entry_min_ms:
+        parser.error("entry window must satisfy 0 <= entry-min-ms < entry-max-ms")
     if args.exit_horizon_ms < 0 or args.hard_loss_cap_pct <= 0:
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
     if args.max_exit_impact_bps <= 0:
