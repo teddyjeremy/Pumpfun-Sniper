@@ -1,11 +1,7 @@
 name: Dynamic stop latency replay on recovered session 4
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/replay-session4-recovered-latency.yml"
-      - "analysis/dynamic-exit-replay.py"
+  # Archived Session 4 research; manual-only to prevent accidental reruns.
   workflow_dispatch:
 
 permissions:
