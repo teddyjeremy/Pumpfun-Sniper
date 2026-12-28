@@ -64,7 +64,7 @@ class WalletAsOfTests(unittest.TestCase):
             trades.write_text("")
             rows = [
                 {"mint": "old", "creator_arg": "creator", "slot": 10, "mayhem_mode": False},
-                {"mint": "same", "creator_arg": "creator", "slot": 20, "mayhem_mode": False},
+                {"mint": "current", "creator_arg": "creator", "slot": 15, "mayhem_mode": False},
                 {"mint": "future", "creator_arg": "creator", "slot": 30, "mayhem_mode": False},
             ]
             launches.write_text("".join(json.dumps(x) + "\n" for x in rows))
