@@ -198,7 +198,10 @@ class EmpiricalNeighborModel:
     def fit(self, rows):
         usable = []
         for row in rows:
-            vector = row.get("features") or {}
+            vector = row.get("features")
+            if vector is None:
+                vector = dict(row.get("market_features") or {})
+                vector.update(row.get("wallet_features") or {})
             values = [number(vector.get(name)) for name in self.feature_names]
             target = number(row.get("target_increment_bps"))
             if target is not None and all(v is not None for v in values):
@@ -371,6 +374,12 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
     summary.update({
         "training_rows": len(train_rows),
         "training_mints": len({row["mint"] for row in train_rows}),
+        "model_fit_support": {
+            name: {
+                "usable_transition_rows": len(model.rows),
+                "distinct_training_mints": len({row[0] for row in model.rows}),
+            } for name, model in models.items()
+        },
         "model": "prior-only robust-scaled empirical k-nearest-neighbour",
         "k": k, "minimum_neighbors": min_neighbors,
         "primary_exit_policy": (
