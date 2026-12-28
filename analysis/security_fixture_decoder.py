@@ -191,9 +191,9 @@ def decode_mint_account(account, mint_address=None):
     result["metadata_mint_matches_account"] = (
         token_metadata.get("mint") == mint_address if token_metadata and mint_address else None
     )
-    if any(e.get("semantic_decode") == "unknown" for e in result["extensions"]):
+    if any(e.get("semantic_decode") != "decoded" for e in result["extensions"]):
         result["status"] = "unknown"
-        result["reason"] = "one_or_more_extension_payloads_failed_semantic_decode"
+        result["reason"] = "one_or_more_extension_types_or_payloads_are_not_fully_decoded"
     if token_metadata and mint_address and token_metadata.get("mint") != mint_address:
         result["status"] = "unknown"
         result["reason"] = "token_metadata_mint_does_not_match_containing_mint"
