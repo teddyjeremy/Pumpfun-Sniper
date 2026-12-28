@@ -236,11 +236,28 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         self.assertEqual(result["decision"], "reject")
 
     def test_sell_simulation_rejects_invalid_amount_or_slot(self):
+        invalid_amounts = ( "0", True, False, 1.5, "1.5", "-1", " 100", "")
+        for amount in invalid_amounts:
+            with self.subTest(amount=amount):
+                sellability = {"status": "simulated", "success": True, "route": "route",
+                               "input_amount_raw": amount, "simulation_slot": 123}
+                result = evaluate_security_facts(**facts(sellability=sellability))
+                self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
+                self.assertEqual(result["decision"], "abstain")
+
         sellability = {"status": "simulated", "success": True, "route": "route",
-                       "input_amount_raw": "0", "simulation_slot": True}
+                       "input_amount_raw": "100", "simulation_slot": True}
         result = evaluate_security_facts(**facts(sellability=sellability))
         self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
         self.assertEqual(result["decision"], "abstain")
+
+    def test_sell_simulation_accepts_exact_positive_integer_amount(self):
+        for amount in (100, "100"):
+            with self.subTest(amount=amount):
+                sellability = {"status": "simulated", "success": True, "route": "route",
+                               "input_amount_raw": amount, "simulation_slot": 123}
+                result = evaluate_security_facts(**facts(sellability=sellability))
+                self.assertEqual(result["checks"]["sellability"]["status"], "pass")
 
     def test_missing_sell_simulation_abstains(self):
         result = evaluate_security_facts(**facts(sellability=None))
