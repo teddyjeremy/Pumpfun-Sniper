@@ -27,7 +27,7 @@ jobs:
       - name: Check source syntax and reconstruction tests
         run: |
           node --check collector/index.mjs
-          python -m py_compile analysis/build-participant-profiles.py analysis/dynamic_regime_adaptation.py analysis/dynamic_regime_experts.py analysis/dynamic_first10_features.py analysis/dynamic_walkforward.py analysis/entry_feature_family_walkforward.py analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/reserve-gap-audit.py analysis/strict-chain-curve-replay.py analysis/dynamic-exit-replay.py analysis/corrected_creator_sell_portfolio_audit.py analysis/entry_context_incremental_audit.py analysis/prior_wallet_exact_entry_audit.py analysis/five_session_entry_context_audit.py analysis/matched_intelligence_executable_audit.py analysis/creator_flow_incremental_audit.py analysis/exit_gap_risk_audit.py analysis/fixed_network_fee_attribution_audit.py analysis/adaptive_v5_occupancy_audit.py analysis/adaptive_exit_independent_shadow.py analysis/adaptive_v5_changed_exit_attribution.py analysis/adaptive_v5_creator_flow_window_audit.py analysis/session5_creator_identity_signer_audit.py analysis/risk_budget_sizing_audit.py analysis/post_entry_chain_gap_audit.py analysis/helius_parsed_events_backfill.py analysis/build-creator-state-timeline.py analysis/build-wallet-relationship-graph.py analysis/build-wallet-history-index.py analysis/analyze-targeted-wallet-history.py analysis/test-prior-wallet-sell-behaviour.py analysis/matched_entry_timing_replay.py analysis/parsed_stream_metadata_coverage_audit.py analysis/matched_entry_timing_chain_order_replay.py analysis/launch_completeness_audit.py analysis/launch_window_reserve_audit.py analysis/launch_window_price_path_audit.py analysis/launch_window_pullback_reclaim_audit.py analysis/run13_multitime_entry_context_audit.py analysis/short_hold_coverage_audit.py analysis/run13_entry_target_reachability.py
+          python -m py_compile analysis/build-participant-profiles.py analysis/dynamic_regime_adaptation.py analysis/dynamic_regime_experts.py analysis/dynamic_first10_features.py analysis/dynamic_walkforward.py analysis/entry_feature_family_walkforward.py analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/reserve-gap-audit.py analysis/strict-chain-curve-replay.py analysis/dynamic-exit-replay.py analysis/corrected_creator_sell_portfolio_audit.py analysis/entry_context_incremental_audit.py analysis/prior_wallet_exact_entry_audit.py analysis/five_session_entry_context_audit.py analysis/matched_intelligence_executable_audit.py analysis/creator_flow_incremental_audit.py analysis/exit_gap_risk_audit.py analysis/fixed_network_fee_attribution_audit.py analysis/adaptive_v5_occupancy_audit.py analysis/adaptive_exit_independent_shadow.py analysis/adaptive_v5_changed_exit_attribution.py analysis/adaptive_v5_creator_flow_window_audit.py analysis/session5_creator_identity_signer_audit.py analysis/risk_budget_sizing_audit.py analysis/post_entry_chain_gap_audit.py analysis/helius_parsed_events_backfill.py analysis/build-creator-state-timeline.py analysis/build-wallet-relationship-graph.py analysis/build-wallet-history-index.py analysis/analyze-targeted-wallet-history.py analysis/test-prior-wallet-sell-behaviour.py analysis/matched_entry_timing_replay.py analysis/parsed_stream_metadata_coverage_audit.py analysis/matched_entry_timing_chain_order_replay.py analysis/launch_completeness_audit.py analysis/launch_window_reserve_audit.py analysis/launch_window_price_path_audit.py analysis/launch_window_pullback_reclaim_audit.py analysis/run13_multitime_entry_context_audit.py analysis/short_hold_coverage_audit.py analysis/run13_entry_target_reachability.py analysis/run13_dynamic_exit_attribution.py
           python -m unittest discover -s tests -v
           node --check collector/parsed-stream.mjs
           node --check collector/transaction-metadata.mjs
@@ -136,6 +136,31 @@ jobs:
         with:
           name: run13-dynamic-exit-comparison
           path: run13-dynamic-exit-output/
+          if-no-files-found: error
+
+      - name: Download archived Run 13 dynamic-exit results for attribution
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-attribution'
+        uses: actions/download-artifact@v4
+        with:
+          name: run13-dynamic-exit-comparison
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52258194561
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13-dynamic-attribution
+
+      - name: Attribute Run 13 adaptive combined exit triggers and fills
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-attribution'
+        run: |
+          python analysis/run13_dynamic_exit_attribution.py \
+            --replay artifacts/run13-dynamic-attribution/policies-100bps.json \
+            --output run13-dynamic-exit-attribution.json
+
+      - name: Upload Run 13 dynamic-exit attribution
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-attribution'
+        uses: actions/upload-artifact@v4
+        with:
+          name: run13-dynamic-exit-attribution
+          path: run13-dynamic-exit-attribution.json
           if-no-files-found: error
 
       - name: Download the existing Run 13 artifact for the research replay
