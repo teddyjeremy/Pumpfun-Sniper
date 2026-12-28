@@ -34,6 +34,8 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
     if forecast.get("unit") != "stake_bps":
         return False, "gross_edge_forecast_unit_invalid"
     holdout_mints = forecast.get("holdout_mints")
+    if not isinstance(holdout_mints, int) or isinstance(holdout_mints, bool) or holdout_mints <= 0:
+        return False, "gross_edge_forecast_holdout_support_missing"
     as_of_ms = forecast.get("as_of_ms")
     snapshot_ms = row.get("snapshot_ms")
     if (not isinstance(as_of_ms, int) or isinstance(as_of_ms, bool)
