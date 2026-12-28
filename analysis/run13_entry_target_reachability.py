@@ -217,7 +217,7 @@ def audit(launches_path, trades_path, events_path):
             summary[key] = {
                 "entries": len(outcomes),
                 "reached_1_7x": sum(row[key]["status"] == "reached_1_7x" for row in outcomes.values()),
-                "reached_1_7x_before_minus_5pct_stop": sum(row[key]["target_order"] == "target_before_stop" for row in outcomes.values()),
+                "reached_1_7x_before_minus_5pct_stop": sum(row[key]["target_order"] in {"target_before_stop", "target_without_prior_stop"} for row in outcomes.values()),
                 "reached_1_7x_after_minus_5pct_stop": sum(row[key]["target_order"] == "stop_before_target" for row in outcomes.values()),
                 "reached_1_7x_same_mark_as_stop": sum(row[key]["target_order"] == "same_mark" for row in outcomes.values()),
                 "minus_5pct_stop_without_1_7x": sum(row[key]["target_order"] == "stop_without_target" for row in outcomes.values()),
