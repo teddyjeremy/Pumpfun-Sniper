@@ -209,8 +209,14 @@ class EmpiricalNeighborModel:
         if not usable:
             self.rows = []
             return self
+        per_mint = defaultdict(list)
+        for mint, values, _ in usable:
+            per_mint[mint].append(values)
         for index, name in enumerate(self.feature_names):
-            values = sorted(item[1][index] for item in usable)
+            # Scaling also gives each launch equal weight, regardless of chain length.
+            values = sorted(statistics.median(
+                sample[index] for sample in per_mint[mint])
+                for mint in per_mint)
             median = statistics.median(values)
             q1 = values[int((len(values) - 1) * 0.25)]
             q3 = values[int((len(values) - 1) * 0.75)]
@@ -300,7 +306,7 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
                 "mint": mint, "entry_decision_id": entry.get("decision_id"),
                 "exit_decision_id": decision.get("decision_id"),
                 "exit_chain_position": position,
-                "exit_now_net_reserve_proxy_bps": current_value,
+                "exit_now_fee_adjusted_reserve_proxy_bps": current_value,
                 "exit_reason": reason, "predictions": predictions,
             }
             if reason == "insufficient_prior_neighbor_support":
