@@ -118,6 +118,8 @@ class GrossEdgeResearchTests(unittest.TestCase):
         self.assertEqual(result["model"]["calibration_status"], "not_calibrated")
         self.assertFalse(result["model"]["entry_authorization"])
         self.assertIn("baseline_training_median_mae_gross_bps", result["evaluation"])
+        self.assertEqual(len(result["evaluation"]["descriptive_feature_associations"]), len(FEATURES))
+        self.assertIn("directional_skill_vs_majority_baseline", result["evaluation"])
 
 
 if __name__ == "__main__":
