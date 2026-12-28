@@ -224,6 +224,18 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["creator_fees_raw"], "5678")
         self.assertEqual(len(result["uninterpreted_trailing_bytes_hex"]) // 2, 13)
 
+    def test_shorter_historical_pumpswap_pool_is_partial(self):
+        raw = bytearray(271)
+        raw[:8] = PUMPSWAP_POOL_DISCRIMINATOR
+        raw[243] = 0
+        raw[244] = 0
+        account = {"owner": PUMPSWAP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_pumpswap_pool_account(account)
+        self.assertEqual(result["status"], "partial")
+        self.assertIsNone(result["protocol_fees_raw"])
+        self.assertIsNone(result["creator_fees_raw"])
+        self.assertFalse(result["idl_fields_complete"])
+
     def test_pumpswap_pool_rejects_wrong_owner(self):
         account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(bytes(271)).decode(), "base64"]}
         self.assertEqual(decode_pumpswap_pool_account(account)["status"], "unknown")
