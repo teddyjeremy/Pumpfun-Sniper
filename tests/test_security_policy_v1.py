@@ -1,0 +1,146 @@
+import unittest
+
+from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY
+from analysis.security_policy_v1 import (
+    POLICY_VERSION, SYSTEM_PROGRAM, evaluate_security_facts,
+)
+
+
+MINT_ADDRESS = "Mint111111111111111111111111111111111"
+
+
+def decoded_mint(owner=TOKEN_LEGACY):
+    return {
+        "status": "decoded", "owner_program": owner, "initialized": True,
+        "mint_authority": {"state": "none", "pubkey": None},
+        "freeze_authority": {"state": "none", "pubkey": None},
+        "extension_parse_status": "decoded", "extensions": [],
+        "metadata_pointer": None,
+    }
+
+
+def decoded_curve():
+    return {
+        "status": "decoded", "idl_fields_complete": True,
+        "quote_mint": SYSTEM_PROGRAM, "virtual_sol_reserves": "100",
+        "real_token_reserves": "200",
+    }
+
+
+def facts(**overrides):
+    value = {
+        "mint_address": MINT_ADDRESS, "mint": decoded_mint(),
+        "curve": decoded_curve(), "curve_address_matches": True,
+        "migration": {"status": "verified", "state": "not_migrated", "curve_verified": True},
+        "sellability": {"status": "simulated", "success": True, "route": "test-route",
+                        "input_amount_raw": "1000", "simulation_slot": 123},
+        "legacy_metadata": {"status": "decoded", "mint": MINT_ADDRESS,
+                            "owner_program": "Metaplex", "is_mutable": False,
+                            "update_authority": "UpdateAuthority111"},
+    }
+    value.update(overrides)
+    return value
+
+
+class SecurityPolicyV1Tests(unittest.TestCase):
+    def test_policy_version_and_fully_proven_legacy_fixture(self):
+        result = evaluate_security_facts(**facts())
+        self.assertEqual(result["policy_version"], POLICY_VERSION)
+        self.assertEqual(result["decision"], "eligible_for_strategy_screen")
+        self.assertEqual(result["checks"]["liquidity"]["status"], "not_applicable")
+
+    def test_mint_authority_is_hard_reject(self):
+        mint = decoded_mint()
+        mint["mint_authority"] = {"state": "some", "pubkey": "Authority111"}
+        self.assertEqual(evaluate_security_facts(**facts(mint=mint))["decision"], "reject")
+
+    def test_freeze_authority_is_hard_reject(self):
+        mint = decoded_mint()
+        mint["freeze_authority"] = {"state": "some", "pubkey": "Authority111"}
+        self.assertEqual(evaluate_security_facts(**facts(mint=mint))["decision"], "reject")
+
+    def test_missing_legacy_metaplex_evidence_abstains(self):
+        result = evaluate_security_facts(**facts(legacy_metadata=None))
+        self.assertEqual(result["checks"]["metadata_authority"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+    def test_mutable_legacy_metadata_rejects(self):
+        metadata = facts()["legacy_metadata"]
+        metadata["is_mutable"] = True
+        self.assertEqual(evaluate_security_facts(**facts(legacy_metadata=metadata))["decision"], "reject")
+
+    def test_unknown_token2022_extension_abstains(self):
+        mint = decoded_mint(TOKEN_2022)
+        mint["extensions"] = [{"type_id": 12, "semantic_decode": "decoded", "decoded": {}}]
+        result = evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))
+        self.assertEqual(result["checks"]["token_extensions"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+    def test_token2022_metadata_must_be_immutable_and_self_pointing(self):
+        mint = decoded_mint(TOKEN_2022)
+        mint["metadata_pointer"] = {"authority": None, "metadata_address": MINT_ADDRESS}
+        mint["extensions"] = [{
+            "type_id": 19, "semantic_decode": "decoded",
+            "decoded": {"mint": MINT_ADDRESS, "update_authority": None},
+        }]
+        result = evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))
+        self.assertEqual(result["checks"]["metadata_authority"]["status"], "pass")
+        self.assertEqual(result["decision"], "eligible_for_strategy_screen")
+
+    def test_token2022_mutable_pointer_rejects(self):
+        mint = decoded_mint(TOKEN_2022)
+        mint["metadata_pointer"] = {"authority": "PointerAuthority111", "metadata_address": MINT_ADDRESS}
+        mint["extensions"] = [{
+            "type_id": 19, "semantic_decode": "decoded",
+            "decoded": {"mint": MINT_ADDRESS, "update_authority": None},
+        }]
+        self.assertEqual(evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))["decision"], "reject")
+
+    def test_partial_curve_or_unverified_pda_abstains(self):
+        curve = decoded_curve()
+        curve["idl_fields_complete"] = False
+        result = evaluate_security_facts(**facts(curve=curve))
+        self.assertEqual(result["checks"]["bonding_curve"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+        self.assertEqual(evaluate_security_facts(**facts(curve_address_matches=None))["decision"], "abstain")
+
+    def test_non_sol_curve_abstains_instead_of_mixing_reserve_units(self):
+        curve = decoded_curve()
+        curve["quote_mint"] = "OtherQuoteMint111"
+        self.assertEqual(evaluate_security_facts(**facts(curve=curve))["decision"], "abstain")
+
+    def test_pre_migration_liquidity_na_requires_verified_curve(self):
+        migration = {"status": "verified", "state": "not_migrated", "curve_verified": False}
+        result = evaluate_security_facts(**facts(migration=migration))
+        self.assertEqual(result["checks"]["liquidity"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+    def test_migrated_canonical_burn_requires_supply_reconciliation(self):
+        migration = {"status": "verified", "state": "migrated", "pool_link_verified": True}
+        liquidity = {"status": "verified", "disposition": "canonical_lp_burn",
+                     "burn_transaction_verified": True, "supply_reconciled": False}
+        result = evaluate_security_facts(**facts(migration=migration, liquidity=liquidity))
+        self.assertEqual(result["checks"]["liquidity"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+    def test_verified_migrated_canonical_burn_and_reconciliation(self):
+        migration = {"status": "verified", "state": "migrated", "pool_link_verified": True}
+        liquidity = {"status": "verified", "disposition": "canonical_lp_burn",
+                     "burn_transaction_verified": True, "supply_reconciled": True}
+        result = evaluate_security_facts(**facts(migration=migration, liquidity=liquidity))
+        self.assertEqual(result["decision"], "eligible_for_strategy_screen")
+
+    def test_failed_sell_simulation_rejects(self):
+        sellability = {"status": "simulated", "success": False}
+        result = evaluate_security_facts(**facts(sellability=sellability))
+        self.assertEqual(result["checks"]["sellability"]["status"], "fail")
+        self.assertEqual(result["decision"], "reject")
+
+    def test_missing_sell_simulation_abstains(self):
+        result = evaluate_security_facts(**facts(sellability=None))
+        self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+
+if __name__ == "__main__":
+    unittest.main()
