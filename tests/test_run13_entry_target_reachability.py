@@ -22,7 +22,7 @@ class Run13EntryTargetReachabilityTests(unittest.TestCase):
         )
         chain = [
             {"elapsed_ms": 20_000, "slot": 11, "post": (100, 100)},
-            {"elapsed_ms": 62_000, "slot": 12, "post": (100, 100)},
+            {"elapsed_ms": 63_000, "slot": 12, "post": (100, 100)},
         ]
         result = target_path(chain, self.entry, 60_000)
         self.assertEqual(result["status"], "reached_1_7x")
