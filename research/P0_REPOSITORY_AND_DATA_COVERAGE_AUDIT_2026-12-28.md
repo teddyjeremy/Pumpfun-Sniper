@@ -139,8 +139,8 @@ The analysis has a reproducible join script and unit tests. The Validate collect
 ## 6A. Next work
 
 1. Review/freeze the proposed Session 6 no-fixed-hold amendment before any holdout access. Session 6 remains sealed.
-2. Design a versioned, point-in-time security-evidence schema for mint/freeze authority, Token-2022 extensions, metadata authority, bonding-curve state, migration and migrated-pool liquidity/lock proof. Do not infer these from launch account keys.
-3. Keep the new security-state source separate from historical Run13 price/flow research. Any RPC/Helius account-state collection needs a bounded scope, rate/credit budget, cache/resume plan and explicit approval before it is run.
+2. The versioned security-evidence schema and fail-closed validator are now drafted in `strategy/security-evidence-v1.schema.json` and `analysis/security_evidence_contract.py`. Review the contract and test it before integrating any account-state source.
+3. Implement program-specific account decoders and freshness policies only after the schema is reviewed. Any RPC/Helius account-state collection needs a bounded scope, rate/credit budget, cache/resume plan and explicit approval before it is run.
 4. After security evidence and execution semantics are defined, continue dynamic exit research with no fixed hold timer. Positions without a valid dynamic exit remain unresolved at observation end.
 
 ## 7. Explicit non-actions
