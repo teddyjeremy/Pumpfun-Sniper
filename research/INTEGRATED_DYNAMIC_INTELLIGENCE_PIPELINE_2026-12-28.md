@@ -288,6 +288,11 @@ The system is not ready for live use until:
 Complete P0 inventory and field-coverage audit from existing repository files and archived artifacts. Do not start a new wallet backfill, collector run, or Session 6 replay. Use the inventory to choose the single highest-value untested edge question. The dynamic exit minimum-hold study should then be run on the existing archive with fixed matched entries and no timer-based exit.
 
 
+## Dynamic strategy research started
+
+Strategy development is now a parallel workstream with security evidence engineering. The new [Dynamic Strategy Research Charter](DYNAMIC_STRATEGY_RESEARCH_CHARTER_2026-12-28.md) records the existing evidence baseline, the deterministic state-machine design, candidate hypotheses, experiment contract and implementation order. It does not promote an entry/exit rule or authorize Session 6 access. The immediate work is the P0 inventory/coverage audit followed by canonical decision contracts and a development-only paired experiment.
+
+
 ## Security policy v1 implementation update
 
 The first offline deterministic security policy is now implemented in `analysis/security_policy_v1.py`, with unit tests in `tests/test_security_policy_v1.py` and rationale in `research/SECURITY_POLICY_V1_2026-12-28.md`. It maps decoded mint, Token-2022 extension, metadata, curve, migration, liquidity and sell-simulation facts into the existing evidence statuses. It is intentionally fail-closed: verified mint/freeze authority or mutable metadata rejects; missing/unsupported facts abstain. Token-2022 currently allowlists only fully decoded MetadataPointer + TokenMetadata, and the legacy SPL path requires verified Metaplex program/PDA/mint binding plus immutable metadata. Sellability needs a successful size-specific simulation with route and slot. This policy is offline only and is not wired to a live bot or candidate collector.
