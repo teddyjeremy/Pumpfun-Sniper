@@ -101,3 +101,8 @@ No security evidence record is marked eligible from this fixture report. This wo
 ## Next bounded data requirement
 
 A separate fixture batch is needed for a migrated PumpSwap pool, its LP mint and pool vaults, plus a legacy SPL Metaplex metadata PDA. The current one-request budget has been used and is not being expanded silently. Define the next batch's account list and one-request ceiling before executing it. Session 6 remains sealed; no trade-history backfill is required.
+
+
+## Pinned IDL update
+
+The exact Pump and PumpSwap IDL file hashes and field offsets are recorded in `strategy/idl/pump-public-docs.lock.json` and `research/PROGRAM_IDL_DECODER_PIN_2026-12-28.md`. The Run13 curves match the 206-byte Pump IDL layout. The separate PumpSwap example's older curve is only 150 bytes and remains partial rather than receiving assumed defaults.
