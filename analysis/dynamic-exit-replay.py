@@ -941,7 +941,8 @@ def run(args):
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
         args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
-        args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode)
+        args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode,
+        args.launches)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -959,6 +960,8 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "launches_file": str(args.launches),
+            "creator_identity_source": "launches.jsonl.creator_arg_or_legacy_creator",
             "sizing_mode": args.sizing_mode,
             "max_stake_usd": args.stake_usd,
             "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget", "session_risk_budget") else None,
