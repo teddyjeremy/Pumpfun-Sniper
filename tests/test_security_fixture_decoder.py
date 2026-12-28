@@ -95,7 +95,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw = bytearray(166)
         raw[:82] = mint_base()
         raw[165] = 1
-        raw.extend((99).to_bytes(2, "little") + (1).to_bytes(2, "little") + b"\\x01")
+        raw.extend((99).to_bytes(2, "little") + (1).to_bytes(2, "little") + bytes([1]))
         account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_mint_account(account)
         self.assertEqual(result["status"], "unknown")
