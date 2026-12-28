@@ -121,3 +121,11 @@ Before any candidate model can supply the entry utility contract, it must demons
 - point-in-time security, sellability, entry-age and portfolio-capacity gates.
 
 No minimum trade count is targeted. Abstention remains the correct outcome when evidence is weak.
+
+## Entry-authorization trust boundary audit (2026-12-28)
+
+The first adapter implementation required forecast fields `calibration_status=validated` and `entry_authorization=true`, but those values were supplied by the forecast payload itself. They were claims, not proof that an independent review had approved the model. A synthetic test fixture demonstrated that a self-asserted forecast could reach the entry contract.
+
+The adapter now additionally requires an exact match in the code-controlled `APPROVED_GROSS_EDGE_MODELS` registry, keyed by method ID and version. The registry is intentionally empty. An approved entry must match the reviewed validation ID, protocol, report SHA-256, training dataset ID, validation dataset ID, and minimum distinct holdout-mint count. Registry mismatch or absent approval fails closed. Tests use a temporary in-memory registry entry only to verify the positive path; this does not populate the production registry.
+
+**Current consequence:** no gross-edge model is approved, and the previously evaluated Session5-to-Run13 model remains rejected. All forecasts abstain at the adapter boundary. No strategy entry is authorized. Populating the registry requires a reviewed code change after independent chronological validation; changing forecast JSON is insufficient.
