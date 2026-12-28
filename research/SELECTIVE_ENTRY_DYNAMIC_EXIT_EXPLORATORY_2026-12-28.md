@@ -56,14 +56,14 @@ First-successor net returns include observed protocol and creator fees and deduc
 
 | Session | Cohort | N | Mean net bps | Median net bps | Positive rate |
 |---|---|---:|---:|---:|---:|
-| Session5 | All eligible | 84 | -107.8 | -321.1 | 35.7% |
+| Session5 | All eligible | 84 | -107.8 | -321.1 | 33.3% |
 | Session5 | >2% candidate | 41 | +139.4 | +47.7 | 58.5% |
-| Run13 | All eligible | 282 | -155.3 | -309.7 | 30.9% |
+| Run13 | All eligible | 282 | -155.3 | -309.7 | 29.1% |
 | Run13 | >2% candidate | 103 | +170.8 | +145.6 | 68.0% |
 
 The 2% screen materially improves the first-successor cohort in both datasets, while rejecting more than half the Session5 opportunities and nearly two thirds of Run13 opportunities. It is a candidate-screen hypothesis, not an approved entry rule.
 
-The Session5 candidate cohort remains weak in the downside tail: p10 approximately -411 bps and worst observed outcome approximately -1,468 bps after the simple network-fee proxy. Run13 candidate p10 is approximately -426 bps and worst approximately -1,385 bps. A positive average does not remove severe individual losses.
+The Session5 candidate cohort remains weak in the downside tail: p10 approximately -411 bps and worst observed outcome approximately -1,468 bps after the simple network-fee proxy. Run13 candidate p10 is approximately -426 bps and worst approximately -1,309 bps. A positive average does not remove severe individual losses.
 
 ## Dynamic exit results
 
