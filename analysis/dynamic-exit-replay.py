@@ -202,6 +202,19 @@ def load_launch_creator_map(launches_path):
     return BASE.load_launch_creators(launches_path)
 
 
+def normalize_chain_entry(chain_event, entry_candidate):
+    """Adapt reconstructed chain state to the dynamic replay's normalized row shape."""
+    normalized = dict(chain_event)
+    normalized["_post"] = tuple(int(value) for value in chain_event["post_state"])
+    normalized["_slot"] = int(chain_event["slot"])
+    normalized["_ms"] = int(chain_event["elapsed_ms"])
+    normalized["_line"] = int(chain_event["input_line"])
+    # The triggering wallet belongs to the candidate trade, even when the
+    # executable post-transaction state is represented by a later row.
+    normalized["_wallet"] = entry_candidate.get("_wallet")
+    return normalized
+
+
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
@@ -262,7 +275,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             ]
             if same_transaction_positions:
                 pos = max(same_transaction_positions)
-        entry = chain[pos]
+        entry = normalize_chain_entry(chain[pos], entry_candidate)
         entry_fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(entry_candidate, None)
         if entry_fee is None:
             coverage["entry_fee_missing"] += 1
@@ -321,7 +334,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["launch_creator_identity_missing_entries"] += 1
         else:
             coverage["launch_creator_identity_available_entries"] += 1
-            if entry.get("user") and str(entry["user"]) == launch_creator:
+            if entry.get("_wallet") and str(entry["_wallet"]) == launch_creator:
                 coverage["launch_creator_selected_entry_count"] += 1
         post_events = chain[pos + 1:]
         post_later_slot = sum(1 for event in post_events
