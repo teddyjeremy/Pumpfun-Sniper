@@ -26,7 +26,7 @@ class DynamicStrategyContractTests(unittest.TestCase):
 
     def test_entry_requires_sellability_costs_and_capacity(self):
         base = dict(
-            security_decision="eligible", regime_state="organic_expansion",
+            security_decision="eligible_for_strategy_screen", regime_state="organic_expansion",
             entry_utility_lcb=0.1, execution_cost_status="pass",
             capacity_available=True,
         )
