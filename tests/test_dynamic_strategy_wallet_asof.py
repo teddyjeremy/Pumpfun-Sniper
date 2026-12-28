@@ -81,7 +81,7 @@ class WalletAsOfTests(unittest.TestCase):
             "decision_id": "d", "mint": "mint", "as_of_slot": 20,
             "external_wallets": ["unknown"], "launch_creator": None,
         }, {}, {})
-        self.assertIsNone(context["mean_prior_trade_events_per_external_wallet"])
+        self.assertIsNone(context["mean_prior_trade_events_per_indexed_external_wallet"])
         self.assertEqual(context["wallet_prior_history_coverage"], 0.0)
 
     def test_cross_mint_intensity_metrics_use_history_wallet_denominator(self):
@@ -104,9 +104,9 @@ class WalletAsOfTests(unittest.TestCase):
             }, wallet_index, creator_index)
         self.assertEqual(result["wallets_with_prior_other_mint_history"], 2)
         self.assertAlmostEqual(result["wallet_prior_other_mint_history_coverage"], 2 / 3)
-        self.assertAlmostEqual(result["mean_prior_distinct_other_mints_per_external_wallet"], 1.0)
+        self.assertAlmostEqual(result["mean_prior_distinct_other_mints_per_indexed_external_wallet"], 1.0)
         self.assertAlmostEqual(result["mean_prior_distinct_other_mints_per_history_wallet"], 1.5)
-        self.assertAlmostEqual(result["share_prior_multi_other_mint_wallets"], 1 / 3)
+        self.assertAlmostEqual(result["share_prior_multi_other_mint_among_indexed_wallets"], 1 / 3)
         self.assertAlmostEqual(result["share_prior_multi_other_mint_among_history_wallets"], 0.5)
 
     def test_current_mint_activity_is_separate_from_cross_mint_history(self):
