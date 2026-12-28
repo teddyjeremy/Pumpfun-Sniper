@@ -1,6 +1,9 @@
 name: Build paired causal Run13 dataset
 
 on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
   pull_request:
     paths:
       - "analysis/dynamic_strategy_paired_dataset.py"
