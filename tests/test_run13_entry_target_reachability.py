@@ -42,6 +42,16 @@ class Run13EntryTargetReachabilityTests(unittest.TestCase):
     @patch("analysis.run13_entry_target_reachability.fee_bps", return_value=0)
     @patch("analysis.run13_entry_target_reachability.tx_fee", return_value=0)
     @patch("analysis.run13_entry_target_reachability.buy_quote", return_value=100)
+    @patch("analysis.run13_entry_target_reachability.sell_quote", return_value=int(STAKE_LAMPORTS * 1.8))
+    def test_target_touch_exactly_at_deadline_counts(self, *_):
+        chain = [{"elapsed_ms": 62_000, "slot": 12, "post": (100, 100)}]
+        result = target_path(chain, self.entry, 60_000)
+        self.assertEqual(result["status"], "reached_1_7x")
+        self.assertEqual(result["max_mark_ms"], 62_000)
+
+    @patch("analysis.run13_entry_target_reachability.fee_bps", return_value=0)
+    @patch("analysis.run13_entry_target_reachability.tx_fee", return_value=0)
+    @patch("analysis.run13_entry_target_reachability.buy_quote", return_value=100)
     @patch("analysis.run13_entry_target_reachability.sell_quote")
     def test_non_touch_requires_valid_deadline_mark(self, sell_quote, *_):
         sell_quote.side_effect = lambda tokens, row: int(STAKE_LAMPORTS * 1.2)
