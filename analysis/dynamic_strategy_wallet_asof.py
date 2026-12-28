@@ -148,14 +148,15 @@ def wallet_stats(index, decision_slot):
     }
 
 
-def creator_stats(index, creator, decision_slot):
+def creator_stats(index, creator, decision_slot, current_mint):
     if not creator or creator not in index:
         return {"prior_launch_count": None, "prior_launch_mints": None}
     rows = index[creator]["mints"]
     count = bisect.bisect_left(index[creator]["slots"], decision_slot)
+    prior_other_mints = {mint for _, mint in rows[:count] if mint != current_mint}
     return {
-        "prior_launch_count": count,
-        "prior_launch_mints": len({mint for _, mint in rows[:count]}),
+        "prior_launch_count": len(prior_other_mints),
+        "prior_launch_mints": len(prior_other_mints),
     }
 
 
@@ -179,7 +180,9 @@ def build_context(decision, wallet_index, creator_index):
     volume_total = sum(volumes)
     prior_trade_counts = [p["prior_trade_events"] for p in profiles]
     prior_mint_counts = [p["prior_distinct_mints"] for p in profiles]
-    creator = creator_stats(creator_index, decision.get("launch_creator"), decision_slot)
+    creator = creator_stats(
+        creator_index, decision.get("launch_creator"), decision_slot,
+        decision.get("mint"))
     creator_wallet_profile = (
         wallet_stats(wallet_index[decision["launch_creator"]], decision_slot)
         if decision.get("launch_creator") in wallet_index else None)
