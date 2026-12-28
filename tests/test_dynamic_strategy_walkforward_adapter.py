@@ -17,6 +17,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
                 "validation_id": "fixture-validation",
                 "validation_protocol": "unit-test-only",
                 "calibration_status": "validated",
+                "entry_authorization": True,
                 "unit": "stake_bps",
                 "holdout_mints": 10,
                 "as_of_ms": 9000,
