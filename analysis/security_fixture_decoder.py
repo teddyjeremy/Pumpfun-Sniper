@@ -14,6 +14,12 @@ PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 PUMPSWAP_PROGRAM = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
 PUMPSWAP_POOL_DISCRIMINATOR = bytes.fromhex("f19a6d0411b16dbc")
 CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
+# Pinned to pump-fun/pump-public-docs commit e244b35ba70864c029411e81ed1bbd4dee4d2926.
+# These are Git blob object SHAs for the exact IDL files used to interpret appended fields.
+PUMP_IDL_BLOB_SHA = "62c2049c8dcd61f0a337ed3e7db416e8c3e7ef2d"
+PUMPSWAP_IDL_BLOB_SHA = "d9077e4d4d4cddcb00c8a91377d6a6dd6a68b7e5"
+PUMP_BONDING_CURVE_IDL_LEN = 206
+PUMPSWAP_POOL_IDL_LEN = 287
 MINT_BASE_LEN = 82
 TOKEN_2022_MINT_ACCOUNT_TYPE = 1
 BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -219,8 +225,7 @@ def decode_bonding_curve_account(account):
         return {"status": "unknown", "reason": "invalid_base64", "owner_program": owner}
     if len(data) < 49 or data[:8] != CURVE_DISCRIMINATOR:
         return {"status": "unknown", "reason": "unknown_or_truncated_curve_layout", "data_length": len(data)}
-    complete_byte = data[48]
-    if complete_byte not in (0, 1):
+    if data[48] not in (0, 1):
         return {"status": "unknown", "reason": "invalid_complete_boolean", "data_length": len(data)}
     result = {
         "status": "decoded",
@@ -230,32 +235,42 @@ def decode_bonding_curve_account(account):
         "real_token_reserves": str(struct.unpack_from("<Q", data, 24)[0]),
         "real_sol_reserves": str(struct.unpack_from("<Q", data, 32)[0]),
         "token_total_supply": str(struct.unpack_from("<Q", data, 40)[0]),
-        "complete": bool(complete_byte),
+        "complete": bool(data[48]),
         "data_length": len(data),
-        "known_prefix_version": "pump-bonding-curve-prefix-v1",
-        "trailing_bytes_length": max(0, len(data) - 49),
-        "trailing_bytes_hex": data[49:].hex(),
-        "trailing_fields_semantics": "not_decoded; pin IDL/program version before interpreting",
+        "pump_public_docs_commit": "e244b35ba70864c029411e81ed1bbd4dee4d2926",
+        "pump_idl_blob_sha": PUMP_IDL_BLOB_SHA,
+        "idl_expected_account_length": PUMP_BONDING_CURVE_IDL_LEN,
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
-    # These offsets match the existing repository decoder, but are still
-    # version-scoped. Preserve bytes even when an appended field is absent.
     if len(data) >= 81:
         result["creator_pubkey"] = _b58encode(data[49:81])
-    if len(data) >= 82:
-        result["is_mayhem_mode"] = data[81] == 1
-    if len(data) >= 83:
-        result["is_cashback_coin"] = data[82] == 1
-    if len(data) >= 115:
-        result["quote_mint"] = _b58encode(data[83:115])
-    if len(data) >= 123:
-        result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 115)[0])
-    if len(data) >= 124:
-        result["can_edit_creator_fee"] = data[123] == 1
-    if len(data) >= 125:
-        result["is_holder_reward"] = data[124] == 1
-    result["uninterpreted_trailing_bytes_after_known_prefix_hex"] = data[125:].hex() if len(data) > 125 else ""
+    else:
+        result["creator_pubkey"] = None
+    for offset, field in ((81, "is_mayhem_mode"), (82, "is_cashback_coin"), (123, "can_edit_creator_fee"), (124, "is_holder_reward")):
+        if len(data) > offset:
+            if data[offset] not in (0, 1):
+                return {"status": "unknown", "reason": f"invalid_{field}_boolean", "data_length": len(data)}
+            result[field] = bool(data[offset])
+        else:
+            result[field] = None
+    result["quote_mint"] = _b58encode(data[83:115]) if len(data) >= 115 else None
+    result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 115)[0]) if len(data) >= 123 else None
+
+    # Appended fields decoded against the pinned Pump public IDL.
+    result["creator_fee_raw"] = str(struct.unpack_from("<Q", data, 125)[0]) if len(data) >= 133 else None
+    result["protocol_fees_raw"] = str(struct.unpack_from("<Q", data, 133)[0]) if len(data) >= 141 else None
+    result["depth"] = data[141] if len(data) >= 142 else None
+    result["initial_virtual_quote_reserves_raw"] = str(struct.unpack_from("<Q", data, 142)[0]) if len(data) >= 150 else None
+    result["post_complete_base_out_raw"] = str(struct.unpack_from("<Q", data, 150)[0]) if len(data) >= 158 else None
+    result["post_complete_quote_in_raw"] = str(struct.unpack_from("<Q", data, 158)[0]) if len(data) >= 166 else None
+    result["created_at_slot"] = str(struct.unpack_from("<Q", data, 166)[0]) if len(data) >= 174 else None
+    result["tax_exempt_creator"] = _b58encode(data[174:206]) if len(data) >= 206 else None
+    result["idl_fields_complete"] = len(data) >= PUMP_BONDING_CURVE_IDL_LEN
+    if len(data) < PUMP_BONDING_CURVE_IDL_LEN:
+        result["status"] = "partial"
+        result["reason"] = "account_shorter_than_pinned_current_idl"
+    result["uninterpreted_trailing_bytes_after_idl_hex"] = data[PUMP_BONDING_CURVE_IDL_LEN:].hex() if len(data) > PUMP_BONDING_CURVE_IDL_LEN else ""
     return result
 
 
@@ -292,17 +307,14 @@ def decode_pumpswap_pool_account(account):
         "is_mayhem_mode": bool(data[243]),
         "is_cashback_coin": bool(data[244]),
         "data_length": len(data),
+        "pump_public_docs_commit": "e244b35ba70864c029411e81ed1bbd4dee4d2926",
+        "pumpswap_idl_blob_sha": PUMPSWAP_IDL_BLOB_SHA,
+        "idl_expected_account_length": PUMPSWAP_POOL_IDL_LEN,
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
-    if len(data) >= 261:
-        result["virtual_quote_reserves_raw"] = str(int.from_bytes(data[245:261], "little", signed=True))
-    else:
-        result["virtual_quote_reserves_raw"] = None
-    if len(data) >= 269:
-        result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 261)[0])
-    else:
-        result["creator_fee_bps_raw"] = None
+    result["virtual_quote_reserves_raw"] = str(int.from_bytes(data[245:261], "little", signed=True)) if len(data) >= 261 else None
+    result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 261)[0]) if len(data) >= 269 else None
     if len(data) >= 270:
         if data[269] not in (0, 1):
             return {"status": "unknown", "reason": "invalid_can_edit_creator_fee_boolean", "data_length": len(data)}
@@ -315,11 +327,18 @@ def decode_pumpswap_pool_account(account):
         result["is_holder_reward"] = bool(data[270])
     else:
         result["is_holder_reward"] = None
-    result["uninterpreted_trailing_bytes_hex"] = data[271:].hex() if len(data) > 271 else ""
-    # Pool::lp_supply is a historical/recorded pool value; it is not the
-    # current LP mint supply and does not prove current burn/lock disposition.
+    result["protocol_fees_raw"] = str(struct.unpack_from("<Q", data, 271)[0]) if len(data) >= 279 else None
+    result["creator_fees_raw"] = str(struct.unpack_from("<Q", data, 279)[0]) if len(data) >= 287 else None
+    result["idl_fields_complete"] = len(data) >= PUMPSWAP_POOL_IDL_LEN
+    if len(data) < PUMPSWAP_POOL_IDL_LEN:
+        result["status"] = "partial"
+        result["reason"] = "account_shorter_than_pinned_current_idl"
+    result["uninterpreted_trailing_bytes_hex"] = data[PUMPSWAP_POOL_IDL_LEN:].hex() if len(data) > PUMPSWAP_POOL_IDL_LEN else ""
+    result["trailing_bytes_all_zero"] = not any(data[PUMPSWAP_POOL_IDL_LEN:])
     result["lp_supply_semantics"] = "recorded pool supply; compare with current LP mint supply and token-account balances"
     return result
+
+
 
 
 def decode_token_account(account):
