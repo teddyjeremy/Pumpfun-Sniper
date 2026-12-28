@@ -200,7 +200,10 @@ def verify_pumpswap_migration_pool(*, mint_address, curve, curve_address_matches
         return {"status": "unknown", "reason": "curve_real_token_reserves_missing_or_invalid"}
     if curve.get("quote_mint") != SYSTEM_PROGRAM:
         return {"status": "unknown", "reason": "completed_curve_quote_asset_is_not_native_sol"}
-    expected_curve = derive_pump_bonding_curve_pda(mint_address)["address"]
+    try:
+        expected_curve = derive_pump_bonding_curve_pda(mint_address)["address"]
+    except (TypeError, ValueError):
+        return {"status": "unknown", "reason": "canonical_pump_curve_pda_could_not_be_derived"}
     if curve_address != expected_curve:
         return {"status": "unknown", "reason": "completed_curve_address_does_not_match_mint_pda"}
     if (not isinstance(pool, dict) or pool.get("status") != "decoded"
@@ -255,7 +258,9 @@ def _migration_check(migration):
             "state": "not_migrated", "curve_verified": True
         })
     if state == "migrated" and migration.get("pool_link_verified") is True:
-        return _check("pass", evidence={"state": "migrated", "pool_link_verified": True})
+        return _check("pass", evidence=migration.get("evidence") or {
+            "state": "migrated", "pool_link_verified": True
+        })
     return _check("unknown", "migration_state_lacks_required_account_linkage")
 
 
