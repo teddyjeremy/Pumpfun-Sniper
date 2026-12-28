@@ -1,0 +1,44 @@
+name: Inspect bounded PumpSwap pool history
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_pumpswap_pool_history.py"
+  pull_request:
+    paths:
+      - "analysis/capture_pumpswap_pool_history.py"
+      - ".github/workflows/pumpswap-pool-history.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpfun-pumpswap-pool-history-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ github.event_name == 'push' && secrets.HELIUS_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check script syntax without network access
+        run: python -m py_compile analysis/capture_pumpswap_pool_history.py
+      - name: Fetch earliest 100 successful pool transactions (one request maximum)
+        if: github.event_name == 'push'
+        run: python analysis/capture_pumpswap_pool_history.py pumpswap-pool-history/pool_history.json
+      - name: Upload bounded pool history
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-pool-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pumpswap-pool-history/
+          if-no-files-found: warn
+          retention-days: 30
