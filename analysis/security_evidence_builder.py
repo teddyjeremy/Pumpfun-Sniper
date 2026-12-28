@@ -1,7 +1,8 @@
 """Build source-attributed security evidence records from decoded snapshots.
 
-This is a normalization layer only. It never fills missing migration, liquidity,
-or sellability facts from implication; those checks remain unknown until proven.
+Migration may be derived only from the pinned Pump state-transition semantics
+and a complete, PDA-verified curve snapshot. Pool disposition and sellability
+are never inferred from missing accounts or curve state.
 """
 from analysis.security_evidence_contract import evaluate_record
 from analysis.security_fixture_decoder import decode_snapshot, PUMP_PROGRAM
