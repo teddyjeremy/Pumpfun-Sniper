@@ -266,7 +266,13 @@ def score_model(model, rows, feature_set):
     sign_hits = []
     exit_rows = []
     continue_rows = []
+    seen_mints = set()
     for row in rows:
+        # Primary predictive diagnostic uses one initial post-entry transition
+        # per mint; long chains must not dominate the evaluation denominator.
+        if row["mint"] in seen_mints:
+            continue
+        seen_mints.add(row["mint"])
         features = row["market_features"]
         if feature_set == "market_plus_wallet":
             features = {**features, **row["wallet_features"]}
@@ -285,6 +291,7 @@ def score_model(model, rows, feature_set):
         "supported_test_transitions": len(errors),
         "test_transitions": len(rows),
         "distinct_test_mints": len({row["mint"] for row in rows}),
+        "evaluation_scope": "first_post_entry_transition_per_mint",
         "mean_absolute_error_bps": statistics.mean(errors) if errors else None,
         "mean_prediction_sign_accuracy": (
             sum(sign_hits) / len(sign_hits) if sign_hits else None),
