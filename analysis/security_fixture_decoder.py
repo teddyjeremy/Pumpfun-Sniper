@@ -632,6 +632,12 @@ def decode_snapshot(snapshot):
                 decoded = decode_mint_account(account, mint_address=role.get("mint") or item.get("address"))
             elif role.get("role") == "bonding_curve":
                 decoded = decode_bonding_curve_account(account)
+            elif role.get("role") == "metaplex_metadata":
+                decoded = decode_metaplex_metadata_account(
+                    account,
+                    mint_address=role.get("mint") or item.get("mint"),
+                    metadata_address=item.get("address"),
+                )
             elif role.get("role") == "pumpswap_pool":
                 decoded = decode_pumpswap_pool_account(account)
             elif role.get("role") in {"pool_base_vault", "pool_quote_vault", "token_account"}:
