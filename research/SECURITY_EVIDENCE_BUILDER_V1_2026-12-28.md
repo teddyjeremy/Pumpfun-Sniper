@@ -16,7 +16,7 @@ For each selected mint, the builder:
 
 ## Deliberate abstentions
 
-An account-only snapshot does not prove migration state, LP burn/lock disposition or executable sellability. The builder therefore passes no migration, liquidity or sell-simulation facts into the policy. Those checks remain unknown and the aggregate decision remains abstain even when mint authorities, metadata and curve account linkage pass.
+An account-only snapshot can prove a narrow pre-migration state only when the full Pump curve layout and PDA are verified and the curve has `complete=false` with positive real token reserves, under the pinned Pump protocol semantics. A completed curve does not prove whether migration has happened; it remains unknown until a linked PumpSwap pool is verified. LP burn/lock disposition and executable sellability are not inferred from curve state.
 
 Missing mint, curve or metadata items never create a pass. A missing source is represented explicitly as not observed; no account or program identity is fabricated.
 
