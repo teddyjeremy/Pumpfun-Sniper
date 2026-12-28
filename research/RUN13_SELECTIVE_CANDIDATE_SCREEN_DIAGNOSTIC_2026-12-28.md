@@ -50,21 +50,22 @@ This is a useful within-session stability check, not an independent holdout. The
 
 ## Wallet intelligence inside the screened candidate cohort
 
-The strict-slot wallet join completed for all 41,966 Run13 decisions (6,314 indexed wallets) and all 10,363 Session5 decisions (1,950 indexed wallets). We then inspected only the already-screened candidate cohort: 103 Run13 candidates and 41 Session5 candidates.
+The strict-slot wallet join completed for all 41,966 Run13 decisions (6,314 indexed wallets) and all 10,363 Session5 decisions (1,950 indexed wallets). We inspected wallet context only after the market-pressure screen: 103 Run13 candidates and 41 Session5 candidates.
 
-The most consistent wallet-context pattern was **negative**, not positive: candidates whose external wallets had prior cross-mint archive activity tended to have weaker next-state outcomes than candidates with no observed prior cross-mint activity.
+A first comparison showed that candidates with any observed prior cross-mint archive history had weaker next-state outcomes than candidates with none. That is not safe to use as a positive rule: absence of archive history is not proof that a wallet is new, and it may reflect archive coverage. We therefore separated history coverage from wallet behaviour and examined wallet intensity **only among external wallets with observed prior cross-mint history**.
 
-| Session | Cross-mint context among candidates | Decisions | Mean net bps | Median net bps | Positive next-state rate |
-|---|---|---:|---:|---:|---:|
-| Run13 | No observed prior cross-mint history | 57 | +342.5 | +283.9 | 77.2% |
-| Run13 | Some observed prior cross-mint history | 46 | +126.9 | +143.0 | 58.7% |
-| Session5 | No observed prior cross-mint history | 25 | +438.0 | +153.2 | 76.0% |
-| Session5 | Some observed prior cross-mint history | 16 | -133.9 | -152.7 | 43.8% |
+| Session | Candidate decisions with cross-mint history | Spearman: mean distinct other mints per history wallet vs next-state net return | Spearman: multi-mint-wallet share among history wallets vs next-state net return |
+|---|---:|---:|---:|
+| Run13 | 46 | -0.406 | -0.352 |
+| Session5 | 16 | -0.244 | -0.232 |
 
-An exploratory pooled OLS diagnostic across the 144 screened candidates, controlling for the normalized market-pressure feature and a session indicator, found negative coefficients for cross-mint wallet context: cross-mint history coverage (-319.6 bps, conventional p=0.0125), mean distinct other mints per external wallet (-113.5 bps per unit, p=0.0006), and share of external wallets with multi-mint history (-520.3 bps for a 0-to-1 change, p=0.0005). These are unadjusted exploratory p-values, not a calibrated wallet model or causal effects; they have not been corrected for the multiple wallet features examined.
+An exploratory pooled OLS diagnostic on those 62 candidate decisions, controlling for normalized market pressure and a session indicator, found:
+- Mean distinct other mints per history wallet: -103.6 bps per additional distinct mint (conventional p=0.0097; R² increased from 0.0461 to 0.1507).
+- Share of history wallets with at least two other mints: -472.6 bps for a 0-to-1 change (conventional p=0.0094; R² increased from 0.0461 to 0.1517).
 
-This supports investigating prior multi-mint participation as a **downside-risk context or score penalty**, not as a positive wallet-skill ranking. It is not yet a hard rejection rule. No observed cross-mint archive history does not mean a wallet is new, and prior gross flow is not wallet PnL. Creator prior-launch count and creator cross-mint trade counts did not show a consistent direction across the two sessions.
+These are unadjusted exploratory statistics from small samples, not causal effects or a calibrated wallet model. They have not been corrected for the multiple wallet features examined. The direction is consistent across the two sessions, but the Session5 conditional sample is only 16 decisions.
 
+**Research interpretation:** higher cross-mint activity breadth among wallets with observed history may be a downside-risk context or score penalty. Do not call these wallets bad, insiders, bots, or unprofitable; do not hard-reject them yet. Do not treat missing cross-mint history as evidence of a new or skilled wallet. Prior gross flow is not wallet PnL. Creator prior-launch counts and creator cross-mint trade counts did not show a consistent direction across the two sessions.
 
 ## Research decision
 
