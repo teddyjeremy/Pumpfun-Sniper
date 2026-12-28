@@ -109,6 +109,11 @@ def target_path(chain, entry, hold_ms):
         if is_deadline_mark:
             deadline_mark = True
             deadline_mark_multiple = net_multiple
+            # A valid quote exactly at the deadline is inside the hold window;
+            # a quote observed later is only a delayed time-exit mark.
+            if elapsed == deadline and net_multiple >= TARGET_MULTIPLE:
+                max_multiple, max_net_pct, max_mark_ms = net_multiple, net_pct, elapsed
+                marks += 1
             break
         marks += 1
         if max_multiple is None or net_multiple > max_multiple:
