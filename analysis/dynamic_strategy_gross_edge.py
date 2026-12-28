@@ -255,11 +255,26 @@ def score_forecast(model, test_rows):
     predicted = [pred["prediction_median_gross_bps"] for _, pred in predictions]
     if not predictions:
         return {"supported_predictions": 0}
-    train_median = statistics.median(r["target"] for r in model.rows)
+    train_targets = [r["target"] for r in model.rows]
+    train_median = statistics.median(train_targets)
     abs_errors = [abs(p - y) for p, y in zip(predicted, actual)]
     base_errors = [abs(train_median - y) for y in actual]
     q10_covered = sum(y <= p["neighbor_q10_gross_bps"] for (row, p), y in zip(predictions, actual))
     q90_covered = sum(y <= p["neighbor_q90_gross_bps"] for (row, p), y in zip(predictions, actual))
+    predicted_positive = [p > 0 for p in predicted]
+    actual_positive = [y > 0 for y in actual]
+    tp = sum(p and y for p, y in zip(predicted_positive, actual_positive))
+    fp = sum(p and not y for p, y in zip(predicted_positive, actual_positive))
+    tn = sum(not p and not y for p, y in zip(predicted_positive, actual_positive))
+    fn = sum(not p and y for p, y in zip(predicted_positive, actual_positive))
+    sensitivity = tp / (tp + fn) if tp + fn else None
+    specificity = tn / (tn + fp) if tn + fp else None
+    balanced_accuracy = ((sensitivity + specificity) / 2
+                         if sensitivity is not None and specificity is not None else None)
+    majority_positive = statistics.mean(value > 0 for value in train_targets) >= 0.5
+    majority_accuracy = statistics.mean(majority_positive == value for value in actual_positive)
+    actual_sorted = sorted(actual)
+    tail_n = max(1, math.ceil(len(actual) * 0.10))
     return {
         "supported_predictions": len(predictions),
         "distinct_test_mints": len({row["mint"] for row, _ in predictions}),
@@ -267,8 +282,25 @@ def score_forecast(model, test_rows):
         "baseline_training_median_mae_gross_bps": statistics.mean(base_errors),
         "mae_improvement_vs_training_median_bps": statistics.mean(base_errors) - statistics.mean(abs_errors),
         "spearman_prediction_vs_actual": spearman(predicted, actual),
-        "sign_accuracy": statistics.mean((p > 0) == (y > 0) for p, y in zip(predicted, actual)),
-        "actual_positive_rate": statistics.mean(y > 0 for y in actual),
+        "sign_accuracy": statistics.mean(p == y for p, y in zip(predicted_positive, actual_positive)),
+        "predicted_positive_rate": statistics.mean(predicted_positive),
+        "actual_positive_rate": statistics.mean(actual_positive),
+        "majority_training_sign_accuracy": majority_accuracy,
+        "directional_skill_vs_majority_baseline": (
+            statistics.mean(p == y for p, y in zip(predicted_positive, actual_positive))
+            - majority_accuracy),
+        "balanced_sign_accuracy": balanced_accuracy,
+        "sign_confusion": {"true_positive": tp, "false_positive": fp,
+                           "true_negative": tn, "false_negative": fn},
+        "actual_gross_outcome_distribution_bps": {
+            "mean": statistics.mean(actual), "median": statistics.median(actual),
+            "p10": quantile(actual, 0.10), "p25": quantile(actual, 0.25),
+            "worst": min(actual), "cvar10": statistics.mean(actual_sorted[:tail_n]),
+        },
+        "predicted_gross_distribution_bps": {
+            "mean": statistics.mean(predicted), "median": statistics.median(predicted),
+            "minimum": min(predicted), "maximum": max(predicted),
+        },
         "neighbor_q10_empirical_coverage": q10_covered / len(actual),
         "neighbor_q90_empirical_coverage": q90_covered / len(actual),
         "note": "Neighbor quantiles are descriptive local samples, not calibrated prediction intervals or confidence bounds.",
