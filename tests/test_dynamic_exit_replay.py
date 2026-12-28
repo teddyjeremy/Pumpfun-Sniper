@@ -462,9 +462,9 @@ class DynamicExitReplayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             launches_path = Path(directory) / "launches.jsonl"
             events_path = Path(directory) / "trade_events.jsonl"
-            launches_path.write_text(json.dumps(launch) + "\\n", encoding="utf-8")
+            launches_path.write_text(json.dumps(launch) + "\n", encoding="utf-8")
             events_path.write_text(
-                "".join(json.dumps(row) + "\\n" for row in rows),
+                "".join(json.dumps(row) + "\n" for row in rows),
                 encoding="utf-8")
             creator_map = mod.load_launch_creator_map(launches_path)
             self.assertEqual(creator_map["mint-1"], "declared-launch-creator")
