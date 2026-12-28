@@ -71,6 +71,7 @@ class Run13EntryTargetReachabilityTests(unittest.TestCase):
         result = target_path(chain, self.entry, 60_000)
         self.assertEqual(result["status"], "reached_1_7x")
         self.assertEqual(result["max_mark_ms"], 62_000)
+        self.assertEqual(result["target_order"], "target_without_prior_stop")
 
     @patch("analysis.run13_entry_target_reachability.fee_bps", return_value=0)
     @patch("analysis.run13_entry_target_reachability.tx_fee", return_value=0)
