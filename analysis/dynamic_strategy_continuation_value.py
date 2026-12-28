@@ -203,9 +203,9 @@ class EmpiricalNeighborModel:
             target = number(row.get("target_increment_bps"))
             if target is not None and all(v is not None for v in values):
                 mint = row.get("mint")
-            if not mint:
-                continue
-            usable.append((mint, values, target))
+                if not mint:
+                    continue
+                usable.append((mint, values, target))
         if not usable:
             self.rows = []
             return self
