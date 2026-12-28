@@ -34,8 +34,8 @@ Record the metadata account address, owning program, update authority, mutabilit
 
 - Verify the account owner is the expected Pump program before decoding.
 - Derive the curve PDA from the documented `["bonding-curve", mint]` seeds and compare it with the observed account address.
-- Current partial decoder verifies the known discriminator and stable reserve prefix, then decodes the repository's existing creator/Mayhem/cashback/quote-mint/creator-fee flags.
-- It preserves 81 trailing bytes from the captured 206-byte accounts without assigning semantics. A pinned IDL/program version is still required before this is a complete version-aware decoder.
+- Implemented against the pinned Pump public IDL blob: all 206 bytes of the Run13 curve accounts now decode, including creator/protocol fees, depth, initial virtual quote reserves, post-completion base/quote amounts, creation slot and tax-exempt creator.
+- Historical shorter layouts remain partial. The separate official example curve is 150 bytes and therefore does not expose the later fields; no missing values are defaulted.
 - Support older shorter account layouts; a missing trailing field must be represented as unavailable/default only where the pinned program documentation explicitly defines that behavior.
 - Treat non-SOL quote mints as a separate quote path. Never feed non-SOL reserve amounts into SOL-only curve math.
 - Determine migration from account state and verified pool linkage, not launch age or an event name alone.
@@ -112,3 +112,6 @@ The first bounded current-state fixture capture is complete. Additional account 
 - representative Token-2022 extensions beyond metadata pointer/metadata.
 
 The user has approved bounded collection, but the first batch's one-request ceiling has been honored. Before the next batch, define a separate one-request batch or a larger explicit ceiling in its workflow; do not silently expand the first budget. No Session 6 access, new trade history, wallet-history backfill, live trading or signing is required.
+
+
+The IDL source commit, blob hashes, account lengths and offsets are frozen in `strategy/idl/pump-public-docs.lock.json` and described in `research/PROGRAM_IDL_DECODER_PIN_2026-12-28.md`.
