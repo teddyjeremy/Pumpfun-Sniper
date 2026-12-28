@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run paired dataset and wallet as-of unit tests
-        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof tests.test_dynamic_strategy_selective_replay -v
+        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof tests.test_dynamic_strategy_selective_replay tests.test_dynamic_strategy_continuation_value -v
       - name: Download immutable Run13 archive (no RPC)
         uses: actions/download-artifact@v4
         with:
@@ -119,6 +119,16 @@ jobs:
             --trade-events "${{ steps.session5.outputs.trades }}" \
             --launches "${{ steps.session5.outputs.launches }}" \
             --output paired-causal-session5/wallet_intelligence.jsonl
+      - name: Train on older Session5 and replay continuation value on Run13
+        run: |
+          python analysis/dynamic_strategy_continuation_value.py \
+            --train-decisions paired-causal-session5/decision_examples.jsonl \
+            --train-chain-states paired-causal-session5/chain_states.jsonl \
+            --train-wallets paired-causal-session5/wallet_intelligence.jsonl \
+            --test-decisions paired-causal-run13/decision_examples.jsonl \
+            --test-chain-states paired-causal-run13/chain_states.jsonl \
+            --test-wallets paired-causal-run13/wallet_intelligence.jsonl \
+            --output paired-causal-run13/continuation_value_replay.jsonl
       - name: Replay selective Session5 entries and event-driven exits
         run: |
           python analysis/dynamic_strategy_selective_replay.py \
@@ -139,4 +149,14 @@ jobs:
           name: paired-causal-session5-${{ github.run_id }}-${{ github.run_attempt }}
           path: paired-causal-session5/
           if-no-files-found: error
+          retention-days: 30
+      - name: Upload Run13 continuation-value replay
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuation-value-run13-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            paired-causal-run13/continuation_value_replay.jsonl
+            paired-causal-run13/continuation_value_replay.summary.json
+          if-no-files-found: warn
           retention-days: 30
