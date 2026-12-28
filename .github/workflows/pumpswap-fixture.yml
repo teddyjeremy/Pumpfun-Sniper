@@ -33,6 +33,9 @@ jobs:
           python-version: "3.12"
       - name: Run offline security decoder tests
         run: python -m unittest tests.test_security_fixture_decoder -v
+      - name: Install PDA derivation helper
+        if: github.event_name == 'push'
+        run: python -m pip install "solders>=0.21,<1"
       - name: Capture official PumpSwap example pool and linked accounts (one RPC request maximum)
         if: github.event_name == 'push'
         run: python analysis/capture_pumpswap_fixture.py pumpswap-fixtures/raw_pumpswap_snapshot.json
