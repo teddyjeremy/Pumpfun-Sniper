@@ -118,10 +118,42 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw.extend(bytes([0xAB]) * 32)
         account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_bonding_curve_account(account)
-        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(result["status"], "partial")
         self.assertEqual(result["virtual_sol_reserves"], "200")
         self.assertTrue(result["complete"])
-        self.assertEqual(result["trailing_bytes_length"], 32)
+        self.assertFalse(result["idl_fields_complete"])
+        self.assertEqual(result["reason"], "account_shorter_than_pinned_current_idl")
+
+    def test_bonding_curve_decodes_all_fields_from_pinned_idl(self):
+        raw = bytearray(CURVE_DISCRIMINATOR)
+        for n in (100, 200, 300, 400, 500):
+            raw.extend(n.to_bytes(8, "little"))
+        raw.append(1)
+        raw.extend(bytes([0xAB]) * 32)
+        raw.extend(bytes([0, 0]))
+        raw.extend(bytes([0xCD]) * 32)
+        raw.extend((11).to_bytes(8, "little"))
+        raw.extend((12).to_bytes(8, "little"))
+        raw.append(3)
+        raw.extend((14).to_bytes(8, "little"))
+        raw.extend((15).to_bytes(8, "little"))
+        raw.extend((16).to_bytes(8, "little"))
+        raw.extend((17).to_bytes(8, "little"))
+        raw.extend(bytes([0xEF]) * 32)
+        self.assertEqual(len(raw), 206)
+        account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_bonding_curve_account(account)
+        self.assertEqual(result["status"], "decoded")
+        self.assertTrue(result["idl_fields_complete"])
+        self.assertEqual(result["creator_fee_raw"], "11")
+        self.assertEqual(result["protocol_fees_raw"], "12")
+        self.assertEqual(result["depth"], 3)
+        self.assertEqual(result["initial_virtual_quote_reserves_raw"], "14")
+        self.assertEqual(result["post_complete_base_out_raw"], "15")
+        self.assertEqual(result["post_complete_quote_in_raw"], "16")
+        self.assertEqual(result["created_at_slot"], "17")
+        self.assertEqual(len(result["tax_exempt_creator"]), 44)
+        self.assertEqual(result["uninterpreted_trailing_bytes_after_idl_hex"], "")
 
     def test_pumpswap_pool_decodes_current_documented_layout(self):
         raw = bytearray(300)
@@ -142,7 +174,9 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw[261:269] = (30).to_bytes(8, "little")
         raw[269] = 0
         raw[270] = 1
-        raw[271:] = bytes([0xAA]) * 29
+        raw[271:279] = (1234).to_bytes(8, "little")
+        raw[279:287] = (5678).to_bytes(8, "little")
+        raw[287:300] = bytes([0xAA]) * 13
         account = {"owner": PUMPSWAP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_pumpswap_pool_account(account)
         self.assertEqual(result["status"], "decoded")
@@ -151,7 +185,9 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["creator_fee_bps_raw"], "30")
         self.assertTrue(result["is_holder_reward"])
         self.assertIn("current LP mint supply", result["lp_supply_semantics"])
-        self.assertEqual(len(result["uninterpreted_trailing_bytes_hex"]) // 2, 29)
+        self.assertEqual(result["protocol_fees_raw"], "1234")
+        self.assertEqual(result["creator_fees_raw"], "5678")
+        self.assertEqual(len(result["uninterpreted_trailing_bytes_hex"]) // 2, 13)
 
     def test_pumpswap_pool_rejects_wrong_owner(self):
         account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(bytes(271)).decode(), "base64"]}
