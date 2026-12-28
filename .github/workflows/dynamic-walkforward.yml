@@ -295,9 +295,6 @@ jobs:
             imported/s3/**/short-hold-replay/*.json
             imported/s4/**/short-hold-replay/*.json
             imported/s5/**/short-hold-replay/*.json
-            imported/s1/**/short-hold-replay/*.json
-            imported/s2/**/short-hold-replay/*.json
-            imported/s3/**/short-hold-replay/*.json
             matched-entry-timing-s*.json
             parsed-stream-metadata-s*.json
             matched-chain-order-entry-timing-s*.json
