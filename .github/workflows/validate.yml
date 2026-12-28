@@ -126,7 +126,7 @@ jobs:
           PY
           for hold in 60000 300000; do
             OUT="$DATA_DIR/short-hold-$hold"
-            python analysis/reserve-transition-reconstruct.py "$OUT/trade_events.jsonl" --out "$OUT/reserve-transition"
+            python analysis/reserve-transition-reconstruct.py "$OUT/trade_events.jsonl" --out "$OUT/reserve-transition" --tolerances 0
             for mode in all frozen; do
               python analysis/strict-chain-curve-replay.py \
                 --trade-events "$OUT/trade_events.jsonl" \
