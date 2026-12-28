@@ -295,7 +295,10 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         )
 
     def test_metaplex_metadata_pda_matches_solders_reference(self):
-        from solders.pubkey import Pubkey
+        try:
+            from solders.pubkey import Pubkey
+        except ImportError:
+            self.skipTest("solders is installed only in the dedicated security contract workflow")
         mint = "So11111111111111111111111111111111111111112"
         derived = derive_metaplex_metadata_pda(mint)
         reference, bump = Pubkey.find_program_address(
