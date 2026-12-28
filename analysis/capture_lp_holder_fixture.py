@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Enumerate Token-2022 token accounts for the documented PumpSwap LP mint.
+This one-request batch follows the separately captured pool/curve linkage.
 
 Hard limit: one getProgramAccounts RPC request, one LP mint, finalized
 commitment, no retries or key rotation. A 165-byte data slice returns the common
