@@ -66,6 +66,7 @@ class SecurityEvidenceBuilderTests(unittest.TestCase):
         self.assertEqual(record["checks"]["bonding_curve"]["status"], "pass")
         self.assertEqual(record["checks"]["migration"]["status"], "pass")
         self.assertEqual(record["checks"]["migration"]["evidence"]["complete"], False)
+        self.assertEqual(record["checks"]["migration"]["evidence"]["state"], "not_migrated")
         self.assertEqual(record["checks"]["liquidity"]["status"], "not_applicable")
         self.assertIn("pump-public-docs", record["checks"]["migration"]["evidence"]["protocol_semantics_source"])
         self.assertEqual(record["checks"]["sellability"]["status"], "unknown")
