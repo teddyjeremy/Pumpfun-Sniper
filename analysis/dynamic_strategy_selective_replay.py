@@ -178,7 +178,10 @@ def build_replay(decisions_path, states_path, output_path,
                 future_features.get("recent_5_event_external_net_sol"))
             recent_sells = _int(
                 future_features.get("recent_5_event_external_sell_count"))
+            recent_count = _int(
+                future_features.get("recent_5_event_external_count"))
             if (recent_flow is None or recent_flow > 0
+                    or recent_count != 5
                     or recent_sells is None
                     or recent_sells < minimum_recent_external_sells):
                 continue
@@ -218,6 +221,7 @@ def build_replay(decisions_path, states_path, output_path,
         "exit_rule": {
             "trigger": "first later observed state where recent_5_event_external_net_sol <= 0",
             "minimum_recent_external_sell_events": minimum_recent_external_sells,
+            "required_recent_external_event_window": 5,
             "maximum_hold": None,
             "untriggered_positions": "remain unresolved; never force-close at archive end",
         },
