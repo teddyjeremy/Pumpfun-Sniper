@@ -6,6 +6,11 @@ on:
       - "research/integrated-dynamic-intelligence-pipeline"
     paths:
       - "analysis/capture_security_fixtures.py"
+  pull_request:
+    paths:
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/security-fixtures.yml"
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
       - name: Run offline decoder tests
         run: python -m unittest tests.test_security_fixture_decoder -v
       - name: Download the existing Run13 artifact (no new trade collection)
+        if: github.event_name == 'push'
         uses: actions/download-artifact@v4
         with:
           name: pumpfun-raw-52148521337-1
@@ -37,6 +43,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/run13
       - name: Locate archived launch records
+        if: github.event_name == 'push'
         id: archive
         shell: bash
         run: |
@@ -45,11 +52,13 @@ jobs:
           test -n "$launches"
           echo "launches=$launches" >> "$GITHUB_OUTPUT"
       - name: Capture bounded finalized account snapshot (one RPC request maximum)
+        if: github.event_name == 'push'
         run: |
           python analysis/capture_security_fixtures.py \
             --launches "${{ steps.archive.outputs.launches }}" \
             --output security-fixtures/raw_account_snapshot.json
       - name: Decode captured SPL, Token-2022 and Pump curve account states
+        if: github.event_name == 'push'
         run: |
           python - <<'PY'
           import json
@@ -67,7 +76,7 @@ jobs:
           }))
           PY
       - name: Upload raw and decoded security fixtures
-        if: always()
+        if: always() && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: pumpfun-security-fixtures-${{ github.run_id }}-${{ github.run_attempt }}
