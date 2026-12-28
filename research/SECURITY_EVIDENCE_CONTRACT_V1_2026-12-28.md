@@ -55,8 +55,12 @@ Direct transfer/funding relationships remain evidence edges, not proof of benefi
 - Partial SPL mint/freeze authority decoder implemented for the legacy Token Program and Token-2022.
 - Token-2022 TLV decoder implemented for MetadataPointer and TokenMetadata; other extension types remain unknown.
 - Metaplex metadata PDA decoder not implemented.
-- Pump.fun bonding-curve decoder covers the known prefix and current repository-supported appended fields, but the latest captured account layout still has 81 uninterpreted trailing bytes; full IDL/version pinning remains outstanding.
+- Pump.fun bonding-curve decoder is pinned to the public IDL and fully decodes 206-byte Run13 curve accounts; older 150-byte curve layouts remain partial.
+- PumpSwap Pool decoder is pinned to the public IDL and decodes through `creator_fees`; the captured 300-byte account has 13 zero tail bytes preserved.
 - No PumpSwap LP burn or third-party locker verifier.
 - No live sell simulation or transaction submission.
 
 A first bounded fixture capture is documented in `research/BOUNDED_SECURITY_FIXTURE_CAPTURE_2026-12-28.md`; its current-state findings are in `research/SECURITY_FIXTURE_FINDINGS_2026-12-28.md`. Missing security evidence remains unknown and fails closed.
+
+
+The exact IDL lock and field offsets are documented in `strategy/idl/pump-public-docs.lock.json` and `research/PROGRAM_IDL_DECODER_PIN_2026-12-28.md`.
