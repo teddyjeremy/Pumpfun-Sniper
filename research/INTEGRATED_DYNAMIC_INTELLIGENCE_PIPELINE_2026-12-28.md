@@ -310,3 +310,12 @@ The bounded PumpSwap LP example remains ineligible: although the migration LP mi
 - This is current state, not launch-time state. The mint launch slot was 486696060. It does not establish historical entry security or overall candidate eligibility; curve PDA verification, migration/liquidity and sell simulation remain open.
 - The capture script's first attempt failed at import setup before RPC. The import path was fixed; the successful run consumed exactly one request. The latest decoder tests preserve Token-2022 Borsh strings verbatim while trimming null padding only from Metaplex MetadataV1 fields.
 - PR-only re-decode workflow now targets this exact artifact and reports Metaplex PDA verification, with zero RPC calls.
+
+
+
+## Pump bonding-curve PDA verification and evidence builder
+- Added canonical Pump bonding-curve PDA derivation from `["bonding-curve", mint]`, using the Pump program ID and the pure-Python Ed25519 off-curve check. Decoder output records expected address, bump and exact account-address match. Dedicated security CI cross-checks Pump and Metaplex PDA results against solders.
+- `decode_snapshot` now verifies curve PDA when mint and curve addresses are present in the snapshot.
+- Added `analysis/security_evidence_builder.py` to map decoded mint, curve and metadata facts into source-attributed records conforming to `pumpfun-security-evidence-v1`. It preserves provider/method/account/program, timestamp/slot, decoder version, launch signature and capture kind.
+- Builder tests prove that verified mint/freeze, metadata and curve checks can pass while migration, liquidity and sellability remain unknown. The aggregate record therefore abstains; missing data never becomes a pass.
+- Dedicated security CI includes the evidence-builder tests. The builder makes no RPC calls and is not connected to live trading.
