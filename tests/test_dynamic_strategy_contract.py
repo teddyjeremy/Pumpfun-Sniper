@@ -1,0 +1,100 @@
+import unittest
+
+from analysis.dynamic_strategy_contract import (
+    SCHEMA_VERSION, POLICY_VERSION, evaluate_entry, evaluate_exit,
+    validate_decision_event,
+)
+
+
+class DynamicStrategyContractTests(unittest.TestCase):
+    def test_entry_abstains_on_unknown_security_even_with_large_utility(self):
+        result = evaluate_entry(
+            security_decision="abstain", sellability_status="pass",
+            regime_state="organic_expansion", entry_utility_lcb=10.0,
+            execution_cost_status="pass", capacity_available=True,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("security_not_eligible_or_unknown", result["reason_codes"])
+
+    def test_entry_rejects_verified_security_failure(self):
+        result = evaluate_entry(
+            security_decision="reject", sellability_status="pass",
+            regime_state="organic_expansion", entry_utility_lcb=10.0,
+            execution_cost_status="pass", capacity_available=True,
+        )
+        self.assertEqual(result["action"], "reject")
+
+    def test_entry_requires_sellability_costs_and_capacity(self):
+        base = dict(
+            security_decision="eligible", regime_state="organic_expansion",
+            entry_utility_lcb=0.1, execution_cost_status="pass",
+            capacity_available=True,
+        )
+        self.assertEqual(evaluate_entry(**base, sellability_status="unknown")["action"], "abstain")
+        self.assertEqual(evaluate_entry(**{**base, "execution_cost_status": "unknown"},
+                                        sellability_status="pass")["action"], "abstain")
+        self.assertEqual(evaluate_entry(**{**base, "capacity_available": False},
+                                        sellability_status="pass")["action"], "abstain")
+
+    def test_entry_enters_only_on_positive_conservative_net_utility(self):
+        base = dict(
+            security_decision="eligible", sellability_status="pass",
+            regime_state="organic_expansion", execution_cost_status="pass",
+            capacity_available=True,
+        )
+        self.assertEqual(evaluate_entry(**base, entry_utility_lcb=0.0)["action"], "monitor")
+        self.assertEqual(evaluate_entry(**base, entry_utility_lcb=0.01)["action"], "enter")
+        self.assertEqual(evaluate_entry(**base, entry_utility_lcb=None)["action"], "abstain")
+
+    def test_exit_compares_continuation_to_executable_exit(self):
+        base = dict(position_open=True, emergency_invalidation=False,
+                    executable_exit_status="pass")
+        self.assertEqual(evaluate_exit(**base, exit_now_net_value=0.04,
+                                       continuation_utility_lcb=0.03)["action"], "exit")
+        self.assertEqual(evaluate_exit(**base, exit_now_net_value=0.04,
+                                       continuation_utility_lcb=0.04)["action"], "hold")
+
+    def test_exit_emergency_requires_executable_quote(self):
+        args = dict(position_open=True, emergency_invalidation=True,
+                    exit_now_net_value=0.0, continuation_utility_lcb=-1.0)
+        self.assertEqual(evaluate_exit(**args, executable_exit_status="missing")["action"], "abstain")
+        self.assertEqual(evaluate_exit(**args, executable_exit_status="pass")["action"], "exit")
+
+    def test_exit_has_no_elapsed_time_or_max_hold_parameter(self):
+        result = evaluate_exit(
+            position_open=True, emergency_invalidation=False,
+            executable_exit_status="pass", exit_now_net_value=0.01,
+            continuation_utility_lcb=0.02,
+        )
+        self.assertEqual(result["action"], "hold")
+
+    def test_decision_event_requires_point_in_time_and_provenance(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_component_id": "component-a",
+            "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {}, "market_state": {}, "execution": {}, "portfolio": {},
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        self.assertEqual(validate_decision_event(row), [])
+        row["feature_snapshot"]["as_of_ms"] = 1001
+        self.assertIn("feature_snapshot_not_point_in_time", validate_decision_event(row))
+
+    def test_decision_event_rejects_missing_chain_component(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {}, "market_state": {}, "execution": {}, "portfolio": {},
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        self.assertIn("chain_component_id_missing", validate_decision_event(row))
+
+
+if __name__ == "__main__":
+    unittest.main()
