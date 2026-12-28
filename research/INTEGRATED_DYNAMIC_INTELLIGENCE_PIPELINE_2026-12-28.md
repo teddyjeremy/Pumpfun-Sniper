@@ -319,3 +319,11 @@ The bounded PumpSwap LP example remains ineligible: although the migration LP mi
 - Added `analysis/security_evidence_builder.py` to map decoded mint, curve and metadata facts into source-attributed records conforming to `pumpfun-security-evidence-v1`. It preserves provider/method/account/program, timestamp/slot, decoder version, launch signature and capture kind.
 - Builder tests prove that verified mint/freeze, metadata and curve checks can pass while migration, liquidity and sellability remain unknown. The aggregate record therefore abstains; missing data never becomes a pass.
 - Dedicated security CI includes the evidence-builder tests. The builder makes no RPC calls and is not connected to live trading.
+
+
+
+## Actual fixture passed through the evidence builder
+- PR-only re-decode run 52282744576 consumed the existing raw artifact and made zero RPC calls. It emitted 8 contract-valid `pumpfun-security-evidence-v1` records in artifact 18044137729.
+- All 8 records correctly abstained: mint authority 8/8 pass, freeze authority 8/8 pass, token program 8/8 pass, extension policy 8/8 pass, metadata authority 8/8 pass, curve check 7 pass/1 unknown, migration 8 unknown, liquidity 8 unknown, sellability 8 unknown.
+- The one curve abstention is not a PDA/layout failure: its PDA matches and its 206-byte account decodes, but its quote mint is a non-SOL token. The policy deliberately refuses to treat that reserve as native SOL.
+- This confirms the evidence builder is connected end-to-end to real decoded fixture bytes and preserves fail-closed decisions. Contract-valid means well-formed and source-attributed, not security-cleared. Current snapshot remains non-historical.
