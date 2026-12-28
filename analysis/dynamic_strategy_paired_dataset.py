@@ -270,6 +270,7 @@ def causal_features(chain, position, launch_creator):
         "launch_creator_net_sell_sol": (creator_sells - creator_buys) / LAMPORTS,
         "reserve_spot_price_change": spot_change,
         "chain_events_seen": position + 1,
+        "external_wallets": sorted({wallet for wallet, _, _ in external}),
     }
 
 
@@ -318,6 +319,8 @@ def build_dataset(components, launch_metadata, output_dir,
                 decision_id = (
                     f"{component_id}:{position}:{event.get('signature')}:"
                     f"{event.get('instruction_index')}:{event.get('inner_instruction_index')}")
+                feature_values = causal_features(chain, position, launch_creator)
+                external_wallets = feature_values.pop("external_wallets")
                 decision = {
                     "schema_version": EXAMPLE_SCHEMA,
                     "session_id": session_id,
@@ -332,7 +335,9 @@ def build_dataset(components, launch_metadata, output_dir,
                     "as_of_inner_instruction_index": as_int(event.get("inner_instruction_index")),
                     "feature_basis": "exact_linear_reserve_chain_order",
                     "feature_schema_version": 1,
-                    "features": causal_features(chain, position, launch_creator),
+                    "features": feature_values,
+                    "external_wallets": external_wallets,
+                    "launch_creator": launch_creator,
                     "entry_fee_bps": fee,
                     "stake_lamports": stake_lamports,
                     "entry_state_post_reserves": [x, y],
