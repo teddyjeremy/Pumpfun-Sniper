@@ -79,10 +79,12 @@ class SecurityPolicyV1Tests(unittest.TestCase):
     def test_token2022_metadata_must_be_immutable_and_self_pointing(self):
         mint = decoded_mint(TOKEN_2022)
         mint["metadata_pointer"] = {"authority": None, "metadata_address": MINT_ADDRESS}
-        mint["extensions"] = [{
-            "type_id": 19, "semantic_decode": "decoded",
-            "decoded": {"mint": MINT_ADDRESS, "update_authority": None},
-        }]
+        mint["extensions"] = [
+            {"type_id": 18, "semantic_decode": "decoded",
+             "decoded": {"authority": None, "metadata_address": MINT_ADDRESS}},
+            {"type_id": 19, "semantic_decode": "decoded",
+             "decoded": {"mint": MINT_ADDRESS, "update_authority": None}},
+        ]
         result = evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))
         self.assertEqual(result["checks"]["metadata_authority"]["status"], "pass")
         self.assertEqual(result["decision"], "eligible_for_strategy_screen")
