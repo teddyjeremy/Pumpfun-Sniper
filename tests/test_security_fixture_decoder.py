@@ -1,10 +1,13 @@
 import base64
 import json
 import unittest
+from pathlib import Path
 
 from analysis.security_fixture_decoder import (
     TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM,
     CURVE_DISCRIMINATOR, PUMPSWAP_POOL_DISCRIMINATOR,
+    PUMP_IDL_BLOB_SHA, PUMPSWAP_IDL_BLOB_SHA,
+    PUMP_BONDING_CURVE_IDL_LEN, PUMPSWAP_POOL_IDL_LEN,
     decode_mint_account, decode_bonding_curve_account,
     decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
 )
@@ -24,6 +27,13 @@ def mint_base(mint_authority_tag=0, freeze_authority_tag=0):
 
 
 class SecurityFixtureDecoderTests(unittest.TestCase):
+    def test_decoder_idl_pins_match_checked_in_manifest(self):
+        manifest = json.loads(Path("strategy/idl/pump-public-docs.lock.json").read_text())
+        self.assertEqual(manifest["programs"]["pump"]["git_blob_sha"], PUMP_IDL_BLOB_SHA)
+        self.assertEqual(manifest["programs"]["pump_amm"]["git_blob_sha"], PUMPSWAP_IDL_BLOB_SHA)
+        self.assertEqual(manifest["programs"]["pump"]["account_length_bytes_including_discriminator"], PUMP_BONDING_CURVE_IDL_LEN)
+        self.assertEqual(manifest["programs"]["pump_amm"]["account_length_bytes_including_discriminator"], PUMPSWAP_POOL_IDL_LEN)
+
     def test_legacy_spl_mint_decodes_authorities_and_supply(self):
         raw = mint_base(0, 1)
         account = {"owner": TOKEN_LEGACY, "data": [base64.b64encode(raw).decode(), "base64"]}
