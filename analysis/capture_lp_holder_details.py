@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch full LP token-account bytes plus its authority and mint in one RPC call.
+This batch follows the one-request LP-mint account enumeration.
 
 This follows the one-request getProgramAccounts enumeration. The account list is
 fixed from that scan; this request does not enumerate or paginate.
