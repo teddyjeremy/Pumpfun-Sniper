@@ -11,7 +11,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             "execution_cost_status": "pass",
             "capacity_available": True,
             "utility_inputs": {
-                "expected_gross_edge_bps": 300.0,
+                "expected_gross_edge_bps": 400.0,
                 "protocol_fee_bps": 100.0, "creator_fee_bps": 0.0,
                 "entry_impact_bps": 20.0, "exit_impact_bps": 30.0,
                 "entry_slippage_bps": 10.0, "exit_slippage_bps": 10.0,
