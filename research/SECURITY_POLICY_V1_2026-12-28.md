@@ -38,7 +38,7 @@ The decoder can be invoked directly or through the `metaplex_metadata` role in `
 
 The decoder now derives the Pump bonding-curve PDA from `["bonding-curve", mint]` and records the expected address, bump and exact match. The dedicated security CI checks both Pump and Metaplex PDA derivation against the independent solders implementation; production code has no solders runtime dependency.
 
-`analysis/security_evidence_builder.py` converts decoded snapshot items into contract-shaped records with source account/program, provider, method, timestamp, slot, decoder version and capture kind. It deliberately leaves migration, LP disposition and sellability unknown when the account snapshot does not prove them. Therefore the sample Run13 legacy SPL mint can have verified mint/freeze/metadata/curve checks while the overall record still abstains. See `research/SECURITY_EVIDENCE_BUILDER_V1_2026-12-28.md`.
+`analysis/security_evidence_builder.py` converts decoded snapshot items into contract-shaped records with source account/program, provider, method, timestamp, slot, decoder version and capture kind. Migration is now derived only where the pinned Pump state-transition semantics and a complete, PDA-verified curve prove the curve is incomplete with positive real token reserves. Completed curves still require linked PumpSwap pool proof. LP disposition and sellability remain unknown until their own evidence is supplied. See `research/SECURITY_EVIDENCE_BUILDER_V1_2026-12-28.md`.
 
 
 ## Verified pre-migration state from pinned Pump semantics
