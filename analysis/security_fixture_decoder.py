@@ -23,7 +23,7 @@ def _b58encode(data):
     while number:
         number, remainder = divmod(number, 58)
         encoded = BASE58_ALPHABET[remainder] + encoded
-    leading_zeroes = len(data) - len(data.lstrip(b"\\0"))
+    leading_zeroes = len(data) - len(data.lstrip(bytes([0])))
     return "1" * leading_zeroes + (encoded or ("" if leading_zeroes else "1"))
 
 
