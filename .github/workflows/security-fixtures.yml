@@ -104,6 +104,10 @@ jobs:
               "decoded_items": len(decoded["items"]),
               "mint_items": sum(x["role"] == "mint" for x in decoded["items"]),
               "curve_items": sum(x["role"] == "bonding_curve" for x in decoded["items"]),
+              "curve_pda_verified_count": sum(
+                  x["role"] == "bonding_curve" and x["decoded"].get("curve_pda_matches") is True
+                  for x in decoded["items"]
+              ),
               "metaplex_metadata_items": sum(x["role"] == "metaplex_metadata" for x in decoded["items"]),
               "metaplex_metadata_pda_verified": all(
                   x["decoded"].get("metadata_pda_matches") is True
