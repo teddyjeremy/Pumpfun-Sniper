@@ -1,0 +1,61 @@
+name: Build paired causal Run13 dataset
+
+on:
+  pull_request:
+    paths:
+      - "analysis/dynamic_strategy_paired_dataset.py"
+      - "tests/test_dynamic_strategy_paired_dataset.py"
+      - ".github/workflows/dynamic-strategy-paired-dataset.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pumpfun-paired-causal-dataset-pr
+  cancel-in-progress: false
+
+jobs:
+  paired-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run paired dataset unit tests
+        run: python -m unittest tests.test_dynamic_strategy_paired_dataset -v
+      - name: Download immutable Run13 archive (no RPC)
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13
+      - name: Locate existing archive inputs
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          launches="$(find artifacts/run13 -name launches.jsonl -print -quit)"
+          trades="$(find artifacts/run13 -name trade_events.jsonl -print -quit)"
+          test -n "$launches"
+          test -n "$trades"
+          echo "launches=$launches" >> "$GITHUB_OUTPUT"
+          echo "trades=$trades" >> "$GITHUB_OUTPUT"
+      - name: Build causal features and all observed future reserve states
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --launches "${{ steps.inputs.outputs.launches }}" \
+            --trade-events "${{ steps.inputs.outputs.trades }}" \
+            --output-dir paired-causal-run13
+      - name: Upload paired dataset and coverage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paired-causal-run13-${{ github.run_id }}-${{ github.run_attempt }}
+          path: paired-causal-run13/
+          if-no-files-found: error
+          retention-days: 30
