@@ -7,6 +7,7 @@ from analysis.security_fixture_decoder import TOKEN_LEGACY, TOKEN_2022
 
 POLICY_VERSION = "pumpfun-security-policy-v1"
 SYSTEM_PROGRAM = "11111111111111111111111111111111"
+METAPLEX_TOKEN_METADATA_PROGRAM = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
 ALLOWED_TOKEN2022_MINT_EXTENSIONS = {18, 19}  # MetadataPointer + TokenMetadata only
 
 
@@ -72,6 +73,8 @@ def _metadata_check(mint, mint_address, legacy_metadata):
             return _check("unknown", "legacy_metaplex_metadata_not_verified")
         if legacy_metadata.get("mint") != mint_address:
             return _check("fail", "legacy_metadata_mint_mismatch")
+        if legacy_metadata.get("owner_program") != METAPLEX_TOKEN_METADATA_PROGRAM or legacy_metadata.get("metadata_pda_matches") is not True:
+            return _check("unknown", "legacy_metaplex_program_or_metadata_pda_not_verified")
         if legacy_metadata.get("is_mutable") is True:
             return _check("fail", "legacy_metadata_is_mutable")
         if legacy_metadata.get("is_mutable") is not False or "update_authority" not in legacy_metadata:
