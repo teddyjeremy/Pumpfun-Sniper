@@ -275,6 +275,16 @@ def score_forecast(model, test_rows):
     majority_accuracy = statistics.mean(majority_positive == value for value in actual_positive)
     actual_sorted = sorted(actual)
     tail_n = max(1, math.ceil(len(actual) * 0.10))
+    feature_associations = []
+    for name in FEATURES:
+        train_x = [row["features"][name] for row in model.rows]
+        train_y = [row["target"] for row in model.rows]
+        test_x = [row["features"][name] for row, _ in predictions]
+        feature_associations.append({
+            "feature": name,
+            "training_spearman_with_gross_outcome": spearman(train_x, train_y),
+            "evaluation_spearman_with_gross_outcome": spearman(test_x, actual),
+        })
     return {
         "supported_predictions": len(predictions),
         "distinct_test_mints": len({row["mint"] for row, _ in predictions}),
@@ -301,6 +311,7 @@ def score_forecast(model, test_rows):
             "mean": statistics.mean(predicted), "median": statistics.median(predicted),
             "minimum": min(predicted), "maximum": max(predicted),
         },
+        "descriptive_feature_associations": feature_associations,
         "neighbor_q10_empirical_coverage": q10_covered / len(actual),
         "neighbor_q90_empirical_coverage": q90_covered / len(actual),
         "note": "Neighbor quantiles are descriptive local samples, not calibrated prediction intervals or confidence bounds.",
