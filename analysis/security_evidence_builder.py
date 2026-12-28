@@ -5,7 +5,7 @@ or sellability facts from implication; those checks remain unknown until proven.
 """
 from analysis.security_evidence_contract import evaluate_record
 from analysis.security_fixture_decoder import decode_snapshot, PUMP_PROGRAM
-from analysis.security_policy_v1 import POLICY_VERSION, evaluate_security_facts
+from analysis.security_policy_v1 import POLICY_VERSION, evaluate_security_facts, verify_curve_migration_state
 
 SCHEMA_VERSION = "pumpfun-security-evidence-v1"
 DECODER_VERSION = "pumpfun-security-decoder-v1"
@@ -59,14 +59,16 @@ def build_security_evidence_records(raw_snapshot, decoded_snapshot=None):
         curve_pda_matches = (
             curve.get("curve_pda_matches") if isinstance(curve, dict) else None
         )
-        # No migration, liquidity-lock/burn, or sell simulation is present in
-        # this account-only snapshot. Passing None is deliberate fail-closed.
+        # Only a fully decoded, correctly linked incomplete curve with
+        # positive real token reserves proves pre-migration at this slot.
+        # A completed curve remains unknown until its PumpSwap pool is linked.
+        migration = verify_curve_migration_state(curve, curve_pda_matches is True)
         policy = evaluate_security_facts(
             mint_address=mint_address,
             mint=mint,
             curve=curve,
             curve_address_matches=curve_pda_matches is True,
-            migration=None,
+            migration=migration,
             liquidity=None,
             sellability=None,
             legacy_metadata=metadata,
