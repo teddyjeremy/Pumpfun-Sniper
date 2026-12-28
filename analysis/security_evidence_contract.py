@@ -7,17 +7,15 @@ safe; those decisions belong to a separately versioned policy.
 from datetime import datetime
 
 REQUIRED_CHECKS = (
-    "mint_authority",
-    "freeze_authority",
-    "token_program",
-    "token_extensions",
-    "metadata_authority",
-    "bonding_curve",
-    "migration",
-    "liquidity",
-    "sellability",
+    "mint_authority", "freeze_authority", "token_program", "token_extensions",
+    "metadata_authority", "bonding_curve", "migration", "liquidity", "sellability",
 )
 ALLOWED_STATUSES = {"pass", "fail", "unknown", "stale", "not_applicable"}
+
+
+def _is_nonnegative_int(value):
+    # bool subclasses int in Python, but is never a valid slot number.
+    return type(value) is int and value >= 0
 
 
 def validate_record(record):
@@ -27,10 +25,10 @@ def validate_record(record):
     if record.get("schema_version") != "pumpfun-security-evidence-v1":
         errors.append("unsupported or missing schema_version")
     if not isinstance(record.get("mint"), str) or not 32 <= len(record["mint"]) <= 44:
-        errors.append("mint must be a base58-like address string of length 32..44")
+        errors.append("mint must be an address-like identifier of length 32..44")
     if not isinstance(record.get("policy_version"), str) or not record["policy_version"]:
         errors.append("policy_version is required")
-    if not isinstance(record.get("observed_slot"), int) or record["observed_slot"] < 0:
+    if not _is_nonnegative_int(record.get("observed_slot")):
         errors.append("observed_slot must be a non-negative integer")
     record_time = _validate_timestamp(record.get("observed_at"), "observed_at", errors)
 
@@ -46,10 +44,10 @@ def validate_record(record):
         status = check.get("status")
         if not isinstance(status, str) or status not in ALLOWED_STATUSES:
             errors.append(f"{name}.status is missing or invalid")
-        if not isinstance(check.get("observed_slot"), int) or check["observed_slot"] < 0:
+        if not _is_nonnegative_int(check.get("observed_slot")):
             errors.append(f"{name}.observed_slot must be a non-negative integer")
         check_time = _validate_timestamp(check.get("observed_at"), f"{name}.observed_at", errors)
-        if isinstance(check.get("observed_slot"), int) and isinstance(record.get("observed_slot"), int):
+        if _is_nonnegative_int(check.get("observed_slot")) and _is_nonnegative_int(record.get("observed_slot")):
             if check["observed_slot"] > record["observed_slot"]:
                 errors.append(f"{name}.observed_slot is later than the decision snapshot")
         if record_time is not None and check_time is not None and check_time > record_time:
@@ -106,7 +104,6 @@ def evaluate_record(record):
     errors = validate_record(record)
     if errors:
         return {"status": "abstain", "reason": "invalid_evidence_record", "errors": errors}
-
     statuses = {name: record["checks"][name]["status"] for name in REQUIRED_CHECKS}
     if "fail" in statuses.values():
         return {"status": "reject", "reason": "verified_security_check_failed", "checks": statuses}
