@@ -50,6 +50,77 @@ jobs:
           node --check analysis/price-movement-profile.mjs
           node --check analysis/wallet-cluster-analysis.mjs
 
+      - name: Download archived Run 13 data for dynamic exit replay
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-creator-identity'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13-dynamic
+
+      - name: Prepare complete ten-minute Run 13 cohort
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-creator-identity'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA_DIR="$(dirname "$(find artifacts/run13-dynamic -name collector_status.json -print -quit)")"
+          test -n "$DATA_DIR"
+          python - "$DATA_DIR" <<'PY'
+          import json, sys
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          status = json.loads((root / "collector_status.json").read_text())
+          ended = datetime.fromisoformat(status["ended_at"].replace("Z", "+00:00"))
+          cutoff = ended - timedelta(minutes=10)
+          launches = [json.loads(line) for line in (root / "launches.jsonl").read_text().splitlines() if line.strip()]
+          eligible = [row for row in launches
+                      if row.get("mayhem_mode") is False
+                      and row.get("notification_received_at")
+                      and datetime.fromisoformat(row["notification_received_at"].replace("Z", "+00:00")) <= cutoff]
+          mints = {row["mint"] for row in eligible}
+          out = root / "complete-ten-minute"
+          out.mkdir(exist_ok=True)
+          (out / "launches.jsonl").write_text("".join(json.dumps(row) + "\\n" for row in eligible))
+          trade_rows = [json.loads(line) for line in (root / "trade_events.jsonl").read_text().splitlines() if line.strip()]
+          selected = [row for row in trade_rows if row.get("mint") in mints and row.get("mayhem_mode") is False]
+          (out / "trade_events.jsonl").write_text("".join(json.dumps(row) + "\\n" for row in selected))
+          print(json.dumps({"complete_non_mayhem_launches": len(mints), "trade_event_rows": len(selected)}))
+          PY
+          echo "RUN13_DYNAMIC_DATA=$DATA_DIR/complete-ten-minute" >> "$GITHUB_ENV"
+
+      - name: Reconstruct exact Run 13 reserve chains
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-creator-identity'
+        run: |
+          python analysis/reserve-transition-reconstruct.py "$RUN13_DYNAMIC_DATA/trade_events.jsonl" --out "$RUN13_DYNAMIC_DATA/reserve-transition" --tolerances 0
+
+      - name: Compare dynamic exit policies on identical Run 13 entries
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-creator-identity'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run13-dynamic-exit-output
+          for SLIPPAGE in 50 100 200; do
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$RUN13_DYNAMIC_DATA/trade_events.jsonl" \
+              --reserve-chains "$RUN13_DYNAMIC_DATA/reserve-transition/reserve_chains.jsonl" \
+              --launches "$RUN13_DYNAMIC_DATA/launches.jsonl" \
+              --output "run13-dynamic-exit-output/policies-${SLIPPAGE}bps.json" \
+              --fee-mode event --network-fee-mode fixed --network-fee-lamports 65000 \
+              --slippage-bps "$SLIPPAGE" --screen-mode all --exit-horizon-ms 0 \
+              --hard-loss-cap-pct 8
+          done
+
+      - name: Upload Run 13 dynamic exit comparison
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-dynamic-exit-creator-identity'
+        uses: actions/upload-artifact@v4
+        with:
+          name: run13-dynamic-exit-comparison
+          path: run13-dynamic-exit-output/
+          if-no-files-found: error
+
       - name: Download the existing Run 13 artifact for the research replay
         if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-multitime-entry-context'
         uses: actions/download-artifact@v4
