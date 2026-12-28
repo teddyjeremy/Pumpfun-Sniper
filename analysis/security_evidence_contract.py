@@ -32,7 +32,7 @@ def validate_record(record):
         errors.append("policy_version is required")
     if not isinstance(record.get("observed_slot"), int) or record["observed_slot"] < 0:
         errors.append("observed_slot must be a non-negative integer")
-    _validate_timestamp(record.get("observed_at"), "observed_at", errors)
+    record_time = _validate_timestamp(record.get("observed_at"), "observed_at", errors)
 
     checks = record.get("checks")
     if not isinstance(checks, dict):
@@ -44,11 +44,16 @@ def validate_record(record):
             errors.append(f"missing required check: {name}")
             continue
         status = check.get("status")
-        if status not in ALLOWED_STATUSES:
+        if not isinstance(status, str) or status not in ALLOWED_STATUSES:
             errors.append(f"{name}.status is missing or invalid")
         if not isinstance(check.get("observed_slot"), int) or check["observed_slot"] < 0:
             errors.append(f"{name}.observed_slot must be a non-negative integer")
-        _validate_timestamp(check.get("observed_at"), f"{name}.observed_at", errors)
+        check_time = _validate_timestamp(check.get("observed_at"), f"{name}.observed_at", errors)
+        if isinstance(check.get("observed_slot"), int) and isinstance(record.get("observed_slot"), int):
+            if check["observed_slot"] > record["observed_slot"]:
+                errors.append(f"{name}.observed_slot is later than the decision snapshot")
+        if record_time is not None and check_time is not None and check_time > record_time:
+            errors.append(f"{name}.observed_at is later than the decision snapshot")
         source = check.get("source")
         if not isinstance(source, dict):
             errors.append(f"{name}.source must be an object")
@@ -59,6 +64,8 @@ def validate_record(record):
             for field in ("provider", "method"):
                 if not isinstance(source.get(field), str) or not source[field]:
                     errors.append(f"{name}.source.{field} must be a non-empty string")
+        if status == "pass" and check.get("evidence") is None:
+            errors.append(f"{name}.evidence is required for a passing check")
         if status == "not_applicable":
             if name != "liquidity":
                 errors.append(f"{name} cannot be marked not_applicable")
@@ -82,13 +89,16 @@ def validate_record(record):
 def _validate_timestamp(value, label, errors):
     if not isinstance(value, str) or not value:
         errors.append(f"{label} must be an ISO-8601 timestamp")
-        return
+        return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
             errors.append(f"{label} must include a timezone")
+            return None
+        return parsed
     except ValueError:
         errors.append(f"{label} must be a valid ISO-8601 timestamp")
+        return None
 
 
 def evaluate_record(record):
