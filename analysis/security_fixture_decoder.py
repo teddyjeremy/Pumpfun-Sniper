@@ -363,12 +363,77 @@ def decode_token_account(account):
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
-    if owner == TOKEN_2022 and (len(data) > 165 or (isinstance(account.get("space"), int) and account["space"] > 165)):
-        result["token2022_account_type"] = data[165] if len(data) > 165 else None
-        result["token2022_extension_bytes_hex"] = data[166:].hex() if len(data) > 166 else None
-        result["status"] = "partial"
-        result["reason"] = "token2022_token_account_extensions_not_semantically_decoded_or_data_slice_omitted"
+    if owner == TOKEN_2022:
+        if len(data) == 165 and isinstance(account.get("space"), int) and account["space"] > 165:
+            result["status"] = "partial"
+            result["reason"] = "token2022_token_account_extension_bytes_omitted"
+            return result
+        if len(data) > 165:
+            if data[165] != 2:
+                result["status"] = "unknown"
+                result["reason"] = "unexpected_token2022_token_account_type"
+                result["token2022_account_type"] = data[165]
+                return result
+            cursor = 166
+            extensions = []
+            while cursor < len(data):
+                if not any(data[cursor:]):
+                    break
+                if cursor + 4 > len(data):
+                    result["status"] = "unknown"
+                    result["reason"] = "truncated_token2022_account_extension_header"
+                    return result
+                extension_type, length = struct.unpack_from("<HH", data, cursor)
+                cursor += 4
+                end = cursor + length
+                if end > len(data):
+                    result["status"] = "unknown"
+                    result["reason"] = "token2022_account_extension_length_exceeds_data"
+                    return result
+                extension = {
+                    "type_id": extension_type,
+                    "length": length,
+                    "raw_value_hex": data[cursor:end].hex(),
+                    "semantic_decode": "not_implemented",
+                }
+                if extension_type == 7 and length == 0:
+                    extension["name"] = "immutable_owner"
+                    extension["semantic_decode"] = "decoded"
+                extensions.append(extension)
+                cursor = end
+            result["token2022_account_type"] = data[165]
+            result["token2022_extensions"] = extensions
+            if any(e["semantic_decode"] != "decoded" for e in extensions):
+                result["status"] = "partial"
+                result["reason"] = "one_or_more_token2022_account_extensions_not_semantically_decoded"
+            else:
+                result["status"] = "decoded"
+        if isinstance(account.get("space"), int) and account["space"] > len(data):
+            result["status"] = "partial"
+            result["reason"] = "token2022_account_data_slice_incomplete"
     return result
+
+
+def decode_authority_account(account):
+    if not isinstance(account, dict):
+        return {"status": "unknown", "reason": "authority_account_missing"}
+    raw_data = account.get("data")
+    encoded = raw_data[0] if isinstance(raw_data, list) and raw_data else None
+    try:
+        data = base64.b64decode(encoded, validate=True) if isinstance(encoded, str) else b""
+    except Exception:
+        return {"status": "unknown", "reason": "authority_account_invalid_base64"}
+    return {
+        "status": "account_metadata_only",
+        "owner_program": account.get("owner"),
+        "lamports": account.get("lamports"),
+        "executable": account.get("executable"),
+        "space": account.get("space", len(data)),
+        "data_length": len(data),
+        "raw_data_sha256": hashlib.sha256(data).hexdigest(),
+        "raw_data_base64": encoded,
+        "interpretation": "System-owned, non-executable account metadata cannot distinguish an ordinary wallet from a PDA by itself.",
+    }
 
 
 def decode_snapshot(snapshot):
@@ -385,6 +450,8 @@ def decode_snapshot(snapshot):
                 decoded = decode_pumpswap_pool_account(account)
             elif role.get("role") in {"pool_base_vault", "pool_quote_vault", "token_account"}:
                 decoded = decode_token_account(account)
+            elif role.get("role") == "authority_account":
+                decoded = decode_authority_account(account)
             else:
                 decoded = {"status": "unknown", "reason": "unsupported_role"}
             output.append({
