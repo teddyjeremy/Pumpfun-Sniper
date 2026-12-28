@@ -11,6 +11,8 @@ import struct
 TOKEN_LEGACY = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+PUMPSWAP_PROGRAM = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+PUMPSWAP_POOL_DISCRIMINATOR = bytes.fromhex("f19a6d0411b16dbc")
 CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
 MINT_BASE_LEN = 82
 TOKEN_2022_MINT_ACCOUNT_TYPE = 1
@@ -257,16 +259,131 @@ def decode_bonding_curve_account(account):
     return result
 
 
+def decode_pumpswap_pool_account(account):
+    if not isinstance(account, dict):
+        return {"status": "unknown", "reason": "account_missing"}
+    owner = account.get("owner")
+    encoded = (account.get("data") or [None, None])[0]
+    if owner != PUMPSWAP_PROGRAM:
+        return {"status": "unknown", "reason": "unexpected_pumpswap_program_owner", "owner_program": owner}
+    if not isinstance(encoded, str):
+        return {"status": "unknown", "reason": "account_data_missing", "owner_program": owner}
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except Exception:
+        return {"status": "unknown", "reason": "invalid_base64", "owner_program": owner}
+    if len(data) < 245 or data[:8] != PUMPSWAP_POOL_DISCRIMINATOR:
+        return {"status": "unknown", "reason": "unknown_or_truncated_pumpswap_pool_layout", "data_length": len(data)}
+    if data[243] not in (0, 1) or data[244] not in (0, 1):
+        return {"status": "unknown", "reason": "invalid_pool_boolean", "data_length": len(data)}
+    result = {
+        "status": "decoded",
+        "owner_program": owner,
+        "pool_bump": data[8],
+        "index": struct.unpack_from("<H", data, 9)[0],
+        "creator": _b58encode(data[11:43]),
+        "base_mint": _b58encode(data[43:75]),
+        "quote_mint": _b58encode(data[75:107]),
+        "lp_mint": _b58encode(data[107:139]),
+        "pool_base_token_account": _b58encode(data[139:171]),
+        "pool_quote_token_account": _b58encode(data[171:203]),
+        "lp_supply_recorded_raw": str(struct.unpack_from("<Q", data, 203)[0]),
+        "coin_creator": _b58encode(data[211:243]),
+        "is_mayhem_mode": bool(data[243]),
+        "is_cashback_coin": bool(data[244]),
+        "data_length": len(data),
+        "raw_data_sha256": hashlib.sha256(data).hexdigest(),
+        "raw_data_base64": encoded,
+    }
+    if len(data) >= 261:
+        result["virtual_quote_reserves_raw"] = str(int.from_bytes(data[245:261], "little", signed=True))
+    else:
+        result["virtual_quote_reserves_raw"] = None
+    if len(data) >= 269:
+        result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 261)[0])
+    else:
+        result["creator_fee_bps_raw"] = None
+    if len(data) >= 270:
+        if data[269] not in (0, 1):
+            return {"status": "unknown", "reason": "invalid_can_edit_creator_fee_boolean", "data_length": len(data)}
+        result["can_edit_creator_fee"] = bool(data[269])
+    else:
+        result["can_edit_creator_fee"] = None
+    if len(data) >= 271:
+        if data[270] not in (0, 1):
+            return {"status": "unknown", "reason": "invalid_holder_reward_boolean", "data_length": len(data)}
+        result["is_holder_reward"] = bool(data[270])
+    else:
+        result["is_holder_reward"] = None
+    result["uninterpreted_trailing_bytes_hex"] = data[271:].hex() if len(data) > 271 else ""
+    # Pool::lp_supply is a historical/recorded pool value; it is not the
+    # current LP mint supply and does not prove current burn/lock disposition.
+    result["lp_supply_semantics"] = "recorded pool supply; compare with current LP mint supply and token-account balances"
+    return result
+
+
+def decode_token_account(account):
+    if not isinstance(account, dict):
+        return {"status": "unknown", "reason": "account_missing"}
+    owner = account.get("owner")
+    encoded = (account.get("data") or [None, None])[0]
+    if owner not in {TOKEN_LEGACY, TOKEN_2022}:
+        return {"status": "unknown", "reason": "unsupported_token_program_owner", "owner_program": owner}
+    if not isinstance(encoded, str):
+        return {"status": "unknown", "reason": "account_data_missing", "owner_program": owner}
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except Exception:
+        return {"status": "unknown", "reason": "invalid_base64", "owner_program": owner}
+    if len(data) < 165:
+        return {"status": "unknown", "reason": "token_account_base_truncated", "data_length": len(data)}
+    state = data[108]
+    if state not in (0, 1, 2):
+        return {"status": "unknown", "reason": "invalid_token_account_state", "state": state}
+    delegate = _coption_pubkey(data, 72)
+    close_authority = _coption_pubkey(data, 129)
+    native_tag = struct.unpack_from("<I", data, 109)[0]
+    if native_tag not in (0, 1):
+        return {"status": "unknown", "reason": "invalid_is_native_option_tag"}
+    result = {
+        "status": "decoded_base_only",
+        "owner_program": owner,
+        "token_program": "spl-token" if owner == TOKEN_LEGACY else "token-2022",
+        "mint": _b58encode(data[0:32]),
+        "token_owner": _b58encode(data[32:64]),
+        "amount_raw": str(struct.unpack_from("<Q", data, 64)[0]),
+        "delegate": delegate,
+        "state": {0: "uninitialized", 1: "initialized", 2: "frozen"}[state],
+        "is_native": native_tag == 1,
+        "native_reserve_raw": str(struct.unpack_from("<Q", data, 113)[0]) if native_tag == 1 else None,
+        "delegated_amount_raw": str(struct.unpack_from("<Q", data, 121)[0]),
+        "close_authority": close_authority,
+        "data_length": len(data),
+        "raw_data_sha256": hashlib.sha256(data).hexdigest(),
+        "raw_data_base64": encoded,
+    }
+    if owner == TOKEN_2022 and len(data) > 165:
+        result["token2022_account_type"] = data[165] if len(data) > 165 else None
+        result["token2022_extension_bytes_hex"] = data[166:].hex() if len(data) > 166 else ""
+        result["status"] = "partial"
+        result["reason"] = "token2022_token_account_extensions_not_semantically_decoded"
+    return result
+
+
 def decode_snapshot(snapshot):
     output = []
     for item in snapshot.get("accounts", []):
         account = item.get("account")
         roles = item.get("roles", [])
         for role in roles:
-            if role.get("role") == "mint":
-                decoded = decode_mint_account(account, mint_address=role.get("mint"))
+            if role.get("role") in {"mint", "lp_mint", "base_mint", "quote_mint"}:
+                decoded = decode_mint_account(account, mint_address=role.get("mint") or item.get("address"))
             elif role.get("role") == "bonding_curve":
                 decoded = decode_bonding_curve_account(account)
+            elif role.get("role") == "pumpswap_pool":
+                decoded = decode_pumpswap_pool_account(account)
+            elif role.get("role") in {"pool_base_vault", "pool_quote_vault", "token_account"}:
+                decoded = decode_token_account(account)
             else:
                 decoded = {"status": "unknown", "reason": "unsupported_role"}
             output.append({
