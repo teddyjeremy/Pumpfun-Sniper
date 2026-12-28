@@ -991,3 +991,23 @@ A matched adverse-outcome diagnostic was run on the same 90 entries used by the 
 **Next distinct research direction:** the prior Run 13 matched entry replay only considered entries before 10 seconds. The user's broader intended entry window extends to five minutes. Research event-driven entry opportunities from 10 seconds through 5 minutes on the existing complete-ten-minute Run 13 exact reserve chains, with causal pre-entry features, no fixed holding timer, realistic fees/slippage, next-executable fills, and unresolved coverage. Pre-register variants and do not tune to maximize trade count.
 
 Reproducible script: `analysis/run13_preentry_hardloss_vulnerability.py`; validation [run 52262346960](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52262346960). No new collection, RPC, backfill, wallet signing, live trading, or Session 6 access.
+
+
+## 2026-12-28 — Run 13 first external buy from 10 seconds to 5 minutes
+
+Extended the existing event-driven dynamic replay entry window without changing its default 2s–10s behaviour. The diagnostic selected the first external buy strictly after 10,000ms and before 300,000ms, one entry per mint, preserving the first-2s slot screen and two-slot delay.
+
+- 281 complete-ten-minute non-Mayhem launches; 205 with usable positive reserve transitions; 126 later-entry candidates; 79 abstentions.
+- 126/126 entries had declared launch-creator identity; no creator was selected as external.
+- Compared existing dynamic policies with no timed max hold and full observed chain, at 50/100/200bps adverse slippage.
+- The first transaction-fee replay was discarded for profitability claims because it used the exact fee paid by the observed trader supplying a mark/fill (one signature carried 1.611005 SOL). A hypothetical bot would not necessarily pay that exact fee.
+- Corrected replay used prior-slot p50 and p90 estimates from the latest 32 strictly prior slots, cached without changing nearest-rank semantics.
+- Adaptive combined v6 p50 resolved-only mean: +1.55% at 50bps, +0.74% at 100bps, -1.04% at 200bps; medians were negative at all three.
+- The four largest winners drove the positive p50 mean. Removing them made the mean -3.13% at 50bps and -3.88% at 100bps.
+- Adaptive combined v6 p90 resolved-only mean was negative at every slippage: -5.84%, -6.75%, -8.55%; medians were -10.59%, -11.39%, -12.68%.
+- 29–30% of positions remained unresolved. Pure trailing/flow-exhaustion policies had still higher unresolved rates and are not promoted.
+- Most entries (86/126) occurred in 10–30s; only 3 occurred in 3–5 minutes.
+
+**Decision:** the simple first-external-buy 10s–5m rule is not a robust positive-expectancy candidate. Do not promote it, do not tune a sub-window from these same outcomes, and do not repeat old early sell-pressure, pullback/reclaim, creator, concentration or wallet studies. There is no Run 13 candidate that meets the promotion standard. Keep Session 6 sealed and live trading disabled until a genuinely new selective hypothesis and evaluation protocol are pre-registered.
+
+Report: `research/RUN13_LATE_ENTRY_10S_TO_5M_2026-12-28.md`; validation [run 52265086529](https://github.com/teddyjeremy/Pumpfun-Sniper). No new collection, RPC, backfill, signing or live trading.
