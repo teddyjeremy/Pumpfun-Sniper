@@ -1,9 +1,9 @@
 import unittest
 
-from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY, PUMP_PROGRAM
+from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT, derive_pumpswap_migration_pool_pda
 from analysis.security_policy_v1 import (
     METAPLEX_TOKEN_METADATA_PROGRAM, POLICY_VERSION, SYSTEM_PROGRAM,
-    evaluate_security_facts, verify_curve_migration_state,
+    evaluate_security_facts, verify_curve_migration_state, verify_pumpswap_migration_pool,
 )
 
 
@@ -180,6 +180,47 @@ class SecurityPolicyV1Tests(unittest.TestCase):
                      "burn_transaction_verified": True, "supply_reconciled": True}
         result = evaluate_security_facts(**facts(migration=migration, liquidity=liquidity))
         self.assertEqual(result["decision"], "eligible_for_strategy_screen")
+
+    def test_migrated_state_requires_canonical_pool_and_successful_migrate_transaction(self):
+        mint = "7LSsEoJGhLeZzGvDofTdNg7M3JttxQqGWNLo6vWMpump"
+        expected = derive_pumpswap_migration_pool_pda(mint)
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": True, "real_token_reserves": "0"})
+        pool = {
+            "status": "decoded", "owner_program": PUMPSWAP_PROGRAM,
+            "idl_fields_complete": True, "base_mint": mint,
+            "quote_mint": WSOL_MINT, "creator": expected["pool_authority"],
+        }
+        tx = {"status": "verified", "success": True, "pump_migrate_instruction": True,
+              "mint": mint, "pool_address": expected["pool_address"],
+              "signature": "MigrationSignature111", "slot": 12345}
+        result = verify_pumpswap_migration_pool(
+            mint_address=mint, curve=curve, curve_address_matches=True,
+            pool=pool, pool_address=expected["pool_address"], migration_transaction=tx,
+        )
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["state"], "migrated")
+        self.assertTrue(result["pool_link_verified"])
+
+    def test_migrated_state_abstains_without_transaction_or_with_wrong_pool(self):
+        mint = "7LSsEoJGhLeZzGvDofTdNg7M3JttxQqGWNLo6vWMpump"
+        expected = derive_pumpswap_migration_pool_pda(mint)
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": True, "real_token_reserves": "0"})
+        pool = {"status": "decoded", "owner_program": PUMPSWAP_PROGRAM,
+                "idl_fields_complete": True, "base_mint": mint,
+                "quote_mint": WSOL_MINT, "creator": expected["pool_authority"]}
+        args = {"mint_address": mint, "curve": curve, "curve_address_matches": True,
+                "pool": pool, "pool_address": expected["pool_address"],
+                "migration_transaction": None}
+        self.assertEqual(verify_pumpswap_migration_pool(**args)["status"], "unknown")
+        args["migration_transaction"] = {
+            "status": "verified", "success": True, "pump_migrate_instruction": True,
+            "mint": mint, "pool_address": expected["pool_address"],
+            "signature": "MigrationSignature111", "slot": 12345,
+        }
+        args["pool_address"] = "WrongPoolAddress111"
+        self.assertEqual(verify_pumpswap_migration_pool(**args)["status"], "unknown")
 
     def test_failed_sell_simulation_rejects(self):
         sellability = {"status": "simulated", "success": False}
