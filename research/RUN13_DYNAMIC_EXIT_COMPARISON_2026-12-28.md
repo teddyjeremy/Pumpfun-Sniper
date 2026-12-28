@@ -44,6 +44,26 @@ At 100 bps:
 
 Those high conditional means are not evidence of a profitable strategy. More than half of the positions have no observed exit and remain unresolved. We must not assign them a final mark, pretend they were liquidated, or introduce a timed exit merely to make the table complete. They are a materially selected subset of the entries.
 
+## Trigger-to-fill attribution at the 100 bps baseline
+
+Reproducible with `analysis/run13_dynamic_exit_attribution.py` against `policies-100bps.json`. The attribution separates the last observed mark before a trigger, the trigger mark, and the next executable fill.
+
+| v6 exit reason | Count | Previous observed mark | Trigger mark | Previous-to-trigger change | Trigger-to-fill change | Final mean | Final median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Hard loss cap | 29 | -5.25% | -14.05% | -8.80 pp | +2.05 pp | -12.00% | -11.87% |
+| Adaptive protective stop | 12 | -3.31% | -6.03% | -2.72 pp | -0.24 pp | -6.27% | -6.73% |
+| Entry-thesis invalidation | 18 | -4.99% | -5.36% | -0.37 pp | -0.33 pp | -5.69% | -5.31% |
+| Adaptive trailing stop | 17 | +12.59% | +8.06% | -4.54 pp | +0.20 pp | +8.25% | +4.38% |
+| Positive-flow exhaustion | 5 | +79.81% | +78.43% | -1.38 pp | +0.24 pp | +78.67% | +15.14% |
+
+Of the 81 resolved v6 exits, 41 had a worse next-state fill than the trigger mark and 40 had a better one. The mean trigger-to-fill change was +0.68 percentage points, while the median was effectively zero. The fill step is variable, but it is not the dominant average loss mechanism in this sample.
+
+The larger issue is the hard-loss-cap group: its last observed mark averaged -5.25%, then the next trigger mark averaged -14.05%. That is an 8.80-point deterioration before the policy can react. The following executable fill recovered about 2.05 points on average, but the final mean remained -12.00%. This is consistent with very fast event-to-event repricing: an event-driven rule cannot react to a price move until an eligible trade state is observed.
+
+The positive-flow-exhaustion group contains only five resolved exits and is heavily skewed: its mean final return (+78.67%) is far above its median (+15.14%). It should not be interpreted as a repeatable edge. The pure flow-exhaustion policy also left 50/90 entries unresolved at 100 bps.
+
+There were nine unresolved v6 entries: six had no observed exit trigger and three had a trigger but no later executable successor. They remain unresolved; no timer or stale mark was added.
+
 ## Research decisions
 
 1. **Do not promote any dynamic exit policy.** The integrated v6 policy is near flat on the resolved mean at 100 bps, has a negative median, and turns negative at 200 bps.
