@@ -49,7 +49,8 @@ class Run13EntryTargetReachabilityTests(unittest.TestCase):
         result = target_path(chain, self.entry, 60_000)
         self.assertEqual(result["status"], "not_reached_with_full_deadline_mark")
         self.assertTrue(result["deadline_mark"])
-        self.assertLess(result["max_net_multiple"], 1.7)
+        self.assertIsNone(result["max_net_multiple"])
+        self.assertAlmostEqual(result["deadline_mark_net_multiple"], 1.2, places=6)
 
 
 if __name__ == "__main__":
