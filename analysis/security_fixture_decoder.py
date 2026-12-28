@@ -210,7 +210,22 @@ def decode_mint_account(account, mint_address=None):
     return result
 
 
-def decode_bonding_curve_account(account):
+def derive_pump_bonding_curve_pda(mint_address):
+    """Derive the canonical Pump bonding-curve PDA for a mint."""
+    mint_bytes = _b58decode(mint_address)
+    program_bytes = _b58decode(PUMP_PROGRAM)
+    seeds = [b"bonding-curve", mint_bytes]
+    for bump in range(255, -1, -1):
+        try:
+            address = _create_program_address(seeds + [bytes([bump])], program_bytes)
+            return {"address": _b58encode(address), "bump": bump}
+        except ValueError as exc:
+            if str(exc) != "derived_address_is_on_curve":
+                raise
+    raise ValueError("no_valid_pump_bonding_curve_pda_bump")
+
+
+def decode_bonding_curve_account(account, mint_address=None, curve_address=None):
     if not isinstance(account, dict):
         return {"status": "unknown", "reason": "account_missing"}
     owner = account.get("owner")
@@ -243,6 +258,20 @@ def decode_bonding_curve_account(account):
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
+    if isinstance(mint_address, str) and isinstance(curve_address, str):
+        try:
+            expected_curve = derive_pump_bonding_curve_pda(mint_address)
+            result["expected_curve_address"] = expected_curve["address"]
+            result["curve_pda_bump"] = expected_curve["bump"]
+            result["curve_pda_matches"] = curve_address == expected_curve["address"]
+        except ValueError:
+            result["expected_curve_address"] = None
+            result["curve_pda_bump"] = None
+            result["curve_pda_matches"] = None
+    else:
+        result["expected_curve_address"] = None
+        result["curve_pda_bump"] = None
+        result["curve_pda_matches"] = None
     if len(data) >= 81:
         result["creator_pubkey"] = _b58encode(data[49:81])
     else:
@@ -631,7 +660,11 @@ def decode_snapshot(snapshot):
             if role.get("role") in {"mint", "lp_mint", "base_mint", "quote_mint"}:
                 decoded = decode_mint_account(account, mint_address=role.get("mint") or item.get("address"))
             elif role.get("role") == "bonding_curve":
-                decoded = decode_bonding_curve_account(account)
+                decoded = decode_bonding_curve_account(
+                    account,
+                    mint_address=role.get("mint") or item.get("mint"),
+                    curve_address=item.get("address"),
+                )
             elif role.get("role") == "metaplex_metadata":
                 decoded = decode_metaplex_metadata_account(
                     account,
