@@ -110,3 +110,30 @@ The chronological half-splits within each session are also not independent holdo
 Do not target a minimum trade count. Five qualifying opportunities in an hour would be acceptable; zero is also acceptable when no candidate clears the gates.
 
 No new RPC, backfill, live trading, signing, deployment, or Session6 access was used. Existing archives remain unchanged.
+
+
+## Exit confirmation sensitivity
+
+The paired dataset now records both the recent-five external buy count and sell count, plus the number of external events actually present in the window. The replay requires a **complete five-external-event window** before any flow-exhaustion trigger can fire; a shorter partial window is not treated as five events.
+
+A second variant required at least two external sells within that same five-event window, in addition to non-positive net flow:
+
+| Session | Exit variant | Resolved / candidate | Mean net bps | Median net bps | Positive rate | p10 net bps | CVaR10 net bps |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Session5 | Non-positive flow, full window | 41 / 41 | +2,090 | +862 | 73.2% | -974 | -2,228 |
+| Session5 | Same + at least 2 sells | 41 / 41 | +2,138 | +862 | 65.9% | -653 | -2,164 |
+| Run13 | Non-positive flow, full window | 97 / 103 | +2,465 | +629 | 60.8% | -1,603 | -2,479 |
+| Run13 | Same + at least 2 sells | 96 / 103 | +2,417 | +685 | 61.5% | -1,612 | -2,650 |
+
+The extra sell-count condition does not improve all measures consistently. It slightly improves some Session5 downside quantiles but reduces the positive rate; Run13 shows mixed or slightly weaker tail results. **Do not promote the two-sell condition as a required rule.** Keep it as a sensitivity feature for later frozen testing.
+
+The full-window check did not change the reported resolved counts or outcomes in these two archives, which means the previously observed triggers already had five external events available. It is still necessary to enforce the condition so future or partial data cannot trigger prematurely.
+
+## Latest implementation and validation
+
+- Added `analysis/dynamic_strategy_selective_replay.py` and `tests/test_dynamic_strategy_selective_replay.py`.
+- Added causal recent-five external buy/sell counts and window completeness to `analysis/dynamic_strategy_paired_dataset.py`.
+- Extended the archive-only workflow to replay both the base trigger and the two-sell sensitivity variant for Run13 and Session5.
+- The latest full repository validation completed with **376 tests passed, 5 skipped**.
+- The paired Run13 and Session5 archive workflow completed successfully, including both replay variants.
+- No new RPC or backfill was used.
