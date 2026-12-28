@@ -36,6 +36,15 @@ class DynamicStrategyContractTests(unittest.TestCase):
         self.assertEqual(evaluate_entry(**{**base, "capacity_available": False},
                                         sellability_status="pass")["action"], "abstain")
 
+    def test_unknown_regime_label_abstains(self):
+        result = evaluate_entry(
+            security_decision="eligible_for_strategy_screen", sellability_status="pass",
+            regime_state="organic_expansion_typo", entry_utility_lcb=1.0,
+            execution_cost_status="pass", capacity_available=True,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("market_regime_unknown_or_unrecognized", result["reason_codes"])
+
     def test_entry_enters_only_on_positive_conservative_net_utility(self):
         base = dict(
             security_decision="eligible_for_strategy_screen", sellability_status="pass",
