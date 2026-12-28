@@ -13,7 +13,7 @@ class ContinuationValueTests(unittest.TestCase):
         model = EmpiricalNeighborModel(("x",), k=30, min_neighbors=30).fit(rows)
         prediction = model.predict({"x": 10.0})
         self.assertEqual(prediction["status"], "supported")
-        self.assertEqual(prediction["neighbors"], 29)
+        self.assertEqual(prediction["neighbors"], 30)
         self.assertEqual(prediction["independent_training_mints"], 30)
         self.assertGreater(prediction["continuation_lower_quartile_bps"], 0)
 
@@ -31,7 +31,7 @@ class ContinuationValueTests(unittest.TestCase):
         model = EmpiricalNeighborModel(("x",), k=40, min_neighbors=30).fit(rows)
         prediction = model.predict({"x": 1.0})
         self.assertEqual(prediction["status"], "insufficient_support")
-        self.assertEqual(prediction["neighbors"], 30)
+        self.assertEqual(prediction["neighbors"], 29)
 
     def test_missing_causal_feature_fails_closed(self):
         rows = [
