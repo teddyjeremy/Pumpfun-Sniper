@@ -70,6 +70,20 @@ For the user's security-first pipeline, these checks must be separate fail-close
 
 No such new state fetch was performed for this audit. Do not label Run13 tokens safe or unsafe based only on these historical records.
 
+### Direct verification against the downloaded Run13 artifact
+
+I downloaded the existing Run13 workflow artifact (run 52148521337 / artifact 17992577467) and checked its actual JSONL rows locally. No new RPC or collection was used.
+
+For the 25,755 TradeEvent rows assigned to the 281 complete first-ten-minute launch windows:
+- `trade_instruction_name`, `quote_mint`, virtual/real quote reserves, virtual/real SOL and token reserves, transaction fee lamports/payer, and protocol/creator fee basis points are populated on 100% of rows.
+- `block_time`, `transaction_index`, and compute units are populated on 0% of rows.
+- Transaction fee lamports and fee payer are consistent within each repeated signature in the inspected first-ten-minute rows (no conflicting transaction-fee values).
+- 25,056 rows use the system-program SOL quote sentinel.
+- The other 699 rows span 29 distinct quote mints. All 699 have `sol_amount=0` and `virtual_sol_reserves=0`, with `multi_hop_swap` observed among their instruction variants. These rows are not valid SOL bonding-curve reserve transitions and must remain outside the SOL-curve replay unless the quote asset and its valuation path are explicitly supported.
+- The launch record contains account keys and a mint-authority account address, but no decoded mint/freeze authority state, metadata authority state, or LP-lock proof fields.
+
+The 25,607 figure in the launch audit is a sum of per-mint unique signature counts; the same Solana signature can appear against more than one mint, so it is not the global unique-signature count.
+
 ## 3. Workflow safety review (selected high-risk workflows)
 
 Fourteen workflow files were inspected directly, including collection, holdout, wallet backfill, creator backfill, dynamic walk-forward, replay and validation workflows.
