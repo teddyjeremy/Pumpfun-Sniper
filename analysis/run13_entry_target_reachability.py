@@ -89,6 +89,8 @@ def target_path(chain, entry, hold_ms):
     max_mark_ms = None
     deadline_mark = False
     deadline_mark_multiple = None
+    first_target_ms = None
+    first_stop_ms = None
     marks = 0
     for row in chain:
         elapsed = int(row["elapsed_ms"])
@@ -111,11 +113,19 @@ def target_path(chain, entry, hold_ms):
             deadline_mark_multiple = net_multiple
             # A valid quote exactly at the deadline is inside the hold window;
             # a quote observed later is only a delayed time-exit mark.
-            if elapsed == deadline and net_multiple >= TARGET_MULTIPLE:
+            if elapsed == deadline:
+                if net_multiple >= TARGET_MULTIPLE and first_target_ms is None:
+                    first_target_ms = elapsed
+                if net_multiple <= 0.95 and first_stop_ms is None:
+                    first_stop_ms = elapsed
                 max_multiple, max_net_pct, max_mark_ms = net_multiple, net_pct, elapsed
                 marks += 1
             break
         marks += 1
+        if net_multiple >= TARGET_MULTIPLE and first_target_ms is None:
+            first_target_ms = elapsed
+        if net_multiple <= 0.95 and first_stop_ms is None:
+            first_stop_ms = elapsed
         if max_multiple is None or net_multiple > max_multiple:
             max_multiple, max_net_pct, max_mark_ms = net_multiple, net_pct, elapsed
 
@@ -125,9 +135,21 @@ def target_path(chain, entry, hold_ms):
         status = "not_reached_with_full_deadline_mark"
     else:
         status = "unknown_incomplete_chain"
+    if first_target_ms is not None and first_stop_ms is not None:
+        target_order = "target_before_stop" if first_target_ms < first_stop_ms else (
+            "stop_before_target" if first_stop_ms < first_target_ms else "same_mark"
+        )
+    elif first_target_ms is not None:
+        target_order = "target_without_prior_stop"
+    elif first_stop_ms is not None:
+        target_order = "stop_without_target"
+    else:
+        target_order = "neither_observed"
     return {
         "status": status, "max_net_multiple": max_multiple,
         "max_net_pct": max_net_pct, "max_mark_ms": max_mark_ms,
+        "first_target_ms": first_target_ms, "first_stop_ms": first_stop_ms,
+        "target_order": target_order,
         "deadline_ms": deadline, "deadline_mark": deadline_mark,
         "deadline_mark_net_multiple": deadline_mark_multiple,
         "valid_forward_marks_before_deadline": marks,
@@ -195,6 +217,10 @@ def audit(launches_path, trades_path, events_path):
             summary[key] = {
                 "entries": len(outcomes),
                 "reached_1_7x": sum(row[key]["status"] == "reached_1_7x" for row in outcomes.values()),
+                "reached_1_7x_before_minus_5pct_stop": sum(row[key]["target_order"] == "target_before_stop" for row in outcomes.values()),
+                "reached_1_7x_after_minus_5pct_stop": sum(row[key]["target_order"] == "stop_before_target" for row in outcomes.values()),
+                "reached_1_7x_same_mark_as_stop": sum(row[key]["target_order"] == "same_mark" for row in outcomes.values()),
+                "minus_5pct_stop_without_1_7x": sum(row[key]["target_order"] == "stop_without_target" for row in outcomes.values()),
                 "not_reached_with_full_deadline_mark": sum(row[key]["status"] == "not_reached_with_full_deadline_mark" for row in outcomes.values()),
                 "unknown_incomplete_chain": sum(row[key]["status"] == "unknown_incomplete_chain" for row in outcomes.values()),
                 "unknown_entry_or_quote": sum(row[key]["status"] == "unknown" for row in outcomes.values()),
