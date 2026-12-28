@@ -4,14 +4,7 @@
   "title": "Pump.fun point-in-time security evidence",
   "description": "Evidence contract only. It does not itself decide whether an authority, extension, curve or liquidity state is safe.",
   "type": "object",
-  "required": [
-    "schema_version",
-    "mint",
-    "observed_at",
-    "observed_slot",
-    "policy_version",
-    "checks"
-  ],
+  "required": ["schema_version", "mint", "observed_at", "observed_slot", "policy_version", "checks"],
   "properties": {
     "schema_version": { "const": "pumpfun-security-evidence-v1" },
     "mint": { "type": "string", "minLength": 32, "maxLength": 44 },
@@ -21,28 +14,40 @@
     "policy_version": { "type": "string", "minLength": 1 },
     "checks": {
       "type": "object",
-      "required": [
-        "mint_authority",
-        "freeze_authority",
-        "token_program",
-        "token_extensions",
-        "metadata_authority",
-        "bonding_curve",
-        "migration",
-        "liquidity",
-        "sellability"
-      ],
+      "required": ["mint_authority", "freeze_authority", "token_program", "token_extensions", "metadata_authority", "bonding_curve", "migration", "liquidity", "sellability"],
       "properties": {
-        "mint_authority": { "$ref": "#/$defs/check" },
-        "freeze_authority": { "$ref": "#/$defs/check" },
-        "token_program": { "$ref": "#/$defs/check" },
-        "token_extensions": { "$ref": "#/$defs/check" },
-        "metadata_authority": { "$ref": "#/$defs/check" },
-        "bonding_curve": { "$ref": "#/$defs/check" },
-        "migration": { "$ref": "#/$defs/check" },
+        "mint_authority": { "$ref": "#/$defs/standard_check" },
+        "freeze_authority": { "$ref": "#/$defs/standard_check" },
+        "token_program": { "$ref": "#/$defs/standard_check" },
+        "token_extensions": { "$ref": "#/$defs/standard_check" },
+        "metadata_authority": { "$ref": "#/$defs/standard_check" },
+        "bonding_curve": { "$ref": "#/$defs/standard_check" },
+        "migration": { "$ref": "#/$defs/standard_check" },
         "liquidity": { "$ref": "#/$defs/check" },
-        "sellability": { "$ref": "#/$defs/check" }
+        "sellability": { "$ref": "#/$defs/standard_check" }
       },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "liquidity": { "properties": { "status": { "const": "not_applicable" } }, "required": ["status"] }
+            },
+            "required": ["liquidity"]
+          },
+          "then": {
+            "properties": {
+              "migration": {
+                "properties": {
+                  "status": { "const": "pass" },
+                  "evidence": { "type": "object", "properties": { "state": { "const": "not_migrated" } }, "required": ["state"] }
+                },
+                "required": ["status", "evidence"]
+              }
+            },
+            "required": ["migration"]
+          }
+        }
+      ],
       "additionalProperties": true
     },
     "relationship_evidence": {
@@ -68,9 +73,7 @@
       "type": "object",
       "required": ["status", "observed_at", "observed_slot", "source"],
       "properties": {
-        "status": {
-          "enum": ["pass", "fail", "unknown", "stale", "not_applicable"]
-        },
+        "status": { "enum": ["pass", "fail", "unknown", "stale", "not_applicable"] },
         "observed_at": { "type": "string", "format": "date-time" },
         "observed_slot": { "type": "integer", "minimum": 0 },
         "source": {
@@ -92,20 +95,18 @@
         "not_applicable_reason": { "type": "string" }
       },
       "allOf": [
-        {
-          "if": { "properties": { "status": { "const": "not_applicable" } } },
-          "then": { "required": ["not_applicable_reason"] }
-        },
-        {
-          "if": { "properties": { "status": { "enum": ["fail", "unknown", "stale"] } } },
-          "then": { "required": ["reason"] }
-        },
-        {
-          "if": { "properties": { "status": { "const": "pass" } } },
-          "then": { "required": ["evidence"] }
-        }
+        { "if": { "properties": { "status": { "const": "fail" } }, "required": ["status"] }, "then": { "required": ["reason"] } },
+        { "if": { "properties": { "status": { "enum": ["unknown", "stale"] } }, "required": ["status"] }, "then": { "required": ["reason"] } },
+        { "if": { "properties": { "status": { "const": "pass" } }, "required": ["status"] }, "then": { "required": ["evidence"] } },
+        { "if": { "properties": { "status": { "const": "not_applicable" } }, "required": ["status"] }, "then": { "required": ["not_applicable_reason"] } }
       ],
       "additionalProperties": true
+    },
+    "standard_check": {
+      "allOf": [
+        { "$ref": "#/$defs/check" },
+        { "properties": { "status": { "enum": ["pass", "fail", "unknown", "stale"] } } }
+      ]
     }
   },
   "additionalProperties": true
