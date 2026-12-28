@@ -74,6 +74,7 @@ jobs:
           raw_path = next(Path("artifacts/pumpswap-linked-fixture").rglob("raw_pumpswap_snapshot.json"))
           raw = json.loads(raw_path.read_text())
           decoded = decode_snapshot(raw)
+          Path("pumpswap-fixtures").mkdir(parents=True, exist_ok=True)
           Path("pumpswap-fixtures/redecoded_pumpswap_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\n")
           pool = next(x["decoded"] for x in decoded["items"] if x["role"] == "pumpswap_pool")
           curve = next(x["decoded"] for x in decoded["items"] if x["role"] == "bonding_curve")
