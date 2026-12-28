@@ -60,6 +60,19 @@ class DynamicStrategyContractTests(unittest.TestCase):
         self.assertEqual(evaluate_exit(**args, executable_exit_status="missing")["action"], "abstain")
         self.assertEqual(evaluate_exit(**args, executable_exit_status="pass")["action"], "exit")
 
+    def test_non_finite_utility_values_abstain(self):
+        base = dict(
+            security_decision="eligible_for_strategy_screen", sellability_status="pass",
+            regime_state="organic_expansion", execution_cost_status="pass",
+            capacity_available=True,
+        )
+        for value in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(evaluate_entry(**base, entry_utility_lcb=value)["action"], "abstain")
+        exit_base = dict(position_open=True, emergency_invalidation=False,
+                         executable_exit_status="pass", exit_now_net_value=0.01)
+        for value in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(evaluate_exit(**exit_base, continuation_utility_lcb=value)["action"], "abstain")
+
     def test_exit_has_no_elapsed_time_or_max_hold_parameter(self):
         result = evaluate_exit(
             position_open=True, emergency_invalidation=False,
