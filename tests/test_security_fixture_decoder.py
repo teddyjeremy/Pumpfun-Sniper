@@ -91,6 +91,17 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
         self.assertEqual(decode_mint_account(account)["status"], "unknown")
 
+    def test_unknown_extension_type_is_preserved_but_not_marked_decoded(self):
+        raw = bytearray(166)
+        raw[:82] = mint_base()
+        raw[165] = 1
+        raw.extend((99).to_bytes(2, "little") + (1).to_bytes(2, "little") + b"\\x01")
+        account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_mint_account(account)
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["extensions"][0]["type_id"], 99)
+        self.assertEqual(result["extensions"][0]["semantic_decode"], "not_implemented")
+
     def test_invalid_authority_option_tag_stays_unknown(self):
         raw = bytearray(mint_base())
         raw[:4] = (7).to_bytes(4, "little")
