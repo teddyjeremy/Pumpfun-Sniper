@@ -13,8 +13,8 @@ This is a research diagnostic only. It does not authorize live trading, and it d
 - Source: immutable Run 13 raw archive, processed by the paired causal dataset and strict-slot wallet join.
 - 41,966 exact-chain decision states across 378 linear reserve components.
 - 41,588 states have a later observed successor; 378 are terminal/unresolved.
-- For this focused screen, use only chain position 1 (the second observed state in each chain): 361 decision snapshots.
-- 320 of those 361 have a next observed successor and a fee-only net reserve-quote outcome; 41 have no later successor.
+- For this focused screen, use chain position 1 (the second observed state in each chain) and retain only the earliest such decision per mint, avoiding overweighting mints with disconnected reserve components: 321 unique-mint decisions.
+- 282 have a next observed successor and a fee-only net reserve-quote outcome; 39 are terminal/unresolved.
 - The entry feature is cumulative external net SOL flow divided by the current virtual SOL reserve: `external_net_sol / (post_virtual_sol_reserves / 1e9)`.
 - This is a scale-normalized pressure feature. It is causal at the decision state and uses no future information.
 
@@ -24,10 +24,10 @@ The outcome is the fee-only net reserve-quote return at the next observed state 
 
 | Cohort | Resolved next-state decisions | Mean net bps | Median net bps | Positive next-state rate |
 |---|---:|---:|---:|---:|
-| All position-1 decisions | 320 | -98.2 | -236.1 | 25.8% |
-| Normalized external net flow > 2% of virtual SOL reserve | 105 | +243.8 | +221.0 | 69.5% |
+| All earliest-per-mint position-1 decisions | 282 resolved | -79.9 | -234.3 | 30.9% |
+| Normalized external net flow > 2% of virtual SOL reserve | 103 | +246.2 | +221.0 | 68.9% |
 
-The candidate cohort is 32.8% of resolved position-1 decisions. This is not an "all coins should trade" result: the screen discards roughly two thirds before any additional security, sellability, execution-cost, or portfolio-capacity gates.
+The screen selected 103 of 321 unique-mint decisions (32.1%); all 103 had a next observed successor. This is not an "all coins should trade" result: roughly two thirds are screened out before additional security, sellability, execution-cost, or portfolio-capacity gates.
 
 ## Chronological stability diagnostic
 
@@ -35,15 +35,15 @@ The same exploratory 2% threshold was inspected across the earlier and later hal
 
 | Slot half | All resolved decisions | Candidate decisions | Candidate share | Candidate mean net bps | Candidate median net bps | Candidate positive rate |
 |---|---:|---:|---:|---:|---:|---:|
-| Earlier half | 154 | 53 | 34.4% | +142.3 | +160.2 | 64.2% |
-| Later half | 166 | 52 | 31.3% | +347.2 | +276.0 | 75.0% |
+| Earlier half | 161 decisions / 137 resolved | 51 | 31.7% | +139.2 | +143.0 | 62.7% |
+| Later half | 160 decisions / 145 resolved | 52 | 32.5% | +351.2 | +276.0 | 75.0% |
 
 This is a useful within-session stability check, not an independent holdout. The threshold was explored on this same Run 13 sample, so these figures are subject to selection bias and must not be presented as out-of-sample proof.
 
 ## Cost and execution limitations
 
 - The fee-only return includes protocol and creator fees, but not network fees, actual priority fees, slippage haircuts, quote-to-fill delay, failed transactions, or actual execution impact.
-- At the paired dataset's illustrative 0.017241379 SOL stake, a 65,000-lamport network-fee proxy on each side is about 75.4 bps round trip. Subtracting that simple proxy leaves candidate mean outcomes of approximately +168.4 bps overall, +66.9 bps in the earlier half, and +271.8 bps in the later half. These remain reserve-quote diagnostics, not executable net PnL.
+- At the paired dataset's illustrative 0.017241379 SOL stake, a 65,000-lamport network-fee proxy on each side is about 75.4 bps round trip. Subtracting that simple proxy leaves candidate mean outcomes of approximately +170.8 bps overall, +63.8 bps in the earlier half, and +275.8 bps in the later half. These remain reserve-quote diagnostics, not executable net PnL.
 - The reserve model is constant-product approximation. No official Pump.fun SDK quote or signed fill is available in this dataset.
 - Exact reserve continuity establishes order within a reconstructed component, not global transaction order or reliable same-slot ordering.
 - The screen does not apply the separate point-in-time security/sellability evidence contract. Unknown security or sellability must still abstain.
@@ -76,19 +76,19 @@ The 2% normalized-flow threshold was carried unchanged from the Run13 diagnostic
 Session5 was rebuilt from raw TradeEvents with the same strict native-SOL quote filter and exact reserve-continuity ordering:
 - 10,569 successful TradeEvent rows were present; 10,364 native-SOL rows were eligible, 205 non-SOL quote rows were excluded, and one invalid/nonpositive reserve transition was excluded.
 - 10,363 unique eligible SOL events reconstructed into 129 linear components across 116 mints.
-- To avoid overweighting mints with disconnected components, the analysis retained one earliest eligible linear component per mint and required at least three observed states. This yielded 84 unique-mint decisions at chain position 1, each with a next observed successor.
+- To avoid overweighting mints with disconnected components, the analysis retained the earliest chain-position-1 decision per mint. This yielded 97 unique-mint decisions; 84 had a next observed successor and 13 were terminal/unresolved.
 - Launch creator identity came from the archived launch record. External net SOL flow was calculated over the causal chain prefix through position 1, excluding the launch creator and event-creator identities.
 
 | Session5 cohort | Decisions | Mean net bps | Median net bps | Positive next-state rate |
 |---|---:|---:|---:|---:|
-| All eligible position-1 decisions | 84 | -32.4 | -245.7 | 35.7% |
+| All earliest-per-mint position-1 decisions | 84 resolved | -32.4 | -245.7 | 35.7% |
 | Same normalized external net flow > 2% screen | 41 | +214.8 | +123.1 | 63.4% |
 
-The same 65,000-lamport-per-side network-fee proxy at the 0.017241379 SOL stake is about 75.4 bps round trip. After subtracting that proxy, the Session5 candidate mean is approximately +139.4 bps before slippage, delay, failed transactions and execution impact. The baseline mean becomes approximately -107.8 bps.
+The same 65,000-lamport-per-side network-fee proxy at the 0.017241379 SOL stake is about 75.4 bps round trip. After subtracting that proxy, the Session5 candidate mean is approximately +139.4 bps before slippage, delay, failed transactions and execution impact. The baseline mean becomes approximately -107.8 bps. The candidate screen covered 41/97 decisions (42.3%); all 41 screened decisions had a next observed successor, while 13/97 decisions overall were terminal/unresolved.
 
-Within Session5, the same fixed threshold selected 19/42 earlier-slot-half decisions (45.2%) with +209.9 mean / +122.2 median bps and a 68.4% positive rate; in the later half it selected 22/42 (52.4%) with +219.1 mean / +133.1 median bps and a 59.1% positive rate. This is a small within-session consistency check, not another independent session.
+Within Session5, the same fixed threshold selected 18/49 earlier-slot-half decisions (36.7%) with +244.2 mean / +132.6 median bps and a 72.2% positive rate; in the later half it selected 23/48 (47.9%) with +191.8 mean / +123.1 median bps and a 56.5% positive rate. Eight earlier-half and five later-half decisions were terminal/unresolved, and none passed the screen. This is a small within-session consistency check, not another independent session.
 
-**Interpretation:** the normalized external net-buy pressure screen has now shown a directional lift in two separate archived sessions. The threshold was selected from Run13 and then carried unchanged into Session5, so Session5 is the first session-separated replication. It is not sufficient evidence for a live rule: the Session5 cohort is only 84 mints, candidate coverage is still nearly half, and about 36.6% of screened next-state outcomes were negative. The 10th percentile screened outcome was approximately -336 bps.
+**Interpretation:** the normalized external net-buy pressure screen has now shown a directional lift in two separate archived sessions. The threshold was selected from Run13 and then carried unchanged into Session5, so Session5 is the first session-separated replication. It is not sufficient evidence for a live rule: the Session5 resolved cohort is only 84 mints, candidate coverage is 42.3% of all earliest-per-mint decisions, and about 36.6% of screened next-state outcomes were negative. The 10th percentile screened outcome was approximately -336 bps.
 
 Session5's older derived `reserve_chains.jsonl` omitted `quote_mint`; it was not used for this replication. The raw archive was rebuilt with the exact native-SOL quote-mint filter so non-SOL reserve units could not contaminate the calculation.
 
