@@ -24,7 +24,7 @@
 
 The base mint matches, the curve is complete, the Pool index is 0, and `Pool::coin_creator` exactly matches the Pump.fun curve creator. The curve's default SOL quote sentinel becoming wrapped SOL in PumpSwap is consistent with the canonical migration path. Pump.fun's PumpSwap documentation states that the canonical migration uses pool index 0.
 
-This is strong structural linkage to a canonical Pump.fun migration pool, but the capture does not include the migration transaction signature or instruction bytes. Do not call it transaction-level proof.
+The earliest pool-history page has now captured the successful migration transaction. It contains Pump.fun `Migrate`, PumpSwap `CreatePool`, and Token-2022 `MintTo` and `Burn` instructions for the same LP mint and exact same amount. This is transaction-level proof; see `research/PUMPSWAP_MIGRATION_LP_BURN_PROOF_2026-12-28.md`.
 
 ## LP supply and disposition
 
