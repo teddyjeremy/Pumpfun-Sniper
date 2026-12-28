@@ -1,0 +1,67 @@
+# Run 13 dynamic-exit comparison — 2026-12-28
+
+## Status
+
+Completed in GitHub Actions run [52258194561](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52258194561), using only the already-approved Run 13 archive from run [52148521337](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52148521337). The full validation job passed, including 244 Python unit tests, archived data preparation, exact reserve reconstruction, and all three dynamic policy replays.
+
+Artifact: `run13-dynamic-exit-comparison` (three JSON files for 50, 100 and 200 bps slippage).
+
+## Cohort and execution protocol
+
+- The cohort uses the collector's recorded `collection_deadline_at`, not the later workflow `ended_at`. A launch is included only when its launch receipt time + 10 minutes is at or before that collection deadline.
+- This reproduces the audited 281 complete non-Mayhem launch cohort exactly.
+- Only each mint's first ten minutes of TradeEvents are retained. The resulting tape contains 25,755 TradeEvent rows; 25,056 successful positive reserve rows enter the replay loader.
+- Reserve chains are reconstructed with exact reserve matching. No disconnected components are stitched.
+- Entry rule is unchanged: first external buy after the maximum slot observed in the first two seconds plus a two-slot wait, and strictly before ten seconds. `screen-mode all` applies no v0.2 feature gate.
+- 205 mints had usable successful trade rows; 115 had no eligible entry candidate; 90 entries were matched. All 90 entry candidates belonged to a unique linear reserve chain.
+- Immutable declared launch-creator identity was available for all 90 entries. No selected entry wallet was the declared launch creator.
+- Each policy receives the same 90 entries at every slippage setting.
+- Event protocol + creator fees are used. Network cost is fixed at 65,000 lamports per side; stake is $1 at $58/SOL. Adverse slippage is tested at 50, 100 and 200 bps on each side.
+- `exit-horizon-ms=0`: the strategy does not exit because a timer expired. Policies reassess on observed chain events. A trigger is filled only at the next eligible executable successor state. If no trigger or valid successor fill is observed by the end of the retained tape, the position remains unresolved.
+
+## Main comparison
+
+Resolved-only net returns are not portfolio returns when unresolved positions remain. The median is included because a small number of large winners can pull the mean upward.
+
+| Policy | Slippage each side | Resolved / 90 | Unresolved | Mean net return (resolved only) | Median net return |
+|---|---:|---:|---:|---:|---:|
+| Fixed +8% / -5% | 50 bps | 82 | 8 | -0.96% | -6.55% |
+| Fixed +8% / -5% | 100 bps | 87 | 3 | -2.55% | -5.83% |
+| Fixed +8% / -5% | 200 bps | 88 | 2 | -4.52% | -7.07% |
+| Adaptive combined v6, creator-aware | 50 bps | 81 | 9 | +0.56% | -4.83% |
+| Adaptive combined v6, creator-aware | 100 bps | 81 | 9 | +0.10% | -5.75% |
+| Adaptive combined v6, creator-aware | 200 bps | 84 | 6 | -1.76% | -7.68% |
+
+At the 100 bps baseline, adaptive combined v6 resolved 81 of 90 entries. Its resolved-only mean was approximately +0.10%, but its median was -5.75%. That is not a demonstrated positive edge. At 200 bps it was negative on both mean and median. It is not robust to the tested execution-cost range.
+
+The older v5 fee-independent combined policy was almost identical to v6 on this cohort. Adding immutable launch-creator awareness did not materially change the combined policy's aggregate outcome here. The identity correction is still necessary for correct classification; it should not be mistaken for a performance improvement.
+
+## Why pure trailing and flow-exhaustion results are misleading
+
+At 100 bps:
+- Pure trailing resolved only 37/90 entries; 53/90 had no observed exit trigger. Its resolved-only mean was +7.18%.
+- Pure flow exhaustion resolved only 40/90; 50/90 had no observed exit trigger. Its resolved-only mean was +41.56%.
+
+Those high conditional means are not evidence of a profitable strategy. More than half of the positions have no observed exit and remain unresolved. We must not assign them a final mark, pretend they were liquidated, or introduce a timed exit merely to make the table complete. They are a materially selected subset of the entries.
+
+## Research decisions
+
+1. **Do not promote any dynamic exit policy.** The integrated v6 policy is near flat on the resolved mean at 100 bps, has a negative median, and turns negative at 200 bps.
+2. **Do not promote pure trailing or pure flow exhaustion.** Their unresolved rates make resolved-only returns strongly selection-biased.
+3. **Do not tune thresholds from this one collection.** Keep all existing policy formulas frozen for the next diagnostic.
+4. **Do not add a max-hold timer.** No-trigger positions remain unresolved. The ten-minute tape boundary is an observation limit, not a strategy exit.
+5. **Do not repeat the prior S4/S5 dynamic-exit studies, creator-sell overlays, wallet heuristics, or pullback/reclaim grids.** This Run 13 comparison is new because it applies the already-built event-driven policies to a new archived cohort with corrected creator identity.
+6. Keep Session 6 sealed. No new RPC collection, historical backfill, live signing or trading.
+
+## Caveats
+
+- Constant-product reserve quote approximation, not an official Pump SDK quote or confirmed execution.
+- Fixed network fee omits priority-fee variability, ATA/rent and some instruction-specific costs.
+- Receipt timestamps are observation timestamps, not chain execution timestamps; transaction-index coverage remains incomplete.
+- Stop triggers and fills are distinct. The reported fill uses the next eligible state, and the gap can materially worsen realized net return.
+- Unresolved paths are neither wins nor losses. Resolved-only summaries are selection-biased when unresolved coverage is material.
+- Adaptive volatility/trailing formulas remain research prototypes, not approved risk controls.
+
+## Next diagnostic
+
+Before changing any rule, inspect the 90 entry-level traces for the integrated v6 policy: categorize whether losses came from entry-to-trigger deterioration, trigger-to-fill deterioration, hard-cap activation, thesis invalidation, or missing exit triggers. Report per-policy paired outcomes and coverage using the same 90 entries. This is attribution, not another threshold search.
