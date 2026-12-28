@@ -152,6 +152,7 @@ def verify_curve_migration_state(curve, curve_address_matches):
             "state": "not_migrated",
             "curve_verified": True,
             "evidence": {
+                "state": "not_migrated",
                 "complete": False,
                 "real_token_reserves_raw": str(real_token_reserves),
                 "protocol_semantics_source": PUMP_MIGRATION_SEMANTICS_SOURCE,
