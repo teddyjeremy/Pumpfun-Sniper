@@ -97,6 +97,17 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         self.assertEqual(result["checks"]["metadata_authority"]["status"], "pass")
         self.assertEqual(result["decision"], "eligible_for_strategy_screen")
 
+    def test_token2022_requires_both_metadata_extensions(self):
+        mint = decoded_mint(TOKEN_2022)
+        mint["metadata_pointer"] = {"authority": None, "metadata_address": MINT_ADDRESS}
+        mint["extensions"] = [{
+            "type_id": 19, "semantic_decode": "decoded",
+            "decoded": {"mint": MINT_ADDRESS, "update_authority": None},
+        }]
+        result = evaluate_security_facts(**facts(mint=mint, legacy_metadata=None))
+        self.assertEqual(result["checks"]["metadata_authority"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
     def test_token2022_mutable_pointer_rejects(self):
         mint = decoded_mint(TOKEN_2022)
         mint["metadata_pointer"] = {"authority": "PointerAuthority111", "metadata_address": MINT_ADDRESS}
@@ -145,6 +156,13 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         result = evaluate_security_facts(**facts(sellability=sellability))
         self.assertEqual(result["checks"]["sellability"]["status"], "fail")
         self.assertEqual(result["decision"], "reject")
+
+    def test_sell_simulation_rejects_invalid_amount_or_slot(self):
+        sellability = {"status": "simulated", "success": True, "route": "route",
+                       "input_amount_raw": "0", "simulation_slot": True}
+        result = evaluate_security_facts(**facts(sellability=sellability))
+        self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
 
     def test_missing_sell_simulation_abstains(self):
         result = evaluate_security_facts(**facts(sellability=None))
