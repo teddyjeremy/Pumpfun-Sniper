@@ -246,6 +246,17 @@ class PriorOnlyGrossEdgeModel:
 
 
 def score_forecast(model, test_rows):
+    training_mints = {row["mint"] for row in model.rows}
+    evaluation_mints = {
+        row.get("mint") for row in test_rows
+        if isinstance(row, dict) and isinstance(row.get("mint"), str)
+    }
+    overlap = training_mints & evaluation_mints
+    if overlap:
+        raise ValueError(
+            "training/evaluation mint overlap; refusing contaminated holdout: "
+            + ", ".join(sorted(overlap))
+        )
     predictions = []
     for row in test_rows:
         prediction = model.predict(row.get("features"))
