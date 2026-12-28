@@ -254,6 +254,8 @@ def causal_features(chain, position, launch_creator):
     recent = external[-5:]
     recent_net = sum(amount if is_buy else -amount
                      for _, amount, is_buy in recent)
+    recent_buy_count = sum(1 for _, _, is_buy in recent if is_buy)
+    recent_sell_count = sum(1 for _, _, is_buy in recent if not is_buy)
     x, y = chain[position]["_post_state"]
     first_x, first_y = chain[0]["_pre_state"]
     spot_change = ((x / y) / (first_x / first_y) - 1.0
@@ -267,6 +269,8 @@ def causal_features(chain, position, launch_creator):
         "top_buyer_share": (max(buyer_amounts.values(), default=0) / total_buyer_amount
                             if total_buyer_amount else 0.0),
         "recent_5_event_external_net_sol": recent_net / LAMPORTS,
+        "recent_5_event_external_buy_count": recent_buy_count,
+        "recent_5_event_external_sell_count": recent_sell_count,
         "launch_creator_net_sell_sol": (creator_sells - creator_buys) / LAMPORTS,
         "reserve_spot_price_change": spot_change,
         "chain_events_seen": position + 1,
