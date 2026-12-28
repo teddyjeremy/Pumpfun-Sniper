@@ -942,3 +942,15 @@ A separate target-touch audit used the same 281-launch complete-10-minute cohort
 Confirmed non-touch requires a valid first observed deadline mark in the entry's exact linear component. Unknowns are not counted as misses. Among the 73 mints with entries at all four snapshots, confirmed target touches were 4/4/2/2 at 60s and 6/6/4/4 at 5m. This is a small one-session diagnostic with substantial unknown coverage; it does not establish the true target hit rate or an entry rule.
 
 **Conclusion:** current entry timing and the frozen early-flow screen remain unprofitable under the fixed +8/-5 replay. Confirmed 1.7x touches exist, but they are few and many paths are incomplete. No thresholds are promoted. Session 6 remains sealed.
+
+
+## Run 13 target-before-stop audit — 2026-12-28
+
+The stop-order replay (workflow run `52237426114`) compared the first net 1.70x target mark with the first net 0.95x (-5%) stop mark on each entry's exact linear reserve path.
+
+- 500ms/1s: 4 confirmed target touches within 60s, but only 1 preceded the -5% stop; 3 were stop-first. Within 5m: 6 touches, 1 target-first, 5 stop-first.
+- 1.5s: 2 touches within 60s and 4 within 5m; all were stop-first.
+- 2s: 2 touches within 60s and 4 within 5m; all were stop-first.
+- Among the 73 mints with entries at all four snapshots, only one mint (`44PsPxs3...`) reached approximately 1.719x net before the -5% stop, and only at 500ms/1s (same entry transaction).
+
+A later 1.70x touch after the -5% stop is not a viable target-first trade under that risk limit. This one outlier does not establish an entry signal. No feature thresholds are promoted; Session 6 remains sealed.
