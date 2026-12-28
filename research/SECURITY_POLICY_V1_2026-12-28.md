@@ -61,3 +61,12 @@ The pinned Pump IDL defines the migration pool using the Pump-owned pool-authori
 `verify_pumpswap_migration_pool` requires all of the following before it returns migrated: a complete, PDA-verified Pump curve with `complete=true` and zero real token reserves; native-SOL quote semantics; a full PumpSwap pool account owned by PumpSwap; the canonical pool address and expected Pump-owned pool-authority creator; matching base mint and WSOL quote mint; and a successful transaction proof for the exact Pump `migrate` instruction that links the mint, curve and pool addresses, signature and slot. A generic PumpSwap pool or `complete=true` alone is insufficient.
 
 The new PDA derivation is cross-checked against `solders` in dedicated security CI and anchored to the captured PumpSwap example pool `GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J`. This verifier is currently an offline policy primitive; the account-only evidence builder does not have transaction proof input and therefore continues to abstain on completed curves. LP disposition still requires complete supply reconciliation and burn/lock proof.
+
+
+## Sell-simulation amount validation hardening
+
+A policy audit found that Python's `int()` conversion accepted `true` as amount `1` and silently truncated floating-point values. That could let malformed sell-simulation input evidence appear to have a positive token size if this policy function were called directly.
+
+The sellability policy now accepts only an exact positive integer or a digit-only base-10 string. Booleans, floats, decimal strings, signed strings, whitespace-padded strings, zero, and negative values abstain. The simulation slot remains a strict non-negative integer (booleans rejected). Tests cover these malformed cases and the valid integer forms.
+
+This closes an input-validation defect; it does not make sellability production-ready. The evidence builder still supplies no simulation and therefore correctly leaves sellability unknown. A future simulation provider must additionally bind the result to the intended mint, token account, quote asset, exact position size, route/programs, simulation context slot, and all relevant transfer/fee behavior, then pass independent provider approval.
