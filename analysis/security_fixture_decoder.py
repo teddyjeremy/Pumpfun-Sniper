@@ -663,7 +663,8 @@ def decode_snapshot(snapshot):
         "items": output,
         "interpretation": (
             "Decoder output only. Authority values and extensions are not policy decisions. "
-            "Metadata update authority is decoded for Token-2022; Metaplex metadata, LP disposition "
+            "Metadata update authority is decoded for Token-2022; Metaplex MetadataV1 can be decoded "
+            "and PDA/mint-bound when supplied as an explicit metaplex_metadata role. LP disposition "
             "and sellability remain unverified."
         ),
     }
