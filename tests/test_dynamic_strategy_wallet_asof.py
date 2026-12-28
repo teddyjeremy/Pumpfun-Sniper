@@ -84,6 +84,31 @@ class WalletAsOfTests(unittest.TestCase):
         self.assertIsNone(context["mean_prior_trade_events_per_external_wallet"])
         self.assertEqual(context["wallet_prior_history_coverage"], 0.0)
 
+    def test_cross_mint_intensity_metrics_use_history_wallet_denominator(self):
+        with tempfile.TemporaryDirectory() as temp:
+            trades = Path(temp) / "trades.jsonl"
+            launches = Path(temp) / "launches.jsonl"
+            rows = [
+                trade("wallet-a", "other-1", 8, True, 100),
+                trade("wallet-a", "other-2", 9, False, 100),
+                trade("wallet-b", "other-3", 9, True, 100),
+                trade("wallet-c", "current", 20, True, 100),
+            ]
+            trades.write_text("".join(json.dumps(x) + "\\n" for x in rows))
+            launches.write_text("")
+            wallet_index, creator_index, _ = build_wallet_history([trades], [launches])
+            result = build_context({
+                "decision_id": "d", "mint": "current", "as_of_slot": 20,
+                "external_wallets": ["wallet-a", "wallet-b", "wallet-c"],
+                "launch_creator": None,
+            }, wallet_index, creator_index)
+        self.assertEqual(result["wallets_with_prior_other_mint_history"], 2)
+        self.assertAlmostEqual(result["wallet_prior_other_mint_history_coverage"], 2 / 3)
+        self.assertAlmostEqual(result["mean_prior_distinct_other_mints_per_external_wallet"], 1.0)
+        self.assertAlmostEqual(result["mean_prior_distinct_other_mints_per_history_wallet"], 1.5)
+        self.assertAlmostEqual(result["share_prior_multi_other_mint_wallets"], 1 / 3)
+        self.assertAlmostEqual(result["share_prior_multi_other_mint_among_history_wallets"], 0.5)
+
     def test_current_mint_activity_is_separate_from_cross_mint_history(self):
         with tempfile.TemporaryDirectory() as temp:
             trades = Path(temp) / "trades.jsonl"
