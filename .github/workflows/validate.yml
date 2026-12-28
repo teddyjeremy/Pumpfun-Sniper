@@ -576,3 +576,40 @@ jobs:
             artifacts/run13/**/short-hold-300000/replay-*.json
             artifacts/run13/**/short-hold-300000/coverage-audit-*.json
           if-no-files-found: error
+
+
+      - name: Download immutable Run13 archive for paired strategy research
+        if: github.event_name == 'push' && github.ref_name == 'research/integrated-dynamic-intelligence-pipeline'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ github.token }}
+          path: artifacts/run13-paired
+
+      - name: Build paired causal chain states and strict-slot wallet context
+        if: github.event_name == 'push' && github.ref_name == 'research/integrated-dynamic-intelligence-pipeline'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA_DIR="$(dirname "$(find artifacts/run13-paired -name trade_events.jsonl -print -quit)")"
+          test -n "$DATA_DIR"
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --launches "$DATA_DIR/launches.jsonl" \
+            --trade-events "$DATA_DIR/trade_events.jsonl" \
+            --output-dir paired-causal-run13
+          python analysis/dynamic_strategy_wallet_asof.py \
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --trade-events "$DATA_DIR/trade_events.jsonl" \
+            --launches "$DATA_DIR/launches.jsonl" \
+            --output paired-causal-run13/wallet_intelligence.jsonl
+
+      - name: Upload paired causal Run13 research dataset
+        if: always() && github.event_name == 'push' && github.ref_name == 'research/integrated-dynamic-intelligence-pipeline'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paired-causal-run13-wallet-${{ github.run_id }}-${{ github.run_attempt }}
+          path: paired-causal-run13/
+          if-no-files-found: error
+          retention-days: 30
