@@ -1,0 +1,33 @@
+name: Security evidence contract
+
+on:
+  pull_request:
+    paths:
+      - "analysis/security_evidence_contract.py"
+      - "strategy/security-evidence-v1.schema.json"
+      - "tests/test_security_evidence_contract.py"
+      - ".github/workflows/security-evidence-contract.yml"
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/security_evidence_contract.py"
+      - "strategy/security-evidence-v1.schema.json"
+      - "tests/test_security_evidence_contract.py"
+      - ".github/workflows/security-evidence-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: python -m pip install "jsonschema>=4.20,<5"
+      - name: Run security evidence contract and Draft 2020-12 schema tests
+        run: python -m unittest tests.test_security_evidence_contract -v
