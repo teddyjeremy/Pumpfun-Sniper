@@ -5,6 +5,8 @@ or live execution. It validates an as-of decision record and applies only
 fail-closed integrity gates plus explicit utility comparisons.
 """
 
+import math
+
 SCHEMA_VERSION = "pumpfun-dynamic-decision-v1"
 POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v1"
 
