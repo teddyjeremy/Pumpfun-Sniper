@@ -51,12 +51,12 @@ Direct transfer/funding relationships remain evidence edges, not proof of benefi
 
 ## Not implemented
 
-- No RPC or Helius account-state fetch.
-- No mint/freeze authority decoder.
-- No Token-2022 extension decoder.
-- No Metaplex or Token-2022 metadata decoder.
-- No version-aware Pump.fun bonding-curve decoder.
+- The evidence contract validator itself performs no RPC fetch and makes no security-policy decision.
+- Partial SPL mint/freeze authority decoder implemented for the legacy Token Program and Token-2022.
+- Token-2022 TLV decoder implemented for MetadataPointer and TokenMetadata; other extension types remain unknown.
+- Metaplex metadata PDA decoder not implemented.
+- Pump.fun bonding-curve decoder covers the known prefix and current repository-supported appended fields, but the latest captured account layout still has 81 uninterpreted trailing bytes; full IDL/version pinning remains outstanding.
 - No PumpSwap LP burn or third-party locker verifier.
 - No live sell simulation or transaction submission.
 
-These integrations require source/program-specific implementation, raw account-byte fixtures, bounded request budgets, caching/resume semantics and explicit approval before any new Helius/RPC collection. Until then, absent security evidence stays unknown and fails closed.
+A first bounded fixture capture is documented in `research/BOUNDED_SECURITY_FIXTURE_CAPTURE_2026-12-28.md`; its current-state findings are in `research/SECURITY_FIXTURE_FINDINGS_2026-12-28.md`. Missing security evidence remains unknown and fails closed.
