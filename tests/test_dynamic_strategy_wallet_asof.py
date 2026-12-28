@@ -84,6 +84,25 @@ class WalletAsOfTests(unittest.TestCase):
         self.assertIsNone(context["mean_prior_trade_events_per_external_wallet"])
         self.assertEqual(context["wallet_prior_history_coverage"], 0.0)
 
+    def test_current_mint_activity_is_separate_from_cross_mint_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            trades = Path(temp) / "trades.jsonl"
+            launches = Path(temp) / "launches.jsonl"
+            rows = [
+                trade("wallet-a", "current", 9, True, 100),
+                trade("wallet-a", "other", 8, False, 200),
+                trade("wallet-a", "current", 10, False, 300),
+            ]
+            trades.write_text("".join(json.dumps(x) + "\n" for x in rows))
+            launches.write_text("")
+            wallet_index, _, _ = build_wallet_history([trades], [launches])
+            stats = wallet_stats(wallet_index["wallet-a"], 11, "current")
+        self.assertEqual(stats["prior_trade_events"], 3)
+        self.assertEqual(stats["prior_same_mint_trade_events"], 2)
+        self.assertEqual(stats["prior_other_mint_trade_events"], 1)
+        self.assertEqual(stats["prior_distinct_other_mints"], 1)
+        self.assertEqual(stats["prior_other_mint_sell_events"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
