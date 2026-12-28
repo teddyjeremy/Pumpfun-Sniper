@@ -287,3 +287,44 @@ All 308 unresolved actual entries lack a valid 60-second deadline mark in the en
 This means the 60-second feature-family report is unchanged from the TP/SL-only replay: it still scores 110 resolved outcomes (15 positive, 95 non-positive), with 308 entered-unresolved outcomes; no TIME outcomes were available. The creator feature association remains a weak continuous-return diagnostic (rho 0.270, adjusted q 0.0175), but winner AUC is 0.522 and is not a usable entry classifier. No feature family is promoted as an ENTER rule.
 
 The 60-second replay is therefore not a valid short-hold outcome confirmation on S1–S5. Do not use disconnected events, stale marks, or last-seen prices to fill these gaps. Run 13's already-approved 30-minute archive is being evaluated separately using complete non-Mayhem cohorts with at least 60 seconds and 5 minutes of follow-up. Session 6 remains sealed until that development work is reviewed.
+
+
+## Run 13 early-entry and 1.7x target-reachability results — 2026-12-28
+
+The already-collected Run 13 archive (30-minute Parsed Streams session; no new RPC calls) was replayed in validation run `52236429722`. The run passed the repository test suite and uploaded the replay artifact.
+
+### Short-hold replay using the frozen +8% / -5% exit model
+
+Eligible non-Mayhem launch cohorts were formed using collection end time minus the hold horizon and a 10-second tail buffer:
+- 60-second cohort: 423 launches; 314 passed the all-candidate first-2s observation universe. There were 162 no-entry abstentions and 152 actual entries. All 152 actual entries resolved: 27 TP, 122 SL, 3 TIME. Mean net return -4.28%; median -5.60%.
+- 5-minute cohort: 346 launches; 255 passed the all-candidate first-2s observation universe. There were 135 no-entry abstentions and 120 actual entries. All 120 actual entries resolved: 19 TP, 100 SL, 1 TIME. Mean net return -5.05%; median -5.59%.
+- The frozen early-flow filter produced 21 entries at 60 seconds (4 TP / 17 SL; mean -4.36%) and 14 entries at 5 minutes (1 TP / 13 SL; mean -6.34%).
+
+The replay uses event protocol/creator fees, 100 bps adverse slippage on each side, $1 stake at $58/SOL, and a fixed 65,000-lamport network-fee assumption per side. It is a constant-product reserve approximation, not an SDK quote or actual execution. These outcomes are negative; the frozen early-flow screen did not improve them.
+
+### Matched entry-time experiment
+
+The first-five-minute exact-chain audit covered 281 launches with full 10-minute observation, 20,292 eligible trade rows, 205 mints with trade rows, 188 single linear chains and 17 fragmented/ambiguous mints. The same 72 mints had resolved outcomes at all four snapshots:
+- 500ms: 7 TP / 64 SL / 1 TIME; mean -7.44%.
+- 1,000ms: 7 TP / 64 SL / 1 TIME; mean -10.68%.
+- 1,500ms: 9 TP / 62 SL / 1 TIME; mean -7.11%.
+- 2,000ms: 5 TP / 66 SL / 1 TIME; mean -8.22%.
+
+The 1,500ms result was least negative, not profitable. A descriptive 32-test scan of eight causal features across four snapshots found no association surviving BH correction. The largest nominal AUC was net-buy depth at 1,500ms (AUC 0.728, 9 positive outcomes; nominal p 0.028, BH q 0.826). It is not promoted as a threshold or entry rule.
+
+### Direct 1.7x net-target reachability
+
+A separate diagnostic used the 281-launch complete-10-minute cohort, 6-minute event windows, 187 single exact linear chains and 18 fragmented/ambiguous mints. Entry is the first external buy after each fixed snapshot and at least two slots of wait, strictly before 10 seconds. The target is net sell proceeds of at least 1.70x stake after event protocol/creator fees, transaction fees and 100 bps adverse slippage on each side.
+
+| Snapshot | Entries | Confirmed 1.7x within 60s | 60s non-touch with valid deadline mark | 60s unknown | Confirmed 1.7x within 5m | 5m non-touch with valid deadline mark | 5m unknown |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 500ms | 95 | 4 | 65 | 26 | 6 | 22 | 67 |
+| 1,000ms | 85 | 4 | 61 | 20 | 6 | 22 | 57 |
+| 1,500ms | 75 | 2 | 56 | 17 | 4 | 19 | 52 |
+| 2,000ms | 74 | 2 | 56 | 16 | 4 | 19 | 51 |
+
+The 73 mints with entries at all four snapshots produced the same confirmed-touch counts shown for each snapshot. A confirmed target touch is positive evidence; a non-touch is counted only when the entry's exact component has a valid mark at/after the full deadline. Unknown cases are not counted as failures. The large unknown fraction means this single collection cannot estimate the true 1.7x hit rate reliably. Earlier snapshots had more confirmed target touches, but the counts are small and do not establish a profitable selection rule.
+
+### Decision
+
+No entry rule is validated. The existing +8% / -5% model loses on Run 13; the 1.7x target was confirmed only on a small number of entries, with substantial incomplete-chain uncertainty; and no tested early feature survived multiple-test correction. Do not promote the 1.5-second snapshot or any other threshold. Session 6 remains sealed and must not be used for further tuning.
