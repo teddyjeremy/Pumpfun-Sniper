@@ -79,9 +79,9 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/download-artifact@v4
         with:
-          name: pumpfun-security-fixtures-52274597577-1
+          name: pumpfun-security-fixtures-52281661712-1
           repository: teddyjeremy/Pumpfun-Sniper
-          run-id: 52274597577
+          run-id: 52281661712
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/previous-security-fixture
       - name: Re-decode captured account bytes with the current decoder
@@ -104,6 +104,11 @@ jobs:
               "decoded_items": len(decoded["items"]),
               "mint_items": sum(x["role"] == "mint" for x in decoded["items"]),
               "curve_items": sum(x["role"] == "bonding_curve" for x in decoded["items"]),
+              "metaplex_metadata_items": sum(x["role"] == "metaplex_metadata" for x in decoded["items"]),
+              "metaplex_metadata_pda_verified": all(
+                  x["decoded"].get("metadata_pda_matches") is True
+                  for x in decoded["items"] if x["role"] == "metaplex_metadata"
+              ),
               "rpc_requests_used_for_this_step": 0
           }))
           PY
