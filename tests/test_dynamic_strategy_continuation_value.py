@@ -33,6 +33,17 @@ class ContinuationValueTests(unittest.TestCase):
         self.assertEqual(prediction["status"], "insufficient_support")
         self.assertEqual(prediction["neighbors"], 29)
 
+    def test_paired_dataset_market_feature_schema_is_accepted(self):
+        rows = [
+            {"mint": f"mint-{i}", "market_features": {"x": float(i)},
+             "wallet_features": {}, "target_increment_bps": 20.0}
+            for i in range(30)
+        ]
+        model = EmpiricalNeighborModel(("x",), k=30, min_neighbors=30).fit(rows)
+        prediction = model.predict({"x": 1.0})
+        self.assertEqual(prediction["status"], "supported")
+        self.assertEqual(prediction["neighbors"], 30)
+
     def test_missing_causal_feature_fails_closed(self):
         rows = [
             {"mint": f"mint-{i}", "features": {"x": float(i)},
