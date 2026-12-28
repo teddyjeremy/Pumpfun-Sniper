@@ -293,3 +293,11 @@ Complete P0 inventory and field-coverage audit from existing repository files an
 The first offline deterministic security policy is now implemented in `analysis/security_policy_v1.py`, with unit tests in `tests/test_security_policy_v1.py` and rationale in `research/SECURITY_POLICY_V1_2026-12-28.md`. It maps decoded mint, Token-2022 extension, metadata, curve, migration, liquidity and sell-simulation facts into the existing evidence statuses. It is intentionally fail-closed: verified mint/freeze authority or mutable metadata rejects; missing/unsupported facts abstain. Token-2022 currently allowlists only fully decoded MetadataPointer + TokenMetadata, and the legacy SPL path requires verified Metaplex program/PDA/mint binding plus immutable metadata. Sellability needs a successful size-specific simulation with route and slot. This policy is offline only and is not wired to a live bot or candidate collector.
 
 The bounded PumpSwap LP example remains ineligible: although the migration LP mint/burn transaction was verified, the current LP supply and recorded pool supply have an unexplained residual. This is an abstention, not a pass. Current-state Run13 snapshots also cannot establish launch-time authority or metadata state. No additional RPC requests were made for this policy work; PR-triggered capture workflows were verified to skip their capture steps.
+
+
+
+## Metaplex metadata PDA decoder implemented
+- Added pure-Python canonical Metaplex Metadata PDA derivation (metadata seeds, descending bump search, Ed25519 off-curve check) and MetadataV1 prefix decoding through the `is_mutable` flag.
+- Decoder verifies Metaplex program ownership, exact derived account address, and embedded mint; malformed or mismatched evidence abstains. Raw account hash/base64 are retained.
+- Snapshot decoder accepts the explicit `metaplex_metadata` role. Added unit tests, including comparison with the independent solders PDA implementation as a CI-only test oracle. Production decoder has no solders runtime dependency.
+- Still not connected to RPC acquisition or historical launch snapshots. The existing Run13 fixtures did not include Metaplex metadata accounts, so no old snapshot is being retroactively called verified.
