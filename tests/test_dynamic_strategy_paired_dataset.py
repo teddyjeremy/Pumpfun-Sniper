@@ -107,5 +107,38 @@ class PairedDatasetTests(unittest.TestCase):
         self.assertEqual(decision["future_path_ref"]["state_count"], 0)
 
 
+    def test_chain_order_is_reconstructed_when_input_rows_are_reversed(self):
+        first = trade("mint", "sig1", 1000, 10000, 1100, 9091)
+        second = trade("mint", "sig2", 1100, 9091, 1200, 8334)
+        rows = [first, second]
+        for i, row in enumerate(rows):
+            row["_input_line"] = i + 1
+            row["_pre_state"] = (
+                int(row["virtual_sol_reserves"]) - int(row["sol_amount"]),
+                int(row["virtual_token_reserves"]) + int(row["token_amount"]))
+            row["_post_state"] = (
+                int(row["virtual_sol_reserves"]), int(row["virtual_token_reserves"]))
+        components, _ = reconstruct_linear_components(list(reversed(rows)))
+        self.assertEqual(len(components), 1)
+        self.assertEqual(
+            [r["signature"] for r in components[0][1]], ["sig1", "sig2"])
+
+    def test_branching_reserve_graph_is_not_greedily_linearized(self):
+        first = trade("mint", "sig1", 1000, 10000, 1100, 9091)
+        second = trade("mint", "sig2", 1100, 9091, 1200, 8334)
+        third = trade("mint", "sig3", 1100, 9091, 1300, 8400)
+        rows = [first, second, third]
+        for i, row in enumerate(rows):
+            row["_input_line"] = i + 1
+            row["_pre_state"] = (
+                int(row["virtual_sol_reserves"]) - int(row["sol_amount"]),
+                int(row["virtual_token_reserves"]) + int(row["token_amount"]))
+            row["_post_state"] = (
+                int(row["virtual_sol_reserves"]), int(row["virtual_token_reserves"]))
+        components, coverage = reconstruct_linear_components(rows)
+        self.assertEqual(components, [])
+        self.assertEqual(coverage["ambiguous_components"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
