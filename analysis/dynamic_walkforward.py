@@ -14,6 +14,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from analysis.dynamic_regime_adaptation import CausalRobustNormalizer
+from analysis.dynamic_strategy_walkforward_adapter import evaluate_snapshot_entry
 from analysis.dynamic_regime_experts import (
     RegimeOutcomeLedger, infer_regimes, policy_decision,
 )
@@ -111,6 +112,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
             "predictions": 0,
             "paper_candidates": 0,
             "abstentions": 0,
+            "contract_actions": {"enter": 0, "monitor": 0, "abstain": 0, "reject": 0},
             "outcomes_available": 0,
             "outcomes": {"tp": 0, "sl": 0, "time": 0, "unresolved": 0},
         }
@@ -145,6 +147,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                     round_trip_cost=round_trip_cost,
                 )
                 snapshot_ms = int(row["snapshot_ms"])
+                contract_decision = evaluate_snapshot_entry(row, regime.get("state", "unknown"))
                 record = {
                     "session_id": session["session_id"],
                     "mint": mint,
@@ -155,6 +158,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                     "entropy": regime.get("entropy"),
                     "max_feature_coverage": regime.get("max_feature_coverage", 0.0),
                     "decision": decision["decision"],
+                    "contract_decision": contract_decision,
                     "mean_utility": decision["mean"],
                     "uncertainty": decision["uncertainty"],
                     "lower_confidence_utility": decision["lower_confidence_utility"],
@@ -166,6 +170,7 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
                 }
                 predictions.append(record)
                 summary["predictions"] += 1
+                summary["contract_actions"][contract_decision["action"]] += 1
                 if decision["decision"] == "paper_candidate":
                     summary["paper_candidates"] += 1
                 else:
@@ -206,6 +211,8 @@ def run_walkforward(manifest, min_local=20, window=200, shrink_n=40,
             "Launch order uses notification_received_at, not exact chain execution time.",
             "Features must already be causal first-10-second snapshots.",
             "Expert weights remain structural priors; they are not fitted coefficients.",
+            "Legacy TP/SL expert utility is diagnostic only and is never passed as entry net utility.",
+            "The canonical entry contract abstains unless a snapshot carries explicit security, sellability, execution-cost, capacity and independently computed utility context.",
             "Unresolved and time outcomes never update TP/SL probabilities.",
             "No return distribution, fees, fills, or executable P&L is inferred from outcome labels alone.",
         ],
