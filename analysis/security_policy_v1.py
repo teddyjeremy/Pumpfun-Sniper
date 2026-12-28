@@ -3,7 +3,7 @@
 This module evaluates normalized facts; it does not fetch chain state, infer facts,
 or claim that a token is profitable. Missing/unsupported evidence abstains.
 """
-from analysis.security_fixture_decoder import TOKEN_LEGACY, TOKEN_2022
+from analysis.security_fixture_decoder import TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM
 
 POLICY_VERSION = "pumpfun-security-policy-v1"
 SYSTEM_PROGRAM = "11111111111111111111111111111111"
@@ -120,17 +120,78 @@ def _curve_check(curve, curve_address_matches):
                                     "real_token_reserves_raw": str(real_token)})
 
 
+PUMP_MIGRATION_SEMANTICS_SOURCE = (
+    "https://github.com/pump-fun/pump-public-docs/blob/"
+    "e244b35ba70864c029411e81ed1bbd4dee4d2926/docs/PUMP_PROGRAM_README.md"
+)
+
+
+def verify_curve_migration_state(curve, curve_address_matches):
+    """Verify only the pre-migration state proven by the pinned Pump semantics.
+
+    Pump docs state complete starts false, becomes true only when
+    real_token_reserves reaches zero, and migrate accepts only that completed
+    state. A completed curve is not proof that migration has happened.
+    """
+    if (not isinstance(curve, dict) or curve.get("status") != "decoded"
+            or curve.get("owner_program") != PUMP_PROGRAM
+            or curve.get("idl_fields_complete") is not True
+            or curve_address_matches is not True):
+        return {"status": "unknown", "reason": "curve_layout_owner_or_pda_not_verified"}
+    if type(curve.get("complete")) is not bool:
+        return {"status": "unknown", "reason": "curve_complete_flag_not_decoded"}
+    try:
+        real_token_reserves = int(curve["real_token_reserves"])
+    except (KeyError, TypeError, ValueError):
+        return {"status": "unknown", "reason": "curve_real_token_reserves_missing_or_invalid"}
+    if real_token_reserves < 0:
+        return {"status": "unknown", "reason": "curve_real_token_reserves_negative"}
+    if curve["complete"] is False and real_token_reserves > 0:
+        return {
+            "status": "verified",
+            "state": "not_migrated",
+            "curve_verified": True,
+            "evidence": {
+                "complete": False,
+                "real_token_reserves_raw": str(real_token_reserves),
+                "protocol_semantics_source": PUMP_MIGRATION_SEMANTICS_SOURCE,
+                "interpretation": "At this observed slot, the curve is not complete; Pump migration requires a completed curve.",
+            },
+        }
+    if curve["complete"] is True and real_token_reserves == 0:
+        return {
+            "status": "unknown",
+            "state": "completed",
+            "reason": "completed_curve_may_be_awaiting_or_past_migration_pool_link_required",
+            "evidence": {
+                "complete": True,
+                "real_token_reserves_raw": "0",
+                "protocol_semantics_source": PUMP_MIGRATION_SEMANTICS_SOURCE,
+            },
+        }
+    return {
+        "status": "unknown",
+        "reason": "curve_completion_flag_and_real_token_reserves_are_inconsistent",
+        "evidence": {
+            "complete": curve["complete"],
+            "real_token_reserves_raw": str(real_token_reserves),
+            "protocol_semantics_source": PUMP_MIGRATION_SEMANTICS_SOURCE,
+        },
+    }
+
+
 def _migration_check(migration):
     if not isinstance(migration, dict) or migration.get("status") != "verified":
-        return _check("unknown", "migration_state_not_verified")
+        reason = migration.get("reason") if isinstance(migration, dict) else None
+        return _check("unknown", reason or "migration_state_not_verified")
     state = migration.get("state")
     if state == "not_migrated" and migration.get("curve_verified") is True:
-        return _check("pass", evidence={"state": "not_migrated", "curve_verified": True})
+        return _check("pass", evidence=migration.get("evidence") or {
+            "state": "not_migrated", "curve_verified": True
+        })
     if state == "migrated" and migration.get("pool_link_verified") is True:
         return _check("pass", evidence={"state": "migrated", "pool_link_verified": True})
-    if state in {"not_migrated", "migrated"}:
-        return _check("unknown", "migration_state_lacks_required_account_linkage")
-    return _check("unknown", "migration_state_value_unsupported")
+    return _check("unknown", "migration_state_lacks_required_account_linkage")
 
 
 def _liquidity_check(migration, liquidity):
