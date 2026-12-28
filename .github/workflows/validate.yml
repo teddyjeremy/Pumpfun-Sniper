@@ -344,6 +344,95 @@ jobs:
           path: run13-preentry-hardloss-vulnerability.json
           if-no-files-found: error
 
+      - name: Download archived Run 13 source for 10-second to 5-minute entry replay
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13-late-entry
+
+      - name: Prepare exact complete ten-minute Run 13 cohort for late entries
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATUS_FILE="$(find artifacts/run13-late-entry -name collector_status.json -print -quit)"
+          test -n "$STATUS_FILE"
+          DATA_DIR="$(dirname "$STATUS_FILE")"
+          python - "$DATA_DIR" <<'PY'
+          import json, sys
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          events = [json.loads(line) for line in (root / "events.jsonl").read_text().splitlines() if line.strip()]
+          started = next(row for row in events if row.get("type") == "collector_started")
+          deadline = (datetime.fromisoformat(started["collection_deadline_at"].replace("Z", "+00:00"))
+                      if started.get("collection_deadline_at") else
+                      datetime.fromisoformat(started["started_at"].replace("Z", "+00:00")) +
+                      timedelta(minutes=int(started["duration_minutes"])))
+          launches = [json.loads(line) for line in (root / "launches.jsonl").read_text().splitlines() if line.strip()]
+          eligible, windows = [], {}
+          for row in launches:
+              if row.get("mayhem_mode") is not False or not row.get("notification_received_at"):
+                  continue
+              launch_time = datetime.fromisoformat(row["notification_received_at"].replace("Z", "+00:00"))
+              window_end = launch_time + timedelta(minutes=10)
+              if window_end <= deadline:
+                  eligible.append(row)
+                  windows[row["mint"]] = (launch_time, window_end)
+          out = root / "complete-ten-minute"
+          out.mkdir(exist_ok=True)
+          (out / "launches.jsonl").write_text("".join(json.dumps(row) + "\n" for row in eligible))
+          trade_rows = [json.loads(line) for line in (root / "trade_events.jsonl").read_text().splitlines() if line.strip()]
+          selected = []
+          for row in trade_rows:
+              window = windows.get(row.get("mint"))
+              if row.get("mayhem_mode") is not False or window is None or not row.get("received_at"):
+                  continue
+              received = datetime.fromisoformat(row["received_at"].replace("Z", "+00:00"))
+              if window[0] <= received < window[1]:
+                  selected.append(row)
+          (out / "trade_events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in selected))
+          print(json.dumps({"complete_non_mayhem_launches": len(eligible),
+                            "first_ten_minute_trade_event_rows": len(selected)}))
+          PY
+          echo "RUN13_LATE_ENTRY_DATA=$DATA_DIR/complete-ten-minute" >> "$GITHUB_ENV"
+
+      - name: Reconstruct exact Run 13 reserve chains for late-entry replay
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
+        run: |
+          python analysis/reserve-transition-reconstruct.py "$RUN13_LATE_ENTRY_DATA/trade_events.jsonl" \
+            --out "$RUN13_LATE_ENTRY_DATA/reserve-transition" --tolerances 0
+
+      - name: Replay first external buys from 10 seconds through 5 minutes with event-driven exits
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for slippage in 50 100 200; do
+            python analysis/dynamic-exit-replay.py \
+              --trade-events "$RUN13_LATE_ENTRY_DATA/trade_events.jsonl" \
+              --reserve-chains "$RUN13_LATE_ENTRY_DATA/reserve-transition/reserve_chains.jsonl" \
+              --launches "$RUN13_LATE_ENTRY_DATA/launches.jsonl" \
+              --output "run13-late-entry-${slippage}bps.json" \
+              --stake-usd 1 --sol-usd 58 \
+              --fee-mode event --network-fee-mode transaction \
+              --slippage-bps "$slippage" --screen-mode all \
+              --entry-min-ms 10000 --entry-max-ms 300000 \
+              --exit-horizon-ms 0
+          done
+
+      - name: Upload Run 13 late-entry dynamic-exit comparisons
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
+        uses: actions/upload-artifact@v4
+        with:
+          name: run13-late-entry-10s-to-5m
+          path: run13-late-entry-*.json
+          if-no-files-found: error
+
       - name: Download the existing Run 13 artifact for the research replay
         if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-multitime-entry-context'
         uses: actions/download-artifact@v4
