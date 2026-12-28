@@ -985,6 +985,10 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "entry_window_ms": {
+                "min_exclusive": args.entry_min_ms,
+                "max_exclusive": args.entry_max_ms,
+            },
             "launches_file": str(args.launches),
             "creator_identity_source": "launches.jsonl.creator_arg_or_legacy_creator",
             "sizing_mode": args.sizing_mode,
@@ -1000,7 +1004,10 @@ def run(args):
                                   else "cumulative_session_loss_plus_open_reserve" if args.sizing_mode == "session_risk_budget"
                                   else None),
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
-            "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
+            "entry_rule": (
+                "first external buy after max first-2s slot + 2 slots, with "
+                f"{args.entry_min_ms} < elapsed_ms < {args.entry_max_ms}"
+            ),
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
             "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
             "trailing_rule": "adaptive_trailing_stop activates after +2% peak with 40% base giveback; adaptive_trailing_stop_v2 and adaptive_combined_v3 activate adaptive trailing after +4% peak with 35% base giveback; v3 uses integer-rounded reserve impact; adaptive_combined_v4_precise_depth uses the same v3 rules but unrounded reserve impact ratios; both ratchet a volatility/depth/flow protective stop from entry; all boundaries only tighten; hard loss cap is never widened",
