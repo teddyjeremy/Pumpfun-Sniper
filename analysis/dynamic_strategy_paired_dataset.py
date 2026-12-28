@@ -52,9 +52,12 @@ def load_events(path):
     excluded_non_sol = 0
     excluded_unknown_quote = 0
     excluded_non_normal = 0
+    successful_rows_seen = 0
+    excluded_invalid_reserve_rows = 0
     for line_no, row in read_jsonl(path):
         if row.get("status") != "successful":
             continue
+        successful_rows_seen += 1
         if row.get("mayhem_mode") is not False:
             excluded_non_normal += 1
             continue
@@ -69,10 +72,12 @@ def load_events(path):
             row.get("virtual_sol_reserves"), row.get("virtual_token_reserves"),
             row.get("sol_amount"), row.get("token_amount")))
         if None in (x, y, sol, token):
+            excluded_invalid_reserve_rows += 1
             continue
         pre = (x - sol, y + token) if row.get("is_buy") else (x + sol, y - token)
         post = (x, y)
         if sol <= 0 or token <= 0 or min(*pre, *post) <= 0:
+            excluded_invalid_reserve_rows += 1
             continue
         row["_input_line"] = line_no
         row["_pre_state"] = pre
@@ -97,11 +102,12 @@ def load_events(path):
                 "key": list(key), "first_line": prior["_input_line"],
                 "conflict_line": row["_input_line"]})
     coverage = {
-        "successful_rows_seen": len(events) + excluded_non_sol + excluded_unknown_quote + excluded_non_normal,
+        "successful_rows_seen": successful_rows_seen,
         "eligible_sol_rows_before_dedup": len(events),
         "excluded_non_sol_quote_rows": excluded_non_sol,
         "excluded_unknown_quote_rows": excluded_unknown_quote,
         "excluded_non_normal_mode_rows": excluded_non_normal,
+        "excluded_invalid_or_nonpositive_reserve_rows": excluded_invalid_reserve_rows,
         "duplicate_conflicts": len(duplicate_conflicts),
     }
     return unique, duplicate_conflicts, coverage
@@ -381,7 +387,13 @@ def evaluate_future_state(decision, future_state):
     """Calculate gross and fee-only net quote outcomes for one referenced successor."""
     if decision.get("as_of_chain_component_id") != future_state.get("chain_component_id"):
         return {"status": "abstain", "reason": "cross_component_state"}
-    if future_state.get("chain_position", -1) <= decision.get("as_of_chain_position", -1):
+    future_position = as_int(future_state.get("chain_position"))
+    decision_position = as_int(decision.get("as_of_chain_position"))
+    future_ref = decision.get("future_path_ref") or {}
+    last_position = as_int(future_ref.get("last_position_inclusive"))
+    if (future_position is None or decision_position is None
+            or future_position <= decision_position
+            or (last_position is not None and future_position > last_position)):
         return {"status": "abstain", "reason": "not_a_future_successor"}
     x, y = decision["entry_state_post_reserves"]
     fx = as_int(future_state.get("post_virtual_sol_reserves"))
