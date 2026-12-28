@@ -105,7 +105,7 @@ class SelectiveReplayTests(unittest.TestCase):
             root = Path(temp)
             for name, rows in (("decisions", decisions), ("states", states)):
                 (root / f"{name}.jsonl").write_text(
-                    "".join(json.dumps(row) + "\\n" for row in rows))
+                    "".join(json.dumps(row) + "\n" for row in rows))
             summary = build_replay(
                 root / "decisions.jsonl", root / "states.jsonl",
                 root / "out.jsonl", network_fee_lamports=0,
