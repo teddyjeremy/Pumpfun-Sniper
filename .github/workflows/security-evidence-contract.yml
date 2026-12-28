@@ -10,16 +10,18 @@ on:
       - "tests/test_security_policy_v1.py"
       - "analysis/security_fixture_decoder.py"
       - "tests/test_security_fixture_decoder.py"
-      - "analysis/security_policy_v1.py"
-      - "tests/test_security_policy_v1.py"
       - ".github/workflows/security-evidence-contract.yml"
   push:
     branches:
       - "research/integrated-dynamic-intelligence-pipeline"
     paths:
       - "analysis/security_evidence_contract.py"
+      - "analysis/security_policy_v1.py"
       - "strategy/security-evidence-v1.schema.json"
       - "tests/test_security_evidence_contract.py"
+      - "tests/test_security_policy_v1.py"
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
       - ".github/workflows/security-evidence-contract.yml"
 
 permissions:
