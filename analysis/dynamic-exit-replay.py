@@ -220,8 +220,9 @@ def hypothetical_network_fee_observation(event, fee_records, network_fee_mode):
     if network_fee_mode == "transaction":
         return FEE_ESTIMATOR.fee_for_event(event, fee_records)
     if network_fee_mode == "prior_slot_p90":
-        return FEE_ESTIMATOR.estimate_prior_slot_fee(
+        estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
             fee_records, int(event["slot"]), percentile=90)
+        return {**estimate, "source": "prior_slot_p90"}
     raise ValueError(f"unsupported hypothetical network fee mode: {network_fee_mode}")
 
 
