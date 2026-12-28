@@ -60,6 +60,21 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         self.assertEqual(result["utility"]["status"], "pass")
         self.assertGreater(result["utility"]["net_utility_lcb_bps"], 0)
 
+    def test_model_output_with_entry_authorization_false_abstains(self):
+        context = self.context()
+        context["gross_edge_forecast"]["entry_authorization"] = False
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_forecast_not_authorized", result["utility"]["reason_codes"])
+
+    def test_current_uncalibrated_gross_edge_output_abstains(self):
+        context = self.context()
+        context["gross_edge_forecast"]["calibration_status"] = "not_calibrated"
+        context["gross_edge_forecast"]["entry_authorization"] = False
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_forecast_not_validated", result["utility"]["reason_codes"])
+
     def test_unvalidated_forecast_abstains(self):
         context = self.context()
         context["gross_edge_forecast"]["calibration_status"] = "exploratory"
