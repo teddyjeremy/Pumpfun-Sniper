@@ -1,0 +1,44 @@
+name: Inspect bounded LP authority history
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_lp_authority_history.py"
+  pull_request:
+    paths:
+      - "analysis/capture_lp_authority_history.py"
+      - ".github/workflows/lp-authority-history.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpfun-lp-authority-history
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ github.event_name == 'push' && secrets.HELIUS_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inspect script syntax without network access
+        run: python -m py_compile analysis/capture_lp_authority_history.py
+      - name: Fetch at most 100 recent successful transactions (one request maximum)
+        if: github.event_name == 'push'
+        run: python analysis/capture_lp_authority_history.py lp-authority-history/authority_history.json
+      - name: Upload bounded authority history
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-lp-authority-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: lp-authority-history/
+          if-no-files-found: warn
+          retention-days: 30
