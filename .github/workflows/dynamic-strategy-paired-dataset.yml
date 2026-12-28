@@ -128,6 +128,7 @@ jobs:
             --test-decisions paired-causal-run13/decision_examples.jsonl \
             --test-chain-states paired-causal-run13/chain_states.jsonl \
             --test-wallets paired-causal-run13/wallet_intelligence.jsonl \
+            --baseline-replay paired-causal-run13/selective_dynamic_replay.jsonl \
             --output paired-causal-run13/continuation_value_replay.jsonl
       - name: Replay selective Session5 entries and event-driven exits
         run: |
