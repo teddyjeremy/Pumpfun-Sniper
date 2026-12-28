@@ -3,6 +3,11 @@ name: Gross-edge forecast research
 on:
   push:
     branches: [research/integrated-dynamic-intelligence-pipeline]
+    paths:
+      - 'analysis/dynamic_strategy_gross_edge.py'
+      - 'analysis/dynamic_strategy_paired_dataset.py'
+      - 'analysis/dynamic_strategy_selective_replay.py'
+      - '.github/workflows/gross-edge-research.yml'
   workflow_dispatch:
 
 permissions:
