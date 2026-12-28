@@ -46,3 +46,8 @@ No calibrated utility estimator or complete historical per-snapshot security/sel
 The next research dependency is a separately tested net-utility estimator and causal context join. It must include fee/impact/uncertainty and preserve missingness. Only then should we run a development-only whole-cohort replay. Do not calibrate it on Session 6 or infer profitability from the legacy TP/SL ledger.
 
 No RPC collection, historical backfill, wallet signing, live trading, deployment, or Session 6 access is authorized.
+
+
+## Code-controlled model approval boundary
+
+Forecast payload flags such as `calibration_status=validated` and `entry_authorization=true` are not sufficient evidence. The adapter additionally requires a matching entry in `APPROVED_GROSS_EDGE_MODELS`, a code-controlled registry keyed by method ID/version. The approved validation ID, protocol, report SHA-256, training dataset ID, validation dataset ID and minimum distinct holdout-mint count must match exactly. The registry is intentionally empty at present. Thus the current gross-edge model cannot authorize entry; the positive registry path exists only as a unit-test fixture and does not populate production approval. A reviewed code change after independent chronological validation is required to add an approved model.
