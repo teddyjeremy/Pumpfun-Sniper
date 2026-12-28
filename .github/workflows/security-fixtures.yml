@@ -1,0 +1,85 @@
+name: Capture bounded security fixtures
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_security_fixtures.py"
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/security-fixtures.yml"
+  pull_request:
+    paths:
+      - "analysis/capture_security_fixtures.py"
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/security-fixtures.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pumpfun-security-fixture-capture
+  cancel-in-progress: false
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline decoder tests
+        run: python -m unittest tests.test_security_fixture_decoder -v
+      - name: Download the existing Run13 artifact (no new trade collection)
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13
+      - name: Locate archived launch records
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          launches="$(find artifacts/run13 -name launches.jsonl -print -quit)"
+          test -n "$launches"
+          echo "launches=$launches" >> "$GITHUB_OUTPUT"
+      - name: Capture bounded finalized account snapshot (one RPC request maximum)
+        run: |
+          python analysis/capture_security_fixtures.py \
+            --launches "${{ steps.archive.outputs.launches }}" \
+            --output security-fixtures/raw_account_snapshot.json
+      - name: Decode captured SPL, Token-2022 and Pump curve account states
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw = json.loads(Path("security-fixtures/raw_account_snapshot.json").read_text())
+          decoded = decode_snapshot(raw)
+          Path("security-fixtures/decoded_account_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\\n")
+          print(json.dumps({
+              "context_slot": raw["context"]["slot"],
+              "mint_count": len(raw["selection"]),
+              "account_count": len(raw["accounts"]),
+              "decoded_items": len(decoded["items"]),
+              "rpc_requests_used": raw["request_budget"]["rpc_requests_used"]
+          }))
+          PY
+      - name: Upload raw and decoded security fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-security-fixtures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: security-fixtures/
+          if-no-files-found: warn
+          retention-days: 30
