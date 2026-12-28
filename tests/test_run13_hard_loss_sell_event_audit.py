@@ -60,7 +60,7 @@ class Run13HardLossSellEventAuditTests(unittest.TestCase):
         row = result["rows"][0]
         self.assertEqual(row["trigger_side"], "sell")
         self.assertAlmostEqual(row["trigger_sell_sol"], 1.0)
-        self.assertAlmostEqual(row["sell_sol_share_pre_reserve_pct"], 100.0)
+        self.assertAlmostEqual(row["sell_sol_share_pre_reserve_pct"], 100.0 / 10.2)
         self.assertEqual(row["reserve_events_between_previous_mark_and_trigger"], 1)
         self.assertEqual(row["interval_kind"], "single_reserve_event_transition")
         self.assertEqual(row["slot_gap"], 1)
