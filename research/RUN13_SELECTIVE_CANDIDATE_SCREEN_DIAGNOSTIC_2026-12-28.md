@@ -48,11 +48,23 @@ This is a useful within-session stability check, not an independent holdout. The
 - Exact reserve continuity establishes order within a reconstructed component, not global transaction order or reliable same-slot ordering.
 - The screen does not apply the separate point-in-time security/sellability evidence contract. Unknown security or sellability must still abstain.
 
-## Wallet intelligence interpretation
+## Wallet intelligence inside the screened candidate cohort
 
-The wallet join completed for all 41,966 decisions, with 6,314 indexed wallets and strict-lower-slot history only. It is descriptive context, not a wallet skill score. The current Run 13 sample does not justify making wallet history a positive entry signal. In particular, no cross-mint archive observation must not be interpreted as a new wallet, and gross prior flow is not wallet PnL.
+The strict-slot wallet join completed for all 41,966 Run13 decisions (6,314 indexed wallets) and all 10,363 Session5 decisions (1,950 indexed wallets). We then inspected only the already-screened candidate cohort: 103 Run13 candidates and 41 Session5 candidates.
 
-Wallet features should be tested for incremental value after the market-flow screen, on later-session holdouts. They must not displace the stronger first-pass market-pressure hypothesis without evidence.
+The most consistent wallet-context pattern was **negative**, not positive: candidates whose external wallets had prior cross-mint archive activity tended to have weaker next-state outcomes than candidates with no observed prior cross-mint activity.
+
+| Session | Cross-mint context among candidates | Decisions | Mean net bps | Median net bps | Positive next-state rate |
+|---|---|---:|---:|---:|---:|
+| Run13 | No observed prior cross-mint history | 57 | +342.5 | +283.9 | 77.2% |
+| Run13 | Some observed prior cross-mint history | 46 | +126.9 | +143.0 | 58.7% |
+| Session5 | No observed prior cross-mint history | 25 | +438.0 | +153.2 | 76.0% |
+| Session5 | Some observed prior cross-mint history | 16 | -133.9 | -152.7 | 43.8% |
+
+An exploratory pooled OLS diagnostic across the 144 screened candidates, controlling for the normalized market-pressure feature and a session indicator, found negative coefficients for cross-mint wallet context: cross-mint history coverage (-319.6 bps, conventional p=0.0125), mean distinct other mints per external wallet (-113.5 bps per unit, p=0.0006), and share of external wallets with multi-mint history (-520.3 bps for a 0-to-1 change, p=0.0005). These are unadjusted exploratory p-values, not a calibrated wallet model or causal effects; they have not been corrected for the multiple wallet features examined.
+
+This supports investigating prior multi-mint participation as a **downside-risk context or score penalty**, not as a positive wallet-skill ranking. It is not yet a hard rejection rule. No observed cross-mint archive history does not mean a wallet is new, and prior gross flow is not wallet PnL. Creator prior-launch count and creator cross-mint trade counts did not show a consistent direction across the two sessions.
+
 
 ## Research decision
 
