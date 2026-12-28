@@ -301,3 +301,12 @@ The bounded PumpSwap LP example remains ineligible: although the migration LP mi
 - Decoder verifies Metaplex program ownership, exact derived account address, and embedded mint; malformed or mismatched evidence abstains. Raw account hash/base64 are retained.
 - Snapshot decoder accepts the explicit `metaplex_metadata` role. Added unit tests, including comparison with the independent solders PDA implementation as a CI-only test oracle. Production decoder has no solders runtime dependency.
 - Still not connected to RPC acquisition or historical launch snapshots. The existing Run13 fixtures did not include Metaplex metadata accounts, so no old snapshot is being retroactively called verified.
+
+
+
+## Real Metaplex metadata fixture verified
+- Bounded current-state security snapshot run 52281661712 succeeded with exactly one Helius `getMultipleAccounts` request for 8 mints and 17 accounts (8 mints, 8 curves, one legacy Metaplex metadata PDA). Artifact: `pumpfun-security-fixtures-52281661712-1` / 18044821311.
+- The legacy SPL mint `26YvJoh7AJwub2RC68fw5fd6epmfvfBwRaZ3aqDvGsZf` had no mint or freeze authority at snapshot slot 486973221. Its metadata account `FeP1Hgg3pLfrDPmAQqHM4jxEELzKEvb6xAe77vAzA7eU` was owned by the canonical Metaplex program; derived PDA and embedded mint matched; `is_mutable=false`; update authority remained populated. The stable prefix decoded through the mutability flag; 245 trailing bytes remain uninterpreted.
+- This is current state, not launch-time state. The mint launch slot was 486696060. It does not establish historical entry security or overall candidate eligibility; curve PDA verification, migration/liquidity and sell simulation remain open.
+- The capture script's first attempt failed at import setup before RPC. The import path was fixed; the successful run consumed exactly one request. The latest decoder tests preserve Token-2022 Borsh strings verbatim while trimming null padding only from Metaplex MetadataV1 fields.
+- PR-only re-decode workflow now targets this exact artifact and reports Metaplex PDA verification, with zero RPC calls.
