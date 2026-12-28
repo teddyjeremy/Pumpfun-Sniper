@@ -27,7 +27,7 @@ jobs:
       - name: Check source syntax and reconstruction tests
         run: |
           node --check collector/index.mjs
-          python -m py_compile analysis/build-participant-profiles.py analysis/dynamic_regime_adaptation.py analysis/dynamic_regime_experts.py analysis/dynamic_first10_features.py analysis/dynamic_walkforward.py analysis/entry_feature_family_walkforward.py analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/reserve-gap-audit.py analysis/strict-chain-curve-replay.py analysis/dynamic-exit-replay.py analysis/corrected_creator_sell_portfolio_audit.py analysis/entry_context_incremental_audit.py analysis/prior_wallet_exact_entry_audit.py analysis/five_session_entry_context_audit.py analysis/matched_intelligence_executable_audit.py analysis/creator_flow_incremental_audit.py analysis/exit_gap_risk_audit.py analysis/fixed_network_fee_attribution_audit.py analysis/adaptive_v5_occupancy_audit.py analysis/adaptive_exit_independent_shadow.py analysis/adaptive_v5_changed_exit_attribution.py analysis/adaptive_v5_creator_flow_window_audit.py analysis/session5_creator_identity_signer_audit.py analysis/risk_budget_sizing_audit.py analysis/post_entry_chain_gap_audit.py analysis/helius_parsed_events_backfill.py analysis/build-creator-state-timeline.py analysis/build-wallet-relationship-graph.py analysis/build-wallet-history-index.py analysis/analyze-targeted-wallet-history.py analysis/test-prior-wallet-sell-behaviour.py analysis/matched_entry_timing_replay.py analysis/parsed_stream_metadata_coverage_audit.py analysis/matched_entry_timing_chain_order_replay.py analysis/launch_completeness_audit.py analysis/launch_window_reserve_audit.py analysis/launch_window_price_path_audit.py analysis/launch_window_pullback_reclaim_audit.py analysis/run13_multitime_entry_context_audit.py
+          python -m py_compile analysis/build-participant-profiles.py analysis/dynamic_regime_adaptation.py analysis/dynamic_regime_experts.py analysis/dynamic_first10_features.py analysis/dynamic_walkforward.py analysis/entry_feature_family_walkforward.py analysis/dynamic-regime-replay.py analysis/fixed-dollar-curve-replay.py analysis/reserve-transition-reconstruct.py analysis/reserve-gap-audit.py analysis/strict-chain-curve-replay.py analysis/dynamic-exit-replay.py analysis/corrected_creator_sell_portfolio_audit.py analysis/entry_context_incremental_audit.py analysis/prior_wallet_exact_entry_audit.py analysis/five_session_entry_context_audit.py analysis/matched_intelligence_executable_audit.py analysis/creator_flow_incremental_audit.py analysis/exit_gap_risk_audit.py analysis/fixed_network_fee_attribution_audit.py analysis/adaptive_v5_occupancy_audit.py analysis/adaptive_exit_independent_shadow.py analysis/adaptive_v5_changed_exit_attribution.py analysis/adaptive_v5_creator_flow_window_audit.py analysis/session5_creator_identity_signer_audit.py analysis/risk_budget_sizing_audit.py analysis/post_entry_chain_gap_audit.py analysis/helius_parsed_events_backfill.py analysis/build-creator-state-timeline.py analysis/build-wallet-relationship-graph.py analysis/build-wallet-history-index.py analysis/analyze-targeted-wallet-history.py analysis/test-prior-wallet-sell-behaviour.py analysis/matched_entry_timing_replay.py analysis/parsed_stream_metadata_coverage_audit.py analysis/matched_entry_timing_chain_order_replay.py analysis/launch_completeness_audit.py analysis/launch_window_reserve_audit.py analysis/launch_window_price_path_audit.py analysis/launch_window_pullback_reclaim_audit.py analysis/run13_multitime_entry_context_audit.py analysis/run13_entry_target_reachability.py
           python -m unittest discover -s tests -v
           node --check collector/parsed-stream.mjs
           node --check collector/transaction-metadata.mjs
@@ -82,4 +82,102 @@ jobs:
         with:
           name: run13-multitime-entry-context-report
           path: run13-multitime-entry-context.json
+          if-no-files-found: error
+
+      - name: Download Run 13 archive for short-hold replay
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13
+
+      - name: Replay Run 13 with 60-second and 5-minute hard holds
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA_DIR="$(dirname "$(find artifacts/run13 -name collector_status.json -print -quit)")"
+          python - "$DATA_DIR" <<'PY'
+          import json, sys
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          status = json.loads((root / "collector_status.json").read_text())
+          end = datetime.fromisoformat(status["ended_at"].replace("Z", "+00:00"))
+          launches = [json.loads(line) for line in (root / "launches.jsonl").read_text().splitlines() if line.strip()]
+          trades = [json.loads(line) for line in (root / "trade_events.jsonl").read_text().splitlines() if line.strip()]
+          for hold_ms in (60_000, 300_000):
+              # Keep a 10-second tail buffer so the deadline is inside the observed collection.
+              cutoff = end - timedelta(milliseconds=hold_ms) - timedelta(seconds=10)
+              eligible = [r for r in launches
+                          if r.get("mayhem_mode") is False
+                          and r.get("notification_received_at")
+                          and datetime.fromisoformat(r["notification_received_at"].replace("Z", "+00:00")) <= cutoff]
+              mints = {r["mint"] for r in eligible}
+              out = root / f"short-hold-{hold_ms}"
+              out.mkdir(exist_ok=True)
+              (out / "launches.jsonl").write_text("".join(json.dumps(r) + "\n" for r in eligible))
+              (out / "trade_events.jsonl").write_text("".join(json.dumps(r) + "\n" for r in trades if r.get("mint") in mints and r.get("mayhem_mode") is False))
+              print(json.dumps({"max_hold_ms": hold_ms, "eligible_non_mayhem_launches": len(mints),
+                                "filtered_trade_events": sum(r.get("mint") in mints and r.get("mayhem_mode") is False for r in trades)}))
+          PY
+          for hold in 60000 300000; do
+            OUT="$DATA_DIR/short-hold-$hold"
+            python analysis/reserve-transition-reconstruct.py "$OUT/trade_events.jsonl" --out "$OUT/reserve-transition" --tolerances 0
+            for mode in all frozen; do
+              python analysis/strict-chain-curve-replay.py \
+                --trade-events "$OUT/trade_events.jsonl" \
+                --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
+                --launches "$OUT/launches.jsonl" \
+                --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+                --fee-bps 95 --fee-mode event --slippage-bps 100 --screen-mode "$mode" \
+                --exit-horizon-ms 0 --max-hold-ms "$hold" \
+                --output "$OUT/replay-$mode.json"
+              python analysis/short_hold_coverage_audit.py \
+                --trade-events "$OUT/trade_events.jsonl" \
+                --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
+                --replay "$OUT/replay-$mode.json" --max-hold-ms "$hold" \
+                --output "$OUT/coverage-audit-$mode.json"
+            done
+          done
+
+      - name: Compare Run 13 entry snapshots at 500ms, 1s, 1.5s and 2s
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA_DIR="$(dirname "$(find artifacts/run13 -name collector_status.json -print -quit)")"
+          python analysis/run13_multitime_entry_context_audit.py \
+            --launches "$DATA_DIR/launches.jsonl" \
+            --trade-events "$DATA_DIR/trade_events.jsonl" \
+            --events "$DATA_DIR/events.jsonl" \
+            --output run13-multitime-entry-context.json
+
+      - name: Measure 1.7x net target reachability from early entries
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA_DIR="$(dirname "$(find artifacts/run13 -name collector_status.json -print -quit)")"
+          python analysis/run13_entry_target_reachability.py \
+            --launches "$DATA_DIR/launches.jsonl" \
+            --trade-events "$DATA_DIR/trade_events.jsonl" \
+            --events "$DATA_DIR/events.jsonl" \
+            --output run13-entry-target-reachability.json
+
+      - name: Upload Run 13 short-hold replay reports
+        if: github.event_name == 'pull_request' && github.head_ref == 'research/audit-short-hold-chain-coverage'
+        uses: actions/upload-artifact@v4
+        with:
+          name: run13-short-hold-replay
+          path: |
+            run13-multitime-entry-context.json
+            run13-entry-target-reachability.json
+            artifacts/run13/**/short-hold-60000/replay-*.json
+            artifacts/run13/**/short-hold-60000/coverage-audit-*.json
+            artifacts/run13/**/short-hold-300000/replay-*.json
+            artifacts/run13/**/short-hold-300000/coverage-audit-*.json
           if-no-files-found: error
