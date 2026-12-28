@@ -59,7 +59,7 @@ class SelectiveReplayTests(unittest.TestCase):
             summary = build_replay(
                 root / "decisions.jsonl", root / "states.jsonl",
                 root / "out.jsonl", flow_threshold=0.02,
-                network_fee_lamports=0)
+                network_fee_lamports=0, minimum_recent_external_sells=2)
             record = json.loads((root / "out.jsonl").read_text().splitlines()[0])
         self.assertEqual(summary["coverage"]["candidate_entries"], 1)
         self.assertEqual(record["dynamic_exit_status"], "resolved")
