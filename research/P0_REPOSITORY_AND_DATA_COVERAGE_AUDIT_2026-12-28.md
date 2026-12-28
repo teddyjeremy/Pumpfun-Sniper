@@ -128,19 +128,20 @@ Therefore:
 
 This is a pre-holdout protocol correction, not a result from Session 6.
 
-## 6. Next highest-value work
+## 6. Highest-value offline follow-up — completed
 
-Do not start new collection or another wallet-history study. The highest-value offline task is a matched Run13 screen audit that asks whether the v0.2 early filter has any incremental value after accounting for the fact that it selects launches that have already surged:
+The matched Run13 v0.2-filter versus dynamic-exit audit is now implemented and reported in `research/RUN13_V02_FILTER_DYNAMIC_EXIT_MATCHED_AUDIT_2026-12-28.md`, using the existing Run13 collection and dynamic-exit artifacts only.
 
-1. Use the full 281-launch cohort, retaining 27 pass / 215 fail / 39 undecided.
-2. Use the existing exact reserve reconstruction and transaction-final states; never stitch fragmented components.
-3. Compare the same post-decision horizons and executable net-value definitions for pass, fail and undecided cohorts. Distinguish price-path marks from executable net quotes.
-4. Include event protocol/creator fees, observed transaction_fee_lamports, adverse slippage sensitivity and a stated execution-delay model.
-5. Report 30-minute outcomes as unavailable, not inferred. This archive only supports first-ten-minute follow-up for the complete-window cohort.
-6. Report coverage, abstentions, fragmented chains, unresolved outcomes and false-rejection opportunity cost.
-7. Do not tune v0.2 thresholds or promote a rule from this one Run13 sample. It is development evidence, not independent confirmation.
+The diagnostic joined 90 all-screen v6 dynamic entries to the 27 pass / 215 fail / 39 undecided complete-window filter cohorts. Of 23 entries in the pass group, 20/22 resolved outcomes were non-positive; its +8.00% resolved mean was driven by one +307.66% outlier and fell to -6.27% when that trade was excluded. The fail group had 20 positive resolved outcomes among 59. This is descriptive single-session evidence, not independent confirmation, but it reinforces that v0.2 should remain a collection-retention label and not a mandatory entry gate.
 
-The screen audit is only worth running if its outcome labels can be computed without introducing a fixed hold timer. Any positions not dynamically closed remain unresolved at the end of the valid observed chain.
+The analysis has a reproducible join script and unit tests. The Validate collector PR workflow passed on the code/test commit (run 52270558051). The report was added afterward as documentation; no later run is associated with that documentation-only commit.
+
+## 6A. Next work
+
+1. Review/freeze the proposed Session 6 no-fixed-hold amendment before any holdout access. Session 6 remains sealed.
+2. Design a versioned, point-in-time security-evidence schema for mint/freeze authority, Token-2022 extensions, metadata authority, bonding-curve state, migration and migrated-pool liquidity/lock proof. Do not infer these from launch account keys.
+3. Keep the new security-state source separate from historical Run13 price/flow research. Any RPC/Helius account-state collection needs a bounded scope, rate/credit budget, cache/resume plan and explicit approval before it is run.
+4. After security evidence and execution semantics are defined, continue dynamic exit research with no fixed hold timer. Positions without a valid dynamic exit remain unresolved at observation end.
 
 ## 7. Explicit non-actions
 
