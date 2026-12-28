@@ -99,8 +99,8 @@
         {
           "if": { "properties": { "status": { "enum": ["fail", "unknown", "stale"] } } },
           "then": { "required": ["reason"] }
-        }
-,        {
+        },
+        {
           "if": { "properties": { "status": { "const": "pass" } } },
           "then": { "required": ["evidence"] }
         }
