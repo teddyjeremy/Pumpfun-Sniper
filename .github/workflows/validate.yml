@@ -424,6 +424,16 @@ jobs:
               --entry-min-ms 10000 --entry-max-ms 300000 \
               --exit-horizon-ms 0
           done
+          python analysis/dynamic-exit-replay.py \
+            --trade-events "$RUN13_LATE_ENTRY_DATA/trade_events.jsonl" \
+            --reserve-chains "$RUN13_LATE_ENTRY_DATA/reserve-transition/reserve_chains.jsonl" \
+            --launches "$RUN13_LATE_ENTRY_DATA/launches.jsonl" \
+            --output "run13-late-entry-p50-fee-100bps.json" \
+            --stake-usd 1 --sol-usd 58 \
+            --fee-mode event --network-fee-mode prior_slot_p50 \
+            --slippage-bps 100 --screen-mode all \
+            --entry-min-ms 10000 --entry-max-ms 300000 \
+            --exit-horizon-ms 0
 
       - name: Upload Run 13 late-entry dynamic-exit comparisons
         if: github.event_name == 'pull_request' && github.head_ref == 'research/run13-late-entry-10s-to-5m'
