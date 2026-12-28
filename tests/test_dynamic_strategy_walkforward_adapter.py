@@ -10,6 +10,18 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             "sellability_status": "pass",
             "execution_cost_status": "pass",
             "capacity_available": True,
+            "gross_edge_forecast": {
+                "schema_version": "pumpfun-gross-edge-forecast-v1",
+                "method_id": "synthetic-contract-fixture",
+                "method_version": "1",
+                "validation_id": "fixture-validation",
+                "validation_protocol": "unit-test-only",
+                "calibration_status": "validated",
+                "unit": "stake_bps",
+                "holdout_mints": 10,
+                "as_of_ms": 9000,
+                "estimate_bps": 400.0,
+            },
             "utility_inputs": {
                 "expected_gross_edge_bps": 400.0,
                 "protocol_fee_bps": 100.0, "creator_fee_bps": 0.0,
@@ -21,31 +33,66 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             },
         }
 
+    def row(self, context=None):
+        return {"snapshot_ms": 10000, "strategy_context": self.context() if context is None else context}
+
     def test_missing_context_abstains(self):
-        result = evaluate_snapshot_entry({"features": {}}, "organic_expansion")
+        result = evaluate_snapshot_entry({"features": {}, "snapshot_ms": 10000}, "organic_expansion")
         self.assertEqual(result["action"], "abstain")
 
     def test_legacy_expert_utility_is_not_promoted(self):
         result = evaluate_snapshot_entry({"lower_confidence_utility": 99.0}, "organic_expansion")
         self.assertEqual(result["action"], "abstain")
 
-    def test_explicit_costed_utility_flows_through_contract(self):
-        result = evaluate_snapshot_entry({"strategy_context": self.context()}, "organic_expansion")
+    def test_unversioned_raw_utility_scalar_is_rejected(self):
+        result = evaluate_snapshot_entry(
+            {"snapshot_ms": 10000, "strategy_context": {
+                "security_decision": "eligible_for_strategy_screen",
+                "sellability_status": "pass", "execution_cost_status": "pass",
+                "capacity_available": True, "entry_utility_lcb": 99.0,
+            }}, "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("unversioned_utility_estimate_rejected", result["utility"]["reason_codes"])
+
+    def test_explicit_validated_costed_forecast_flows_through_contract(self):
+        result = evaluate_snapshot_entry(self.row(), "organic_expansion")
         self.assertEqual(result["action"], "enter")
         self.assertEqual(result["utility"]["status"], "pass")
         self.assertGreater(result["utility"]["net_utility_lcb_bps"], 0)
 
+    def test_unvalidated_forecast_abstains(self):
+        context = self.context()
+        context["gross_edge_forecast"]["calibration_status"] = "exploratory"
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_forecast_not_validated", result["utility"]["reason_codes"])
+
+    def test_future_forecast_abstains(self):
+        context = self.context()
+        context["gross_edge_forecast"]["as_of_ms"] = 10001
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_forecast_not_point_in_time", result["utility"]["reason_codes"])
+
+    def test_forecast_value_mismatch_abstains(self):
+        context = self.context()
+        context["gross_edge_forecast"]["estimate_bps"] = 399.0
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("gross_edge_forecast_value_mismatch", result["utility"]["reason_codes"])
+
     def test_positive_gross_edge_but_negative_net_bound_does_not_enter(self):
         context = self.context()
         context["utility_inputs"]["expected_gross_edge_bps"] = 250.0
-        result = evaluate_snapshot_entry({"strategy_context": context}, "organic_expansion")
+        context["gross_edge_forecast"]["estimate_bps"] = 250.0
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "monitor")
         self.assertLess(result["utility"]["net_utility_lcb_bps"], 0)
 
     def test_missing_utility_component_abstains(self):
         context = self.context()
         del context["utility_inputs"]["exit_impact_bps"]
-        result = evaluate_snapshot_entry({"strategy_context": context}, "organic_expansion")
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
         self.assertEqual(result["utility"]["status"], "abstain")
 
