@@ -54,7 +54,9 @@ Direct transfer/funding relationships remain evidence edges, not proof of benefi
 - The evidence contract validator itself performs no RPC fetch and makes no security-policy decision.
 - Partial SPL mint/freeze authority decoder implemented for the legacy Token Program and Token-2022.
 - Token-2022 TLV decoder implemented for MetadataPointer and TokenMetadata; other extension types remain unknown.
-- Metaplex metadata PDA decoder not implemented.
+- Metaplex MetadataV1 prefix decoder implemented, including canonical PDA derivation and mint/account/program binding; newer trailing optional fields remain preserved but uninterpreted.
+- Pump bonding-curve PDA derivation implemented and checked against the independent solders reference in dedicated CI.
+- `analysis/security_evidence_builder.py` maps decoded snapshots into source-attributed evidence-contract records; migration, liquidity and sellability remain unknown unless separately proven.
 - Pump.fun bonding-curve decoder is pinned to the public IDL and fully decodes 206-byte Run13 curve accounts; older 150-byte curve layouts remain partial.
 - PumpSwap Pool decoder is pinned to the public IDL and decodes through `creator_fees`; the captured 300-byte account has 13 zero tail bytes preserved.
 - No PumpSwap LP burn or third-party locker verifier.
