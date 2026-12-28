@@ -33,17 +33,56 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["supply_raw"], "123456")
         self.assertEqual(result["decimals"], 6)
 
-    def test_token2022_mint_extension_tlv_is_preserved(self):
+    def test_token2022_mint_metadata_pointer_is_decoded(self):
         raw = bytearray(166)
         raw[:82] = mint_base()
         raw[165] = 1
-        raw.extend((18).to_bytes(2, "little") + (4).to_bytes(2, "little") + bytes([1, 2, 3, 4]))
+        pointer_value = bytes([1]) * 32 + bytes([2]) * 32
+        raw.extend((18).to_bytes(2, "little") + (64).to_bytes(2, "little") + pointer_value)
         account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_mint_account(account)
         self.assertEqual(result["status"], "decoded")
-        self.assertEqual(result["extensions"][0]["type_id"], 18)
-        self.assertEqual(result["extensions"][0]["raw_value_hex"], "01020304")
-        self.assertEqual(result["extensions"][0]["semantic_decode"], "not_implemented")
+        pointer = result["metadata_pointer"]
+        self.assertIsNotNone(pointer["authority"])
+        self.assertIsNotNone(pointer["metadata_address"])
+        self.assertEqual(result["extensions"][0]["semantic_decode"], "decoded")
+
+    def test_token2022_token_metadata_decodes_update_authority_and_strings(self):
+        mint = "11111111111111111111111111111111"
+        metadata_value = (
+            bytes(32) + bytes(32)
+            + (4).to_bytes(4, "little") + b"Name"
+            + (3).to_bytes(4, "little") + b"SYM"
+            + (3).to_bytes(4, "little") + b"uri"
+            + (0).to_bytes(4, "little")
+        )
+        raw = bytearray(166)
+        raw[:82] = mint_base()
+        raw[165] = 1
+        raw.extend((19).to_bytes(2, "little") + len(metadata_value).to_bytes(2, "little") + metadata_value)
+        account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_mint_account(account, mint_address=mint)
+        self.assertEqual(result["status"], "decoded")
+        metadata = result["extensions"][0]["decoded"]
+        self.assertIsNone(metadata["update_authority"])
+        self.assertEqual(metadata["name"], "Name")
+        self.assertEqual(metadata["symbol"], "SYM")
+        self.assertEqual(metadata["uri"], "uri")
+        self.assertTrue(result["metadata_mint_matches_account"])
+        self.assertIsNone(result["metadata_update_authority"])
+
+    def test_token_metadata_mint_mismatch_is_unknown(self):
+        metadata_value = (
+            bytes(32) + bytes([3]) * 32
+            + (0).to_bytes(4, "little") * 3
+            + (0).to_bytes(4, "little")
+        )
+        raw = bytearray(166)
+        raw[:82] = mint_base()
+        raw[165] = 1
+        raw.extend((19).to_bytes(2, "little") + len(metadata_value).to_bytes(2, "little") + metadata_value)
+        account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
+        self.assertEqual(decode_mint_account(account, mint_address="11111111111111111111111111111111")["status"], "unknown")
 
     def test_unknown_extension_region_stays_unknown(self):
         raw = bytearray(166)
