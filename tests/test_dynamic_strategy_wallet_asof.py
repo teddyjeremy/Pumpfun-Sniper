@@ -94,7 +94,7 @@ class WalletAsOfTests(unittest.TestCase):
                 trade("wallet-b", "other-3", 9, True, 100),
                 trade("wallet-c", "current", 20, True, 100),
             ]
-            trades.write_text("".join(json.dumps(x) + "\\n" for x in rows))
+            trades.write_text("".join(json.dumps(x) + "\n" for x in rows))
             launches.write_text("")
             wallet_index, creator_index, _ = build_wallet_history([trades], [launches])
             result = build_context({
