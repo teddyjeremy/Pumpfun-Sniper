@@ -42,6 +42,7 @@ Evaluate two fixed hold horizons:
 - Net multiple at each valid same-component mark:
   `(sell_proceeds_after_pump_fee_and_slippage - entry_transaction_fee - exit_transaction_fee) / stake_lamports`.
 - A confirmed 1.70x touch occurs if a valid mark at or before the horizon produces net multiple >= 1.70.
+- Also record the first valid mark with net multiple <= 0.95 (a -5% net stop) and the first 1.70x target mark. Classify target-before-stop, stop-before-target, same-mark, target-without-prior-stop, or neither observed. A target reached only after the -5% stop is not a viable target-first path under this risk limit.
 - The first observed valid mark at or after the horizon is the deadline mark. A target touch exactly at the deadline counts; a mark arriving after the deadline is only a delayed time-exit mark and does not count as a within-horizon touch.
 - A non-touch is confirmed only if the entry's exact linear component has a valid first observed mark at or after the full horizon.
 - If the exact component has no valid deadline mark, classify the non-touch as unknown/incomplete, not failure.
