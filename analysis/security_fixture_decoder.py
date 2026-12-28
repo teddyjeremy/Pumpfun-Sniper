@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Conservative offline decoders for captured SPL/Token-2022 mint and Pump curves.
 
 This module decodes state only. It never labels a token safe or profitable.
@@ -15,16 +14,85 @@ PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
 MINT_BASE_LEN = 82
 TOKEN_2022_MINT_ACCOUNT_TYPE = 1
+BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _b58encode(data):
+    number = int.from_bytes(data, "big")
+    encoded = ""
+    while number:
+        number, remainder = divmod(number, 58)
+        encoded = BASE58_ALPHABET[remainder] + encoded
+    leading_zeroes = len(data) - len(data.lstrip(b"\\0"))
+    return "1" * leading_zeroes + (encoded or ("" if leading_zeroes else "1"))
+
+
+def _optional_nonzero_pubkey(raw):
+    if len(raw) != 32:
+        raise ValueError("pubkey must contain exactly 32 bytes")
+    return None if raw == bytes(32) else _b58encode(raw)
 
 
 def _coption_pubkey(data, offset):
     tag = struct.unpack_from("<I", data, offset)[0]
     key = data[offset + 4:offset + 36]
     if tag == 0:
-        return {"state": "none", "pubkey_bytes_hex": None}
+        return {"state": "none", "pubkey": None}
     if tag == 1:
-        return {"state": "some", "pubkey_bytes_hex": key.hex()}
+        return {"state": "some", "pubkey": _b58encode(key), "pubkey_bytes_hex": key.hex()}
     return {"state": "unknown", "invalid_option_tag": tag, "pubkey_bytes_hex": key.hex()}
+
+
+def _read_borsh_string(data, cursor):
+    if cursor + 4 > len(data):
+        raise ValueError("truncated_borsh_string_length")
+    length = struct.unpack_from("<I", data, cursor)[0]
+    cursor += 4
+    if length > len(data) - cursor:
+        raise ValueError("borsh_string_length_exceeds_extension")
+    value = data[cursor:cursor + length].decode("utf-8", errors="strict")
+    return value, cursor + length
+
+
+def _decode_metadata_pointer(raw):
+    if len(raw) != 64:
+        raise ValueError("metadata_pointer_extension_must_be_64_bytes")
+    return {
+        "authority": _optional_nonzero_pubkey(raw[:32]),
+        "metadata_address": _optional_nonzero_pubkey(raw[32:]),
+    }
+
+
+def _decode_token_metadata(raw):
+    if len(raw) < 68:
+        raise ValueError("token_metadata_extension_too_short")
+    update_authority = _optional_nonzero_pubkey(raw[:32])
+    mint = _b58encode(raw[32:64])
+    cursor = 64
+    name, cursor = _read_borsh_string(raw, cursor)
+    symbol, cursor = _read_borsh_string(raw, cursor)
+    uri, cursor = _read_borsh_string(raw, cursor)
+    if cursor + 4 > len(raw):
+        raise ValueError("truncated_additional_metadata_count")
+    count = struct.unpack_from("<I", raw, cursor)[0]
+    cursor += 4
+    if count > 10000:
+        raise ValueError("additional_metadata_count_exceeds_safety_limit")
+    additional = []
+    for _ in range(count):
+        key, cursor = _read_borsh_string(raw, cursor)
+        value, cursor = _read_borsh_string(raw, cursor)
+        additional.append({"key": key, "value": value})
+    if cursor != len(raw):
+        raise ValueError("unexpected_trailing_token_metadata_bytes")
+    return {
+        "update_authority": update_authority,
+        "mint": mint,
+        "name": name,
+        "symbol": symbol,
+        "uri": uri,
+        "additional_metadata": additional,
+    }
 
 
 def _parse_tlv(data):
@@ -52,17 +120,31 @@ def _parse_tlv(data):
         end = cursor + length
         if end > len(data):
             return {"status": "unknown", "reason": "extension_length_exceeds_account_data", "account_type": account_type, "extensions": extensions}
-        extensions.append({
+        raw_value = data[cursor:end]
+        entry = {
             "type_id": extension_type,
             "length": length,
-            "raw_value_hex": data[cursor:end].hex(),
+            "raw_value_hex": raw_value.hex(),
             "semantic_decode": "not_implemented",
-        })
+        }
+        try:
+            if extension_type == 18:
+                entry["name"] = "metadata_pointer"
+                entry["decoded"] = _decode_metadata_pointer(raw_value)
+                entry["semantic_decode"] = "decoded"
+            elif extension_type == 19:
+                entry["name"] = "token_metadata"
+                entry["decoded"] = _decode_token_metadata(raw_value)
+                entry["semantic_decode"] = "decoded"
+        except (ValueError, UnicodeDecodeError, struct.error) as exc:
+            entry["semantic_decode"] = "unknown"
+            entry["decode_error"] = str(exc)
+        extensions.append(entry)
         cursor = end
     return {"status": "decoded", "account_type": account_type, "extensions": extensions}
 
 
-def decode_mint_account(account):
+def decode_mint_account(account, mint_address=None):
     if not isinstance(account, dict):
         return {"status": "unknown", "reason": "account_missing"}
     owner = account.get("owner")
@@ -102,6 +184,19 @@ def decode_mint_account(account):
         "extension_parse_reason": tlv.get("reason"),
         "raw": raw,
     }
+    token_metadata = next((e.get("decoded") for e in result["extensions"] if e.get("type_id") == 19 and e.get("semantic_decode") == "decoded"), None)
+    pointer = next((e.get("decoded") for e in result["extensions"] if e.get("type_id") == 18 and e.get("semantic_decode") == "decoded"), None)
+    result["metadata_pointer"] = pointer
+    result["metadata_update_authority"] = token_metadata.get("update_authority") if token_metadata else None
+    result["metadata_mint_matches_account"] = (
+        token_metadata.get("mint") == mint_address if token_metadata and mint_address else None
+    )
+    if any(e.get("semantic_decode") == "unknown" for e in result["extensions"]):
+        result["status"] = "unknown"
+        result["reason"] = "one_or_more_extension_payloads_failed_semantic_decode"
+    if token_metadata and mint_address and token_metadata.get("mint") != mint_address:
+        result["status"] = "unknown"
+        result["reason"] = "token_metadata_mint_does_not_match_containing_mint"
     if result["mint_authority"]["state"] == "unknown" or result["freeze_authority"]["state"] == "unknown":
         result["status"] = "unknown"
     return result
@@ -142,6 +237,23 @@ def decode_bonding_curve_account(account):
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
+    # These offsets match the existing repository decoder, but are still
+    # version-scoped. Preserve bytes even when an appended field is absent.
+    if len(data) >= 81:
+        result["creator_pubkey"] = _b58encode(data[49:81])
+    if len(data) >= 82:
+        result["is_mayhem_mode"] = data[81] == 1
+    if len(data) >= 83:
+        result["is_cashback_coin"] = data[82] == 1
+    if len(data) >= 115:
+        result["quote_mint"] = _b58encode(data[83:115])
+    if len(data) >= 123:
+        result["creator_fee_bps_raw"] = str(struct.unpack_from("<Q", data, 115)[0])
+    if len(data) >= 124:
+        result["can_edit_creator_fee"] = data[123] == 1
+    if len(data) >= 125:
+        result["is_holder_reward"] = data[124] == 1
+    result["uninterpreted_trailing_bytes_after_known_prefix_hex"] = data[125:].hex() if len(data) > 125 else ""
     return result
 
 
@@ -152,7 +264,7 @@ def decode_snapshot(snapshot):
         roles = item.get("roles", [])
         for role in roles:
             if role.get("role") == "mint":
-                decoded = decode_mint_account(account)
+                decoded = decode_mint_account(account, mint_address=role.get("mint"))
             elif role.get("role") == "bonding_curve":
                 decoded = decode_bonding_curve_account(account)
             else:
@@ -174,6 +286,7 @@ def decode_snapshot(snapshot):
         "items": output,
         "interpretation": (
             "Decoder output only. Authority values and extensions are not policy decisions. "
-            "Metadata authority, LP disposition, migration linkage and sellability remain unverified."
+            "Metadata update authority is decoded for Token-2022; Metaplex metadata, LP disposition "
+            "and sellability remain unverified."
         ),
     }
