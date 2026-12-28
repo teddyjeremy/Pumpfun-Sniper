@@ -14,9 +14,9 @@ This module adds a point-in-time wallet-history context join for the paired chai
 ## Wallet context
 
 For each decision, the output reports the prior-history coverage of the external wallets observed in that mint's causal chain prefix, including:
-- prior trade count, buys, sells, distinct mints and SOL flow aggregates;
+- prior trade count, buys, sells and SOL flow aggregates, with current-mint activity separated from cross-mint history;
 - share of prior-history wallets with multi-mint participation, sell-heavy activity or prior TradeEvent creator-role observations;
-- prior launch count for the declared launch creator;
+- prior launch count for the declared launch creator, excluding the current mint;
 - explicit coverage and missing-history semantics.
 
 This is descriptive point-in-time context, not a wallet-quality score. Gross SOL flow is not PnL. Creator-role observations do not prove beneficial ownership. No wallet is called profitable, skilled, insider or bot from this dataset alone.
