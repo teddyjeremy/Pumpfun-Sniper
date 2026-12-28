@@ -32,7 +32,7 @@ jobs:
           name: pumpfun-raw-52148521337-1
           repository: teddyjeremy/Pumpfun-Sniper
           run-id: 52148521337
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           path: artifacts/run13
       - name: Locate existing archive inputs
         id: inputs
@@ -48,14 +48,14 @@ jobs:
       - name: Build causal features and all observed future reserve states
         run: |
           python analysis/dynamic_strategy_paired_dataset.py \
-            --launches "\${{ steps.inputs.outputs.launches }}" \
-            --trade-events "\${{ steps.inputs.outputs.trades }}" \
+            --launches "${{ steps.inputs.outputs.launches }}" \
+            --trade-events "${{ steps.inputs.outputs.trades }}" \
             --output-dir paired-causal-run13
       - name: Upload paired dataset and coverage summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paired-causal-run13-\${{ github.run_id }}-\${{ github.run_attempt }}
+          name: paired-causal-run13-${{ github.run_id }}-${{ github.run_attempt }}
           path: paired-causal-run13/
           if-no-files-found: error
           retention-days: 30
