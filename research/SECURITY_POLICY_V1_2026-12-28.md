@@ -1,0 +1,27 @@
+# Security policy v1 — conservative fact mapping
+
+Status: implemented as an offline, deterministic evaluator; not integrated into a live bot or collector.
+
+## Policy contract
+
+`analysis/security_policy_v1.py` accepts already-decoded mint/curve facts plus explicit migration, liquidity and sell-simulation proofs. It does not call RPC, derive PDAs, infer missing fields, or manufacture provenance. The caller must separately retain the evidence contract's source, account, provider, timestamp and slot metadata.
+
+- A verified mint or freeze authority is a hard reject.
+- Only the original SPL Token and Token-2022 program owners are recognized. Unsupported/malformed token state abstains.
+- Token-2022 extensions are allowlisted only when their complete semantic decoders exist: MetadataPointer (18) and TokenMetadata (19). Every other extension currently abstains, not passes. Token-2022 supports behavior-changing extensions including permanent delegate, transfer fees, transfer hooks and pausing.
+- Token-2022 metadata must point to the mint itself, match the mint, and have no pointer or update authority. Legacy SPL metadata remains unknown until a Metaplex metadata decoder proves the mint binding and immutable state.
+- A curve passes only when the pinned full IDL layout is decoded, PDA derivation was independently verified, native SOL is the quote asset, and reserves are positive.
+- Migration passes only with explicit verified curve or pool linkage. Pre-migration liquidity is `not_applicable` only with verified `not_migrated` state and curve linkage.
+- Canonical LP burn requires both transaction-level burn proof and supply reconciliation. A third-party lock requires supported program, verified lock account, full LP-supply coverage, and verified withdrawal restrictions.
+- Sellability requires a successful simulation with route, exact input size and simulation slot. A pass means only that this instruction path simulated at that snapshot; it does not guarantee a future fill.
+- Any unknown required check abstains. No profitability signal is emitted.
+
+## Why the allowlist is narrow
+
+Solana documents Token-2022 extensions that can alter transfer behavior, supply control, holder balances or transfer availability. Permanent Delegate can move or burn any holder's tokens; transfer-fee, transfer-hook and pausable extensions also affect execution. Until each extension has a decoder, semantics and tests, it cannot be silently accepted. See [Solana Permanent Delegate](https://solana.com/developers/docs/tokens/extensions/permanent-delegate), [Metadata Pointer and Token Metadata](https://solana.com/developers/docs/tokens/extensions/metadata), and [Token-2022 extensions overview](https://solana.com/developers/docs/tokens/extensions).
+
+## Current limitations
+
+This evaluator is not yet wired to raw fixtures or candidate screening. Current Run13 snapshots are later than launch, so they cannot establish historical entry-time security state. Legacy Metaplex metadata, PDA derivation verification, additional extension decoders, historical pool/locker proofs and executable sell simulation remain separate tasks. The bounded PumpSwap example's LP residual is unreconciled, so it must abstain under this policy.
+
+No live trading, wallet signing, Session 6 access, or new RPC collection is involved.
