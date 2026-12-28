@@ -191,12 +191,16 @@ class SecurityPolicyV1Tests(unittest.TestCase):
             "idl_fields_complete": True, "base_mint": mint,
             "quote_mint": WSOL_MINT, "creator": expected["pool_authority"],
         }
-        tx = {"status": "verified", "success": True, "pump_migrate_instruction": True,
-              "mint": mint, "pool_address": expected["pool_address"],
+        curve_address = "Curve1111111111111111111111111111111"
+        from analysis.security_fixture_decoder import derive_pump_bonding_curve_pda
+        curve_address = derive_pump_bonding_curve_pda(mint)["address"]
+        tx = {"status": "verified", "success": True, "instruction_program_id": PUMP_PROGRAM,
+              "instruction_discriminator_hex": "9beae792ec9ea21e", "mint": mint,
+              "curve_address": curve_address, "pool_address": expected["pool_address"],
               "signature": "MigrationSignature111", "slot": 12345}
         result = verify_pumpswap_migration_pool(
             mint_address=mint, curve=curve, curve_address_matches=True,
-            pool=pool, pool_address=expected["pool_address"], migration_transaction=tx,
+            curve_address=curve_address, pool=pool, pool_address=expected["pool_address"], migration_transaction=tx,
         )
         self.assertEqual(result["status"], "verified")
         self.assertEqual(result["state"], "migrated")
@@ -210,13 +214,16 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         pool = {"status": "decoded", "owner_program": PUMPSWAP_PROGRAM,
                 "idl_fields_complete": True, "base_mint": mint,
                 "quote_mint": WSOL_MINT, "creator": expected["pool_authority"]}
+        from analysis.security_fixture_decoder import derive_pump_bonding_curve_pda
+        curve_address = derive_pump_bonding_curve_pda(mint)["address"]
         args = {"mint_address": mint, "curve": curve, "curve_address_matches": True,
-                "pool": pool, "pool_address": expected["pool_address"],
-                "migration_transaction": None}
+                "curve_address": curve_address, "pool": pool,
+                "pool_address": expected["pool_address"], "migration_transaction": None}
         self.assertEqual(verify_pumpswap_migration_pool(**args)["status"], "unknown")
         args["migration_transaction"] = {
-            "status": "verified", "success": True, "pump_migrate_instruction": True,
-            "mint": mint, "pool_address": expected["pool_address"],
+            "status": "verified", "success": True, "instruction_program_id": PUMP_PROGRAM,
+            "instruction_discriminator_hex": "9beae792ec9ea21e",
+            "mint": mint, "curve_address": curve_address, "pool_address": expected["pool_address"],
             "signature": "MigrationSignature111", "slot": 12345,
         }
         args["pool_address"] = "WrongPoolAddress111"
