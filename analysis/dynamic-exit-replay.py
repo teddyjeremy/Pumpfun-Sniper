@@ -195,22 +195,23 @@ def external_flow(events, launch_creator=None):
             sells += 1
     return net, sells
 
+def load_launch_creator_map(launches_path):
+    """Load immutable creator_arg identities; never infer them from mutable trade rows."""
+    if not launches_path:
+        raise ValueError("a launches.jsonl file is required for creator-safe dynamic replay")
+    return BASE.load_launch_creators(launches_path)
+
+
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
-                  max_fixed_fee_share_pct=None, network_fee_mode="fixed"):
-    rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
+                  max_fixed_fee_share_pct=None, network_fee_mode="fixed",
+                  launches_path=None):
+    launch_creator_by_mint = load_launch_creator_map(launches_path)
+    rows = BASE.load_raw(raw_path, exit_horizon_ms=0,
+                         launch_creators=launch_creator_by_mint)
     fee_records, fee_index_coverage = FEE_ESTIMATOR.build_fee_index(rows)
-    raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
-    launch_creator_by_mint = {}
-    for line, row in sorted(raw_by_line.items(), key=lambda item: (
-        int(item[1].get("slot") or 2**63 - 1), int(item[0])
-    )):
-        classification = row.get("classification") or []
-        if row.get("is_create_transaction") or "create" in classification:
-            if row.get("mint") and row.get("creator"):
-                launch_creator_by_mint.setdefault(str(row["mint"]), str(row["creator"]))
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
@@ -1167,6 +1168,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--trade-events", required=True)
     parser.add_argument("--reserve-chains", required=True)
+    parser.add_argument("--launches", required=True,
+                        help="launches.jsonl with immutable creator_arg identities")
     parser.add_argument("--output", required=True)
     parser.add_argument("--stake-usd", type=float, default=1.0,
                         help="Fixed stake, or maximum stake when --sizing-mode depth_cap")
