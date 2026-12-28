@@ -145,12 +145,12 @@ def build_label_rows(decisions_path, states_path, replay_path):
         if not mint or mint in seen_mints:
             raise ValueError("duplicate or missing mint in one-candidate-per-mint replay")
         seen_mints.add(mint)
+        if outcome.get("dynamic_exit_status") != "resolved":
+            coverage["unresolved_or_censored_candidates"] += 1
+            continue
         decision = decisions.get(outcome.get("decision_id"))
         if not decision:
             coverage["missing_entry_decision"] += 1
-            continue
-        if outcome.get("dynamic_exit_status") != "resolved":
-            coverage["unresolved_or_censored_candidates"] += 1
             continue
         component = decision.get("as_of_chain_component_id")
         exit_position = outcome.get("exit_chain_position")
@@ -255,7 +255,7 @@ def score_forecast(model, test_rows):
     predicted = [pred["prediction_median_gross_bps"] for _, pred in predictions]
     if not predictions:
         return {"supported_predictions": 0}
-    train_median = statistics.median(r["target_gross_edge_bps"] for r in model.rows)
+    train_median = statistics.median(r["target"] for r in model.rows)
     abs_errors = [abs(p - y) for p, y in zip(predicted, actual)]
     base_errors = [abs(train_median - y) for y in actual]
     q10_covered = sum(y <= p["neighbor_q10_gross_bps"] for (row, p), y in zip(predictions, actual))
