@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch at most the earliest 100 successful transactions for one PumpSwap pool.
+This bounded query is for the documented pool/curve pair only.
 
 One Helius getTransactionsForAddress request only. Ascending order is used to
 look for pool creation/migration evidence. No pagination, retries or key rotation.
