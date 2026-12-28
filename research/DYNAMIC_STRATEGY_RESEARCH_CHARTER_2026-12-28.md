@@ -70,6 +70,10 @@ Every candidate strategy comparison must:
 - Freeze all definitions, features, costs, thresholds and metrics before requesting any independent holdout.
 - Keep Session 6 sealed until the user reviews and approves the applicable protocol.
 
+## 5A. P0 inventory completed
+
+The strategy-critical module and five-session data-coverage inventory is recorded in [Dynamic Strategy P0 Inventory](DYNAMIC_STRATEGY_P0_INVENTORY_2026-12-28.md). It maps reusable code, marks previously tested hypotheses to prevent repetition, records the material execution/coverage gaps, and identifies the next unanswered question as whole-portfolio joint-policy utility rather than another isolated threshold grid.
+
 ## 6. Immediate implementation order
 
 **S0 — Finish P0 inventory/coverage audit.** Reuse existing artifacts. Map each existing script, feature, report and test to the hypotheses above. Identify duplicates and the highest-value unanswered question. No collection, backfill or workflow dispatch.
