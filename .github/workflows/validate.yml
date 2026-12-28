@@ -419,7 +419,7 @@ jobs:
               --launches "$RUN13_LATE_ENTRY_DATA/launches.jsonl" \
               --output "run13-late-entry-${slippage}bps.json" \
               --stake-usd 1 --sol-usd 58 \
-              --fee-mode event --network-fee-mode transaction \
+              --fee-mode event --network-fee-mode prior_slot_p90 \
               --slippage-bps "$slippage" --screen-mode all \
               --entry-min-ms 10000 --entry-max-ms 300000 \
               --exit-horizon-ms 0
