@@ -27,3 +27,8 @@ The offline decoder verifies the PumpSwap program owner and Pool discriminator, 
 ## Limits
 
 This is a current-state documentation example, not one of the eight Run13 launch mints. It does not establish historical state, a Pump.fun migration event, transaction-level LP burn provenance, a third-party locker, or sellability. If the sample's current LP supply and balances do not establish the intended disposition, a later targeted fixture must use a confirmed migrated Run13 token and its canonical pool.
+
+
+## PumpSwap follow-up
+
+A separate official PumpSwap example fixture and its derived Pump.fun curve were captured in two one-request batches. The second capture confirms the pool's base mint, index 0, complete curve and matching `coin_creator`. The earliest transaction history then verified the actual migration instruction and LP burn. See `research/PUMPSWAP_MIGRATION_LP_BURN_PROOF_2026-12-28.md`.
