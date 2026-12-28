@@ -9,7 +9,12 @@ on:
   pull_request:
     paths:
       - "analysis/security_fixture_decoder.py"
+      - "analysis/security_policy_v1.py"
+      - "analysis/security_evidence_contract.py"
+      - "analysis/security_evidence_builder.py"
       - "tests/test_security_fixture_decoder.py"
+      - "tests/test_security_policy_v1.py"
+      - "tests/test_security_evidence_builder.py"
       - ".github/workflows/security-fixtures.yml"
 
 permissions:
@@ -94,11 +99,20 @@ jobs:
           import json, sys
           from pathlib import Path
           from analysis.security_fixture_decoder import decode_snapshot
+          from analysis.security_evidence_builder import build_security_evidence_records
+          from analysis.security_evidence_contract import validate_record
           snapshot = json.loads(Path(sys.argv[1]).read_text())
           decoded = decode_snapshot(snapshot)
+          records = build_security_evidence_records(snapshot, decoded)
           out = Path("security-fixtures/decoded_account_snapshot.json")
+          evidence_out = Path("security-fixtures/security_evidence_records.json")
           out.parent.mkdir(parents=True, exist_ok=True)
           out.write_text(json.dumps(decoded, indent=2) + "\n")
+          evidence_out.write_text(json.dumps(records, indent=2) + "\n")
+          policy_decisions = {}
+          for record in records:
+              decision = record.get("policy_decision", "missing")
+              policy_decisions[decision] = policy_decisions.get(decision, 0) + 1
           print(json.dumps({
               "context_slot": snapshot["context"]["slot"],
               "decoded_items": len(decoded["items"]),
@@ -113,6 +127,9 @@ jobs:
                   x["decoded"].get("metadata_pda_matches") is True
                   for x in decoded["items"] if x["role"] == "metaplex_metadata"
               ),
+              "evidence_records": len(records),
+              "contract_valid_records": sum(not validate_record(record) for record in records),
+              "policy_decisions": policy_decisions,
               "rpc_requests_used_for_this_step": 0
           }))
           PY
@@ -121,7 +138,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pumpfun-security-fixtures-decoded-${{ github.run_id }}-${{ github.run_attempt }}
-          path: security-fixtures/decoded_account_snapshot.json
+          path: security-fixtures/
           if-no-files-found: warn
           retention-days: 30
       - name: Upload raw and decoded security fixtures
