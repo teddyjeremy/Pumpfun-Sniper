@@ -12,13 +12,21 @@ import os
 import sys
 import urllib.request
 from datetime import datetime, timezone
+from solders.pubkey import Pubkey
 from pathlib import Path
 
 PUMPSWAP_PROGRAM = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+BASE_MINT = "7LSsEoJGhLeZzGvDofTdNg7M3JttxQqGWNLo6vWMpump"
+POOL_ADDRESS = "GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J"
 FIXTURE = [
     {
         "address": "GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J",
         "roles": [{"role": "pumpswap_pool"}],
+    },
+    {
+        "address": "CURVE_PDA_PLACEHOLDER",
+        "roles": [{"role": "bonding_curve", "mint": BASE_MINT}],
     },
     {
         "address": "6dpnPD6UWDw5hbJEuPQwnCCMba1JYwHANKuL6GQ6otAH",
@@ -42,7 +50,7 @@ FIXTURE = [
     },
 ]
 MAX_RPC_REQUESTS = 1
-MAX_ACCOUNTS = 6
+MAX_ACCOUNTS = 7
 SOURCE_DOC = "https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_SWAP_README.md"
 
 
@@ -50,9 +58,16 @@ def main():
     api_key = os.environ.get("HELIUS_API_KEY")
     if not api_key:
         raise RuntimeError("HELIUS_API_KEY is not configured; no RPC request was made")
-    pubkeys = [item["address"] for item in FIXTURE]
+    mint = Pubkey.from_string(BASE_MINT)
+    pump_program = Pubkey.from_string(PUMP_PROGRAM)
+    curve_pda, _bump = Pubkey.find_program_address([b"bonding-curve", bytes(mint)], pump_program)
+    fixture = [dict(item) for item in FIXTURE]
+    for item in fixture:
+        if item["address"] == "CURVE_PDA_PLACEHOLDER":
+            item["address"] = str(curve_pda)
+    pubkeys = [item["address"] for item in fixture]
     if len(pubkeys) != MAX_ACCOUNTS or len(set(pubkeys)) != MAX_ACCOUNTS:
-        raise RuntimeError("PumpSwap fixture account list failed its fixed six-account budget")
+        raise RuntimeError("PumpSwap linked fixture account list failed its fixed seven-account budget")
     request_body = {
         "jsonrpc": "2.0",
         "id": "pumpswap-fixture-v1",
@@ -78,7 +93,7 @@ def main():
     if not isinstance(values, list) or len(values) != MAX_ACCOUNTS or not isinstance(context, dict):
         raise RuntimeError("Unexpected getMultipleAccounts response shape")
     accounts = []
-    for item, value in zip(FIXTURE, values):
+    for item, value in zip(fixture, values):
         accounts.append({
             "address": item["address"],
             "roles": item["roles"],
@@ -99,12 +114,13 @@ def main():
             "rpc_requests_used": 1,
             "accounts_max": MAX_ACCOUNTS,
             "accounts_requested": len(accounts),
+            "derived_bonding_curve": str(curve_pda),
             "retry_count": 0,
             "key_rotation": False,
         },
         "accounts": accounts,
         "warning": (
-            "Official documentation example pool; present-day state only. "
+            "Official documentation example pool and its derived Pump.fun bonding curve; present-day state only. "
             "Pool::lp_supply is not current LP mint supply and does not alone prove burn or lock disposition."
         ),
     }
