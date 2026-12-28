@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install JSON Schema validator
-        run: python -m pip install "jsonschema>=4.20,<5"
+      - name: Install test reference implementations
+        run: python -m pip install "jsonschema>=4.20,<5" "solders>=0.21,<1"
       - name: Run security evidence contract and Draft 2020-12 schema tests
         run: python -m unittest tests.test_security_evidence_contract tests.test_security_fixture_decoder tests.test_security_policy_v1 -v
