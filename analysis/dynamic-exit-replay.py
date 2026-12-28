@@ -846,7 +846,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             exit_transaction_fee = transaction_fee["fee_lamports"]
         elif network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
             transaction_fee = hypothetical_network_fee_observation(
-                event, position["fee_records"], network_fee_mode)
+                event, position["fee_records"], network_fee_mode, position.get("fee_cache"))
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
                 continue
@@ -1097,7 +1097,13 @@ def run(args):
             "trailing_rule": "adaptive_trailing_stop activates after +2% peak with 40% base giveback; adaptive_trailing_stop_v2 and adaptive_combined_v3 activate adaptive trailing after +4% peak with 35% base giveback; v3 uses integer-rounded reserve impact; adaptive_combined_v4_precise_depth uses the same v3 rules but unrounded reserve impact ratios; both ratchet a volatility/depth/flow protective stop from entry; all boundaries only tighten; hard loss cap is never widened",
             "limitations": [
                 "constant-product reserve quote approximation, not official SDK quote",
-                ("fixed network fee; no priority fee, ATA/rent or all instruction-specific costs" if args.network_fee_mode == "fixed" else "transaction fees use exact signature observations or strictly prior-slot p90 estimates; ATA/rent and other instruction-specific costs may remain absent"),
+                (
+                    "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs"
+                    if args.network_fee_mode == "fixed" else
+                    "exact observed signature fee used as a proxy, not the hypothetical bot's own fee"
+                    if args.network_fee_mode == "transaction" else
+                    f"strictly prior-slot p{50 if args.network_fee_mode == 'prior_slot_p50' else 90} fee estimate for hypothetical transactions; ATA/rent and other instruction-specific costs may remain absent"
+                ),
                 "receipt-time and missing transaction-index limitations remain",
                 "declared launch creator identity is sourced from launches.jsonl; missing identities fail closed",
                 "unresolved paths are not marked flat or counted as wins/losses",
