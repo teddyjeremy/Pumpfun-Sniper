@@ -142,7 +142,18 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         context = self.context()
         context["utility_inputs"]["expected_gross_edge_bps"] = 250.0
         context["gross_edge_forecast"]["estimate_bps"] = 250.0
-        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        forecast = context["gross_edge_forecast"]
+        approval = {
+            "validation_id": forecast["validation_id"],
+            "validation_protocol": forecast["validation_protocol"],
+            "validation_report_sha256": forecast["validation_report_sha256"],
+            "training_dataset_id": forecast["training_dataset_id"],
+            "validation_dataset_id": forecast["validation_dataset_id"],
+            "minimum_holdout_mints": 10,
+        }
+        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
+                        {("synthetic-contract-fixture", "1"): approval}):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "monitor")
         self.assertLess(result["utility"]["net_utility_lcb_bps"], 0)
 
