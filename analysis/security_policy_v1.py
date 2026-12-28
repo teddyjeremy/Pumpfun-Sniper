@@ -80,8 +80,14 @@ def _metadata_check(mint, mint_address, legacy_metadata):
         if legacy_metadata.get("is_mutable") is not False or "update_authority" not in legacy_metadata:
             return _check("unknown", "legacy_metadata_immutability_not_proven")
         return _check("pass", evidence={"metadata_program": legacy_metadata.get("owner_program"), "is_mutable": False})
+    extension_entries = mint.get("extensions", [])
+    decoded_ids = {e.get("type_id") for e in extension_entries
+                   if isinstance(e, dict) and e.get("semantic_decode") == "decoded"
+                   and isinstance(e.get("decoded"), dict)}
+    if not {18, 19}.issubset(decoded_ids):
+        return _check("unknown", "token2022_metadata_pointer_or_metadata_extension_missing")
     pointer = mint.get("metadata_pointer")
-    metadata = next((e.get("decoded") for e in mint.get("extensions", [])
+    metadata = next((e.get("decoded") for e in extension_entries
                      if isinstance(e, dict) and e.get("type_id") == 19
                      and e.get("semantic_decode") == "decoded"), None)
     if not isinstance(pointer, dict) or not isinstance(metadata, dict):
@@ -149,10 +155,18 @@ def _sellability_check(sellability):
         return _check("unknown", "sell_instruction_simulation_missing")
     if sellability.get("success") is False:
         return _check("fail", "sell_instruction_simulation_failed")
-    required = ("route", "input_amount_raw", "simulation_slot")
-    if sellability.get("success") is not True or any(not sellability.get(field) for field in required):
-        return _check("unknown", "sell_simulation_lacks_route_size_or_slot")
-    return _check("pass", evidence={field: sellability[field] for field in required})
+    route = sellability.get("route")
+    amount = sellability.get("input_amount_raw")
+    slot = sellability.get("simulation_slot")
+    try:
+        amount_value = int(amount)
+    except (TypeError, ValueError):
+        amount_value = 0
+    if (sellability.get("success") is not True or not isinstance(route, str) or not route
+            or amount_value <= 0 or type(slot) is not int or slot < 0):
+        return _check("unknown", "sell_simulation_lacks_valid_route_size_or_slot")
+    return _check("pass", evidence={"route": route, "input_amount_raw": str(amount_value),
+                                    "simulation_slot": slot})
 
 
 def evaluate_security_facts(*, mint_address, mint, curve, curve_address_matches,
