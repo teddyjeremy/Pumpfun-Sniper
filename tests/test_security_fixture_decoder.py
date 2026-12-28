@@ -6,7 +6,7 @@ from analysis.security_fixture_decoder import (
     TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM,
     CURVE_DISCRIMINATOR, PUMPSWAP_POOL_DISCRIMINATOR,
     decode_mint_account, decode_bonding_curve_account,
-    decode_pumpswap_pool_account, decode_token_account, decode_snapshot,
+    decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
 )
 
 
@@ -177,6 +177,22 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["account_space"], 210)
         self.assertIsNone(result["token2022_extension_bytes_hex"])
+
+    def test_token2022_immutable_owner_extension_decodes(self):
+        raw = bytearray(170)
+        raw[108] = 1
+        raw[165] = 2
+        raw[166:170] = (7).to_bytes(2, "little") + (0).to_bytes(2, "little")
+        account = {"owner": TOKEN_2022, "space": 170, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_token_account(account)
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(result["token2022_extensions"][0]["name"], "immutable_owner")
+
+    def test_authority_account_metadata_does_not_claim_wallet_identity(self):
+        account = {"owner": "11111111111111111111111111111111", "lamports": 0, "executable": False, "space": 0, "data": ["", "base64"]}
+        result = decode_authority_account(account)
+        self.assertEqual(result["status"], "account_metadata_only")
+        self.assertIn("cannot distinguish an ordinary wallet", result["interpretation"])
 
     def test_wrong_program_owner_is_not_decoded(self):
         account = {"owner": "wrong", "data": [base64.b64encode(bytes(82)).decode(), "base64"]}
