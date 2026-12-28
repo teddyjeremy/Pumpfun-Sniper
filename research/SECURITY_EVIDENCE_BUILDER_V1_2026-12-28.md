@@ -55,3 +55,10 @@ The builder now invokes `verify_curve_migration_state` using the decoded curve, 
 A full, correctly linked curve with `complete=false` and positive real token reserves proves **not migrated at that observed slot**. The evidence records the exact flag, reserve amount and pinned protocol source. A completed curve (`complete=true`, zero real tokens) is not enough to claim migration; the verifier abstains until the corresponding PumpSwap pool linkage is established. Missing pool account evidence is never interpreted as not migrated.
 
 The builder fixture now verifies that the strict pre-migration result causes liquidity to be marked `not_applicable`, while the overall record still abstains because sellability is unproven. This is point-in-time account evidence, not historical launch-state proof.
+
+
+## Canonical migrated-pool verifier
+
+The offline decoder derives the Pump-owned pool-authority PDA from `["pool-authority", mint]`, then the PumpSwap-owned migration pool PDA from `["pool", u16(0), pool_authority, mint, WSOL]`, matching the pinned Pump `migrate` instruction and PumpSwap IDL. The migration verifier requires the canonical pool address, full PumpSwap account layout, matching base/quote mints, expected pool-authority creator, a completed and PDA-verified curve, and a successful Pump `migrate` instruction proof linked to the same mint, curve and pool. The Pump migration discriminator is `9beae792ec9ea21e`.
+
+The verifier deliberately does not treat an arbitrary pool, a pool account's mere existence, or `complete=true` as migration proof. It is not yet wired into the account-only snapshot builder because the builder currently has no parsed transaction proof input. Until that integration exists, completed curves remain unknown. LP burn/lock disposition and sellability remain separate requirements.
