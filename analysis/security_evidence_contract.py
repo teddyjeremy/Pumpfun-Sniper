@@ -59,8 +59,21 @@ def validate_record(record):
             for field in ("provider", "method"):
                 if not isinstance(source.get(field), str) or not source[field]:
                     errors.append(f"{name}.source.{field} must be a non-empty string")
-        if status == "not_applicable" and not check.get("not_applicable_reason"):
-            errors.append(f"{name}.not_applicable_reason is required")
+        if status == "not_applicable":
+            if name != "liquidity":
+                errors.append(f"{name} cannot be marked not_applicable")
+            if not check.get("not_applicable_reason"):
+                errors.append(f"{name}.not_applicable_reason is required")
+            migration = checks.get("migration") or {}
+            migration_evidence = migration.get("evidence") or {}
+            if (name == "liquidity" and
+                    (migration.get("status") != "pass" or
+                     not isinstance(migration_evidence, dict) or
+                     migration_evidence.get("state") != "not_migrated")):
+                errors.append(
+                    "liquidity may be not_applicable only when a passing migration "
+                    "check explicitly records evidence.state='not_migrated'"
+                )
         if status in {"fail", "unknown", "stale"} and not check.get("reason"):
             errors.append(f"{name}.reason is required for status {status}")
     return errors
