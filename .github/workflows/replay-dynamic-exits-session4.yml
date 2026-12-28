@@ -1,13 +1,7 @@
 name: Dynamic exit replay on archived session 4
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/replay-dynamic-exits-session4.yml"
-      - "analysis/dynamic-exit-replay.py"
-      - "analysis/reserve-transition-reconstruct.py"
-      - "analysis/strict-chain-curve-replay.py"
+  # Archived Session 4 research; manual-only to prevent accidental reruns.
   workflow_dispatch:
 
 permissions:

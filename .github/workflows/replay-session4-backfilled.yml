@@ -1,11 +1,7 @@
 name: Re-evaluate session-4 recovered paths with current dynamic exits
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/replay-session4-backfilled.yml"
-      - "analysis/dynamic-exit-replay.py"
+  # Archived Session 4 research; manual-only to prevent accidental reruns.
   workflow_dispatch:
 
 permissions:
