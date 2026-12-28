@@ -69,6 +69,18 @@ class SecurityEvidenceContractTests(unittest.TestCase):
         self.assertTrue(any("cannot be marked not_applicable" in x
                             for x in validate_record(record)))
 
+    def test_future_slot_evidence_is_rejected_as_noncausal(self):
+        record = valid_record()
+        record["checks"]["bonding_curve"]["observed_slot"] = 124
+        self.assertTrue(any("later than the decision snapshot" in x
+                            for x in validate_record(record)))
+
+    def test_passing_check_requires_evidence_payload(self):
+        record = valid_record()
+        del record["checks"]["mint_authority"]["evidence"]
+        self.assertTrue(any("evidence is required" in x
+                            for x in validate_record(record)))
+
     def test_schema_is_valid_json(self):
         import json
         from pathlib import Path
