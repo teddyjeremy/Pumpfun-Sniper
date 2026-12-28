@@ -34,3 +34,9 @@ The decoder now derives Pump bonding-curve PDAs from `["bonding-curve", mint]` u
 - the overall record abstains while any critical domain remains unknown.
 
 The dedicated `security-evidence-contract` workflow runs the builder tests alongside the schema, policy and decoder tests. No live trading, wallet signing, Session 6 access or historical trade collection is part of this implementation.
+
+
+
+## Real-fixture result
+
+The PR-only re-decode of capture run `52281661712` (workflow run `52282744576`, artifact `18044137729`) built 8 records from the 17 account-role items. All 8 passed `validate_record`; all 8 aggregate policy decisions were `abstain`. Mint authority, freeze authority, token program, extension and metadata checks passed for all eight. Seven bonding-curve checks passed; one remained unknown because its fully decoded curve used a non-SOL quote mint. Migration, liquidity and sellability remained unknown for all eight. This is the expected fail-closed outcome and demonstrates the builder does not convert account-level passes into a full clearance.
