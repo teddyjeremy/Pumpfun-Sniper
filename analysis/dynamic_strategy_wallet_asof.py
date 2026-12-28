@@ -135,7 +135,7 @@ def build_wallet_history(trade_paths, launch_paths):
     return wallet_index, creator_index, counts
 
 
-def wallet_stats(index, decision_slot, current_mint):
+def wallet_stats(index, decision_slot, current_mint=None):
     all_stats = _at(index["all"], decision_slot)
     current_stats = _at(index["per_mint"].get(current_mint), decision_slot)
     distinct = bisect.bisect_left(index["first_mint_slots"], decision_slot)
