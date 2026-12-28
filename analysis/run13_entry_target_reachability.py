@@ -88,24 +88,31 @@ def target_path(chain, entry, hold_ms):
     max_net_pct = None
     max_mark_ms = None
     deadline_mark = False
+    deadline_mark_multiple = None
     marks = 0
     for row in chain:
         elapsed = int(row["elapsed_ms"])
         if elapsed <= int(entry["elapsed_ms"]) or int(row["slot"]) <= int(entry["slot"]):
             continue
-        if elapsed > deadline:
-            break
+        is_deadline_mark = elapsed >= deadline
         exit_tx_fee = tx_fee(row)
         proceeds = sell_quote(tokens, row)
         if exit_tx_fee is None or proceeds is None:
+            # The first observed state at/after the deadline is the time-exit
+            # candidate. If its fee/quote is unavailable, do not skip forward
+            # and substitute a later state.
+            if is_deadline_mark:
+                break
             continue
         net_multiple = (proceeds - entry_tx_fee - exit_tx_fee) / STAKE_LAMPORTS
         net_pct = (net_multiple - 1) * 100
+        if is_deadline_mark:
+            deadline_mark = True
+            deadline_mark_multiple = net_multiple
+            break
         marks += 1
         if max_multiple is None or net_multiple > max_multiple:
             max_multiple, max_net_pct, max_mark_ms = net_multiple, net_pct, elapsed
-        if elapsed >= deadline:
-            deadline_mark = True
 
     if max_multiple is not None and max_multiple >= TARGET_MULTIPLE:
         status = "reached_1_7x"
@@ -117,7 +124,8 @@ def target_path(chain, entry, hold_ms):
         "status": status, "max_net_multiple": max_multiple,
         "max_net_pct": max_net_pct, "max_mark_ms": max_mark_ms,
         "deadline_ms": deadline, "deadline_mark": deadline_mark,
-        "valid_forward_marks": marks,
+        "deadline_mark_net_multiple": deadline_mark_multiple,
+        "valid_forward_marks_before_deadline": marks,
     }
 
 
