@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from analysis.dynamic_strategy_gross_edge import (
-    FEATURES, PriorOnlyGrossEdgeModel, build_label_rows, run_research,
+    FEATURES, PriorOnlyGrossEdgeModel, build_label_rows, run_research, score_forecast,
 )
 
 
@@ -102,6 +102,20 @@ class GrossEdgeResearchTests(unittest.TestCase):
             rows, coverage = build_label_rows(decision_path, state_path, replay_path)
             self.assertEqual(rows, [])
             self.assertEqual(coverage["unresolved_or_censored_candidates"], 1)
+
+    def test_evaluation_rejects_any_training_mint_overlap(self):
+        train = [
+            {"mint": f"train-{i}", "features": feature_values(float(i)),
+             "target_gross_edge_bps": float(i)}
+            for i in range(20)
+        ]
+        model = PriorOnlyGrossEdgeModel().fit(train)
+        test = [
+            {"mint": "train-3", "features": feature_values(2),
+             "target_gross_edge_bps": 5.0}
+        ]
+        with self.assertRaisesRegex(ValueError, "training/evaluation mint overlap"):
+            score_forecast(model, test)
 
     def test_evaluation_compares_against_training_median_baseline(self):
         train = [
