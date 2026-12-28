@@ -219,7 +219,7 @@ def build_context(decision, wallet_index, creator_index):
             max(volumes, default=0) / volume_total if volume_total else None),
         "launch_creator_prior_launch_count": creator["prior_launch_count"],
         "launch_creator_prior_launch_mints": creator["prior_launch_mints"],
-        "launch_creator_prior_trade_events": (
+        "launch_creator_prior_archive_trade_events": (
             creator_wallet_profile["prior_trade_events"] if creator_wallet_profile else None),
         "limitations": [
             "No prior archive observation does not mean a wallet is new.",
@@ -238,7 +238,9 @@ def build_dataset(decisions_path, trade_paths, launch_paths, output_path):
     with open(output_path, "w", encoding="utf-8") as out:
         for _, decision in read_jsonl(decisions_path):
             context = build_context(decision, wallet_index, creator_index)
-            if context["status"] == "pass" and not context["wallets_with_prior_archive_history"]:
+            if (context["status"] == "pass"
+                    and context["external_wallet_count"] > 0
+                    and context["wallets_with_prior_archive_history"] == 0):
                 no_history += 1
             out.write(json.dumps(context, separators=(",", ":")) + "\n")
             count += 1
