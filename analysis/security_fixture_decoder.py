@@ -359,14 +359,15 @@ def decode_token_account(account):
         "delegated_amount_raw": str(struct.unpack_from("<Q", data, 121)[0]),
         "close_authority": close_authority,
         "data_length": len(data),
+        "account_space": account.get("space"),
         "raw_data_sha256": hashlib.sha256(data).hexdigest(),
         "raw_data_base64": encoded,
     }
-    if owner == TOKEN_2022 and len(data) > 165:
+    if owner == TOKEN_2022 and (len(data) > 165 or (isinstance(account.get("space"), int) and account["space"] > 165)):
         result["token2022_account_type"] = data[165] if len(data) > 165 else None
-        result["token2022_extension_bytes_hex"] = data[166:].hex() if len(data) > 166 else ""
+        result["token2022_extension_bytes_hex"] = data[166:].hex() if len(data) > 166 else None
         result["status"] = "partial"
-        result["reason"] = "token2022_token_account_extensions_not_semantically_decoded"
+        result["reason"] = "token2022_token_account_extensions_not_semantically_decoded_or_data_slice_omitted"
     return result
 
 
