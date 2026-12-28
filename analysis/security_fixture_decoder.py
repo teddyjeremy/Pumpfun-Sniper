@@ -12,6 +12,7 @@ TOKEN_LEGACY = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 PUMPSWAP_PROGRAM = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+WSOL_MINT = "So11111111111111111111111111111111111111112"
 PUMPSWAP_POOL_DISCRIMINATOR = bytes.fromhex("f19a6d0411b16dbc")
 CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
 # Pinned to pump-fun/pump-public-docs commit e244b35ba70864c029411e81ed1bbd4dee4d2926.
@@ -223,6 +224,54 @@ def derive_pump_bonding_curve_pda(mint_address):
             if str(exc) != "derived_address_is_on_curve":
                 raise
     raise ValueError("no_valid_pump_bonding_curve_pda_bump")
+
+
+def derive_pumpswap_migration_pool_pda(mint_address):
+    """Derive the canonical PumpSwap pool and authority PDAs used by Pump migrate.
+
+    Pinned Pump IDL seeds:
+      pool authority: ["pool-authority", mint]
+      pool: ["pool", u16(0), pool_authority, mint, WSOL]
+    Both PDAs are owned by the PumpSwap program.
+    """
+    mint_bytes = _b58decode(mint_address)
+    program_bytes = _b58decode(PUMPSWAP_PROGRAM)
+    authority_seeds = [b"pool-authority", mint_bytes]
+    authority = None
+    for bump in range(255, -1, -1):
+        try:
+            address = _create_program_address(authority_seeds + [bytes([bump])], program_bytes)
+            authority = {"address": _b58encode(address), "bump": bump}
+            break
+        except ValueError as exc:
+            if str(exc) != "derived_address_is_on_curve":
+                raise
+    if authority is None:
+        raise ValueError("no_valid_pumpswap_pool_authority_pda_bump")
+
+    pool_seeds = [
+        b"pool",
+        (0).to_bytes(2, "little"),
+        _b58decode(authority["address"]),
+        mint_bytes,
+        _b58decode(WSOL_MINT),
+    ]
+    for bump in range(255, -1, -1):
+        try:
+            address = _create_program_address(pool_seeds + [bytes([bump])], program_bytes)
+            return {
+                "pool_address": _b58encode(address),
+                "pool_bump": bump,
+                "pool_authority": authority["address"],
+                "pool_authority_bump": authority["bump"],
+                "pool_index": 0,
+                "base_mint": mint_address,
+                "quote_mint": WSOL_MINT,
+            }
+        except ValueError as exc:
+            if str(exc) != "derived_address_is_on_curve":
+                raise
+    raise ValueError("no_valid_pumpswap_migration_pool_pda_bump")
 
 
 def decode_bonding_curve_account(account, mint_address=None, curve_address=None):
