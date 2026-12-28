@@ -31,3 +31,11 @@ No live trading, wallet signing, Session 6 access, or new RPC collection is invo
 The offline decoder now derives the canonical Metadata PDA from the exact seeds `["metadata", metadata_program_id, mint]`, searches bumps from 255 downward, and checks off-curve validity with a pure-Python Ed25519 compressed-point decompression check. It decodes the stable MetadataV1 prefix through the seller-fee, creators option, primary-sale and mutability fields; verifies account owner, supplied account address, and embedded mint; and preserves the raw account hash/base64. It intentionally does not decode newer optional trailing metadata fields because the security policy only relies on the fully decoded prefix.
 
 The decoder can be invoked directly or through the `metaplex_metadata` role in `decode_snapshot`. A wrong owner, wrong PDA, malformed Borsh prefix or mint mismatch returns unknown. The unit test compares the locally derived PDA against the independent `solders` implementation, installed only in CI as a test reference; production decoder code has no solders dependency.
+
+
+
+## Evidence builder and Pump curve PDA verification
+
+The decoder now derives the Pump bonding-curve PDA from `["bonding-curve", mint]` and records the expected address, bump and exact match. The dedicated security CI checks both Pump and Metaplex PDA derivation against the independent solders implementation; production code has no solders runtime dependency.
+
+`analysis/security_evidence_builder.py` converts decoded snapshot items into contract-shaped records with source account/program, provider, method, timestamp, slot, decoder version and capture kind. It deliberately leaves migration, LP disposition and sellability unknown when the account snapshot does not prove them. Therefore the sample Run13 legacy SPL mint can have verified mint/freeze/metadata/curve checks while the overall record still abstains. See `research/SECURITY_EVIDENCE_BUILDER_V1_2026-12-28.md`.
