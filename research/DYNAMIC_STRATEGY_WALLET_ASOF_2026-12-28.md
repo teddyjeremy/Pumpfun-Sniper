@@ -8,7 +8,7 @@ This module adds a point-in-time wallet-history context join for the paired chai
 - A wallet event is considered prior only when its slot is strictly lower than the decision slot.
 - Every event in the same slot as the decision is excluded because the archive has no usable transaction index for global same-slot ordering.
 - Later slots are excluded.
-- Prior creator launches use the same strict-lower-slot rule.
+- Prior creator launches use the same strict-lower-slot rule and exclude the current mint's own launch record.
 - "No prior archive history" is not labelled "new wallet"; the archive may not contain the wallet's earlier activity.
 
 ## Wallet context
