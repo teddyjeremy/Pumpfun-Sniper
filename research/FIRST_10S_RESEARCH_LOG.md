@@ -973,3 +973,21 @@ Audited the 29 `adaptive_combined_v6_launch_creator_aware` hard-loss exits from 
 **Next question, not yet a strategy rule:** test whether already-collected, strictly pre-entry features distinguish single-sell-vulnerable launches after controlling for launch age and reserve depth. Treat this as a small-sample adverse-outcome diagnostic only; no thresholds may be selected or promoted from this same Run 13 sample. If the feature coverage or sample is inadequate, record the result as inconclusive rather than manufacturing a gate.
 
 Reproducible audit: `analysis/run13_hard_loss_sell_event_audit.py`; CI [run 52261111840](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52261111840). Research-only; no new collection, RPC, backfill, wallet signing, or live trading. Session 6 remains sealed.
+
+
+## 2026-12-28 — Run 13 pre-entry features versus single-sell hard-loss outcomes
+
+A matched adverse-outcome diagnostic was run on the same 90 entries used by the Run 13 adaptive-v6 dynamic-exit replay.
+
+- Outcome labels: 29 hard-loss-cap exits, 52 other resolved exits, and 9 unresolved positions. Unresolved entries remained a separate group, not safe controls.
+- One-to-one matching without replacement used fixed tolerances of ±500ms entry age and 20% relative post-entry virtual SOL reserve. 28/29 hard-loss cases matched; median age gap 63ms and median reserve-depth gap 3.01%.
+- Compared eight already-defined pre-entry features at 500ms and 2,000ms: external buy/sell/net SOL, unique/effective buyers, top-buyer share, buy-flow decay and reserve-price multiple.
+- Paired sign-flip permutation tests with BH correction across 16 comparisons found no surviving feature; minimum q=0.344.
+- At 500ms, hard-loss cases actually had higher median external buy volume (5.486 vs 3.727 SOL) and buyer count (6 vs 4), while top-buyer share was lower (32.9% vs 36.7%). These are not robust differences after correction.
+- Strong early buying did not protect these entries from a later single-sell shock. Do not turn the nominal 500ms buy-volume result into a filter (p=0.048, BH q=0.344).
+
+**Decision:** no pre-entry feature gate or exit rule is promoted. Do not repeat the simple sell-pressure, buyer concentration, creator or wallet thresholds already tested. Keep the nine unresolved entries distinct.
+
+**Next distinct research direction:** the prior Run 13 matched entry replay only considered entries before 10 seconds. The user's broader intended entry window extends to five minutes. Research event-driven entry opportunities from 10 seconds through 5 minutes on the existing complete-ten-minute Run 13 exact reserve chains, with causal pre-entry features, no fixed holding timer, realistic fees/slippage, next-executable fills, and unresolved coverage. Pre-register variants and do not tune to maximize trade count.
+
+Reproducible script: `analysis/run13_preentry_hardloss_vulnerability.py`; validation [run 52262346960](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52262346960). No new collection, RPC, backfill, wallet signing, live trading, or Session 6 access.
