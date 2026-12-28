@@ -65,9 +65,9 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         mint = "11111111111111111111111111111111"
         metadata_value = (
             bytes(32) + bytes(32)
-            + (4).to_bytes(4, "little") + b"Name"
-            + (3).to_bytes(4, "little") + b"SYM"
-            + (3).to_bytes(4, "little") + b"uri"
+            + (24).to_bytes(4, "little") + b"Name" + bytes(20)
+            + (8).to_bytes(4, "little") + b"SYM" + bytes(5)
+            + (8).to_bytes(4, "little") + b"uri" + bytes(5)
             + (0).to_bytes(4, "little")
         )
         raw = bytearray(166)
