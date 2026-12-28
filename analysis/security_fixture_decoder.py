@@ -232,15 +232,16 @@ def derive_pumpswap_migration_pool_pda(mint_address):
     Pinned Pump IDL seeds:
       pool authority: ["pool-authority", mint]
       pool: ["pool", u16(0), pool_authority, mint, WSOL]
-    Both PDAs are owned by the PumpSwap program.
+    The pool-authority PDA is owned by Pump; the pool PDA is owned by PumpSwap.
     """
     mint_bytes = _b58decode(mint_address)
-    program_bytes = _b58decode(PUMPSWAP_PROGRAM)
+    authority_program_bytes = _b58decode(PUMP_PROGRAM)
+    pool_program_bytes = _b58decode(PUMPSWAP_PROGRAM)
     authority_seeds = [b"pool-authority", mint_bytes]
     authority = None
     for bump in range(255, -1, -1):
         try:
-            address = _create_program_address(authority_seeds + [bytes([bump])], program_bytes)
+            address = _create_program_address(authority_seeds + [bytes([bump])], authority_program_bytes)
             authority = {"address": _b58encode(address), "bump": bump}
             break
         except ValueError as exc:
@@ -258,7 +259,7 @@ def derive_pumpswap_migration_pool_pda(mint_address):
     ]
     for bump in range(255, -1, -1):
         try:
-            address = _create_program_address(pool_seeds + [bytes([bump])], program_bytes)
+            address = _create_program_address(pool_seeds + [bytes([bump])], pool_program_bytes)
             return {
                 "pool_address": _b58encode(address),
                 "pool_bump": bump,
