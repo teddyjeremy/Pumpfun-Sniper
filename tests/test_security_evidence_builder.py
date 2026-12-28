@@ -24,7 +24,7 @@ def snapshot_inputs(metadata=True, curve_pda=True):
         "status": "decoded", "owner_program": PUMP_PROGRAM,
         "idl_fields_complete": True, "curve_pda_matches": curve_pda,
         "quote_mint": SYSTEM_PROGRAM, "virtual_sol_reserves": "100",
-        "real_token_reserves": "200",
+        "real_token_reserves": "200", "complete": False,
     }
     items = [
         {"mint": MINT, "role": "mint", "address": MINT,
@@ -64,8 +64,10 @@ class SecurityEvidenceBuilderTests(unittest.TestCase):
         self.assertEqual(record["checks"]["freeze_authority"]["status"], "pass")
         self.assertEqual(record["checks"]["metadata_authority"]["status"], "pass")
         self.assertEqual(record["checks"]["bonding_curve"]["status"], "pass")
-        self.assertEqual(record["checks"]["migration"]["status"], "unknown")
-        self.assertEqual(record["checks"]["liquidity"]["status"], "unknown")
+        self.assertEqual(record["checks"]["migration"]["status"], "pass")
+        self.assertEqual(record["checks"]["migration"]["evidence"]["complete"], False)
+        self.assertEqual(record["checks"]["liquidity"]["status"], "not_applicable")
+        self.assertIn("pump-public-docs", record["checks"]["migration"]["evidence"]["protocol_semantics_source"])
         self.assertEqual(record["checks"]["sellability"]["status"], "unknown")
         self.assertEqual(record["policy_decision"], "abstain")
         self.assertEqual(record["contract_evaluation"]["status"], "abstain")
