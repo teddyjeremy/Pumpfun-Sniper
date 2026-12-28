@@ -195,22 +195,36 @@ def external_flow(events, launch_creator=None):
             sells += 1
     return net, sells
 
+def load_launch_creator_map(launches_path):
+    """Load immutable creator_arg identities; never infer them from mutable trade rows."""
+    if not launches_path:
+        raise ValueError("a launches.jsonl file is required for creator-safe dynamic replay")
+    return BASE.load_launch_creators(launches_path)
+
+
+def normalize_chain_entry(chain_event, entry_candidate):
+    """Adapt reconstructed chain state to the dynamic replay's normalized row shape."""
+    normalized = dict(chain_event)
+    normalized["_post"] = tuple(int(value) for value in chain_event["post_state"])
+    normalized["_slot"] = int(chain_event["slot"])
+    normalized["_ms"] = int(chain_event["elapsed_ms"])
+    normalized["_line"] = int(chain_event["input_line"])
+    # The triggering wallet belongs to the candidate trade, even when the
+    # executable post-transaction state is represented by a later row.
+    normalized["_wallet"] = entry_candidate.get("_wallet")
+    return normalized
+
+
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
-                  max_fixed_fee_share_pct=None, network_fee_mode="fixed"):
-    rows = BASE.load_raw(raw_path, exit_horizon_ms=0)
+                  max_fixed_fee_share_pct=None, network_fee_mode="fixed",
+                  launches_path=None):
+    launch_creator_by_mint = load_launch_creator_map(launches_path)
+    rows = BASE.load_raw(raw_path, exit_horizon_ms=0,
+                         launch_creators=launch_creator_by_mint)
     fee_records, fee_index_coverage = FEE_ESTIMATOR.build_fee_index(rows)
-    raw_by_line = {int(line): row for line, row in BASE.read_jsonl(raw_path)}
-    launch_creator_by_mint = {}
-    for line, row in sorted(raw_by_line.items(), key=lambda item: (
-        int(item[1].get("slot") or 2**63 - 1), int(item[0])
-    )):
-        classification = row.get("classification") or []
-        if row.get("is_create_transaction") or "create" in classification:
-            if row.get("mint") and row.get("creator"):
-                launch_creator_by_mint.setdefault(str(row["mint"]), str(row["creator"]))
     chains = BASE.load_chains(chain_path)
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
@@ -261,7 +275,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             ]
             if same_transaction_positions:
                 pos = max(same_transaction_positions)
-        entry = chain[pos]
+        entry = normalize_chain_entry(chain[pos], entry_candidate)
         entry_fee = fixed_fee if fee_mode == "fixed" else event_fee_bps(entry_candidate, None)
         if entry_fee is None:
             coverage["entry_fee_missing"] += 1
@@ -320,7 +334,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["launch_creator_identity_missing_entries"] += 1
         else:
             coverage["launch_creator_identity_available_entries"] += 1
-            if entry.get("user") and str(entry["user"]) == launch_creator:
+            if entry.get("_wallet") and str(entry["_wallet"]) == launch_creator:
                 coverage["launch_creator_selected_entry_count"] += 1
         post_events = chain[pos + 1:]
         post_later_slot = sum(1 for event in post_events
@@ -940,7 +954,8 @@ def run(args):
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
         args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
-        args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode)
+        args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode,
+        args.launches)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -958,6 +973,8 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "launches_file": str(args.launches),
+            "creator_identity_source": "launches.jsonl.creator_arg_or_legacy_creator",
             "sizing_mode": args.sizing_mode,
             "max_stake_usd": args.stake_usd,
             "max_exit_impact_bps": args.max_exit_impact_bps if args.sizing_mode in ("depth_cap", "risk_budget", "session_risk_budget") else None,
@@ -979,7 +996,7 @@ def run(args):
                 "constant-product reserve quote approximation, not official SDK quote",
                 ("fixed network fee; no priority fee, ATA/rent or all instruction-specific costs" if args.network_fee_mode == "fixed" else "transaction fees use exact signature observations or strictly prior-slot p90 estimates; ATA/rent and other instruction-specific costs may remain absent"),
                 "receipt-time and missing transaction-index limitations remain",
-                "creator identity mismatch can contaminate external-flow classification",
+                "declared launch creator identity is sourced from launches.jsonl; missing identities fail closed",
                 "unresolved paths are not marked flat or counted as wins/losses",
                 "resolved-only summaries are selection-biased when unresolved coverage is material",
                 "volatility stop and adaptive trailing stop are uncalibrated research prototypes, not approved risk rules",
@@ -1167,6 +1184,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--trade-events", required=True)
     parser.add_argument("--reserve-chains", required=True)
+    parser.add_argument("--launches", required=True,
+                        help="launches.jsonl with immutable creator_arg identities")
     parser.add_argument("--output", required=True)
     parser.add_argument("--stake-usd", type=float, default=1.0,
                         help="Fixed stake, or maximum stake when --sizing-mode depth_cap")

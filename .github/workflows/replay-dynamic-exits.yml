@@ -1,13 +1,7 @@
 name: Dynamic exit replay on archived session 5
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/replay-dynamic-exits.yml"
-      - "analysis/dynamic-exit-replay.py"
-      - "analysis/reserve-transition-reconstruct.py"
-      - "analysis/strict-chain-curve-replay.py"
+  # Manual-only legacy Session 5 replay. Do not rerun it on research-code changes.
   workflow_dispatch:
 
 permissions:
@@ -34,9 +28,12 @@ jobs:
         shell: bash
         run: |
           TRADE_EVENTS="$(find . -type f -name trade_events.jsonl -print -quit)"
+          LAUNCHES="$(find . -type f -name launches.jsonl -print -quit)"
           test -n "$TRADE_EVENTS"
+          test -n "$LAUNCHES"
           mkdir -p replay-output
           echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          echo "LAUNCHES=$LAUNCHES" >> "$GITHUB_ENV"
           python analysis/reserve-transition-reconstruct.py "$TRADE_EVENTS" --out replay-output
       - name: Run matched dynamic exit policies across slippage sensitivity
         shell: bash

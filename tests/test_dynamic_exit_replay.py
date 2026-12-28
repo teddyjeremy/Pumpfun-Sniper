@@ -1,5 +1,7 @@
 import importlib.util
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 MODULE = Path(__file__).resolve().parents[1] / "analysis" / "dynamic-exit-replay.py"
@@ -427,6 +429,73 @@ class DynamicExitReplayTests(unittest.TestCase):
             self.assertEqual(v6["status"], "unresolved")
         finally:
             mod.BASE.sell_lamports = original
+
+
+    def test_declared_launch_creator_is_immutable_and_excluded_from_external_flow(self):
+        launch = {
+            "mint": "mint-1", "mayhem_mode": False,
+            "creator_arg": "declared-launch-creator",
+            "creator": "legacy-creator", "create_payer": "payer-wallet",
+        }
+        rows = [
+            {
+                "status": "successful", "mayhem_mode": False,
+                "mint": "mint-1", "slot": 10, "elapsed_ms": 100,
+                "sol_amount": 50, "token_amount": 100,
+                "virtual_sol_reserves": 1_000_000,
+                "virtual_token_reserves": 2_000_000,
+                "is_buy": False, "user": "declared-launch-creator",
+                "creator": "mutated-trade-creator",
+                "trade_event_creator": "mutated-trade-creator",
+            },
+            {
+                "status": "successful", "mayhem_mode": False,
+                "mint": "mint-1", "slot": 11, "elapsed_ms": 200,
+                "sol_amount": 20, "token_amount": 40,
+                "virtual_sol_reserves": 1_000_020,
+                "virtual_token_reserves": 1_999_960,
+                "is_buy": True, "user": "external-buyer",
+                "creator": "mutated-trade-creator",
+                "trade_event_creator": "mutated-trade-creator",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            launches_path = Path(directory) / "launches.jsonl"
+            events_path = Path(directory) / "trade_events.jsonl"
+            launches_path.write_text(json.dumps(launch) + "\n", encoding="utf-8")
+            events_path.write_text(
+                "".join(json.dumps(row) + "\n" for row in rows),
+                encoding="utf-8")
+            creator_map = mod.load_launch_creator_map(launches_path)
+            self.assertEqual(creator_map["mint-1"], "declared-launch-creator")
+            loaded = mod.BASE.load_raw(
+                events_path, exit_horizon_ms=0, launch_creators=creator_map)
+            by_user = {row["_wallet"]: row for row in loaded}
+            self.assertFalse(by_user["declared-launch-creator"]["_external"])
+            self.assertTrue(by_user["external-buyer"]["_external"])
+            net, sells = mod.external_flow(
+                loaded, launch_creator=creator_map["mint-1"])
+            self.assertEqual(net, 20)
+            self.assertEqual(sells, 0)
+
+    def test_reconstructed_chain_entry_is_normalized_for_dynamic_replay(self):
+        chain_event = {
+            "input_line": 27, "slot": 123, "elapsed_ms": 2400,
+            "post_state": [900_000, 1_800_000],
+            "user": "later-transaction-row-wallet",
+        }
+        candidate = {"_wallet": "triggering-buyer"}
+        entry = mod.normalize_chain_entry(chain_event, candidate)
+        self.assertEqual(entry["_post"], (900_000, 1_800_000))
+        self.assertEqual(entry["_slot"], 123)
+        self.assertEqual(entry["_ms"], 2400)
+        self.assertEqual(entry["_line"], 27)
+        self.assertEqual(entry["_wallet"], "triggering-buyer")
+
+    def test_dynamic_replay_requires_launch_identity_file(self):
+        with self.assertRaises(ValueError):
+            mod.load_launch_creator_map(None)
+
 
 if __name__ == "__main__":
     unittest.main()
