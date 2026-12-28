@@ -1,20 +1,7 @@
 name: Audit dynamic fixed-fee floor on recovered session 4
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/audit-session4-fixed-fee-floor.yml"
-      - "analysis/dynamic-exit-replay.py"
-      - "tests/test_dynamic_exit_replay.py"
-      - "analysis/adaptive_v5_occupancy_audit.py"
-      - "tests/test_adaptive_v5_occupancy_audit.py"
-      - "analysis/adaptive_exit_independent_shadow.py"
-      - "tests/test_adaptive_exit_independent_shadow.py"
-      - "analysis/adaptive_v5_changed_exit_attribution.py"
-      - "tests/test_adaptive_v5_changed_exit_attribution.py"
-      - "analysis/adaptive_v5_creator_flow_window_audit.py"
-      - "tests/test_adaptive_v5_creator_flow_window_audit.py"
+  # Archived Session 4 research; manual-only to prevent accidental reruns.
   workflow_dispatch:
 
 permissions:
