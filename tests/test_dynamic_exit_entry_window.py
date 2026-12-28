@@ -68,6 +68,25 @@ class DynamicExitEntryWindowTests(unittest.TestCase):
         )
         self.assertEqual(fill_estimate["fee_lamports"], 10_000)
 
+    def test_cached_prior_slot_p90_matches_causal_estimator_and_ignores_same_slot(self):
+        records = {
+            f"prior-{slot}": {"slot": slot, "fee_lamports": 10_000}
+            for slot in range(1, 11)
+        }
+        records["current-trader"] = {"slot": 11, "fee_lamports": 1_611_005_000}
+        cache = mod.build_prior_slot_fee_cache(records, [11, 12])
+        expected_11 = mod.FEE_ESTIMATOR.estimate_prior_slot_fee(records, 11, percentile=90)
+        expected_12 = mod.FEE_ESTIMATOR.estimate_prior_slot_fee(records, 12, percentile=90)
+        self.assertEqual(cache[11]["fee_lamports"], expected_11["fee_lamports"])
+        self.assertEqual(cache[12]["fee_lamports"], expected_12["fee_lamports"])
+        self.assertEqual(cache[11]["fee_lamports"], 10_000)
+        self.assertEqual(cache[12]["fee_lamports"], 10_000)
+        observation = mod.hypothetical_network_fee_observation(
+            {"slot": 11, "signature": "current-trader"},
+            records, "prior_slot_p90", cache
+        )
+        self.assertEqual(observation["fee_lamports"], 10_000)
+
     def test_invalid_entry_window_is_rejected(self):
         with self.assertRaises(ValueError):
             mod.eligible_entry_candidates([], 10, 300_000, 10_000)
