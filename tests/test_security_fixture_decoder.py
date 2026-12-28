@@ -11,7 +11,7 @@ from analysis.security_fixture_decoder import (
     decode_mint_account, decode_bonding_curve_account,
     decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
     METAPLEX_TOKEN_METADATA_PROGRAM, derive_metaplex_metadata_pda,
-    derive_pump_bonding_curve_pda,
+    derive_pump_bonding_curve_pda, derive_pumpswap_migration_pool_pda, WSOL_MINT, PUMPSWAP_PROGRAM,
     decode_metaplex_metadata_account, _b58decode,
 )
 
@@ -137,6 +137,28 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         )
         self.assertEqual(derived["address"], str(reference))
         self.assertEqual(derived["bump"], bump)
+
+    def test_pumpswap_migration_pool_pda_matches_solders_reference(self):
+        try:
+            from solders.pubkey import Pubkey
+        except ImportError:
+            self.skipTest("solders is installed only in the dedicated security contract workflow")
+        mint = "7LSsEoJGhLeZzGvDofTdNg7M3JttxQqGWNLo6vWMpump"
+        program = Pubkey.from_string(PUMPSWAP_PROGRAM)
+        mint_key = Pubkey.from_string(mint)
+        authority, authority_bump = Pubkey.find_program_address(
+            [b"pool-authority", bytes(mint_key)], program
+        )
+        pool, pool_bump = Pubkey.find_program_address(
+            [b"pool", bytes([0, 0]), bytes(authority), bytes(mint_key),
+             bytes(Pubkey.from_string(WSOL_MINT))],
+            program,
+        )
+        derived = derive_pumpswap_migration_pool_pda(mint)
+        self.assertEqual(derived["pool_authority"], str(authority))
+        self.assertEqual(derived["pool_authority_bump"], authority_bump)
+        self.assertEqual(derived["pool_address"], str(pool))
+        self.assertEqual(derived["pool_bump"], pool_bump)
 
     def test_curve_decoder_verifies_supplied_mint_and_curve_pda(self):
         mint = "So11111111111111111111111111111111111111112"
