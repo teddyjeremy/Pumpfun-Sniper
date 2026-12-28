@@ -202,12 +202,15 @@ class EmpiricalNeighborModel:
             values = [number(vector.get(name)) for name in self.feature_names]
             target = number(row.get("target_increment_bps"))
             if target is not None and all(v is not None for v in values):
-                usable.append((values, target))
+                mint = row.get("mint")
+            if not mint:
+                continue
+            usable.append((mint, values, target))
         if not usable:
             self.rows = []
             return self
         for index, name in enumerate(self.feature_names):
-            values = sorted(item[0][index] for item in usable)
+            values = sorted(item[1][index] for item in usable)
             median = statistics.median(values)
             q1 = values[int((len(values) - 1) * 0.25)]
             q3 = values[int((len(values) - 1) * 0.75)]
@@ -224,12 +227,15 @@ class EmpiricalNeighborModel:
         if not self.rows or any(v is None for v in values):
             return {"status": "insufficient_support", "neighbors": 0}
         distances = []
-        for train_values, target in self.rows:
+        nearest_by_mint = {}
+        for mint, train_values, target in self.rows:
             distance = math.sqrt(sum(
                 ((values[i] - train_values[i]) / self.scale[name]) ** 2
                 for i, name in enumerate(self.feature_names)))
-            distances.append((distance, target))
-        distances.sort(key=lambda item: item[0])
+            prior = nearest_by_mint.get(mint)
+            if prior is None or distance < prior[0]:
+                nearest_by_mint[mint] = (distance, target)
+        distances = sorted(nearest_by_mint.values(), key=lambda item: item[0])
         nearest = [target for _, target in distances[:self.k]]
         if len(nearest) < self.min_neighbors:
             return {"status": "insufficient_support", "neighbors": len(nearest)}
@@ -242,6 +248,7 @@ class EmpiricalNeighborModel:
             "continuation_median_bps": statistics.median(nearest),
             "continuation_lower_quartile_bps": q25,
             "nearest_distance": distances[min(self.k, len(distances)) - 1][0],
+            "independent_training_mints": len(nearest_by_mint),
         }
 
 
