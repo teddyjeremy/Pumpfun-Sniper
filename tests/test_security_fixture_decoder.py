@@ -169,6 +169,15 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["amount_raw"], "987654321")
         self.assertEqual(result["state"], "initialized")
 
+    def test_sliced_token2022_account_with_larger_space_is_partial(self):
+        raw = bytearray(165)
+        raw[108] = 1
+        account = {"owner": TOKEN_2022, "space": 210, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_token_account(account)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["account_space"], 210)
+        self.assertIsNone(result["token2022_extension_bytes_hex"])
+
     def test_wrong_program_owner_is_not_decoded(self):
         account = {"owner": "wrong", "data": [base64.b64encode(bytes(82)).decode(), "base64"]}
         self.assertEqual(decode_mint_account(account)["status"], "unknown")
