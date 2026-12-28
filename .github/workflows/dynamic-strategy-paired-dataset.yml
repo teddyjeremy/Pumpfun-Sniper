@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run paired dataset and wallet as-of unit tests
-        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof -v
+        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof tests.test_dynamic_strategy_selective_replay -v
       - name: Download immutable Run13 archive (no RPC)
         uses: actions/download-artifact@v4
         with:
@@ -64,6 +64,12 @@ jobs:
             --trade-events "${{ steps.run13.outputs.trades }}" \
             --launches "${{ steps.run13.outputs.launches }}" \
             --output paired-causal-run13/wallet_intelligence.jsonl
+      - name: Replay selective Run13 entries and event-driven exits
+        run: |
+          python analysis/dynamic_strategy_selective_replay.py \
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --chain-states paired-causal-run13/chain_states.jsonl \
+            --output paired-causal-run13/selective_dynamic_replay.jsonl
       - name: Upload paired Run13 dataset
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,6 +112,12 @@ jobs:
             --trade-events "${{ steps.session5.outputs.trades }}" \
             --launches "${{ steps.session5.outputs.launches }}" \
             --output paired-causal-session5/wallet_intelligence.jsonl
+      - name: Replay selective Session5 entries and event-driven exits
+        run: |
+          python analysis/dynamic_strategy_selective_replay.py \
+            --decisions paired-causal-session5/decision_examples.jsonl \
+            --chain-states paired-causal-session5/chain_states.jsonl \
+            --output paired-causal-session5/selective_dynamic_replay.jsonl
       - name: Upload paired Session5 dataset
         if: always()
         uses: actions/upload-artifact@v4
