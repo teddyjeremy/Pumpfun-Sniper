@@ -73,22 +73,38 @@ jobs:
           from datetime import datetime, timedelta
           from pathlib import Path
           root = Path(sys.argv[1])
-          status = json.loads((root / "collector_status.json").read_text())
-          ended = datetime.fromisoformat(status["ended_at"].replace("Z", "+00:00"))
-          cutoff = ended - timedelta(minutes=10)
+          events = [json.loads(line) for line in (root / "events.jsonl").read_text().splitlines() if line.strip()]
+          started = next(row for row in events if row.get("type") == "collector_started")
+          deadline = (datetime.fromisoformat(started["collection_deadline_at"].replace("Z", "+00:00"))
+                      if started.get("collection_deadline_at") else
+                      datetime.fromisoformat(started["started_at"].replace("Z", "+00:00")) +
+                      timedelta(minutes=int(started["duration_minutes"])))
           launches = [json.loads(line) for line in (root / "launches.jsonl").read_text().splitlines() if line.strip()]
-          eligible = [row for row in launches
-                      if row.get("mayhem_mode") is False
-                      and row.get("notification_received_at")
-                      and datetime.fromisoformat(row["notification_received_at"].replace("Z", "+00:00")) <= cutoff]
-          mints = {row["mint"] for row in eligible}
+          eligible = []
+          windows = {}
+          for row in launches:
+              if row.get("mayhem_mode") is not False or not row.get("notification_received_at"):
+                  continue
+              launch_time = datetime.fromisoformat(row["notification_received_at"].replace("Z", "+00:00"))
+              window_end = launch_time + timedelta(minutes=10)
+              if window_end <= deadline:
+                  eligible.append(row)
+                  windows[row["mint"]] = (launch_time, window_end)
           out = root / "complete-ten-minute"
           out.mkdir(exist_ok=True)
           (out / "launches.jsonl").write_text("".join(json.dumps(row) + "\n" for row in eligible))
           trade_rows = [json.loads(line) for line in (root / "trade_events.jsonl").read_text().splitlines() if line.strip()]
-          selected = [row for row in trade_rows if row.get("mint") in mints and row.get("mayhem_mode") is False]
+          selected = []
+          for row in trade_rows:
+              window = windows.get(row.get("mint"))
+              if row.get("mayhem_mode") is not False or window is None or not row.get("received_at"):
+                  continue
+              received = datetime.fromisoformat(row["received_at"].replace("Z", "+00:00"))
+              if window[0] <= received < window[1]:
+                  selected.append(row)
           (out / "trade_events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in selected))
-          print(json.dumps({"complete_non_mayhem_launches": len(mints), "trade_event_rows": len(selected)}))
+          print(json.dumps({"complete_non_mayhem_launches": len(eligible), "unique_mints": len(windows),
+                            "first_ten_minute_trade_event_rows": len(selected)}))
           PY
           echo "RUN13_DYNAMIC_DATA=$DATA_DIR/complete-ten-minute" >> "$GITHUB_ENV"
 
