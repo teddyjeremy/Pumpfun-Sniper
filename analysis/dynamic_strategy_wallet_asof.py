@@ -218,6 +218,15 @@ def build_context(decision, wallet_index, creator_index):
         "share_prior_multi_other_mint_wallets": (
             sum(value >= 2 for value in other_mint_counts) / len(other_mint_counts)
             if other_mint_counts else None),
+        "mean_prior_other_mint_trade_events_per_history_wallet": (
+            statistics.mean(p["prior_other_mint_trade_events"] for p in other_history)
+            if other_history else None),
+        "mean_prior_distinct_other_mints_per_history_wallet": (
+            statistics.mean(p["prior_distinct_other_mints"] for p in other_history)
+            if other_history else None),
+        "share_prior_multi_other_mint_among_history_wallets": (
+            sum(p["prior_distinct_other_mints"] >= 2 for p in other_history)
+            / len(other_history) if other_history else None),
         "share_prior_other_mint_sell_heavy_wallets": (
             sum(p["prior_other_mint_sell_events"] > p["prior_other_mint_buy_events"]
                 for p in other_history) / len(other_history) if other_history else None),
