@@ -89,6 +89,7 @@ jobs:
           raw_path = next(Path("artifacts/lp-details").rglob("raw_lp_details.json"))
           raw = json.loads(raw_path.read_text())
           decoded = decode_snapshot(raw)
+          Path("lp-holder-details").mkdir(parents=True, exist_ok=True)
           token_accounts = [x["decoded"] for x in decoded["items"] if x["role"] == "token_account"]
           Path("lp-holder-details/redecoded_lp_details.json").write_text(json.dumps(decoded, indent=2) + "\n")
           print(json.dumps({
