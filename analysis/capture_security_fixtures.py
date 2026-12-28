@@ -16,6 +16,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Direct script execution sets sys.path[0] to analysis/, not the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analysis.security_fixture_decoder import derive_metaplex_metadata_pda
 
 TOKEN_LEGACY = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
