@@ -132,6 +132,8 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw.extend(bytes([0xAB]) * 32)
         raw.extend(bytes([0, 0]))
         raw.extend(bytes([0xCD]) * 32)
+        raw.extend((10).to_bytes(8, "little"))
+        raw.extend(bytes([0, 0]))
         raw.extend((11).to_bytes(8, "little"))
         raw.extend((12).to_bytes(8, "little"))
         raw.append(3)
