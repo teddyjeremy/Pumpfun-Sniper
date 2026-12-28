@@ -221,13 +221,14 @@ def hypothetical_network_fee_observation(event, fee_records, network_fee_mode, f
     """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
     if network_fee_mode == "transaction":
         return FEE_ESTIMATOR.fee_for_event(event, fee_records)
-    if network_fee_mode == "prior_slot_p90":
+    if network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
         slot = int(event["slot"])
         if fee_cache is not None and slot in fee_cache:
             return fee_cache[slot]
+        percentile = 50 if network_fee_mode == "prior_slot_p50" else 90
         estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
-            fee_records, slot, percentile=90)
-        return {**estimate, "source": "prior_slot_p90"}
+            fee_records, slot, percentile=percentile)
+        return {**estimate, "source": network_fee_mode}
     raise ValueError(f"unsupported hypothetical network fee mode: {network_fee_mode}")
 
 
@@ -295,6 +296,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         fee_records,
         [event["slot"] for chain in unique_chains.values() for event in chain
          if event.get("slot") is not None],
+        percentile=50 if network_fee_mode == "prior_slot_p50" else 90,
     )
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
@@ -363,7 +365,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                 continue
             entry_transaction_fee = entry_fee_observation["fee_lamports"]
             expected_exit_transaction_fee = exit_fee_estimate["fee_lamports"]
-        elif network_fee_mode == "prior_slot_p90":
+        elif network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
             entry_fee_estimate = fee_cache.get(entry["_slot"])
             exit_fee_estimate = fee_cache.get(entry["_slot"])
             if entry_fee_estimate["fee_lamports"] is None:
@@ -403,7 +405,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if not tokens:
             coverage["entry_quote_failed"] += 1
             continue
-        if network_fee_mode in ("transaction", "prior_slot_p90") and max_fixed_fee_share_pct is not None:
+        if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") and max_fixed_fee_share_pct is not None:
             fee_floor = int(math.ceil((entry_transaction_fee + expected_exit_transaction_fee) * 100.0 / max_fixed_fee_share_pct))
         else:
             fee_floor = fixed_fee_floor_lamports(network_fee_lamports, max_fixed_fee_share_pct)
@@ -508,7 +510,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     launch_creator_flow_policy = policy == "adaptive_combined_v6_launch_creator_aware"
     if entry_proceeds is not None:
         entry_mark = FEE_ESTIMATOR.round_trip_net_pct(entry_proceeds, stake, entry_network_fee, expected_exit_network_fee)
-        if network_fee_mode not in ("transaction", "prior_slot_p90"):
+        if network_fee_mode not in ("transaction", "prior_slot_p50", "prior_slot_p90"):
             entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
         previous_observed_net_pct = entry_mark
         previous_observed_policy_pct = entry_mark + fee_share_pct if fee_independent_policy else entry_mark
@@ -1302,7 +1304,7 @@ def main():
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--network-fee-lamports", type=int, default=65000)
-    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction", "prior_slot_p90"), default="fixed", help="Fixed comparison fee, observed exact-signature fee proxy, or strictly prior-slot p90 fee estimate for hypothetical transactions")
+    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction", "prior_slot_p50", "prior_slot_p90"), default="fixed", help="Fixed comparison fee, observed exact-signature fee proxy, or strictly prior-slot p90 fee estimate for hypothetical transactions")
     parser.add_argument("--max-fixed-fee-share-pct", type=float, default=None,
                         help="Abstain when round-trip fixed network fees exceed this percent of stake")
     parser.add_argument("--fee-bps", type=int, default=95)
