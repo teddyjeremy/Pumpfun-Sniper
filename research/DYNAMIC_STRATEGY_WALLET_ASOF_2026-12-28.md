@@ -26,3 +26,8 @@ This is descriptive point-in-time context, not a wallet-quality score. Gross SOL
 The first integration uses Run 13's archived TradeEvents and launch records. It does not yet join the raw-transaction funding graph. That graph is based on a partial raw transaction subset, so any future funding link must retain evidence coverage and strict pre-decision slot ordering rather than treating missing edges as no relationship.
 
 The output is not wired to the strategy contract or utility estimator. Incremental value must be tested against the paired flow features on chronological later-session holdouts before wallet context can affect entry decisions.
+
+
+## Denominator clarification
+
+Wallet summary metrics now expose their actual coverage denominator in the field names. Means computed from indexed profiles are explicitly labelled `per_indexed_external_wallet`; multi-mint shares are labelled `among_indexed_wallets`; sell-heavy and creator-role shares are labelled `among_cross_mint_history_wallets`. The record also reports `indexed_external_wallet_count` alongside the full observed `external_wallet_count`. This avoids implying that an external wallet absent from the archive index was observed with zero prior activity.
