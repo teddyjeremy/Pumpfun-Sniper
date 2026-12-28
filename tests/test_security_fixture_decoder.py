@@ -62,7 +62,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw.extend((19).to_bytes(2, "little") + len(metadata_value).to_bytes(2, "little") + metadata_value)
         account = {"owner": TOKEN_2022, "data": [base64.b64encode(raw).decode(), "base64"]}
         result = decode_mint_account(account, mint_address=mint)
-        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(result["status"], "decoded", result)
         metadata = result["extensions"][0]["decoded"]
         self.assertIsNone(metadata["update_authority"])
         self.assertEqual(metadata["name"], "Name")
