@@ -69,6 +69,8 @@ def _metadata_check(mint, mint_address, legacy_metadata):
     if not isinstance(mint, dict) or mint.get("status") != "decoded":
         return _check("unknown", "mint_metadata_decode_incomplete")
     if mint.get("owner_program") == TOKEN_LEGACY:
+        if isinstance(legacy_metadata, dict) and legacy_metadata.get("mint") not in (None, mint_address):
+            return _check("fail", "legacy_metadata_mint_mismatch")
         if not isinstance(legacy_metadata, dict) or legacy_metadata.get("status") != "decoded":
             return _check("unknown", "legacy_metaplex_metadata_not_verified")
         if legacy_metadata.get("mint") != mint_address:
