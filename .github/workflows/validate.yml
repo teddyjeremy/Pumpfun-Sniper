@@ -127,19 +127,21 @@ jobs:
           for hold in 60000 300000; do
             OUT="$DATA_DIR/short-hold-$hold"
             python analysis/reserve-transition-reconstruct.py "$OUT/trade_events.jsonl" --out "$OUT/reserve-transition"
-            python analysis/strict-chain-curve-replay.py \
-              --trade-events "$OUT/trade_events.jsonl" \
-              --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
-              --launches "$OUT/launches.jsonl" \
-              --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
-              --fee-bps 95 --fee-mode event --slippage-bps 100 --screen-mode all \
-              --exit-horizon-ms 0 --max-hold-ms "$hold" \
-              --output "$OUT/replay.json"
-            python analysis/short_hold_coverage_audit.py \
-              --trade-events "$OUT/trade_events.jsonl" \
-              --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
-              --replay "$OUT/replay.json" --max-hold-ms "$hold" \
-              --output "$OUT/coverage-audit.json"
+            for mode in all frozen; do
+              python analysis/strict-chain-curve-replay.py \
+                --trade-events "$OUT/trade_events.jsonl" \
+                --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
+                --launches "$OUT/launches.jsonl" \
+                --stake-usd 1 --sol-usd 58 --network-fee-lamports 65000 \
+                --fee-bps 95 --fee-mode event --slippage-bps 100 --screen-mode "$mode" \
+                --exit-horizon-ms 0 --max-hold-ms "$hold" \
+                --output "$OUT/replay-$mode.json"
+              python analysis/short_hold_coverage_audit.py \
+                --trade-events "$OUT/trade_events.jsonl" \
+                --reserve-chains "$OUT/reserve-transition/reserve_chains.jsonl" \
+                --replay "$OUT/replay-$mode.json" --max-hold-ms "$hold" \
+                --output "$OUT/coverage-audit-$mode.json"
+            done
           done
 
       - name: Upload Run 13 short-hold replay reports
@@ -148,8 +150,8 @@ jobs:
         with:
           name: run13-short-hold-replay
           path: |
-            artifacts/run13/**/short-hold-60000/replay.json
-            artifacts/run13/**/short-hold-60000/coverage-audit.json
-            artifacts/run13/**/short-hold-300000/replay.json
-            artifacts/run13/**/short-hold-300000/coverage-audit.json
+            artifacts/run13/**/short-hold-60000/replay-*.json
+            artifacts/run13/**/short-hold-60000/coverage-audit-*.json
+            artifacts/run13/**/short-hold-300000/replay-*.json
+            artifacts/run13/**/short-hold-300000/coverage-audit-*.json
           if-no-files-found: error
