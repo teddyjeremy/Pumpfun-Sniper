@@ -954,3 +954,22 @@ The stop-order replay (workflow run `52237426114`) compared the first net 1.70x 
 - Among the 73 mints with entries at all four snapshots, only one mint (`44PsPxs3...`) reached approximately 1.719x net before the -5% stop, and only at 500ms/1s (same entry transaction).
 
 A later 1.70x touch after the -5% stop is not a viable target-first trade under that risk limit. This one outlier does not establish an entry signal. No feature thresholds are promoted; Session 6 remains sealed.
+
+
+## 2026-12-28 — Run 13 exact-chain hard-loss sell-event audit
+
+Audited the 29 `adaptive_combined_v6_launch_creator_aware` hard-loss exits from the archived Run 13 100bps replay. The audit rematched every `entry_source_line` and `trigger_index` to the original complete-ten-minute cohort's exact linear reserve chains and verified the recorded previous slot/time against the chain.
+
+- 29/29 trigger events were sells, each with a distinct transaction signature.
+- Each previous executable mark-to-trigger interval contained exactly one same-mint reserve event: the triggering sell.
+- 14/29 triggers occurred within 250ms of the previous executable mark; 22/29 within 1s; 8/29 were in the same slot.
+- 19/29 had at least a 5 percentage-point net-mark deterioration; 9/29 had at least 10 points. Mean deterioration was -8.80pp; median -6.28pp.
+- Trigger sell size averaged 2.08 SOL (median 1.65; range 0.43–6.54 SOL). It averaged 4.73% of the pre-trade virtual SOL reserve (median 3.36%; maximum 12.17%).
+
+**Interpretation:** these losses are consistent with single, curve-moving sell transactions rather than a timed exit defect. Exact reserve continuity makes a missed intermediate reserve-changing TradeEvent unlikely between the two adjacent observed states, but does not prove every off-chain or non-reserve notification was delivered. A dynamic exit can only react after the triggering sell is observed.
+
+**Do not repeat:** the research log already covers sell pressure versus bonding-curve depth, single sells versus 250ms bursts, same-mint matched pressure, buy absorption/recovery, pre-entry sell-pressure filters, buyer concentration/second-wave tests, creator behaviour and wallet intelligence. None established a robust standalone entry rule. Do not introduce a fixed sell-size or reserve-pressure gate from these 29 exits.
+
+**Next question, not yet a strategy rule:** test whether already-collected, strictly pre-entry features distinguish single-sell-vulnerable launches after controlling for launch age and reserve depth. Treat this as a small-sample adverse-outcome diagnostic only; no thresholds may be selected or promoted from this same Run 13 sample. If the feature coverage or sample is inadequate, record the result as inconclusive rather than manufacturing a gate.
+
+Reproducible audit: `analysis/run13_hard_loss_sell_event_audit.py`; CI [run 52261111840](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52261111840). Research-only; no new collection, RPC, backfill, wallet signing, or live trading. Session 6 remains sealed.
