@@ -1,6 +1,6 @@
 # Security decoder implementation plan — 2026-12-28
 
-Status: design only; no RPC/Helius reads or new collection performed.
+Status: first bounded fixture capture completed; decoder implementation is partial. One Helius request captured eight mints and eight curves at finalized slot 486960762.
 
 ## Objective
 
@@ -14,7 +14,7 @@ Input: raw mint account response, including owner program, executable flag, lamp
 
 - Dispatch by account owner: original SPL Token program or Token-2022 program. Do not infer the program from the mint address or a launch event.
 - Decode base mint state: initialization, decimals, supply, mint authority and freeze authority.
-- For Token-2022, decode the extension TLV region using the official Token-2022 layout/decoder. Record every extension, its raw bytes, parsed fields and decoder version. Unknown extension type or malformed TLV means unknown/abstain, not pass.
+- Implemented: base mint decode plus Token-2022 TLV boundaries; MetadataPointer (type 18) and TokenMetadata (type 19) decode. Unknown extension types remain raw and force unknown/abstain. Additional Token-2022 extension semantics still need decoders and fixtures.
 - Test both standard SPL and Token-2022 mints. Do not treat "Token-2022" itself as an automatic fail; policy evaluates each extension's actual effect.
 
 Official references:
@@ -25,8 +25,8 @@ Official references:
 ### 2. Metadata authority
 
 Support both metadata forms:
-- Metaplex Token Metadata account and its update-authority/mutability fields.
-- Token-2022 metadata pointer / token metadata extensions.
+- Token-2022 MetadataPointer and TokenMetadata are implemented and tested, including update authority, pointer authority/address, mint binding and strings.
+- Metaplex Token Metadata account and its update-authority/mutability fields remain unimplemented.
 
 Record the metadata account address, owning program, update authority, mutability, URI and decoder version. Do not treat an off-chain URI as authenticated token state. If the token can point to mutable metadata, expose that as a policy input rather than silently labelling it safe or unsafe.
 
@@ -34,8 +34,8 @@ Record the metadata account address, owning program, update authority, mutabilit
 
 - Verify the account owner is the expected Pump program before decoding.
 - Derive the curve PDA from the documented `["bonding-curve", mint]` seeds and compare it with the observed account address.
-- Decode the Anchor discriminator and Borsh state using a pinned IDL/program version.
-- Decode reserve fields, `complete`, creator, Mayhem flag, quote mint and all supported appended fields.
+- Current partial decoder verifies the known discriminator and stable reserve prefix, then decodes the repository's existing creator/Mayhem/cashback/quote-mint/creator-fee flags.
+- It preserves 81 trailing bytes from the captured 206-byte accounts without assigning semantics. A pinned IDL/program version is still required before this is a complete version-aware decoder.
 - Support older shorter account layouts; a missing trailing field must be represented as unavailable/default only where the pinned program documentation explicitly defines that behavior.
 - Treat non-SOL quote mints as a separate quote path. Never feed non-SOL reserve amounts into SOL-only curve math.
 - Determine migration from account state and verified pool linkage, not launch age or an event name alone.
@@ -83,6 +83,12 @@ Every decoder result must include:
 
 Batch related accounts with `getMultipleAccounts` where possible so the snapshot has one returned context slot. Never combine data observed after the decision slot. Cache by account address + slot + decoder version. Persist progress per mint so retries do not duplicate successful reads. Record rate-limit responses and do not rotate keys in a way that hides provider errors or breaches provider limits.
 
+## Fixture results and remaining coverage
+
+The first eight-mint fixture batch contained one legacy SPL mint and seven Token-2022 mints. All eight mint/freeze authorities decoded as absent. All seven Token-2022 samples had metadata pointer and embedded metadata extensions; both pointer authority and metadata update authority were absent, and each embedded metadata mint matched the mint account. The one legacy SPL sample still needs a Metaplex metadata PDA fixture.
+
+All eight bonding curves were present and decoded as incomplete. There was no migrated PumpSwap pool among these samples. One curve used a non-SOL quote mint. Every curve account was 206 bytes, with 81 trailing bytes still uninterpreted. Full findings are in `research/SECURITY_FIXTURE_FINDINGS_2026-12-28.md`.
+
 ## Test fixtures required before live integration
 
 The Run13 TradeEvent archive is not sufficient for these decoders: it lacks raw mint, metadata, bonding-curve and pool account bytes. Before enabling the collector, acquire a small, bounded fixture set covering:
@@ -98,13 +104,11 @@ Each fixture must include the RPC response and slot, not just a decoded explorer
 
 ## Approval boundary and required new data
 
-No new RPC/Helius collection has been performed for this plan. Run13 does not contain the raw account state required to implement and validate these decoders.
+The first bounded current-state fixture capture is complete. Additional account reads are still required for:
+- legacy SPL Metaplex metadata PDA;
+- completed-but-not-migrated curve edge case;
+- migrated canonical PumpSwap pool, LP mint and vault accounts;
+- supported third-party locker examples, if those pools are to be accepted;
+- representative Token-2022 extensions beyond metadata pointer/metadata.
 
-The next implementation stage **does require new, bounded account-state reads** for the fixture matrix above. It does not require reopening Session 6, collecting new trade histories, or backfilling wallet histories. Before any reads begin, approve:
-1. the exact fixture count and token mix;
-2. provider(s) and which of the existing Helius keys or standard Solana RPC endpoint may be used;
-3. a hard request/credit ceiling;
-4. whether only public mainnet account state is allowed;
-5. whether raw responses may be stored as a separate security-fixture artifact.
-
-Until that approval and fixture capture, keep all missing security checks unknown and do not allow the contract to certify a live candidate.
+The user has approved bounded collection, but the first batch's one-request ceiling has been honored. Before the next batch, define a separate one-request batch or a larger explicit ceiling in its workflow; do not silently expand the first budget. No Session 6 access, new trade history, wallet-history backfill, live trading or signing is required.
