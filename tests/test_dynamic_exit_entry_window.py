@@ -45,6 +45,29 @@ class DynamicExitEntryWindowTests(unittest.TestCase):
         )
         self.assertEqual([row["_line"] for row in result], [4])
 
+    def test_prior_slot_p90_ignores_current_traders_exact_priority_fee(self):
+        records = {
+            f"prior-{slot}": {"slot": slot, "fee_lamports": 10_000}
+            for slot in range(1, 11)
+        }
+        records["current-trader"] = {
+            "slot": 11, "fee_lamports": 1_611_005_000
+        }
+        event = {"slot": 11, "signature": "current-trader"}
+        estimate = mod.hypothetical_network_fee_observation(
+            event, records, "prior_slot_p90"
+        )
+        exact_observation = mod.hypothetical_network_fee_observation(
+            event, records, "transaction"
+        )
+        self.assertEqual(estimate["fee_lamports"], 10_000)
+        self.assertEqual(estimate["source"], "prior_slot_p90")
+        self.assertEqual(exact_observation["fee_lamports"], 1_611_005_000)
+        fill_estimate = mod.hypothetical_network_fee_observation(
+            {"slot": 12, "signature": "next-fill"}, records, "prior_slot_p90"
+        )
+        self.assertEqual(fill_estimate["fee_lamports"], 10_000)
+
     def test_invalid_entry_window_is_rejected(self):
         with self.assertRaises(ValueError):
             mod.eligible_entry_candidates([], 10, 300_000, 10_000)
