@@ -25,3 +25,9 @@ Solana documents Token-2022 extensions that can alter transfer behavior, supply 
 This evaluator is not yet wired to raw fixtures or candidate screening. Current Run13 snapshots are later than launch, so they cannot establish historical entry-time security state. Legacy Metaplex metadata, PDA derivation verification, additional extension decoders, historical pool/locker proofs and executable sell simulation remain separate tasks. The bounded PumpSwap example's LP residual is unreconciled, so it must abstain under this policy.
 
 No live trading, wallet signing, Session 6 access, or new RPC collection is involved.
+
+## Metaplex decoder follow-up
+
+The offline decoder now derives the canonical Metadata PDA from the exact seeds `["metadata", metadata_program_id, mint]`, searches bumps from 255 downward, and checks off-curve validity with a pure-Python Ed25519 compressed-point decompression check. It decodes the stable MetadataV1 prefix through the seller-fee, creators option, primary-sale and mutability fields; verifies account owner, supplied account address, and embedded mint; and preserves the raw account hash/base64. It intentionally does not decode newer optional trailing metadata fields because the security policy only relies on the fully decoded prefix.
+
+The decoder can be invoked directly or through the `metaplex_metadata` role in `decode_snapshot`. A wrong owner, wrong PDA, malformed Borsh prefix or mint mismatch returns unknown. The unit test compares the locally derived PDA against the independent `solders` implementation, installed only in CI as a test reference; production decoder code has no solders dependency.
