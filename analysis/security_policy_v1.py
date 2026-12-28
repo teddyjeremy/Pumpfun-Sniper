@@ -3,6 +3,8 @@
 This module evaluates normalized facts; it does not fetch chain state, infer facts,
 or claim that a token is profitable. Missing/unsupported evidence abstains.
 """
+import re
+
 from analysis.security_fixture_decoder import (
     TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT,
     derive_pumpswap_migration_pool_pda, derive_pump_bonding_curve_pda,
@@ -291,9 +293,13 @@ def _sellability_check(sellability):
     route = sellability.get("route")
     amount = sellability.get("input_amount_raw")
     slot = sellability.get("simulation_slot")
-    try:
+    # Raw token amounts must be exact base-10 integers. In Python bool is
+    # an int subclass, and int(1.5) silently truncates; neither is valid evidence.
+    if type(amount) is int:
+        amount_value = amount
+    elif isinstance(amount, str) and re.fullmatch(r"[0-9]+", amount):
         amount_value = int(amount)
-    except (TypeError, ValueError):
+    else:
         amount_value = 0
     if (sellability.get("success") is not True or not isinstance(route, str) or not route
             or amount_value <= 0 or type(slot) is not int or slot < 0):
