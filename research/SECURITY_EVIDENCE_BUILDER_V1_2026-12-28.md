@@ -1,0 +1,36 @@
+# Security evidence builder v1 — 2026-12-28
+
+## Purpose
+
+`analysis/security_evidence_builder.py` connects decoded point-in-time account snapshots to the existing evidence contract and the separately versioned security policy. It is a normalization layer; it does not fetch RPC data, infer missing facts, or make profitability decisions.
+
+## Record construction
+
+For each selected mint, the builder:
+1. Locates the decoded mint, bonding-curve and optional Metaplex metadata items by mint and role.
+2. Uses the decoded Pump curve PDA match, when present, as the curve-linkage fact.
+3. Runs `evaluate_security_facts` from `analysis/security_policy_v1.py`.
+4. Maps each policy check to the evidence contract's required check fields, retaining provider, RPC method, account, program ID, snapshot timestamp, slot, decoder version and observation scope.
+5. Carries the capture kind and launch signature forward so current-state snapshots cannot be mistaken for historical launch-state evidence.
+6. Evaluates the normalized record with `analysis/security_evidence_contract.py`.
+
+## Deliberate abstentions
+
+An account-only snapshot does not prove migration state, LP burn/lock disposition or executable sellability. The builder therefore passes no migration, liquidity or sell-simulation facts into the policy. Those checks remain unknown and the aggregate decision remains abstain even when mint authorities, metadata and curve account linkage pass.
+
+Missing mint, curve or metadata items never create a pass. A missing source is represented explicitly as not observed; no account or program identity is fabricated.
+
+## PDA verification
+
+The decoder now derives Pump bonding-curve PDAs from `["bonding-curve", mint]` using the Pump program ID and the same pure-Python Ed25519 off-curve check used for Metaplex Metadata PDAs. The dedicated security CI test compares this result against `solders`; the production decoder does not depend on solders. `decode_snapshot` records the expected address, bump and match result. The policy only passes the curve check when the full pinned IDL layout and PDA match are both proven.
+
+## Validation
+
+`tests/test_security_evidence_builder.py` verifies:
+- a contract-valid record is built from decoded facts;
+- metadata and curve PDA proofs can pass;
+- migration, liquidity and sellability remain unknown without their own proof;
+- missing metadata or mint/curve facts do not create passes;
+- the overall record abstains while any critical domain remains unknown.
+
+The dedicated `security-evidence-contract` workflow runs the builder tests alongside the schema, policy and decoder tests. No live trading, wallet signing, Session 6 access or historical trade collection is part of this implementation.
