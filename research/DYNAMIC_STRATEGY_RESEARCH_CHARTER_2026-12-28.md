@@ -105,7 +105,7 @@ The contract currently:
 - requires an executable quote for emergency exit and reports abstention if that quote is unavailable;
 - validates point-in-time feature timestamps, chain-component/position provenance and decision reason codes.
 
-This is a policy skeleton, not a complete strategy: it does not compute the utility bound, infer a profitable regime, set thresholds, create quotes or submit transactions. It contains no elapsed-time or maximum-hold exit. It is not yet wired into the walk-forward evaluator.
+This is a policy skeleton, not a complete strategy: it does not compute the utility bound, infer a profitable regime, set thresholds, create quotes or submit transactions. It contains no elapsed-time or maximum-hold exit. It is now wired into the walk-forward evaluator through a fail-closed adapter. The legacy TP/SL expert-ledger utility is kept as a diagnostic and is never promoted to entry net utility. Archived snapshots without explicit security, sellability, execution-cost, capacity and independent utility context abstain by design. See [Walk-forward Strategy Adapter](DYNAMIC_STRATEGY_WALKFORWARD_ADAPTER_2026-12-28.md).
 
 ### Validation
 
