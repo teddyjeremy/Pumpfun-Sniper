@@ -996,7 +996,7 @@ def run(args):
                 "constant-product reserve quote approximation, not official SDK quote",
                 ("fixed network fee; no priority fee, ATA/rent or all instruction-specific costs" if args.network_fee_mode == "fixed" else "transaction fees use exact signature observations or strictly prior-slot p90 estimates; ATA/rent and other instruction-specific costs may remain absent"),
                 "receipt-time and missing transaction-index limitations remain",
-                "creator identity mismatch can contaminate external-flow classification",
+                "declared launch creator identity is sourced from launches.jsonl; missing identities fail closed",
                 "unresolved paths are not marked flat or counted as wins/losses",
                 "resolved-only summaries are selection-biased when unresolved coverage is material",
                 "volatility stop and adaptive trailing stop are uncalibrated research prototypes, not approved risk rules",
