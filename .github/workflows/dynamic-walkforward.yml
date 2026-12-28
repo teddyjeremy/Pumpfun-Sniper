@@ -126,6 +126,20 @@ jobs:
               --output "$dir/short-hold-replay/all-event-slippage-100bps-maxhold-60s.json"
           done
 
+      - name: Audit hard-hold exit chain coverage
+        run: |
+          set -euo pipefail
+          for s in s1 s2 s3 s4 s5; do
+            var="${s^^}_DIR"
+            dir="${!var}"
+            python analysis/short_hold_coverage_audit.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --reserve-chains "$dir/reserve-transition/reserve_chains.jsonl" \
+              --replay "$dir/short-hold-replay/all-event-slippage-100bps-maxhold-60s.json" \
+              --max-hold-ms 60000 \
+              --output "$dir/short-hold-replay/coverage-audit.json"
+          done
+
       - name: Run chronological walk-forward for each slippage assumption
         run: |
           set -euo pipefail
@@ -281,6 +295,9 @@ jobs:
             imported/s3/**/short-hold-replay/*.json
             imported/s4/**/short-hold-replay/*.json
             imported/s5/**/short-hold-replay/*.json
+            imported/s1/**/short-hold-replay/*.json
+            imported/s2/**/short-hold-replay/*.json
+            imported/s3/**/short-hold-replay/*.json
             matched-entry-timing-s*.json
             parsed-stream-metadata-s*.json
             matched-chain-order-entry-timing-s*.json
