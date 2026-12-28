@@ -787,6 +787,13 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 skipped_missing_fee += 1
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
+        elif network_fee_mode == "prior_slot_p90":
+            transaction_fee = FEE_ESTIMATOR.estimate_prior_slot_fee(
+                position["fee_records"], slot, percentile=90)
+            if transaction_fee["fee_lamports"] is None:
+                skipped_missing_fee += 1
+                continue
+            exit_transaction_fee = transaction_fee["fee_lamports"]
         try:
             x, y = map(int, event["post_state"])
         except (KeyError, TypeError, ValueError):
@@ -795,7 +802,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = (FEE_ESTIMATOR.round_trip_net_pct(proceeds, stake, entry_network_fee, exit_transaction_fee)
-                   if network_fee_mode == "transaction" else ((proceeds - 2 * network_fee) / stake - 1) * 100)
+                   if network_fee_mode in ("transaction", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
         if eligible_successors_skipped < exit_delay_states:
             eligible_successors_skipped += 1
             last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
