@@ -82,7 +82,7 @@ class Run13HardLossSellEventAuditTests(unittest.TestCase):
                             "gap_from_previous_observed_net_pct_points": -10,
                             "previous_observed_net_pct": -1, "trigger_net_pct": -11},
                 "trigger_to_fill_gap_pct_points": 0, "exit_net_pct": -11,
-            }]}}
+            }]}}}
         with tempfile.TemporaryDirectory() as tmp:
             chain_path = Path(tmp) / "chains.jsonl"
             replay_path = Path(tmp) / "replay.json"
