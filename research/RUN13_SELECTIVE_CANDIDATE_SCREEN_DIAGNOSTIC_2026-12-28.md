@@ -68,3 +68,32 @@ The next experiment should freeze the feature definition and evaluate it on alre
 Do not optimize for trade count. Do not use the best future state as an executable exit label: it is only an oracle upper bound. Dynamic exit research must compare an executable exit-now estimate with a causal continuation estimate at each observed state, without a fixed maximum holding time.
 
 No new RPC, historical backfill, or Session 6 access was used for this diagnostic. Run 13 and prior archives remain unchanged.
+
+## Session-separated replication on archived Session5
+
+The 2% normalized-flow threshold was carried unchanged from the Run13 diagnostic into the existing Session5 raw archive. This used the archived `pumpfun-raw-51939600353-1` artifact only; no RPC or new collection was performed.
+
+Session5 was rebuilt from raw TradeEvents with the same strict native-SOL quote filter and exact reserve-continuity ordering:
+- 10,569 successful TradeEvent rows were present; 10,364 native-SOL rows were eligible, 205 non-SOL quote rows were excluded, and one invalid/nonpositive reserve transition was excluded.
+- 10,363 unique eligible SOL events reconstructed into 129 linear components across 116 mints.
+- To avoid overweighting mints with disconnected components, the analysis retained one earliest eligible linear component per mint and required at least three observed states. This yielded 84 unique-mint decisions at chain position 1, each with a next observed successor.
+- Launch creator identity came from the archived launch record. External net SOL flow was calculated over the causal chain prefix through position 1, excluding the launch creator and event-creator identities.
+
+| Session5 cohort | Decisions | Mean net bps | Median net bps | Positive next-state rate |
+|---|---:|---:|---:|---:|
+| All eligible position-1 decisions | 84 | -32.4 | -245.7 | 35.7% |
+| Same normalized external net flow > 2% screen | 41 | +214.8 | +123.1 | 63.4% |
+
+The same 65,000-lamport-per-side network-fee proxy at the 0.017241379 SOL stake is about 75.4 bps round trip. After subtracting that proxy, the Session5 candidate mean is approximately +139.4 bps before slippage, delay, failed transactions and execution impact. The baseline mean becomes approximately -107.8 bps.
+
+Within Session5, the same fixed threshold selected 19/42 earlier-slot-half decisions (45.2%) with +209.9 mean / +122.2 median bps and a 68.4% positive rate; in the later half it selected 22/42 (52.4%) with +219.1 mean / +133.1 median bps and a 59.1% positive rate. This is a small within-session consistency check, not another independent session.
+
+**Interpretation:** the normalized external net-buy pressure screen has now shown a directional lift in two separate archived sessions. The threshold was selected from Run13 and then carried unchanged into Session5, so Session5 is the first session-separated replication. It is not sufficient evidence for a live rule: the Session5 cohort is only 84 mints, candidate coverage is still nearly half, and about 36.6% of screened next-state outcomes were negative. The 10th percentile screened outcome was approximately -336 bps.
+
+Session5's older derived `reserve_chains.jsonl` omitted `quote_mint`; it was not used for this replication. The raw archive was rebuilt with the exact native-SOL quote-mint filter so non-SOL reserve units could not contaminate the calculation.
+
+## Remaining eligibility caveats
+
+- The position-1 feature is defined by observed chain position, not a verified wall-clock age from launch. Launch-age eligibility (the intended maximum entry age) still needs to be attached and enforced separately; do not treat this result as proof that every selected observation falls inside the final entry-age gate.
+- Neither session's next-state reserve quote is an executable fill. The strategy must still apply security/sellability evidence, conservative execution-cost bounds, and portfolio capacity before considering a candidate.
+- This screen only identifies a more favourable candidate cohort. It does not solve the exit policy. Exit research remains dynamic: compare executable exit-now value with causal continuation value, with no fixed maximum holding time.
