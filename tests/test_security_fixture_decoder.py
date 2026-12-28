@@ -10,6 +10,8 @@ from analysis.security_fixture_decoder import (
     PUMP_BONDING_CURVE_IDL_LEN, PUMPSWAP_POOL_IDL_LEN,
     decode_mint_account, decode_bonding_curve_account,
     decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
+    METAPLEX_TOKEN_METADATA_PROGRAM, derive_metaplex_metadata_pda,
+    decode_metaplex_metadata_account,
 )
 
 
@@ -280,6 +282,80 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
     def test_wrong_program_owner_is_not_decoded(self):
         account = {"owner": "wrong", "data": [base64.b64encode(bytes(82)).decode(), "base64"]}
         self.assertEqual(decode_mint_account(account)["status"], "unknown")
+
+
+    def _metaplex_metadata_bytes(self, mint, is_mutable=False):
+        return (
+            bytes([4]) + bytes([7]) * 32 + __import__("analysis.security_fixture_decoder", fromlist=["_b58decode"])._b58decode(mint)
+            + (4).to_bytes(4, "little") + b"Name"
+            + (3).to_bytes(4, "little") + b"SYM"
+            + (3).to_bytes(4, "little") + b"uri"
+            + (250).to_bytes(2, "little")
+            + bytes([0]) + bytes([0, int(is_mutable)])
+        )
+
+    def test_metaplex_metadata_pda_matches_solders_reference(self):
+        from solders.pubkey import Pubkey
+        mint = "So11111111111111111111111111111111111111112"
+        derived = derive_metaplex_metadata_pda(mint)
+        reference, bump = Pubkey.find_program_address(
+            [b"metadata", bytes(Pubkey.from_string(METAPLEX_TOKEN_METADATA_PROGRAM)),
+             bytes(Pubkey.from_string(mint))],
+            Pubkey.from_string(METAPLEX_TOKEN_METADATA_PROGRAM),
+        )
+        self.assertEqual(derived["address"], str(reference))
+        self.assertEqual(derived["bump"], bump)
+
+    def test_metaplex_metadata_account_decodes_and_verifies_pda(self):
+        mint = "So11111111111111111111111111111111111111112"
+        pda = derive_metaplex_metadata_pda(mint)["address"]
+        raw = self._metaplex_metadata_bytes(mint, is_mutable=False)
+        account = {"owner": METAPLEX_TOKEN_METADATA_PROGRAM,
+                   "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_metaplex_metadata_account(account, mint, pda)
+        self.assertEqual(result["status"], "decoded", result)
+        self.assertTrue(result["metadata_pda_matches"])
+        self.assertEqual(result["mint"], mint)
+        self.assertFalse(result["is_mutable"])
+        self.assertEqual(result["name"], "Name")
+
+    def test_metaplex_mutable_metadata_is_decoded_as_mutable(self):
+        mint = "So11111111111111111111111111111111111111112"
+        pda = derive_metaplex_metadata_pda(mint)["address"]
+        raw = self._metaplex_metadata_bytes(mint, is_mutable=True)
+        account = {"owner": METAPLEX_TOKEN_METADATA_PROGRAM,
+                   "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_metaplex_metadata_account(account, mint, pda)
+        self.assertEqual(result["status"], "decoded")
+        self.assertTrue(result["is_mutable"])
+
+    def test_metaplex_metadata_rejects_wrong_account_address(self):
+        mint = "So11111111111111111111111111111111111111112"
+        account = {"owner": METAPLEX_TOKEN_METADATA_PROGRAM,
+                   "data": [base64.b64encode(self._metaplex_metadata_bytes(mint)).decode(), "base64"]}
+        result = decode_metaplex_metadata_account(account, mint, "11111111111111111111111111111111")
+        self.assertEqual(result["status"], "unknown")
+        self.assertFalse(result["metadata_pda_matches"])
+
+    def test_metaplex_metadata_rejects_wrong_owner(self):
+        mint = "So11111111111111111111111111111111111111112"
+        pda = derive_metaplex_metadata_pda(mint)["address"]
+        account = {"owner": TOKEN_LEGACY,
+                   "data": [base64.b64encode(self._metaplex_metadata_bytes(mint)).decode(), "base64"]}
+        result = decode_metaplex_metadata_account(account, mint, pda)
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["reason"], "unexpected_metaplex_metadata_program_owner")
+
+    def test_metaplex_metadata_mint_mismatch_is_unknown(self):
+        mint = "So11111111111111111111111111111111111111112"
+        other_mint = "11111111111111111111111111111111"
+        pda = derive_metaplex_metadata_pda(mint)["address"]
+        raw = self._metaplex_metadata_bytes(other_mint)
+        account = {"owner": METAPLEX_TOKEN_METADATA_PROGRAM,
+                   "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_metaplex_metadata_account(account, mint, pda)
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["reason"], "metaplex_metadata_mint_mismatch")
 
     def test_snapshot_output_never_claims_security_pass(self):
         snapshot = {
