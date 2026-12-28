@@ -27,8 +27,8 @@ MARKET_FEATURES = (
 )
 WALLET_FEATURES = (
     "wallet_prior_other_mint_history_coverage",
-    "mean_prior_other_mint_trade_events_per_external_wallet",
-    "share_prior_other_mint_sell_heavy_wallets",
+    "mean_prior_other_mint_trade_events_per_indexed_external_wallet",
+    "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets",
     "launch_creator_prior_launch_count",
 )
 
