@@ -9,6 +9,8 @@ import importlib.util
 import json
 import math
 import statistics
+from bisect import bisect_left
+from collections import defaultdict
 from pathlib import Path
 
 BASE_PATH = Path(__file__).with_name("strict-chain-curve-replay.py")
@@ -215,15 +217,54 @@ def normalize_chain_entry(chain_event, entry_candidate):
     return normalized
 
 
-def hypothetical_network_fee_observation(event, fee_records, network_fee_mode):
+def hypothetical_network_fee_observation(event, fee_records, network_fee_mode, fee_cache=None):
     """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
     if network_fee_mode == "transaction":
         return FEE_ESTIMATOR.fee_for_event(event, fee_records)
     if network_fee_mode == "prior_slot_p90":
+        slot = int(event["slot"])
+        if fee_cache is not None and slot in fee_cache:
+            return fee_cache[slot]
         estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
-            fee_records, int(event["slot"]), percentile=90)
+            fee_records, slot, percentile=90)
         return {**estimate, "source": "prior_slot_p90"}
     raise ValueError(f"unsupported hypothetical network fee mode: {network_fee_mode}")
+
+
+def build_prior_slot_fee_cache(fee_records, current_slots, lookback_slots=32,
+                               minimum_samples=5, percentile=90):
+    """Precompute causal prior-slot fee estimates once for every replay slot."""
+    if percentile not in (50, 90):
+        raise ValueError("percentile must be 50 or 90")
+    fees_by_slot = defaultdict(list)
+    for record in fee_records.values():
+        fees_by_slot[int(record["slot"])].append(int(record["fee_lamports"]))
+    prior_slots = sorted(fees_by_slot)
+    cache = {}
+    for current_slot in set(int(slot) for slot in current_slots):
+        index = bisect_left(prior_slots, current_slot)
+        selected_slots = prior_slots[max(0, index - lookback_slots):index]
+        fees = [
+            fee for slot in selected_slots for fee in fees_by_slot[slot]
+            if slot < current_slot
+        ]
+        if len(fees) < minimum_samples:
+            cache[current_slot] = {
+                "fee_lamports": None, "sample_count": len(fees),
+                "slots_used": len(selected_slots), "percentile": percentile,
+                "reason": "insufficient_prior_slot_fee_samples",
+                "source": "prior_slot_p90" if percentile == 90 else "prior_slot_p50",
+            }
+            continue
+        ordered = sorted(fees)
+        rank = max(1, math.ceil(percentile / 100.0 * len(ordered)))
+        cache[current_slot] = {
+            "fee_lamports": ordered[rank - 1], "sample_count": len(fees),
+            "slots_used": len(selected_slots), "percentile": percentile,
+            "reason": None,
+            "source": "prior_slot_p90" if percentile == 90 else "prior_slot_p50",
+        }
+    return cache
 
 
 def eligible_entry_candidates(rows, screen_slot, entry_min_ms=2000, entry_max_ms=10000):
@@ -249,6 +290,12 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                          launch_creators=launch_creator_by_mint)
     fee_records, fee_index_coverage = FEE_ESTIMATOR.build_fee_index(rows)
     chains = BASE.load_chains(chain_path)
+    unique_chains = {info[0]: info[2] for info in chains.values()}
+    fee_cache = build_prior_slot_fee_cache(
+        fee_records,
+        [event["slot"] for chain in unique_chains.values() for event in chain
+         if event.get("slot") is not None],
+    )
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
     risk_budget_usd = account_equity_usd * risk_budget_pct / 100.0
@@ -317,10 +364,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             entry_transaction_fee = entry_fee_observation["fee_lamports"]
             expected_exit_transaction_fee = exit_fee_estimate["fee_lamports"]
         elif network_fee_mode == "prior_slot_p90":
-            entry_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
-                fee_records, entry["_slot"], percentile=90)
-            exit_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
-                fee_records, entry["_slot"], percentile=90)
+            entry_fee_estimate = fee_cache.get(entry["_slot"])
+            exit_fee_estimate = fee_cache.get(entry["_slot"])
             if entry_fee_estimate["fee_lamports"] is None:
                 coverage["transaction_fee_entry_insufficient"] += 1
                 continue
@@ -383,7 +428,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "entry_candidate_source_line": entry_candidate["_line"],
             "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
-            "network_fee_mode": network_fee_mode, "fee_records": fee_records,
+            "network_fee_mode": network_fee_mode, "fee_records": fee_records, "fee_cache": fee_cache,
             "entry_transaction_fee_lamports": entry_transaction_fee,
             "expected_exit_transaction_fee_lamports": expected_exit_transaction_fee,
             "entry_exit_impact_bps": entry_impact_bps,
@@ -497,7 +542,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
         elif network_fee_mode == "prior_slot_p90":
-            transaction_fee = hypothetical_network_fee_observation(event, position["fee_records"], network_fee_mode)
+            transaction_fee = hypothetical_network_fee_observation(event, position["fee_records"], network_fee_mode, position.get("fee_cache"))
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
                 continue
