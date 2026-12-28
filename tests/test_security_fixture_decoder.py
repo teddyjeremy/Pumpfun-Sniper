@@ -134,6 +134,29 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertFalse(result["idl_fields_complete"])
         self.assertEqual(result["reason"], "account_shorter_than_pinned_current_idl")
 
+    def test_historical_150_byte_curve_is_partial_not_defaulted(self):
+        raw = bytearray(CURVE_DISCRIMINATOR)
+        for n in (100, 200, 300, 400, 500):
+            raw.extend(n.to_bytes(8, "little"))
+        raw.append(1)
+        raw.extend(bytes([0xAB]) * 32)
+        raw.extend(bytes([0, 0]))
+        raw.extend(bytes([0xCD]) * 32)
+        raw.extend((10).to_bytes(8, "little"))
+        raw.extend(bytes([0, 0]))
+        raw.extend((11).to_bytes(8, "little"))
+        raw.extend((12).to_bytes(8, "little"))
+        raw.append(3)
+        raw.extend((14).to_bytes(8, "little"))
+        self.assertEqual(len(raw), 150)
+        account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_bonding_curve_account(account)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["initial_virtual_quote_reserves_raw"], "14")
+        self.assertIsNone(result["post_complete_base_out_raw"])
+        self.assertIsNone(result["created_at_slot"])
+        self.assertFalse(result["idl_fields_complete"])
+
     def test_bonding_curve_decodes_all_fields_from_pinned_idl(self):
         raw = bytearray(CURVE_DISCRIMINATOR)
         for n in (100, 200, 300, 400, 500):
