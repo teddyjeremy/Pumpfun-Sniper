@@ -200,6 +200,7 @@ def build_context(decision, wallet_index, creator_index):
         "history_basis": "strictly_lower_slot_only",
         "same_slot_activity": "excluded_order_ambiguous",
         "external_wallet_count": len(wallets),
+        "indexed_external_wallet_count": len(profiles),
         "wallets_with_prior_archive_history": len(any_history),
         "wallets_without_prior_archive_history": len(wallets) - len(any_history),
         "wallet_prior_history_coverage": len(any_history) / len(wallets) if wallets else None,
@@ -207,15 +208,15 @@ def build_context(decision, wallet_index, creator_index):
         "wallet_prior_other_mint_history_coverage": len(other_history) / len(wallets) if wallets else None,
         "wallets_with_prior_same_mint_history": sum(
             p["prior_same_mint_trade_events"] > 0 for p in profiles),
-        "mean_prior_trade_events_per_external_wallet": (
+        "mean_prior_trade_events_per_indexed_external_wallet": (
             statistics.mean(p["prior_trade_events"] for p in profiles) if profiles else None),
-        "mean_prior_distinct_mints_per_external_wallet": (
+        "mean_prior_distinct_mints_per_indexed_external_wallet": (
             statistics.mean(p["prior_distinct_mints"] for p in profiles) if profiles else None),
-        "mean_prior_other_mint_trade_events_per_external_wallet": (
+        "mean_prior_other_mint_trade_events_per_indexed_external_wallet": (
             statistics.mean(other_trade_counts) if other_trade_counts else None),
-        "mean_prior_distinct_other_mints_per_external_wallet": (
+        "mean_prior_distinct_other_mints_per_indexed_external_wallet": (
             statistics.mean(other_mint_counts) if other_mint_counts else None),
-        "share_prior_multi_other_mint_wallets": (
+        "share_prior_multi_other_mint_among_indexed_wallets": (
             sum(value >= 2 for value in other_mint_counts) / len(other_mint_counts)
             if other_mint_counts else None),
         "mean_prior_other_mint_trade_events_per_history_wallet": (
@@ -227,13 +228,13 @@ def build_context(decision, wallet_index, creator_index):
         "share_prior_multi_other_mint_among_history_wallets": (
             sum(p["prior_distinct_other_mints"] >= 2 for p in other_history)
             / len(other_history) if other_history else None),
-        "share_prior_other_mint_sell_heavy_wallets": (
+        "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets": (
             sum(p["prior_other_mint_sell_events"] > p["prior_other_mint_buy_events"]
                 for p in other_history) / len(other_history) if other_history else None),
-        "share_prior_other_mint_creator_role": (
+        "share_prior_other_mint_creator_role_among_cross_mint_history_wallets": (
             sum(p["prior_other_mint_creator_role_count"] > 0 for p in other_history)
             / len(other_history) if other_history else None),
-        "top_wallet_prior_other_mint_volume_share": (
+        "top_indexed_wallet_prior_other_mint_volume_share": (
             max(other_volumes, default=0) / volume_total if volume_total else None),
         "launch_creator_prior_launch_count": creator_launch["prior_launch_count"],
         "launch_creator_prior_launch_mints": creator_launch["prior_launch_mints"],
