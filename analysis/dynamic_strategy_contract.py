@@ -12,6 +12,10 @@ POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v1"
 
 ENTRY_ACTIONS = {"enter", "monitor", "abstain", "reject"}
 EXIT_ACTIONS = {"exit", "hold", "abstain", "no_position"}
+VALID_REGIME_STATES = {
+    "coordinated_accumulation", "organic_expansion", "whale_impulse",
+    "second_wave", "exhaustion", "distribution",
+}
 
 
 def _number(value):
@@ -38,8 +42,8 @@ def evaluate_entry(*, security_decision, sellability_status, regime_state,
         return _result("abstain", "security_not_eligible_or_unknown")
     if sellability_status != "pass":
         return _result("abstain", "sellability_not_verified")
-    if regime_state in (None, "", "unknown"):
-        return _result("abstain", "market_regime_unknown")
+    if regime_state not in VALID_REGIME_STATES:
+        return _result("abstain", "market_regime_unknown_or_unrecognized")
     if execution_cost_status != "pass":
         return _result("abstain", "execution_costs_incomplete")
     if capacity_available is not True:
@@ -48,9 +52,9 @@ def evaluate_entry(*, security_decision, sellability_status, regime_state,
         return _result("abstain", "entry_utility_bound_missing")
     if float(entry_utility_lcb) <= 0.0:
         return _result("monitor", "conservative_net_utility_not_positive",
-                       {"entry_utility_lcb": float(entry_utility_lcb)})
+                       details={"entry_utility_lcb": float(entry_utility_lcb)})
     return _result("enter", "all_entry_gates_passed",
-                   {"entry_utility_lcb": float(entry_utility_lcb)})
+                   details={"entry_utility_lcb": float(entry_utility_lcb)})
 
 
 def evaluate_exit(*, position_open, emergency_invalidation,
@@ -73,11 +77,11 @@ def evaluate_exit(*, position_open, emergency_invalidation,
     continuation = float(continuation_utility_lcb)
     if continuation < exit_value:
         return _result("exit", "continuation_value_below_executable_exit",
-                       {"exit_now_net_value": exit_value,
-                        "continuation_utility_lcb": continuation})
+                       details={"exit_now_net_value": exit_value,
+                                "continuation_utility_lcb": continuation})
     return _result("hold", "continuation_value_not_below_executable_exit",
-                   {"exit_now_net_value": exit_value,
-                    "continuation_utility_lcb": continuation})
+                   details={"exit_now_net_value": exit_value,
+                            "continuation_utility_lcb": continuation})
 
 
 def validate_decision_event(record):
