@@ -455,6 +455,173 @@ def decode_authority_account(account):
     }
 
 
+
+METAPLEX_TOKEN_METADATA_PROGRAM = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+PDA_MARKER = b"ProgramDerivedAddress"
+ED25519_FIELD = 2**255 - 19
+ED25519_D = (-121665 * pow(121666, ED25519_FIELD - 2, ED25519_FIELD)) % ED25519_FIELD
+ED25519_SQRT_M1 = pow(2, (ED25519_FIELD - 1) // 4, ED25519_FIELD)
+
+
+def _b58decode(value):
+    if not isinstance(value, str) or not value:
+        raise ValueError("base58_value_missing")
+    number = 0
+    for char in value:
+        if char not in BASE58_ALPHABET:
+            raise ValueError("invalid_base58_character")
+        number = number * 58 + BASE58_ALPHABET.index(char)
+    encoded = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
+    leading_zeroes = len(value) - len(value.lstrip("1"))
+    result = bytes(leading_zeroes) + encoded
+    if len(result) != 32:
+        raise ValueError("public_key_must_decode_to_32_bytes")
+    return result
+
+
+def _is_ed25519_curve_point(compressed):
+    """Match Solana's compressed Edwards-Y decompression validity check."""
+    if len(compressed) != 32:
+        return False
+    encoded = int.from_bytes(compressed, "little")
+    sign = encoded >> 255
+    y = encoded & ((1 << 255) - 1)
+    if y >= ED25519_FIELD:
+        return False
+    y2 = y * y % ED25519_FIELD
+    numerator = (y2 - 1) % ED25519_FIELD
+    denominator = (ED25519_D * y2 + 1) % ED25519_FIELD
+    if denominator == 0:
+        return False
+    x2 = numerator * pow(denominator, ED25519_FIELD - 2, ED25519_FIELD) % ED25519_FIELD
+    x = pow(x2, (ED25519_FIELD + 3) // 8, ED25519_FIELD)
+    if (x * x - x2) % ED25519_FIELD:
+        x = x * ED25519_SQRT_M1 % ED25519_FIELD
+    if (x * x - x2) % ED25519_FIELD:
+        return False
+    if x == 0 and sign:
+        return False
+    return True
+
+
+def _create_program_address(seeds, program_id_bytes):
+    if len(seeds) > 16 or any(len(seed) > 32 for seed in seeds):
+        raise ValueError("pda_seed_limits_exceeded")
+    digest = hashlib.sha256(b"".join(seeds) + program_id_bytes + PDA_MARKER).digest()
+    if _is_ed25519_curve_point(digest):
+        raise ValueError("derived_address_is_on_curve")
+    return digest
+
+
+def derive_metaplex_metadata_pda(mint_address):
+    """Derive the canonical Metaplex metadata PDA and bump without external libraries."""
+    mint_bytes = _b58decode(mint_address)
+    program_bytes = _b58decode(METAPLEX_TOKEN_METADATA_PROGRAM)
+    seeds = [b"metadata", program_bytes, mint_bytes]
+    for bump in range(255, -1, -1):
+        try:
+            address = _create_program_address(seeds + [bytes([bump])], program_bytes)
+            return {"address": _b58encode(address), "bump": bump}
+        except ValueError as exc:
+            if str(exc) != "derived_address_is_on_curve":
+                raise
+    raise ValueError("no_valid_metaplex_metadata_pda_bump")
+
+
+def _read_metadata_borsh_string(data, cursor):
+    if cursor + 4 > len(data):
+        raise ValueError("metadata_string_length_truncated")
+    length = struct.unpack_from("<I", data, cursor)[0]
+    cursor += 4
+    if length > len(data) - cursor:
+        raise ValueError("metadata_string_exceeds_account_data")
+    value = data[cursor:cursor + length].decode("utf-8", errors="strict")
+    return value, cursor + length
+
+
+def decode_metaplex_metadata_account(account, mint_address, metadata_address):
+    """Decode the stable MetadataV1 prefix and verify owner, mint and canonical PDA."""
+    if not isinstance(account, dict):
+        return {"status": "unknown", "reason": "metaplex_metadata_account_missing"}
+    owner = account.get("owner")
+    if owner != METAPLEX_TOKEN_METADATA_PROGRAM:
+        return {"status": "unknown", "reason": "unexpected_metaplex_metadata_program_owner",
+                "owner_program": owner}
+    if not isinstance(mint_address, str) or not isinstance(metadata_address, str):
+        return {"status": "unknown", "reason": "mint_or_metadata_address_missing"}
+    try:
+        expected = derive_metaplex_metadata_pda(mint_address)
+        if metadata_address != expected["address"]:
+            return {"status": "unknown", "reason": "metaplex_metadata_pda_mismatch",
+                    "expected_metadata_address": expected["address"],
+                    "observed_metadata_address": metadata_address,
+                    "metadata_pda_matches": False}
+        encoded = (account.get("data") or [None, None])[0]
+        if not isinstance(encoded, str):
+            raise ValueError("metaplex_metadata_data_missing")
+        data = base64.b64decode(encoded, validate=True)
+        if len(data) < 1 + 32 + 32 or data[0] != 4:
+            raise ValueError("unsupported_or_truncated_metadata_v1_account")
+        update_authority = _b58encode(data[1:33])
+        mint = _b58encode(data[33:65])
+        if mint != mint_address:
+            return {"status": "unknown", "reason": "metaplex_metadata_mint_mismatch",
+                    "owner_program": owner, "mint": mint, "expected_mint": mint_address,
+                    "metadata_pda_matches": True}
+        cursor = 65
+        name, cursor = _read_metadata_borsh_string(data, cursor)
+        symbol, cursor = _read_metadata_borsh_string(data, cursor)
+        uri, cursor = _read_metadata_borsh_string(data, cursor)
+        if cursor + 3 > len(data):
+            raise ValueError("metadata_seller_fee_or_creator_option_truncated")
+        seller_fee_basis_points = struct.unpack_from("<H", data, cursor)[0]
+        cursor += 2
+        creators_tag = data[cursor]
+        cursor += 1
+        if creators_tag == 1:
+            if cursor + 4 > len(data):
+                raise ValueError("metadata_creator_count_truncated")
+            creator_count = struct.unpack_from("<I", data, cursor)[0]
+            cursor += 4
+            if creator_count > 1000:
+                raise ValueError("metadata_creator_count_exceeds_safety_limit")
+            creator_bytes = creator_count * 34
+            if cursor + creator_bytes > len(data):
+                raise ValueError("metadata_creator_list_truncated")
+            cursor += creator_bytes
+        elif creators_tag != 0:
+            raise ValueError("invalid_metadata_creators_option")
+        if cursor + 2 > len(data):
+            raise ValueError("metadata_sale_or_mutability_flags_truncated")
+        primary_sale_happened = data[cursor]
+        is_mutable = data[cursor + 1]
+        if primary_sale_happened not in (0, 1) or is_mutable not in (0, 1):
+            raise ValueError("invalid_metadata_boolean")
+        return {
+            "status": "decoded",
+            "owner_program": owner,
+            "metadata_address": metadata_address,
+            "expected_metadata_address": expected["address"],
+            "metadata_pda_bump": expected["bump"],
+            "metadata_pda_matches": True,
+            "mint": mint,
+            "update_authority": update_authority,
+            "name": name.rstrip("\\x00"),
+            "symbol": symbol.rstrip("\\x00"),
+            "uri": uri.rstrip("\\x00"),
+            "seller_fee_basis_points": seller_fee_basis_points,
+            "primary_sale_happened": bool(primary_sale_happened),
+            "is_mutable": bool(is_mutable),
+            "decoded_prefix_length": cursor + 2,
+            "remaining_account_bytes": len(data) - (cursor + 2),
+            "data_length": len(data),
+            "raw_data_sha256": hashlib.sha256(data).hexdigest(),
+            "raw_data_base64": encoded,
+        }
+    except (ValueError, UnicodeDecodeError, struct.error) as exc:
+        return {"status": "unknown", "reason": str(exc), "owner_program": owner,
+                "metadata_address": metadata_address, "mint": mint_address}
+
 def decode_snapshot(snapshot):
     output = []
     for item in snapshot.get("accounts", []):
