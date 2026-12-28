@@ -96,6 +96,48 @@ class SecurityEvidenceContractTests(unittest.TestCase):
         record["observed_at"] = "2026-12-28T10:00:00"
         self.assertTrue(any("timezone" in x for x in validate_record(record)))
 
+    def test_boolean_is_not_accepted_as_a_slot(self):
+        record = valid_record()
+        record["observed_slot"] = True
+        self.assertTrue(any("observed_slot must be a non-negative integer" in x
+                            for x in validate_record(record)))
+
+    def test_future_timestamp_is_rejected_as_noncausal(self):
+        record = valid_record()
+        record["checks"]["sellability"]["observed_at"] = "2026-12-28T10:00:01Z"
+        self.assertTrue(any("later than the decision snapshot" in x
+                            for x in validate_record(record)))
+
+    def test_json_schema_rejects_not_applicable_on_non_liquidity_check(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is installed by the dedicated schema-validation workflow")
+        import json
+        from pathlib import Path
+        schema = json.loads(Path("strategy/security-evidence-v1.schema.json").read_text())
+        record = valid_record()
+        record["checks"]["mint_authority"]["status"] = "not_applicable"
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.Draft202012Validator(schema).validate(record)
+
+    def test_json_schema_allows_only_explicit_pre_migration_liquidity_na(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is installed by the dedicated schema-validation workflow")
+        import json
+        from pathlib import Path
+        schema = json.loads(Path("strategy/security-evidence-v1.schema.json").read_text())
+        record = valid_record()
+        record["checks"]["liquidity"]["status"] = "not_applicable"
+        record["checks"]["liquidity"]["not_applicable_reason"] = "pre-migration curve"
+        record["checks"]["migration"]["evidence"] = {"state": "not_migrated"}
+        jsonschema.Draft202012Validator(schema).validate(record)
+        record["checks"]["migration"]["evidence"] = {"state": "migrated"}
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.Draft202012Validator(schema).validate(record)
+
 
 if __name__ == "__main__":
     unittest.main()
