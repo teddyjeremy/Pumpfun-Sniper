@@ -1,26 +1,7 @@
 name: Audit fixed-fee sizing floor on archived session 5
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/audit-session5-fixed-fee-floor.yml"
-      - "analysis/dynamic-exit-replay.py"
-      - "tests/test_dynamic_exit_replay.py"
-      - "analysis/adaptive_v5_occupancy_audit.py"
-      - "tests/test_adaptive_v5_occupancy_audit.py"
-      - "analysis/adaptive_exit_independent_shadow.py"
-      - "tests/test_adaptive_exit_independent_shadow.py"
-      - "analysis/adaptive_v5_changed_exit_attribution.py"
-      - "tests/test_adaptive_v5_changed_exit_attribution.py"
-      - "analysis/adaptive_v5_creator_flow_window_audit.py"
-      - "tests/test_adaptive_v5_creator_flow_window_audit.py"
-      - "analysis/session5_creator_identity_signer_audit.py"
-      - "tests/test_session5_creator_identity_signer_audit.py"
-      - "analysis/fetch_session5_creator_transition_transactions.mjs"
-      - "analysis/test-session5-creator-transition-rpc.mjs"
-      - "analysis/trace_session5_creator_update_transactions.mjs"
-      - "analysis/test-session5-creator-update-trace.mjs"
+  # Archived Session 5 research; manual-only to prevent automatic reruns.
   workflow_dispatch:
     inputs:
       prior_run_id:
