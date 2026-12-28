@@ -91,6 +91,21 @@ class PairedDatasetTests(unittest.TestCase):
         self.assertEqual(evaluate_future_state(decision, other)["reason"], "cross_component_state")
         self.assertEqual(evaluate_future_state(decision, past)["reason"], "not_a_future_successor")
 
+    def test_isolated_chain_state_is_preserved_as_unresolved(self):
+        row = trade("single", "sig1", 1000, 10000, 1100, 9091)
+        row["_input_line"] = 1
+        row["_pre_state"] = (1000, 10000)
+        row["_post_state"] = (1100, 9091)
+        components, _ = reconstruct_linear_components([row])
+        with tempfile.TemporaryDirectory() as temp:
+            summary = build_dataset(components, {"single": {"creator_arg": "creator"}},
+                                    temp, stake_lamports=10)
+            decision = json.loads((Path(temp) / "decision_examples.jsonl").read_text())
+        self.assertEqual(summary["decision_examples"], 1)
+        self.assertEqual(summary["unresolved_decisions"], 1)
+        self.assertEqual(decision["label_status"], "unresolved")
+        self.assertEqual(decision["future_path_ref"]["state_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
