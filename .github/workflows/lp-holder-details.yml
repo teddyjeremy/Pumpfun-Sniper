@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: pumpfun-lp-holder-details-${{ github.event_name }}
@@ -69,6 +70,44 @@ jobs:
           Path("lp-holder-details/lp_details_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
           print(json.dumps(summary))
           PY
+      - name: Download existing full LP detail fixture (decode only; no RPC)
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpswap-lp-details-52276886177-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52276886177
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/lp-details
+      - name: Re-decode full LP account bytes with current Token-2022 decoder
+        if: github.event_name == 'pull_request'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw_path = next(Path("artifacts/lp-details").rglob("raw_lp_details.json"))
+          raw = json.loads(raw_path.read_text())
+          decoded = decode_snapshot(raw)
+          token_accounts = [x["decoded"] for x in decoded["items"] if x["role"] == "token_account"]
+          Path("lp-holder-details/redecoded_lp_details.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          print(json.dumps({
+              "context_slot": raw["context"]["slot"],
+              "token_accounts": len(token_accounts),
+              "extensions": [x.get("token2022_extensions", []) for x in token_accounts],
+              "nonzero_balances": [x.get("amount_raw") for x in token_accounts if int(x.get("amount_raw", "0")) > 0],
+              "authority_key_controlled_by_separate_history": True,
+              "rpc_requests_used": 0
+          }))
+          PY
+      - name: Upload re-decoded LP details
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-lp-details-redecoded-${{ github.run_id }}-${{ github.run_attempt }}
+          path: lp-holder-details/redecoded_lp_details.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload full LP details
         if: always() && github.event_name == 'push'
         uses: actions/upload-artifact@v4
