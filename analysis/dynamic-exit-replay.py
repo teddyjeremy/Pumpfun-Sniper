@@ -9,6 +9,8 @@ import importlib.util
 import json
 import math
 import statistics
+from bisect import bisect_left
+from collections import defaultdict
 from pathlib import Path
 
 BASE_PATH = Path(__file__).with_name("strict-chain-curve-replay.py")
@@ -215,22 +217,93 @@ def normalize_chain_entry(chain_event, entry_candidate):
     return normalized
 
 
+def hypothetical_network_fee_observation(event, fee_records, network_fee_mode, fee_cache=None):
+    """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
+    if network_fee_mode == "transaction":
+        return FEE_ESTIMATOR.fee_for_event(event, fee_records)
+    if network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
+        slot = int(event["slot"])
+        if fee_cache is not None and slot in fee_cache:
+            return fee_cache[slot]
+        percentile = 50 if network_fee_mode == "prior_slot_p50" else 90
+        estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(
+            fee_records, slot, percentile=percentile)
+        return {**estimate, "source": network_fee_mode}
+    raise ValueError(f"unsupported hypothetical network fee mode: {network_fee_mode}")
+
+
+def build_prior_slot_fee_cache(fee_records, current_slots, lookback_slots=32,
+                               minimum_samples=5, percentile=90):
+    """Precompute causal prior-slot fee estimates once for every replay slot."""
+    if percentile not in (50, 90):
+        raise ValueError("percentile must be 50 or 90")
+    fees_by_slot = defaultdict(list)
+    for record in fee_records.values():
+        fees_by_slot[int(record["slot"])].append(int(record["fee_lamports"]))
+    prior_slots = sorted(fees_by_slot)
+    cache = {}
+    for current_slot in set(int(slot) for slot in current_slots):
+        index = bisect_left(prior_slots, current_slot)
+        selected_slots = prior_slots[max(0, index - lookback_slots):index]
+        fees = [
+            fee for slot in selected_slots for fee in fees_by_slot[slot]
+            if slot < current_slot
+        ]
+        if len(fees) < minimum_samples:
+            cache[current_slot] = {
+                "fee_lamports": None, "sample_count": len(fees),
+                "slots_used": len(selected_slots), "percentile": percentile,
+                "reason": "insufficient_prior_slot_fee_samples",
+                "source": "prior_slot_p90" if percentile == 90 else "prior_slot_p50",
+            }
+            continue
+        ordered = sorted(fees)
+        rank = max(1, math.ceil(percentile / 100.0 * len(ordered)))
+        cache[current_slot] = {
+            "fee_lamports": ordered[rank - 1], "sample_count": len(fees),
+            "slots_used": len(selected_slots), "percentile": percentile,
+            "reason": None,
+            "source": "prior_slot_p90" if percentile == 90 else "prior_slot_p50",
+        }
+    return cache
+
+
+def eligible_entry_candidates(rows, screen_slot, entry_min_ms=2000, entry_max_ms=10000):
+    """Select one external buy strictly inside the configured launch-age window."""
+    if entry_min_ms < 0 or entry_max_ms <= entry_min_ms:
+        raise ValueError("entry window must satisfy 0 <= min < max")
+    return [
+        row for row in rows
+        if row["_external"] and row.get("is_buy")
+        and entry_min_ms < row["_ms"] < entry_max_ms
+        and row["_slot"] >= screen_slot + 2
+    ]
+
+
 def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   slippage_bps, screen_mode, fee_mode, sizing_mode,
                   max_exit_impact_bps, account_equity_usd, risk_budget_pct,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
                   max_fixed_fee_share_pct=None, network_fee_mode="fixed",
-                  launches_path=None):
+                  launches_path=None, entry_min_ms=2000, entry_max_ms=10000):
     launch_creator_by_mint = load_launch_creator_map(launches_path)
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0,
                          launch_creators=launch_creator_by_mint)
     fee_records, fee_index_coverage = FEE_ESTIMATOR.build_fee_index(rows)
     chains = BASE.load_chains(chain_path)
+    unique_chains = {info[0]: info[2] for info in chains.values()}
+    fee_cache = build_prior_slot_fee_cache(
+        fee_records,
+        [event["slot"] for chain in unique_chains.values() for event in chain
+         if event.get("slot") is not None],
+        percentile=50 if network_fee_mode == "prior_slot_p50" else 90,
+    )
     passed, screen_metrics = BASE.screen_mints(rows, screen_mode)
     stake = round(stake_usd / sol_usd * BASE.LAMPORTS)
     risk_budget_usd = account_equity_usd * risk_budget_pct / 100.0
     entries = []
     coverage = {
+        "entry_window_ms": {"min_exclusive": entry_min_ms, "max_exclusive": entry_max_ms},
         "successful_sol_trade_rows": len(rows),
         "screen_passes": len(passed),
         "no_entry_candidate": 0,
@@ -253,9 +326,8 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             coverage["no_entry_candidate"] += 1
             continue
         screen_slot = max(r["_slot"] for r in early)
-        candidates = [r for r in arr if r["_external"] and r.get("is_buy")
-                      and 2000 < r["_ms"] < 10_000
-                      and r["_slot"] >= screen_slot + 2]
+        candidates = eligible_entry_candidates(
+            arr, screen_slot, entry_min_ms, entry_max_ms)
         if not candidates:
             coverage["no_entry_candidate"] += 1
             continue
@@ -283,7 +355,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         entry_transaction_fee = None
         expected_exit_transaction_fee = None
         if network_fee_mode == "transaction":
-            entry_fee_observation = FEE_ESTIMATOR.fee_for_event(entry_candidate, fee_records)
+            entry_fee_observation = hypothetical_network_fee_observation(entry_candidate, fee_records, network_fee_mode)
             exit_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(fee_records, entry["_slot"], percentile=90)
             if entry_fee_observation["fee_lamports"] is None:
                 coverage["transaction_fee_entry_insufficient"] += 1
@@ -292,6 +364,17 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                 coverage["transaction_fee_exit_estimate_insufficient"] += 1
                 continue
             entry_transaction_fee = entry_fee_observation["fee_lamports"]
+            expected_exit_transaction_fee = exit_fee_estimate["fee_lamports"]
+        elif network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
+            entry_fee_estimate = fee_cache.get(entry["_slot"])
+            exit_fee_estimate = fee_cache.get(entry["_slot"])
+            if entry_fee_estimate["fee_lamports"] is None:
+                coverage["transaction_fee_entry_insufficient"] += 1
+                continue
+            if exit_fee_estimate["fee_lamports"] is None:
+                coverage["transaction_fee_exit_estimate_insufficient"] += 1
+                continue
+            entry_transaction_fee = entry_fee_estimate["fee_lamports"]
             expected_exit_transaction_fee = exit_fee_estimate["fee_lamports"]
         x_entry, y_entry = entry["_post"]
         if sizing_mode in ("risk_budget", "session_risk_budget"):
@@ -322,7 +405,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if not tokens:
             coverage["entry_quote_failed"] += 1
             continue
-        if network_fee_mode == "transaction" and max_fixed_fee_share_pct is not None:
+        if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") and max_fixed_fee_share_pct is not None:
             fee_floor = int(math.ceil((entry_transaction_fee + expected_exit_transaction_fee) * 100.0 / max_fixed_fee_share_pct))
         else:
             fee_floor = fixed_fee_floor_lamports(network_fee_lamports, max_fixed_fee_share_pct)
@@ -347,7 +430,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             "entry_pos": pos, "entry_candidate_source_line": entry_candidate["_line"],
             "chain": chain, "tokens": tokens,
             "stake": actual_stake, "entry_fee_bps": entry_fee,
-            "network_fee_mode": network_fee_mode, "fee_records": fee_records,
+            "network_fee_mode": network_fee_mode, "fee_records": fee_records, "fee_cache": fee_cache,
             "entry_transaction_fee_lamports": entry_transaction_fee,
             "expected_exit_transaction_fee_lamports": expected_exit_transaction_fee,
             "entry_exit_impact_bps": entry_impact_bps,
@@ -416,7 +499,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     previous_observed_ms = entry.get("_ms")
     previous_observed_net_pct = None
     previous_observed_policy_pct = None
-    if network_fee_mode == "transaction":
+    if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90"):
         entry_network_fee = position["entry_transaction_fee_lamports"]
         expected_exit_network_fee = position["expected_exit_transaction_fee_lamports"]
         fee_share_pct = ((entry_network_fee + expected_exit_network_fee) / stake * 100.0 if stake > 0 else 0.0)
@@ -427,7 +510,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     launch_creator_flow_policy = policy == "adaptive_combined_v6_launch_creator_aware"
     if entry_proceeds is not None:
         entry_mark = FEE_ESTIMATOR.round_trip_net_pct(entry_proceeds, stake, entry_network_fee, expected_exit_network_fee)
-        if network_fee_mode != "transaction":
+        if network_fee_mode not in ("transaction", "prior_slot_p50", "prior_slot_p90"):
             entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
         previous_observed_net_pct = entry_mark
         previous_observed_policy_pct = entry_mark + fee_share_pct if fee_independent_policy else entry_mark
@@ -460,6 +543,12 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 skipped_missing_fee += 1
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
+        elif network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
+            transaction_fee = hypothetical_network_fee_observation(event, position["fee_records"], network_fee_mode, position.get("fee_cache"))
+            if transaction_fee["fee_lamports"] is None:
+                skipped_missing_fee += 1
+                continue
+            exit_transaction_fee = transaction_fee["fee_lamports"]
         try:
             x, y = map(int, event["post_state"])
         except (KeyError, TypeError, ValueError):
@@ -468,7 +557,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = (FEE_ESTIMATOR.round_trip_net_pct(proceeds, stake, entry_network_fee, exit_transaction_fee)
-                   if network_fee_mode == "transaction" else ((proceeds - 2 * network_fee) / stake - 1) * 100)
+                   if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
         prior_observed_slot = previous_observed_slot
         prior_observed_ms = previous_observed_ms
         prior_observed_net_pct = previous_observed_net_pct
@@ -755,6 +844,13 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 skipped_missing_fee += 1
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
+        elif network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
+            transaction_fee = hypothetical_network_fee_observation(
+                event, position["fee_records"], network_fee_mode, position.get("fee_cache"))
+            if transaction_fee["fee_lamports"] is None:
+                skipped_missing_fee += 1
+                continue
+            exit_transaction_fee = transaction_fee["fee_lamports"]
         try:
             x, y = map(int, event["post_state"])
         except (KeyError, TypeError, ValueError):
@@ -763,7 +859,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = (FEE_ESTIMATOR.round_trip_net_pct(proceeds, stake, entry_network_fee, exit_transaction_fee)
-                   if network_fee_mode == "transaction" else ((proceeds - 2 * network_fee) / stake - 1) * 100)
+                   if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
         if eligible_successors_skipped < exit_delay_states:
             eligible_successors_skipped += 1
             last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
@@ -777,7 +873,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "eligible_successors_skipped": eligible_successors_skipped,
             "exit_slot": slot, "exit_ms": event_ms,
             "exit_net_pct": net_pct, "exit_fee_bps": fee,
-            "entry_transaction_fee_lamports": entry_network_fee if network_fee_mode == "transaction" else None,
+            "entry_transaction_fee_lamports": entry_network_fee if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else None,
             "exit_transaction_fee_lamports": exit_transaction_fee, "network_fee_mode": network_fee_mode,
             "peak_net_pct": peak,
             "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
@@ -955,7 +1051,7 @@ def run(args):
         args.sizing_mode, args.max_exit_impact_bps, args.account_equity_usd,
         args.risk_budget_pct, args.stress_loss_pct, args.max_open_positions,
         args.network_fee_lamports, args.max_fixed_fee_share_pct, args.network_fee_mode,
-        args.launches)
+        args.launches, args.entry_min_ms, args.entry_max_ms)
     coverage["post_entry_chain_states"] = {
         "min": min((e["post_entry_chain_states"] for e in entries), default=0),
         "median": statistics.median([e["post_entry_chain_states"] for e in entries]) if entries else 0,
@@ -973,6 +1069,10 @@ def run(args):
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
+            "entry_window_ms": {
+                "min_exclusive": args.entry_min_ms,
+                "max_exclusive": args.entry_max_ms,
+            },
             "launches_file": str(args.launches),
             "creator_identity_source": "launches.jsonl.creator_arg_or_legacy_creator",
             "sizing_mode": args.sizing_mode,
@@ -988,13 +1088,22 @@ def run(args):
                                   else "cumulative_session_loss_plus_open_reserve" if args.sizing_mode == "session_risk_budget"
                                   else None),
             "execution": "trigger on one event; fill at next eligible successor in the unique exact-reserve chain; same-slot order is inferred only from a linear reserve path",
-            "entry_rule": "first external buy after max first-2s slot + 2 slots, within first 10 seconds",
+            "entry_rule": (
+                "first external buy after max first-2s slot + 2 slots, with "
+                f"{args.entry_min_ms} < elapsed_ms < {args.entry_max_ms}"
+            ),
             "volatility_rule": "stop = -max(2%, hard cap - 1.5 x population SD of recent net-mark changes)",
             "flow_rule": "last five external chain events have non-positive net SOL flow and at least two external sells",
             "trailing_rule": "adaptive_trailing_stop activates after +2% peak with 40% base giveback; adaptive_trailing_stop_v2 and adaptive_combined_v3 activate adaptive trailing after +4% peak with 35% base giveback; v3 uses integer-rounded reserve impact; adaptive_combined_v4_precise_depth uses the same v3 rules but unrounded reserve impact ratios; both ratchet a volatility/depth/flow protective stop from entry; all boundaries only tighten; hard loss cap is never widened",
             "limitations": [
                 "constant-product reserve quote approximation, not official SDK quote",
-                ("fixed network fee; no priority fee, ATA/rent or all instruction-specific costs" if args.network_fee_mode == "fixed" else "transaction fees use exact signature observations or strictly prior-slot p90 estimates; ATA/rent and other instruction-specific costs may remain absent"),
+                (
+                    "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs"
+                    if args.network_fee_mode == "fixed" else
+                    "exact observed signature fee used as a proxy, not the hypothetical bot's own fee"
+                    if args.network_fee_mode == "transaction" else
+                    f"strictly prior-slot p{50 if args.network_fee_mode == 'prior_slot_p50' else 90} fee estimate for hypothetical transactions; ATA/rent and other instruction-specific costs may remain absent"
+                ),
                 "receipt-time and missing transaction-index limitations remain",
                 "declared launch creator identity is sourced from launches.jsonl; missing identities fail closed",
                 "unresolved paths are not marked flat or counted as wins/losses",
@@ -1067,7 +1176,7 @@ def run(args):
                 sizing_failed = False
                 for entry_index in batch:
                     entry = entries[entry_index]
-                    if args.network_fee_mode == "transaction" and args.max_fixed_fee_share_pct is not None:
+                    if args.network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") and args.max_fixed_fee_share_pct is not None:
                         fee_floor = int(math.ceil(
                             (entry["entry_transaction_fee_lamports"]
                              + entry["expected_exit_transaction_fee_lamports"]) * 100.0
@@ -1201,19 +1310,25 @@ def main():
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--network-fee-lamports", type=int, default=65000)
-    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction"), default="fixed", help="Fixed comparison fee or exact/causal transaction-level fee accounting")
+    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction", "prior_slot_p50", "prior_slot_p90"), default="fixed", help="Fixed comparison fee, observed exact-signature fee proxy, or strictly prior-slot p50/p90 fee estimates for hypothetical transactions")
     parser.add_argument("--max-fixed-fee-share-pct", type=float, default=None,
                         help="Abstain when round-trip fixed network fees exceed this percent of stake")
     parser.add_argument("--fee-bps", type=int, default=95)
     parser.add_argument("--fee-mode", choices=("fixed", "event"), default="event")
     parser.add_argument("--slippage-bps", type=int, default=100)
     parser.add_argument("--screen-mode", choices=("frozen", "all"), default="frozen")
+    parser.add_argument("--entry-min-ms", type=int, default=2000,
+                        help="Exclusive lower launch-age bound for entry candidates; default preserves the original 2s screen")
+    parser.add_argument("--entry-max-ms", type=int, default=10000,
+                        help="Exclusive upper launch-age bound for entry candidates; default preserves the original 10s limit")
     parser.add_argument("--exit-horizon-ms", type=int, default=0,
                         help="0 uses all available post-entry chain events")
     parser.add_argument("--hard-loss-cap-pct", type=float, default=8.0)
     parser.add_argument("--exit-delay-states", type=int, default=0,
                         help="Additional eligible successor states to wait after a stop trigger before selling")
     args = parser.parse_args()
+    if args.entry_min_ms < 0 or args.entry_max_ms <= args.entry_min_ms:
+        parser.error("entry window must satisfy 0 <= entry-min-ms < entry-max-ms")
     if args.exit_horizon_ms < 0 or args.hard_loss_cap_pct <= 0:
         parser.error("exit horizon must be >= 0 and hard loss cap > 0")
     if args.max_exit_impact_bps <= 0:
