@@ -26,11 +26,11 @@ The five token accounts are:
 
 | Token account | Authority | Balance (raw) |
 |---|---|---:|
-| `727mxvo5vjs9iZNoC2CpUxqC4Kdgipv4RnCu5bzKFkr1` | `241Mm4Ngw9tXk7Rbr9jEpg1gdRVz1yNrwG5s8z1zpX4G` | 0 |
-| `BFMHgnfMvKTzLoFZ6SsQV3HtDVAKu1MXmvGAw7RKdt6Y` | `8vSWVQFhZTEPuqNudxjPGRBqrbNXnCL7pzyoF7jM7f9K` | 0 |
-| `DMnguEibWMTkeLwWW2xef7pAmbwMPfxTSy2BrBddqwm2` | `4mfejzvvU5vGZ7dSTBYqGMu8rQYyb8WhR2N3R3j2VQx7` | 0 |
+| `727mxvo5vjs9iZNoC2CpUxqC4Kdgipv4RnCu5bzKFkr1` | `241MmS5nJmiXUKDJpVbA8TU3gha6j1rgCXe3z9rkPT6j` | 0 |
+| `BFMHgnfMvKTzLoFZ6SsQV3HtDVAKu1MXmvGAw7RKdt6Y` | `8vSWiiumWPf9Uum5P6wJ2nhnnMHDYbFFyqTyMEc765x6` | 0 |
+| `DMnguEibWMTkeLwWW2xef7pAmbwMPfxTSy2BrBddqwm2` | `4mfejFGRr7YnN18Pyk6cnEE1DcngMQpuVmLLNE2gQVzw` | 0 |
 | `ELsZUahaKiaF7EDYHfqYqSKiRMbgVBCcMbhjExJ8uBRy` | `6CZgQJMuaWmwS4GehwFTVDkTSYodBbTHEUDCxvJQyD3u` | 919,287,139 |
-| `GSFCnhyZNdtnMvh1jvs9xyPrSi2UdFRQCtuHtwZja2UH` | `D49fR3s6tqZ5KJr1MY9Qx7oM4g2uJY9Yj4Yg9t1z7KqA` | 0 |
+| `GSFCnhyZNdtnMvh1jvs9xyPrSi2UdFRQCtuHtwZja2UH` | `D49NPd1pyXwzqcKRCpsfn5aono6AUasbqdurvvna5YVE` | 0 |
 
 All five accounts have 170-byte Token-2022 account layouts and contain extension type 7, `ImmutableOwner`, with a zero-length payload. The full-byte decoder confirms the extension. `ImmutableOwner` prevents changing the token-account owner authority; it does not itself freeze the balance or prevent the authority from transferring tokens.
 
