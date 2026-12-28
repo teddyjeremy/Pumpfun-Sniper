@@ -8,10 +8,27 @@ from analysis.dynamic_strategy_walkforward_adapter import evaluate_snapshot_entr
 class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
     def context(self):
         return {
+            # These legacy top-level booleans are deliberately ignored.
             "security_decision": "eligible_for_strategy_screen",
             "sellability_status": "pass",
             "execution_cost_status": "pass",
             "capacity_available": True,
+            "gate_evidence": {
+                "schema_version": "pumpfun-strategy-gate-evidence-v1",
+                "provider_id": "synthetic-gate-fixture",
+                "provider_version": "1",
+                "validation_id": "gate-fixture-validation",
+                "validation_report_sha256": "b" * 64,
+                "snapshot_ms": 10000,
+                "security_evidence_id": "security-fixture-1",
+                "sellability_evidence_id": "sell-fixture-1",
+                "execution_evidence_id": "execution-fixture-1",
+                "portfolio_reservation_id": "reservation-fixture-1",
+                "security_decision": "eligible_for_strategy_screen",
+                "sellability_status": "pass",
+                "execution_cost_status": "pass",
+                "capacity_available": True,
+            },
             "gross_edge_forecast": {
                 "schema_version": "pumpfun-gross-edge-forecast-v1",
                 "method_id": "synthetic-contract-fixture",
@@ -42,6 +59,34 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
     def row(self, context=None):
         return {"snapshot_ms": 10000, "strategy_context": self.context() if context is None else context}
 
+    def model_approval(self, forecast):
+        return {
+            "validation_id": forecast["validation_id"],
+            "validation_protocol": forecast["validation_protocol"],
+            "validation_report_sha256": forecast["validation_report_sha256"],
+            "training_dataset_id": forecast["training_dataset_id"],
+            "validation_dataset_id": forecast["validation_dataset_id"],
+            "minimum_holdout_mints": 10,
+        }
+
+    def gate_approval(self, evidence):
+        return {
+            "validation_id": evidence["validation_id"],
+            "validation_report_sha256": evidence["validation_report_sha256"],
+        }
+
+    def approved_registries(self, context):
+        return (
+            patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS, {
+                ("synthetic-contract-fixture", "1"):
+                    self.model_approval(context["gross_edge_forecast"])
+            }),
+            patch.dict(adapter.APPROVED_STRATEGY_GATE_PROVIDERS, {
+                ("synthetic-gate-fixture", "1"):
+                    self.gate_approval(context["gate_evidence"])
+            }),
+        )
+
     def test_missing_context_abstains(self):
         result = evaluate_snapshot_entry({"features": {}, "snapshot_ms": 10000}, "organic_expansion")
         self.assertEqual(result["action"], "abstain")
@@ -63,22 +108,24 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
     def test_self_asserted_validation_cannot_authorize_entry(self):
         result = evaluate_snapshot_entry(self.row(), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
-        self.assertIn("gross_edge_model_not_in_approved_registry",
-                      result["utility"]["reason_codes"])
+        self.assertIn("gross_edge_model_not_in_approved_registry", result["utility"]["reason_codes"])
 
-    def test_registry_approved_forecast_flows_through_costed_contract(self):
+    def test_boolean_gate_claims_cannot_authorize_entry(self):
         context = self.context()
-        forecast = context["gross_edge_forecast"]
-        approval = {
-            "validation_id": forecast["validation_id"],
-            "validation_protocol": forecast["validation_protocol"],
-            "validation_report_sha256": forecast["validation_report_sha256"],
-            "training_dataset_id": forecast["training_dataset_id"],
-            "validation_dataset_id": forecast["validation_dataset_id"],
-            "minimum_holdout_mints": 10,
-        }
-        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
-                        {("synthetic-contract-fixture", "1"): approval}):
+        context.pop("gate_evidence")
+        # Even with a registered forecast and positive arithmetic, raw booleans
+        # cannot substitute for a reviewed gate-evidence provider.
+        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS, {
+            ("synthetic-contract-fixture", "1"): self.model_approval(context["gross_edge_forecast"])
+        }):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("strategy_gate_evidence_missing", result["reason_codes"])
+
+    def test_registry_approved_forecast_and_gate_bundle_flow_through_contract(self):
+        context = self.context()
+        model_patch, gate_patch = self.approved_registries(context)
+        with model_patch, gate_patch:
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "enter")
         self.assertEqual(result["utility"]["status"], "pass")
@@ -87,20 +134,38 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
     def test_registry_mismatch_abstains(self):
         context = self.context()
         forecast = context["gross_edge_forecast"]
-        approval = {
-            "validation_id": "different-validation",
-            "validation_protocol": forecast["validation_protocol"],
-            "validation_report_sha256": forecast["validation_report_sha256"],
-            "training_dataset_id": forecast["training_dataset_id"],
-            "validation_dataset_id": forecast["validation_dataset_id"],
-            "minimum_holdout_mints": 10,
-        }
+        approval = self.model_approval(forecast)
+        approval["validation_id"] = "different-validation"
         with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
                         {("synthetic-contract-fixture", "1"): approval}):
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
-        self.assertIn("gross_edge_validation_evidence_not_approved",
-                      result["utility"]["reason_codes"])
+        self.assertIn("gross_edge_validation_evidence_not_approved", result["utility"]["reason_codes"])
+
+    def test_gate_provider_registry_mismatch_abstains(self):
+        context = self.context()
+        evidence = context["gate_evidence"]
+        approval = self.gate_approval(evidence)
+        approval["validation_id"] = "different-validation"
+        with patch.dict(adapter.APPROVED_STRATEGY_GATE_PROVIDERS,
+                        {("synthetic-gate-fixture", "1"): approval}):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("strategy_gate_validation_evidence_not_approved", result["reason_codes"])
+
+    def test_gate_evidence_must_match_exact_snapshot(self):
+        context = self.context()
+        context["gate_evidence"]["snapshot_ms"] = 9999
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("strategy_gate_evidence_not_same_snapshot", result["reason_codes"])
+
+    def test_gate_evidence_requires_lineage_ids(self):
+        context = self.context()
+        context["gate_evidence"]["execution_evidence_id"] = ""
+        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("strategy_gate_evidence_lineage_incomplete", result["reason_codes"])
 
     def test_model_output_with_entry_authorization_false_abstains(self):
         context = self.context()
@@ -142,17 +207,8 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         context = self.context()
         context["utility_inputs"]["expected_gross_edge_bps"] = 250.0
         context["gross_edge_forecast"]["estimate_bps"] = 250.0
-        forecast = context["gross_edge_forecast"]
-        approval = {
-            "validation_id": forecast["validation_id"],
-            "validation_protocol": forecast["validation_protocol"],
-            "validation_report_sha256": forecast["validation_report_sha256"],
-            "training_dataset_id": forecast["training_dataset_id"],
-            "validation_dataset_id": forecast["validation_dataset_id"],
-            "minimum_holdout_mints": 10,
-        }
-        with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS,
-                        {("synthetic-contract-fixture", "1"): approval}):
+        model_patch, gate_patch = self.approved_registries(context)
+        with model_patch, gate_patch:
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "monitor")
         self.assertLess(result["utility"]["net_utility_lcb_bps"], 0)
