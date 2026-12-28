@@ -155,6 +155,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
             program,
         )
         derived = derive_pumpswap_migration_pool_pda(mint)
+        self.assertEqual(derived["pool_address"], "GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J")
         self.assertEqual(derived["pool_authority"], str(authority))
         self.assertEqual(derived["pool_authority_bump"], authority_bump)
         self.assertEqual(derived["pool_address"], str(pool))
