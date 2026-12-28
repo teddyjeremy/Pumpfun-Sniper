@@ -360,6 +360,24 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["status"], "unknown")
         self.assertEqual(result["reason"], "metaplex_metadata_mint_mismatch")
 
+    def test_snapshot_decodes_explicit_metaplex_metadata_role(self):
+        mint = "So11111111111111111111111111111111111111112"
+        pda = derive_metaplex_metadata_pda(mint)["address"]
+        raw = self._metaplex_metadata_bytes(mint)
+        snapshot = {
+            "capture_kind": "fixture", "provider": "fixture", "method": "fixture",
+            "context": {"slot": 10},
+            "accounts": [{
+                "address": pda, "mint": mint,
+                "account": {"owner": METAPLEX_TOKEN_METADATA_PROGRAM,
+                            "data": [base64.b64encode(raw).decode(), "base64"]},
+                "roles": [{"role": "metaplex_metadata", "mint": mint}],
+            }],
+        }
+        decoded = decode_snapshot(snapshot)
+        self.assertEqual(decoded["items"][0]["decoded"]["status"], "decoded")
+        self.assertTrue(decoded["items"][0]["decoded"]["metadata_pda_matches"])
+
     def test_snapshot_output_never_claims_security_pass(self):
         snapshot = {
             "capture_kind": "current_state_not_historical_state",
