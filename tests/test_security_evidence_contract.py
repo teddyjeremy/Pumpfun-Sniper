@@ -59,7 +59,20 @@ class SecurityEvidenceContractTests(unittest.TestCase):
         record["checks"]["liquidity"]["status"] = "not_applicable"
         self.assertTrue(any("not_applicable_reason" in x for x in validate_record(record)))
         record["checks"]["liquidity"]["not_applicable_reason"] = "pre-migration bonding curve"
+        record["checks"]["migration"]["evidence"] = {"state": "not_migrated"}
         self.assertEqual(evaluate_record(record)["status"], "eligible_for_strategy_screen")
+
+    def test_authority_checks_cannot_be_marked_not_applicable(self):
+        record = valid_record()
+        record["checks"]["mint_authority"]["status"] = "not_applicable"
+        record["checks"]["mint_authority"]["not_applicable_reason"] = "unknown"
+        self.assertTrue(any("cannot be marked not_applicable" in x
+                            for x in validate_record(record)))
+
+    def test_schema_is_valid_json(self):
+        import json
+        from pathlib import Path
+        json.loads(Path("strategy/security-evidence-v1.schema.json").read_text())
 
     def test_missing_required_check_abstains(self):
         record = valid_record()
