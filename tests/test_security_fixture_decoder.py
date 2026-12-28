@@ -11,6 +11,7 @@ from analysis.security_fixture_decoder import (
     decode_mint_account, decode_bonding_curve_account,
     decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
     METAPLEX_TOKEN_METADATA_PROGRAM, derive_metaplex_metadata_pda,
+    derive_pump_bonding_curve_pda,
     decode_metaplex_metadata_account, _b58decode,
 )
 
@@ -121,6 +122,47 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         raw[:4] = (7).to_bytes(4, "little")
         account = {"owner": TOKEN_LEGACY, "data": [base64.b64encode(raw).decode(), "base64"]}
         self.assertEqual(decode_mint_account(account)["status"], "unknown")
+
+
+    def test_pump_bonding_curve_pda_matches_solders_reference(self):
+        try:
+            from solders.pubkey import Pubkey
+        except ImportError:
+            self.skipTest("solders is installed only in the dedicated security contract workflow")
+        mint = "So11111111111111111111111111111111111111112"
+        derived = derive_pump_bonding_curve_pda(mint)
+        reference, bump = Pubkey.find_program_address(
+            [b"bonding-curve", bytes(Pubkey.from_string(mint))],
+            Pubkey.from_string(PUMP_PROGRAM),
+        )
+        self.assertEqual(derived["address"], str(reference))
+        self.assertEqual(derived["bump"], bump)
+
+    def test_curve_decoder_verifies_supplied_mint_and_curve_pda(self):
+        mint = "So11111111111111111111111111111111111111112"
+        curve_address = derive_pump_bonding_curve_pda(mint)["address"]
+        raw = bytearray(CURVE_DISCRIMINATOR)
+        for n in (100, 200, 300, 400, 500):
+            raw.extend(n.to_bytes(8, "little"))
+        raw.append(0)
+        raw.extend(bytes([0xAB]) * 32)
+        raw.extend(bytes([0, 0]))
+        raw.extend(bytes([0xCD]) * 32)
+        raw.extend((10).to_bytes(8, "little"))
+        raw.extend(bytes([0, 0]))
+        raw.extend((11).to_bytes(8, "little"))
+        raw.extend((12).to_bytes(8, "little"))
+        raw.append(3)
+        raw.extend((14).to_bytes(8, "little"))
+        raw.extend((15).to_bytes(8, "little"))
+        raw.extend((16).to_bytes(8, "little"))
+        raw.extend((17).to_bytes(8, "little"))
+        raw.extend(bytes([0xEF]) * 32)
+        account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(raw).decode(), "base64"]}
+        result = decode_bonding_curve_account(account, mint, curve_address)
+        self.assertEqual(result["status"], "decoded")
+        self.assertTrue(result["curve_pda_matches"])
+        self.assertEqual(result["expected_curve_address"], curve_address)
 
     def test_curve_prefix_decodes_and_preserves_appended_fields(self):
         raw = bytearray(CURVE_DISCRIMINATOR)
