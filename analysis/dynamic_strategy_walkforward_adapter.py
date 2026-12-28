@@ -24,6 +24,8 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
         return False, "gross_edge_forecast_provenance_incomplete"
     if forecast.get("calibration_status") != "validated":
         return False, "gross_edge_forecast_not_validated"
+    if forecast.get("entry_authorization") is not True:
+        return False, "gross_edge_forecast_not_authorized"
     if forecast.get("unit") != "stake_bps":
         return False, "gross_edge_forecast_unit_invalid"
     holdout_mints = forecast.get("holdout_mints")
