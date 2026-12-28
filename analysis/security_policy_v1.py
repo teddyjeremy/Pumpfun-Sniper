@@ -3,7 +3,7 @@
 This module evaluates normalized facts; it does not fetch chain state, infer facts,
 or claim that a token is profitable. Missing/unsupported evidence abstains.
 """
-from analysis.security_fixture_decoder import TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM
+from analysis.security_fixture_decoder import (\n    TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT,\n    derive_pumpswap_migration_pool_pda,\n)
 
 POLICY_VERSION = "pumpfun-security-policy-v1"
 SYSTEM_PROGRAM = "11111111111111111111111111111111"
@@ -177,6 +177,60 @@ def verify_curve_migration_state(curve, curve_address_matches):
             "complete": curve["complete"],
             "real_token_reserves_raw": str(real_token_reserves),
             "protocol_semantics_source": PUMP_MIGRATION_SEMANTICS_SOURCE,
+        },
+    }
+
+
+def verify_pumpswap_migration_pool(*, mint_address, curve, curve_address_matches,
+                                    pool, pool_address, migration_transaction):
+    """Require canonical Pump migrate pool linkage plus a successful migrate tx proof."""
+    if (not isinstance(curve, dict) or curve.get("status") != "decoded"
+            or curve.get("owner_program") != PUMP_PROGRAM
+            or curve.get("idl_fields_complete") is not True
+            or curve_address_matches is not True
+            or curve.get("complete") is not True):
+        return {"status": "unknown", "reason": "completed_pump_curve_or_curve_pda_not_verified"}
+    try:
+        if int(curve.get("real_token_reserves")) != 0:
+            return {"status": "unknown", "reason": "completed_curve_has_nonzero_real_token_reserves"}
+    except (TypeError, ValueError):
+        return {"status": "unknown", "reason": "curve_real_token_reserves_missing_or_invalid"}
+    if (not isinstance(pool, dict) or pool.get("status") != "decoded"
+            or pool.get("owner_program") != PUMPSWAP_PROGRAM
+            or pool.get("idl_fields_complete") is not True):
+        return {"status": "unknown", "reason": "full_pumpswap_pool_account_not_verified"}
+    try:
+        expected = derive_pumpswap_migration_pool_pda(mint_address)
+    except (TypeError, ValueError):
+        return {"status": "unknown", "reason": "canonical_pumpswap_migration_pool_pda_could_not_be_derived"}
+    if (pool_address != expected["pool_address"]
+            or pool.get("base_mint") != mint_address
+            or pool.get("quote_mint") != WSOL_MINT
+            or pool.get("creator") != expected["pool_authority"]):
+        return {"status": "unknown", "reason": "pumpswap_pool_does_not_match_canonical_pump_migration_link"}
+    tx = migration_transaction
+    if (not isinstance(tx, dict) or tx.get("status") != "verified"
+            or tx.get("success") is not True
+            or tx.get("pump_migrate_instruction") is not True
+            or tx.get("mint") != mint_address
+            or tx.get("pool_address") != pool_address
+            or not isinstance(tx.get("signature"), str) or not tx["signature"]
+            or type(tx.get("slot")) is not int or tx["slot"] < 0):
+        return {"status": "unknown", "reason": "successful_migrate_transaction_proof_missing_or_unlinked"}
+    return {
+        "status": "verified",
+        "state": "migrated",
+        "pool_link_verified": True,
+        "evidence": {
+            "state": "migrated",
+            "pool_address": pool_address,
+            "pool_authority": expected["pool_authority"],
+            "pool_index": 0,
+            "base_mint": mint_address,
+            "quote_mint": WSOL_MINT,
+            "migration_signature": tx["signature"],
+            "migration_slot": tx["slot"],
+            "migration_transaction_verified": True,
         },
     }
 
