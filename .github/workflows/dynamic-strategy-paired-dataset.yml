@@ -8,6 +8,8 @@ on:
     paths:
       - "analysis/dynamic_strategy_paired_dataset.py"
       - "tests/test_dynamic_strategy_paired_dataset.py"
+      - "analysis/dynamic_strategy_wallet_asof.py"
+      - "tests/test_dynamic_strategy_wallet_asof.py"
       - ".github/workflows/dynamic-strategy-paired-dataset.yml"
 
 permissions:
@@ -27,8 +29,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run paired dataset unit tests
-        run: python -m unittest tests.test_dynamic_strategy_paired_dataset -v
+      - name: Run paired dataset and wallet as-of unit tests
+        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof -v
       - name: Download immutable Run13 archive (no RPC)
         uses: actions/download-artifact@v4
         with:
@@ -54,6 +56,13 @@ jobs:
             --launches "${{ steps.inputs.outputs.launches }}" \
             --trade-events "${{ steps.inputs.outputs.trades }}" \
             --output-dir paired-causal-run13
+      - name: Build strict-slot point-in-time wallet context
+        run: |
+          python analysis/dynamic_strategy_wallet_asof.py \
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --trade-events "${{ steps.inputs.outputs.trades }}" \
+            --launches "${{ steps.inputs.outputs.launches }}" \
+            --output paired-causal-run13/wallet_intelligence.jsonl
       - name: Upload paired dataset and coverage summary
         if: always()
         uses: actions/upload-artifact@v4
