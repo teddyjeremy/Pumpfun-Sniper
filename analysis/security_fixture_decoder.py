@@ -16,8 +16,8 @@ PUMPSWAP_POOL_DISCRIMINATOR = bytes.fromhex("f19a6d0411b16dbc")
 CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
 # Pinned to pump-fun/pump-public-docs commit e244b35ba70864c029411e81ed1bbd4dee4d2926.
 # These are Git blob object SHAs for the exact IDL files used to interpret appended fields.
-PUMP_IDL_BLOB_SHA = "62c2049c8dcd61f0a337ed3e7db416e8c3e7ef2d"
-PUMPSWAP_IDL_BLOB_SHA = "d9077e4d4d4cddcb00c8a91377d6a6dd6a68b7e5"
+PUMP_IDL_BLOB_SHA = "62c20458667fe0f1e86bebb683ecb39984dd60b0"
+PUMPSWAP_IDL_BLOB_SHA = "d907b16a91f035aeb3c3182bfa0972a91bf23a86"
 PUMP_BONDING_CURVE_IDL_LEN = 206
 PUMPSWAP_POOL_IDL_LEN = 287
 MINT_BASE_LEN = 82
