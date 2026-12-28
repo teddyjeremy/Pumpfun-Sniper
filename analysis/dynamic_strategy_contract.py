@@ -13,7 +13,7 @@ EXIT_ACTIONS = {"exit", "hold", "abstain", "no_position"}
 
 
 def _number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _result(action, *reasons, details=None):
