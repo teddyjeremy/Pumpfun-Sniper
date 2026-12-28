@@ -106,3 +106,23 @@ A separate fixture batch is needed for a migrated PumpSwap pool, its LP mint and
 ## Pinned IDL update
 
 The exact Pump and PumpSwap IDL file hashes and field offsets are recorded in `strategy/idl/pump-public-docs.lock.json` and `research/PROGRAM_IDL_DECODER_PIN_2026-12-28.md`. The Run13 curves match the 206-byte Pump IDL layout. The separate PumpSwap example's older curve is only 150 bytes and remains partial rather than receiving assumed defaults.
+
+
+## Additional Run13 curve fields decoded from the pinned IDL
+
+All eight 206-byte Run13 curves now decode the complete pinned BondingCurve layout. The appended fields are actual account-state values, not inferred from trade events:
+
+| Field | Observation across 8 curves |
+|---|---|
+| `creator_fee` | Nonzero on 3 curves: 146,619; 8,576; 617,934 raw |
+| `protocol_fees` | Nonzero on 1 curve: 13,579 raw |
+| `depth` | Nonzero on 1 curve: 1 |
+| `initial_virtual_quote_reserves` | Seven SOL-sentinel curves: 30,000,000,000 raw; one non-SOL quote curve: 33,472,351,280,157 raw |
+| `post_complete_base_out` | 0 on all 8 |
+| `post_complete_quote_in` | 0 on all 8 |
+| `created_at_slot` | Present on all 8 |
+| `tax_exempt_creator` | Present on all 8 |
+
+These fields are preserved as raw state. The raw `creator_fee` and `protocol_fees` values are not fee basis points, not necessarily fees paid during the observation window, and must not be conflated with the per-trade fee fields in TradeEvents. The initial virtual quote reserve for the non-SOL curve is in a different quote-asset denomination and must not be compared directly with SOL-sentinel curves.
+
+The decoder now consumes the former 81-byte suffix entirely for these Run13 accounts; there are no unparsed trailing bytes after the pinned 206-byte IDL layout.
