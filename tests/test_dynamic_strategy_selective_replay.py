@@ -7,7 +7,7 @@ from analysis.dynamic_strategy_selective_replay import build_replay
 
 
 def decision(mint, component, position, slot, net_flow, recent_flow=1.0,
-             recent_sells=0):
+             recent_sells=0, recent_count=5):
     return {
         "mint": mint,
         "decision_id": f"{component}:{position}",
@@ -18,6 +18,7 @@ def decision(mint, component, position, slot, net_flow, recent_flow=1.0,
             "external_net_sol": net_flow,
             "recent_5_event_external_net_sol": recent_flow,
             "recent_5_event_external_sell_count": recent_sells,
+            "recent_5_event_external_count": recent_count,
         },
         "entry_state_post_reserves": [1_000_000_000, 1_000_000_000_000],
         "gross_entry_token_quote": 99,
@@ -89,6 +90,29 @@ class SelectiveReplayTests(unittest.TestCase):
         self.assertEqual(summary["coverage"]["dynamic_exit_unresolved"], 1)
         self.assertEqual(record["dynamic_exit_status"], "unresolved_no_trigger")
         self.assertIsNone(record["dynamic_exit_net_bps"])
+
+    def test_incomplete_recent_window_cannot_trigger_exit(self):
+        decisions = [
+            decision("mint-d", "mint-d:1", 1, 401, 0.03, 1.0),
+            decision("mint-d", "mint-d:1", 2, 402, 0.0, 0.0, 2, 4),
+        ]
+        states = [
+            state("mint-d:1", 0, 400, 900_000_000, 1_100_000_000_000),
+            state("mint-d:1", 1, 401, 1_000_000_000, 1_000_000_000_000),
+            state("mint-d:1", 2, 402, 1_100_000_000, 900_000_000_000),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name, rows in (("decisions", decisions), ("states", states)):
+                (root / f"{name}.jsonl").write_text(
+                    "".join(json.dumps(row) + "\\n" for row in rows))
+            summary = build_replay(
+                root / "decisions.jsonl", root / "states.jsonl",
+                root / "out.jsonl", network_fee_lamports=0,
+                minimum_recent_external_sells=2)
+            record = json.loads((root / "out.jsonl").read_text().splitlines()[0])
+        self.assertEqual(summary["coverage"]["dynamic_exit_unresolved"], 1)
+        self.assertEqual(record["dynamic_exit_status"], "unresolved_no_trigger")
 
     def test_candidate_screen_is_strict_and_reserve_normalized(self):
         decisions = [
