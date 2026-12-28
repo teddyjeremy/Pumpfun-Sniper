@@ -39,3 +39,16 @@ The decoder can be invoked directly or through the `metaplex_metadata` role in `
 The decoder now derives the Pump bonding-curve PDA from `["bonding-curve", mint]` and records the expected address, bump and exact match. The dedicated security CI checks both Pump and Metaplex PDA derivation against the independent solders implementation; production code has no solders runtime dependency.
 
 `analysis/security_evidence_builder.py` converts decoded snapshot items into contract-shaped records with source account/program, provider, method, timestamp, slot, decoder version and capture kind. It deliberately leaves migration, LP disposition and sellability unknown when the account snapshot does not prove them. Therefore the sample Run13 legacy SPL mint can have verified mint/freeze/metadata/curve checks while the overall record still abstains. See `research/SECURITY_EVIDENCE_BUILDER_V1_2026-12-28.md`.
+
+
+## Verified pre-migration state from pinned Pump semantics
+
+The migration verifier uses the Pump program documentation pinned to the same commit as the account-layout IDL (`e244b35ba70864c029411e81ed1bbd4dee4d2926`). That source states: `complete` starts false and is set true when `real_token_reserves == 0`; the `migrate` instruction accepts a completed curve with `complete == true` and `real_token_reserves == 0`.
+
+Accordingly, a snapshot is classified as **verified not_migrated at its observed slot** only when all of the following hold: Pump program ownership, full pinned BondingCurve layout, exact derived curve PDA match, `complete == false`, and `real_token_reserves > 0`. The source reference is retained in the migration evidence. This is not launch-time proof when the snapshot was captured later.
+
+A curve with `complete == true` and zero real token reserves is only classified as **completed**; it may be awaiting migration or already migrated. It remains unknown until a linked PumpSwap pool is verified. Missing pool data alone is never used as evidence of non-migration. Inconsistent flag/reserve combinations also remain unknown.
+
+Pre-migration liquidity becomes `not_applicable` only from that strict verifier result. Migrated liquidity still requires LP burn/supply reconciliation or a fully verified supported third-party lock. Sellability remains unknown until a successful, sized sell simulation exists.
+
+Protocol source: [Pinned Pump program README](https://github.com/pump-fun/pump-public-docs/blob/e244b35ba70864c029411e81ed1bbd4dee4d2926/docs/PUMP_PROGRAM_README.md).
