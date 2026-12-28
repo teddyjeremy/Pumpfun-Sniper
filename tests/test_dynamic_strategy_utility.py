@@ -23,10 +23,10 @@ class DynamicStrategyUtilityTests(unittest.TestCase):
     def test_costs_and_uncertainty_reduce_gross_edge(self):
         result = estimate_entry_net_utility(self.inputs())
         self.assertEqual(result["status"], "pass")
-        self.assertAlmostEqual(result["total_cost_bps"], 235.0)
-        self.assertAlmostEqual(result["net_mean_bps"], 15.0)
+        self.assertAlmostEqual(result["total_cost_bps"], 285.0)
+        self.assertAlmostEqual(result["net_mean_bps"], -35.0)
         self.assertAlmostEqual(result["uncertainty_penalty_bps"], 32.9)
-        self.assertAlmostEqual(result["net_utility_lcb_bps"], -17.9)
+        self.assertAlmostEqual(result["net_utility_lcb_bps"], -67.9)
 
     def test_missing_fields_abstain_instead_of_defaulting(self):
         values = self.inputs()
