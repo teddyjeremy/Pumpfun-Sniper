@@ -90,11 +90,14 @@ def _summary(values):
 
 
 def build_replay(decisions_path, states_path, output_path,
-                 flow_threshold=0.02, network_fee_lamports=65_000):
+                 flow_threshold=0.02, network_fee_lamports=65_000,
+                 minimum_recent_external_sells=0):
     if not math.isfinite(flow_threshold):
         raise ValueError("flow_threshold must be finite")
     if network_fee_lamports < 0:
         raise ValueError("network_fee_lamports must be non-negative")
+    if minimum_recent_external_sells < 0:
+        raise ValueError("minimum_recent_external_sells must be non-negative")
 
     states = defaultdict(dict)
     for state in read_jsonl(states_path):
@@ -170,10 +173,14 @@ def build_replay(decisions_path, states_path, output_path,
             future_state = component_states[position]
             if not future_decision:
                 continue
+            future_features = future_decision.get("features") or {}
             recent_flow = _number(
-                (future_decision.get("features") or {}).get(
-                    "recent_5_event_external_net_sol"))
-            if recent_flow is None or recent_flow > 0:
+                future_features.get("recent_5_event_external_net_sol"))
+            recent_sells = _int(
+                future_features.get("recent_5_event_external_sell_count"))
+            if (recent_flow is None or recent_flow > 0
+                    or recent_sells is None
+                    or recent_sells < minimum_recent_external_sells):
                 continue
             dynamic_bps, network_bps = _net_bps(
                 decision, future_state, network_fee_lamports)
@@ -210,6 +217,7 @@ def build_replay(decisions_path, states_path, output_path,
         },
         "exit_rule": {
             "trigger": "first later observed state where recent_5_event_external_net_sol <= 0",
+            "minimum_recent_external_sell_events": minimum_recent_external_sells,
             "maximum_hold": None,
             "untriggered_positions": "remain unresolved; never force-close at archive end",
         },
@@ -249,10 +257,12 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--flow-threshold", type=float, default=0.02)
     parser.add_argument("--network-fee-lamports", type=int, default=65_000)
+    parser.add_argument("--minimum-recent-external-sells", type=int, default=0)
     args = parser.parse_args()
     print(json.dumps(build_replay(
         args.decisions, args.chain_states, args.output,
-        args.flow_threshold, args.network_fee_lamports), indent=2))
+        args.flow_threshold, args.network_fee_lamports,
+        args.minimum_recent_external_sells), indent=2))
 
 
 if __name__ == "__main__":
