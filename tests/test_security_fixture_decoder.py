@@ -176,7 +176,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         result = decode_token_account(account)
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["account_space"], 210)
-        self.assertIsNone(result["token2022_extension_bytes_hex"])
+        self.assertEqual(result["reason"], "token2022_token_account_extension_bytes_omitted")
 
     def test_token2022_immutable_owner_extension_decodes(self):
         raw = bytearray(170)
