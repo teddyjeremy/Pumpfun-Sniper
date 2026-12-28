@@ -215,6 +215,16 @@ def normalize_chain_entry(chain_event, entry_candidate):
     return normalized
 
 
+def hypothetical_network_fee_observation(event, fee_records, network_fee_mode):
+    """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
+    if network_fee_mode == "transaction":
+        return FEE_ESTIMATOR.fee_for_event(event, fee_records)
+    if network_fee_mode == "prior_slot_p90":
+        return FEE_ESTIMATOR.estimate_prior_slot_fee(
+            fee_records, int(event["slot"]), percentile=90)
+    raise ValueError(f"unsupported hypothetical network fee mode: {network_fee_mode}")
+
+
 def eligible_entry_candidates(rows, screen_slot, entry_min_ms=2000, entry_max_ms=10000):
     """Select one external buy strictly inside the configured launch-age window."""
     if entry_min_ms < 0 or entry_max_ms <= entry_min_ms:
@@ -295,7 +305,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         entry_transaction_fee = None
         expected_exit_transaction_fee = None
         if network_fee_mode == "transaction":
-            entry_fee_observation = FEE_ESTIMATOR.fee_for_event(entry_candidate, fee_records)
+            entry_fee_observation = hypothetical_network_fee_observation(entry_candidate, fee_records, network_fee_mode)
             exit_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(fee_records, entry["_slot"], percentile=90)
             if entry_fee_observation["fee_lamports"] is None:
                 coverage["transaction_fee_entry_insufficient"] += 1
@@ -486,8 +496,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                 continue
             exit_transaction_fee = transaction_fee["fee_lamports"]
         elif network_fee_mode == "prior_slot_p90":
-            transaction_fee = FEE_ESTIMATOR.estimate_prior_slot_fee(
-                position["fee_records"], slot, percentile=90)
+            transaction_fee = hypothetical_network_fee_observation(event, position["fee_records"], network_fee_mode)
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
                 continue
