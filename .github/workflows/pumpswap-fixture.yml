@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: pumpfun-pumpswap-fixture-capture
+  group: pumpfun-pumpswap-fixture-capture-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
