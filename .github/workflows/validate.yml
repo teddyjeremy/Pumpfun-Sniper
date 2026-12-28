@@ -2,7 +2,7 @@ name: Validate collector
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/integrated-dynamic-intelligence-pipeline]
   pull_request:
 
 permissions:
