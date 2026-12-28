@@ -13,6 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 LAMPORTS = 1_000_000_000
+NETWORK_FEE_LAMPORTS_PER_SIDE = 65_000
 FLOW_THRESHOLD = 0.02
 MARKET_FEATURES = (
     "normalized_external_net_flow",
@@ -309,7 +310,8 @@ def score_model(model, rows, feature_set):
 
 
 def replay(test_decisions_path, test_states_path, train_rows, output_path,
-           test_wallets_path=None, k=40, min_neighbors=30):
+           test_wallets_path=None, baseline_replay_path=None, k=40,
+           min_neighbors=30):
     decisions, by_component, states, earliest, wallets = load_inputs(
         test_decisions_path, test_states_path, test_wallets_path)
     output = []
@@ -359,6 +361,12 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
                 "exit_decision_id": decision.get("decision_id"),
                 "exit_chain_position": position,
                 "exit_now_fee_adjusted_reserve_proxy_bps": current_value,
+                "network_fee_round_trip_bps": (
+                    2 * NETWORK_FEE_LAMPORTS_PER_SIDE
+                    / integer(entry.get("stake_lamports")) * 10_000),
+                "exit_now_net_reserve_proxy_bps": (
+                    current_value - 2 * NETWORK_FEE_LAMPORTS_PER_SIDE
+                    / integer(entry.get("stake_lamports")) * 10_000),
                 "exit_reason": reason, "predictions": predictions,
             }
             if reason == "insufficient_prior_neighbor_support":
@@ -378,7 +386,58 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(row, separators=(",", ":")) + "\n"
                             for row in output), encoding="utf-8")
+    resolved_exit_net = [
+        row["exit_now_net_reserve_proxy_bps"] for row in output
+        if row.get("exit_status") == "exit_now"
+        and row.get("exit_now_net_reserve_proxy_bps") is not None
+    ]
+    paired_comparison = None
+    if baseline_replay_path:
+        baseline = {row["mint"]: row for row in read_jsonl(baseline_replay_path)}
+        paired = []
+        for row in output:
+            base = baseline.get(row["mint"])
+            if (row.get("exit_status") == "exit_now" and base
+                    and base.get("dynamic_exit_status") == "resolved"
+                    and number(base.get("dynamic_exit_net_bps")) is not None):
+                paired.append((
+                    row["exit_now_net_reserve_proxy_bps"],
+                    number(base["dynamic_exit_net_bps"])))
+        diffs = [a - b for a, b in paired]
+        paired_comparison = {
+            "matched_resolved_mints": len(paired),
+            "continuation_exit_mean_net_bps": (
+                statistics.mean(a for a, _ in paired) if paired else None),
+            "baseline_flow_exit_mean_net_bps": (
+                statistics.mean(b for _, b in paired) if paired else None),
+            "mean_paired_difference_bps": (
+                statistics.mean(diffs) if diffs else None),
+            "median_paired_difference_bps": (
+                statistics.median(diffs) if diffs else None),
+            "continuation_exit_better_count": sum(d > 0 for d in diffs),
+            "continuation_exit_worse_count": sum(d < 0 for d in diffs),
+            "continuation_exit_equal_count": sum(d == 0 for d in diffs),
+            "warning": (
+                "Descriptive paired comparison on previously inspected Run13; "
+                "not an independent holdout or execution-profit estimate."),
+        }
     summary.update({
+        "continuation_exit_net_proxy_summary": {
+            "resolved": len(resolved_exit_net),
+            "mean_bps": statistics.mean(resolved_exit_net) if resolved_exit_net else None,
+            "median_bps": statistics.median(resolved_exit_net) if resolved_exit_net else None,
+            "positive_rate": (
+                sum(value > 0 for value in resolved_exit_net) / len(resolved_exit_net)
+                if resolved_exit_net else None),
+            "p10_bps": (
+                sorted(resolved_exit_net)[int((len(resolved_exit_net) - 1) * 0.10)]
+                if resolved_exit_net else None),
+            "worst_bps": min(resolved_exit_net) if resolved_exit_net else None,
+            "network_fee_lamports_per_side": NETWORK_FEE_LAMPORTS_PER_SIDE,
+            "network_fee_is_proxy": True,
+            "slippage_and_priority_fee_haircuts": None,
+        },
+        "paired_baseline_comparison": paired_comparison,
         "training_rows": len(train_rows),
         "training_mints": len({row["mint"] for row in train_rows}),
         "model_fit_support": {
@@ -419,6 +478,7 @@ def main():
     parser.add_argument("--test-chain-states", required=True, type=Path)
     parser.add_argument("--test-wallets", type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--baseline-replay", type=Path)
     parser.add_argument("--k", type=int, default=40)
     parser.add_argument("--min-neighbors", type=int, default=30)
     args = parser.parse_args()
@@ -426,7 +486,7 @@ def main():
         args.train_decisions, args.train_chain_states, args.train_wallets)
     print(json.dumps(replay(
         args.test_decisions, args.test_chain_states, train_rows, args.output,
-        args.test_wallets, args.k, args.min_neighbors), indent=2))
+        args.test_wallets, args.baseline_replay, args.k, args.min_neighbors), indent=2))
 
 
 if __name__ == "__main__":
