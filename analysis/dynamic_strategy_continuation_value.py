@@ -258,6 +258,46 @@ class EmpiricalNeighborModel:
         }
 
 
+def score_model(model, rows, feature_set):
+    errors = []
+    sign_hits = []
+    exit_rows = []
+    continue_rows = []
+    for row in rows:
+        features = row["market_features"]
+        if feature_set == "market_plus_wallet":
+            features = {**features, **row["wallet_features"]}
+        prediction = model.predict(features)
+        if prediction["status"] != "supported":
+            continue
+        actual = row["target_increment_bps"]
+        mean_prediction = prediction["continuation_mean_bps"]
+        errors.append(abs(mean_prediction - actual))
+        sign_hits.append((mean_prediction > 0) == (actual > 0))
+        if prediction["continuation_lower_quartile_bps"] <= 0:
+            exit_rows.append(actual)
+        else:
+            continue_rows.append(actual)
+    return {
+        "supported_test_transitions": len(errors),
+        "test_transitions": len(rows),
+        "distinct_test_mints": len({row["mint"] for row in rows}),
+        "mean_absolute_error_bps": statistics.mean(errors) if errors else None,
+        "mean_prediction_sign_accuracy": (
+            sum(sign_hits) / len(sign_hits) if sign_hits else None),
+        "exit_decision_count": len(exit_rows),
+        "mean_next_event_increment_when_model_exits_bps": (
+            statistics.mean(exit_rows) if exit_rows else None),
+        "continue_decision_count": len(continue_rows),
+        "mean_next_event_increment_when_model_continues_bps": (
+            statistics.mean(continue_rows) if continue_rows else None),
+        "wallet_feature_coverage": (
+            sum(all(number(row["wallet_features"].get(k)) is not None
+                    for k in WALLET_FEATURES) for row in rows) / len(rows)
+            if rows else None),
+    }
+
+
 def replay(test_decisions_path, test_states_path, train_rows, output_path,
            test_wallets_path=None, k=40, min_neighbors=30):
     decisions, by_component, states, earliest, wallets = load_inputs(
@@ -272,6 +312,8 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
     }
     for model in models.values():
         model.fit(train_rows)
+    test_rows = build_training_rows(
+        test_decisions_path, test_states_path, test_wallets_path)
     for mint, (_, entry) in earliest.items():
         if not entry_is_candidate(entry):
             continue
@@ -336,6 +378,15 @@ def replay(test_decisions_path, test_states_path, train_rows, output_path,
             "lower quartile <= 0; insufficient support exits conservatively"),
         "maximum_hold": None,
         "wallet_model_role": "parallel incremental-value diagnostic only",
+        "test_predictive_diagnostics": {
+            "market_only": score_model(
+                models["market_only"], test_rows, "market_only"),
+            "market_plus_wallet": score_model(
+                models["market_plus_wallet"], test_rows, "market_plus_wallet"),
+            "interpretation": (
+                "Descriptive next-observed-event markout prediction only; "
+                "not a calibrated probability or profitability estimate."),
+        },
         "output_path": str(path),
     })
     summary_path = path.with_suffix(".summary.json")
