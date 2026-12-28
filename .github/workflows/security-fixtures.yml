@@ -69,14 +69,25 @@ jobs:
           import json
           from pathlib import Path
           from analysis.security_fixture_decoder import decode_snapshot
+          from analysis.security_evidence_builder import build_security_evidence_records
+          from analysis.security_evidence_contract import validate_record
           raw = json.loads(Path("security-fixtures/raw_account_snapshot.json").read_text())
           decoded = decode_snapshot(raw)
+          records = build_security_evidence_records(raw, decoded)
           Path("security-fixtures/decoded_account_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          Path("security-fixtures/security_evidence_records.json").write_text(json.dumps(records, indent=2) + "\n")
+          decisions = {}
+          for record in records:
+              decision = record.get("policy_decision", "missing")
+              decisions[decision] = decisions.get(decision, 0) + 1
           print(json.dumps({
               "context_slot": raw["context"]["slot"],
               "mint_count": len(raw["selection"]),
               "account_count": len(raw["accounts"]),
               "decoded_items": len(decoded["items"]),
+              "evidence_records": len(records),
+              "contract_valid_records": sum(not validate_record(record) for record in records),
+              "policy_decisions": decisions,
               "rpc_requests_used": raw["request_budget"]["rpc_requests_used"]
           }))
           PY
