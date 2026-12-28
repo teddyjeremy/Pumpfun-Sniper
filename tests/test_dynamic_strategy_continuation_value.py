@@ -1,6 +1,8 @@
 import unittest
 
-from analysis.dynamic_strategy_continuation_value import EmpiricalNeighborModel
+from analysis.dynamic_strategy_continuation_value import (
+    EmpiricalNeighborModel, WALLET_FEATURES, score_model,
+)
 
 
 class ContinuationValueTests(unittest.TestCase):
@@ -53,6 +55,28 @@ class ContinuationValueTests(unittest.TestCase):
         model = EmpiricalNeighborModel(("x",), k=40, min_neighbors=30).fit(rows)
         prediction = model.predict({"x": None})
         self.assertEqual(prediction["status"], "insufficient_support")
+
+    def test_wallet_coverage_uses_unique_mint_evaluation_rows(self):
+        train = [
+            {"mint": f"train-{i}", "features": {"x": float(i)},
+             "target_increment_bps": 20.0}
+            for i in range(30)
+        ]
+        model = EmpiricalNeighborModel(("x",), k=30, min_neighbors=30).fit(train)
+        missing = {name: None for name in WALLET_FEATURES}
+        complete = {name: 1.0 for name in WALLET_FEATURES}
+        rows = [
+            {"mint": "a", "market_features": {"x": 1.0},
+             "wallet_features": missing, "target_increment_bps": 10.0},
+            {"mint": "a", "market_features": {"x": 2.0},
+             "wallet_features": complete, "target_increment_bps": 10.0},
+            {"mint": "b", "market_features": {"x": 3.0},
+             "wallet_features": complete, "target_increment_bps": 10.0},
+        ]
+        result = score_model(model, rows, "market_only")
+        self.assertEqual(result["test_transitions"], 2)
+        self.assertEqual(result["distinct_test_mints"], 2)
+        self.assertEqual(result["wallet_feature_coverage"], 0.5)
 
     def test_non_finite_training_values_are_excluded(self):
         rows = [
