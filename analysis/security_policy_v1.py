@@ -5,7 +5,7 @@ or claim that a token is profitable. Missing/unsupported evidence abstains.
 """
 from analysis.security_fixture_decoder import (
     TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT,
-    derive_pumpswap_migration_pool_pda,
+    derive_pumpswap_migration_pool_pda, derive_pump_bonding_curve_pda,
 )
 
 POLICY_VERSION = "pumpfun-security-policy-v1"
@@ -185,7 +185,7 @@ def verify_curve_migration_state(curve, curve_address_matches):
 
 
 def verify_pumpswap_migration_pool(*, mint_address, curve, curve_address_matches,
-                                    pool, pool_address, migration_transaction):
+                                    curve_address, pool, pool_address, migration_transaction):
     """Require canonical Pump migrate pool linkage plus a successful migrate tx proof."""
     if (not isinstance(curve, dict) or curve.get("status") != "decoded"
             or curve.get("owner_program") != PUMP_PROGRAM
@@ -198,6 +198,11 @@ def verify_pumpswap_migration_pool(*, mint_address, curve, curve_address_matches
             return {"status": "unknown", "reason": "completed_curve_has_nonzero_real_token_reserves"}
     except (TypeError, ValueError):
         return {"status": "unknown", "reason": "curve_real_token_reserves_missing_or_invalid"}
+    if curve.get("quote_mint") != SYSTEM_PROGRAM:
+        return {"status": "unknown", "reason": "completed_curve_quote_asset_is_not_native_sol"}
+    expected_curve = derive_pump_bonding_curve_pda(mint_address)["address"]
+    if curve_address != expected_curve:
+        return {"status": "unknown", "reason": "completed_curve_address_does_not_match_mint_pda"}
     if (not isinstance(pool, dict) or pool.get("status") != "decoded"
             or pool.get("owner_program") != PUMPSWAP_PROGRAM
             or pool.get("idl_fields_complete") is not True):
@@ -214,8 +219,10 @@ def verify_pumpswap_migration_pool(*, mint_address, curve, curve_address_matches
     tx = migration_transaction
     if (not isinstance(tx, dict) or tx.get("status") != "verified"
             or tx.get("success") is not True
-            or tx.get("pump_migrate_instruction") is not True
+            or tx.get("instruction_program_id") != PUMP_PROGRAM
+            or tx.get("instruction_discriminator_hex") != "9beae792ec9ea21e"
             or tx.get("mint") != mint_address
+            or tx.get("curve_address") != curve_address
             or tx.get("pool_address") != pool_address
             or not isinstance(tx.get("signature"), str) or not tx["signature"]
             or type(tx.get("slot")) is not int or tx["slot"] < 0):
