@@ -8,13 +8,6 @@ on:
       - "analysis/capture_security_fixtures.py"
       - "analysis/security_fixture_decoder.py"
       - "tests/test_security_fixture_decoder.py"
-      - ".github/workflows/security-fixtures.yml"
-  pull_request:
-    paths:
-      - "analysis/capture_security_fixtures.py"
-      - "analysis/security_fixture_decoder.py"
-      - "tests/test_security_fixture_decoder.py"
-      - ".github/workflows/security-fixtures.yml"
 
 permissions:
   contents: read
