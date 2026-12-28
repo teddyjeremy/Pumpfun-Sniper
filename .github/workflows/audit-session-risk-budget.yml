@@ -1,12 +1,7 @@
 name: Audit concurrent versus cumulative session risk budgets
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/audit-session-risk-budget.yml"
-      - "analysis/risk_budget_sizing_audit.py"
-      - "analysis/dynamic-exit-replay.py"
+  # Archived Session 4 research; manual-only to prevent accidental reruns.
   workflow_dispatch:
 
 permissions:
