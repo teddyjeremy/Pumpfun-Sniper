@@ -91,3 +91,26 @@ The strategy-critical module and five-session data-coverage inventory is recorde
 A strategy is not accepted because it produces trades or a high win rate. It must demonstrate repeatable positive net portfolio expectancy after realistic costs, bounded tail loss and drawdown, sufficiently low unresolved execution risk, and incremental out-of-sample value across independent sessions and regimes. If evidence is insufficient, the correct output remains abstain.
 
 No live signing, wallet changes, production deployment, new RPC collection, historical backfill or Session 6 access is authorized by this charter.
+
+
+## 8. First implementation checkpoint — deterministic decision contract
+
+Added `analysis/dynamic_strategy_contract.py` and `tests/test_dynamic_strategy_contract.py`.
+
+The contract currently:
+- accepts the existing security policy's exact `eligible_for_strategy_screen` status; reject and unknown remain separate fail-closed outcomes;
+- requires sellability, complete execution-cost status, known regime and available portfolio capacity before an entry can be considered;
+- permits entry only when an upstream, explicitly computed conservative net-utility lower bound is strictly positive; zero/non-positive utility monitors rather than enters;
+- compares executable exit-now net value with conservative continuation utility; exits when continuation is lower, otherwise holds;
+- requires an executable quote for emergency exit and reports abstention if that quote is unavailable;
+- validates point-in-time feature timestamps, chain-component/position provenance and decision reason codes.
+
+This is a policy skeleton, not a complete strategy: it does not compute the utility bound, infer a profitable regime, set thresholds, create quotes or submit transactions. It contains no elapsed-time or maximum-hold exit. It is not yet wired into the walk-forward evaluator.
+
+### Validation
+
+- Initial run exposed a mismatched test fixture (`eligible` versus the real security policy's `eligible_for_strategy_screen`). The fixture was corrected; policy behavior was not weakened.
+- Latest full repository validation: 341 tests passed, 5 skipped.
+- Dedicated security evidence contract/schema suite: 73 tests passed.
+- PR validation passed. Historical Run13 replay/collection steps were skipped.
+- PR fixture workflows downloaded/re-decoded existing artifacts; RPC capture/history steps were skipped. No new RPC request was made.
