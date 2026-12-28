@@ -57,6 +57,7 @@ class Run13HardLossSellEventAuditTests(unittest.TestCase):
             replay_path.write_text(json.dumps(replay))
             result = mod.audit(chain_path, replay_path)
         self.assertEqual(result["hard_loss_cap_exits"]["hard_loss_cap_exits"], 1)
+        self.assertAlmostEqual(result["hard_loss_cap_exits"]["trigger_sell_size_sol"]["total"], 1.0)
         row = result["rows"][0]
         self.assertEqual(row["trigger_side"], "sell")
         self.assertAlmostEqual(row["trigger_sell_sol"], 1.0)
