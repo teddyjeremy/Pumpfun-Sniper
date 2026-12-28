@@ -59,6 +59,8 @@ class PairedDatasetTests(unittest.TestCase):
         self.assertEqual(summary["decision_examples"], 2)
         self.assertEqual(decision["future_path_ref"]["state_count"], 1)
         self.assertEqual(decision["external_wallets"], ["buyer"])
+        self.assertEqual(decision["features"]["recent_5_event_external_buy_count"], 2)
+        self.assertEqual(decision["features"]["recent_5_event_external_sell_count"], 0)
         self.assertEqual(state["chain_position"], 1)
         outcome = evaluate_future_state(decision, state)
         self.assertEqual(outcome["status"], "resolved")
