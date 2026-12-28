@@ -44,13 +44,15 @@ It does **not** identify which instruction or actor burned those tokens, prove t
 - Base vault: `5jMpkf4JF4noHftLgNKyPNh6roVfPSGSjuEk3U4eLKRa`, initialized, authority is the Pool PDA, amount `676050302841300` raw base units. Base mint has 6 decimals, so this is 676,050,302.8413 base tokens.
 - Quote vault: `43DVcZR4kQFjh4Xm2i3DcneRxNjZp7HMud8yDrJWrDr8`, initialized, authority is the Pool PDA, amount `122521092389` raw wrapped-SOL units.
 - `virtual_quote_reserves` decoded as signed i128 `-140358` raw units.
+- Pinned PumpSwap IDL fields: `protocol_fees=0` and `creator_fees=140358` raw units.
+- The 300-byte Pool account matches the 287-byte pinned IDL through `creator_fees`; its final 13 bytes are all zero and remain unassigned.
 - Effective quote reserves per the official PumpSwap formula are `122521092389 + (-140358) = 122520952031` raw units, or 122.520952031 WSOL.
 
 Do not quote this pool from the raw quote-vault amount alone; use effective quote reserves. The observed negative virtual reserve is preserved as signed data, not clamped to zero.
 
 ## Account layout observation
 
-The Pool account is 300 bytes. The documented layout through `is_holder_reward` is 271 bytes; the additional 29 bytes are preserved by the decoder but remain uninterpreted. Do not assign semantics to those bytes until the current PumpSwap IDL/program version is pinned.
+The Pool account is 300 bytes. The pinned PumpSwap IDL layout is 287 bytes and includes `protocol_fees` and `creator_fees`; the final 13 bytes are preserved and all zero. The derived Pump.fun curve account is 150 bytes, shorter than the pinned 206-byte current IDL, so later fields remain unavailable. Do not assign semantics to those bytes until the current PumpSwap IDL/program version is pinned.
 
 ## Current interpretation
 
