@@ -3,7 +3,10 @@
 This module evaluates normalized facts; it does not fetch chain state, infer facts,
 or claim that a token is profitable. Missing/unsupported evidence abstains.
 """
-from analysis.security_fixture_decoder import (\n    TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT,\n    derive_pumpswap_migration_pool_pda,\n)
+from analysis.security_fixture_decoder import (
+    TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM, PUMPSWAP_PROGRAM, WSOL_MINT,
+    derive_pumpswap_migration_pool_pda,
+)
 
 POLICY_VERSION = "pumpfun-security-policy-v1"
 SYSTEM_PROGRAM = "11111111111111111111111111111111"
