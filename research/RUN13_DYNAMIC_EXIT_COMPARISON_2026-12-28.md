@@ -64,6 +64,44 @@ The positive-flow-exhaustion group contains only five resolved exits and is heav
 
 There were nine unresolved v6 entries: six had no observed exit trigger and three had a trigger but no later executable successor. They remain unresolved; no timer or stale mark was added.
 
+## Exact-chain audit of the 29 hard-loss sell events — 2026-12-28
+
+Reconstructed the same complete-ten-minute Run 13 cohort from the original archive and matched each v6 hard-loss trigger back to its exact linear reserve-chain event. The reproducible audit is `analysis/run13_hard_loss_sell_event_audit.py`; its CI run is [52261111840](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52261111840), artifact `run13-hard-loss-sell-event-audit`.
+
+| Measure | Result |
+|---|---:|
+| v6 hard-loss exits audited | 29 |
+| Trigger events that were sells | 29 / 29 |
+| Distinct transaction signatures | 29 |
+| Same-mint reserve events from previous executable mark through trigger | Exactly 1 in all 29 |
+| Trigger within 250ms of previous executable mark | 14 / 29 |
+| Trigger within 1,000ms | 22 / 29 |
+| Same-slot previous mark and trigger | 8 / 29 |
+| Net-mark drop at least 5 percentage points | 19 / 29 |
+| Net-mark drop at least 10 percentage points | 9 / 29 |
+| Mean / median previous-mark-to-trigger deterioration | -8.80 / -6.28 percentage points |
+| Trigger sell size, mean / median | 2.08 / 1.65 SOL |
+| Trigger sell size, min / max | 0.43 / 6.54 SOL |
+| Sell SOL as share of pre-trade virtual SOL reserve, mean / median / max | 4.73% / 3.36% / 12.17% |
+
+The trigger was one observed sell transaction in each case, not a multi-event sell burst. Exact reserve continuity confirms the previous and trigger events are adjacent in the reconstructed observed curve path. This makes a missed *intermediate reserve-changing TradeEvent* an unlikely explanation for these particular adjacent transitions. It cannot prove that every off-chain notification or non-reserve event was delivered.
+
+The result sharpens the interpretation: the dynamic policy often only sees the loss after a single sell has already moved the bonding curve sharply. The issue is not primarily that the bot waited for a timer. It is that the event-driven exit cannot act before the transaction that causes the move has been observed and incorporated into the curve state.
+
+### What this does and does not tell us about entry selection
+
+This is an outcome-selected sample of 29 losing exits from 90 matched entry attempts. It does **not** establish a pre-entry predictor, nor does it justify blocking coins based on a fixed sell-size threshold.
+
+The research log already contains:
+- single-sell and 250ms burst pressure versus virtual SOL depth;
+- same-mint matched pressure comparisons;
+- absorption and post-sell recovery tests;
+- 500ms baseline pre-entry sell-pressure filters;
+- buyer-concentration and second-wave persistence checks;
+- creator, wallet, and sell-behaviour studies.
+
+Those studies did not establish a profitable standalone sell-pressure or wallet-identity entry rule. Do not repeat those simple thresholds or promote the new 29-exit descriptive result as one. The next useful question is narrower: can information available **before entry** distinguish launches that are vulnerable to a single large curve-moving sell, after controlling for launch age and reserve depth? If the already-collected pre-entry features cannot do that on this cohort, we should not invent a new gate from the 29 post-entry sell events.
+
 ## Research decisions
 
 1. **Do not promote any dynamic exit policy.** The integrated v6 policy is near flat on the resolved mean at 100 bps, has a negative median, and turns negative at 200 bps.
