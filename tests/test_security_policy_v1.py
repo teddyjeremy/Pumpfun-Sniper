@@ -2,7 +2,8 @@ import unittest
 
 from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY
 from analysis.security_policy_v1 import (
-    POLICY_VERSION, SYSTEM_PROGRAM, evaluate_security_facts,
+    METAPLEX_TOKEN_METADATA_PROGRAM, POLICY_VERSION, SYSTEM_PROGRAM,
+    evaluate_security_facts,
 )
 
 
@@ -35,8 +36,8 @@ def facts(**overrides):
         "sellability": {"status": "simulated", "success": True, "route": "test-route",
                         "input_amount_raw": "1000", "simulation_slot": 123},
         "legacy_metadata": {"status": "decoded", "mint": MINT_ADDRESS,
-                            "owner_program": "Metaplex", "is_mutable": False,
-                            "update_authority": "UpdateAuthority111"},
+                            "owner_program": METAPLEX_TOKEN_METADATA_PROGRAM, "metadata_pda_matches": True,
+                            "is_mutable": False, "update_authority": "UpdateAuthority111"},
     }
     value.update(overrides)
     return value
@@ -61,6 +62,13 @@ class SecurityPolicyV1Tests(unittest.TestCase):
 
     def test_missing_legacy_metaplex_evidence_abstains(self):
         result = evaluate_security_facts(**facts(legacy_metadata=None))
+        self.assertEqual(result["checks"]["metadata_authority"]["status"], "unknown")
+        self.assertEqual(result["decision"], "abstain")
+
+    def test_legacy_metadata_without_verified_pda_abstains(self):
+        metadata = facts()["legacy_metadata"]
+        metadata["metadata_pda_matches"] = False
+        result = evaluate_security_facts(**facts(legacy_metadata=metadata))
         self.assertEqual(result["checks"]["metadata_authority"]["status"], "unknown")
         self.assertEqual(result["decision"], "abstain")
 
