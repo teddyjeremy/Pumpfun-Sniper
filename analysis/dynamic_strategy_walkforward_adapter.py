@@ -1,9 +1,9 @@
 """Fail-closed adapter from causal walk-forward snapshots to entry contract.
 
-A numeric gross-edge forecast is not accepted as evidence by itself. It must
-carry a validated, point-in-time model envelope whose estimate matches the
-number passed to the cost arithmetic. No calibrated forecast currently exists
-in the historical strategy pipeline; absent one, the adapter abstains.
+Forecasts and the four non-market entry gates require independently reviewed,
+code-registered providers. Caller-supplied booleans are never authorization.
+The registries are intentionally empty until the corresponding evidence
+pipelines have been independently validated.
 """
 import math
 
@@ -11,11 +11,15 @@ from analysis.dynamic_strategy_contract import evaluate_entry
 from analysis.dynamic_strategy_utility import estimate_entry_net_utility
 
 GROSS_EDGE_FORECAST_SCHEMA = "pumpfun-gross-edge-forecast-v1"
+STRATEGY_GATE_EVIDENCE_SCHEMA = "pumpfun-strategy-gate-evidence-v1"
 
-# Deliberately empty. A forecast cannot approve itself by setting JSON flags.
-# Populate only through a reviewed code change after independent, untouched
-# chronological validation. Keys are (method_id, method_version).
+# Deliberately empty: forecast JSON cannot approve itself.
 APPROVED_GROSS_EDGE_MODELS = {}
+
+# Deliberately empty: arbitrary strategy_context booleans are not evidence.
+# A provider may be added only after its security, sellability, execution-cost,
+# and atomic portfolio-capacity outputs have independent validation.
+APPROVED_STRATEGY_GATE_PROVIDERS = {}
 
 
 def _valid_gross_edge_forecast(forecast, utility_inputs, row):
@@ -54,9 +58,8 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
     )
     if not isinstance(approval, dict):
         return False, "gross_edge_model_not_in_approved_registry"
-    for key in ("validation_id", "validation_protocol",
-                "validation_report_sha256", "training_dataset_id",
-                "validation_dataset_id"):
+    for key in ("validation_id", "validation_protocol", "validation_report_sha256",
+                "training_dataset_id", "validation_dataset_id"):
         if not isinstance(forecast.get(key), str) or forecast[key] != approval.get(key):
             return False, "gross_edge_validation_evidence_not_approved"
     minimum_holdout_mints = approval.get("minimum_holdout_mints")
@@ -64,6 +67,47 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
             or isinstance(minimum_holdout_mints, bool) or minimum_holdout_mints <= 0
             or holdout_mints < minimum_holdout_mints):
         return False, "gross_edge_forecast_holdout_support_missing"
+    return True, None
+
+
+def _valid_strategy_gate_evidence(evidence, row):
+    """Validate a reviewed provider envelope; never fall back to loose booleans."""
+    if not isinstance(evidence, dict):
+        return False, "strategy_gate_evidence_missing"
+    if evidence.get("schema_version") != STRATEGY_GATE_EVIDENCE_SCHEMA:
+        return False, "strategy_gate_evidence_schema_invalid"
+    provider_id = evidence.get("provider_id")
+    provider_version = evidence.get("provider_version")
+    if (not isinstance(provider_id, str) or not provider_id
+            or not isinstance(provider_version, str) or not provider_version):
+        return False, "strategy_gate_provider_identity_missing"
+    approval = APPROVED_STRATEGY_GATE_PROVIDERS.get((provider_id, provider_version))
+    if not isinstance(approval, dict):
+        return False, "strategy_gate_provider_not_in_approved_registry"
+    for key in ("validation_id", "validation_report_sha256"):
+        if (not isinstance(evidence.get(key), str) or not evidence[key]
+                or evidence[key] != approval.get(key)):
+            return False, "strategy_gate_validation_evidence_not_approved"
+    snapshot_ms = row.get("snapshot_ms")
+    if (not isinstance(snapshot_ms, int) or isinstance(snapshot_ms, bool)
+            or type(evidence.get("snapshot_ms")) is not int
+            or evidence["snapshot_ms"] != snapshot_ms):
+        return False, "strategy_gate_evidence_not_same_snapshot"
+    # These identifiers make every evidence dependency explicit. The provider
+    # registry approval is still required; IDs alone are not proof.
+    for key in ("security_evidence_id", "sellability_evidence_id",
+                "execution_evidence_id", "portfolio_reservation_id"):
+        if not isinstance(evidence.get(key), str) or not evidence[key].strip():
+            return False, "strategy_gate_evidence_lineage_incomplete"
+    if evidence.get("security_decision") not in {
+            "eligible_for_strategy_screen", "reject", "abstain"}:
+        return False, "strategy_gate_security_status_invalid"
+    if evidence.get("sellability_status") not in {"pass", "fail", "unknown"}:
+        return False, "strategy_gate_sellability_status_invalid"
+    if evidence.get("execution_cost_status") not in {"pass", "fail", "unknown"}:
+        return False, "strategy_gate_execution_status_invalid"
+    if type(evidence.get("capacity_available")) is not bool:
+        return False, "strategy_gate_capacity_status_invalid"
     return True, None
 
 
@@ -88,16 +132,23 @@ def evaluate_snapshot_entry(row, regime_state):
         else:
             utility_result = {"status": "abstain", "reason_codes": [forecast_error]}
     elif "entry_utility_lcb" in context:
-        # Legacy raw scalars lack verifiable model/version/time provenance.
         utility_result = {"status": "abstain",
                           "reason_codes": ["unversioned_utility_estimate_rejected"]}
-    decision = evaluate_entry(
-        security_decision=context.get("security_decision", "unknown"),
-        sellability_status=context.get("sellability_status", "unknown"),
-        regime_state=regime_state,
-        entry_utility_lcb=utility,
-        execution_cost_status=context.get("execution_cost_status", "unknown"),
-        capacity_available=context.get("capacity_available"),
+
+    valid_gates, gate_error = _valid_strategy_gate_evidence(
+        context.get("gate_evidence"), row
     )
+    if not valid_gates:
+        decision = {"action": "abstain", "reason_codes": [gate_error]}
+    else:
+        gates = context["gate_evidence"]
+        decision = evaluate_entry(
+            security_decision=gates["security_decision"],
+            sellability_status=gates["sellability_status"],
+            regime_state=regime_state,
+            entry_utility_lcb=utility,
+            execution_cost_status=gates["execution_cost_status"],
+            capacity_available=gates["capacity_available"],
+        )
     return {"action": decision["action"], "reason_codes": decision["reason_codes"],
             "details": decision.get("details"), "utility": utility_result}
