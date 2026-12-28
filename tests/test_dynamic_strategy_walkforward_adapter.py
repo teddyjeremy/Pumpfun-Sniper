@@ -156,14 +156,22 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
     def test_gate_evidence_must_match_exact_snapshot(self):
         context = self.context()
         context["gate_evidence"]["snapshot_ms"] = 9999
-        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        evidence = context["gate_evidence"]
+        with patch.dict(adapter.APPROVED_STRATEGY_GATE_PROVIDERS, {
+            ("synthetic-gate-fixture", "1"): self.gate_approval(evidence)
+        }):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
         self.assertIn("strategy_gate_evidence_not_same_snapshot", result["reason_codes"])
 
     def test_gate_evidence_requires_lineage_ids(self):
         context = self.context()
         context["gate_evidence"]["execution_evidence_id"] = ""
-        result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        evidence = context["gate_evidence"]
+        with patch.dict(adapter.APPROVED_STRATEGY_GATE_PROVIDERS, {
+            ("synthetic-gate-fixture", "1"): self.gate_approval(evidence)
+        }):
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
         self.assertIn("strategy_gate_evidence_lineage_incomplete", result["reason_codes"])
 
