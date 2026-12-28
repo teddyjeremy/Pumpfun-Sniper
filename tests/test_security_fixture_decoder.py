@@ -147,7 +147,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         program = Pubkey.from_string(PUMPSWAP_PROGRAM)
         mint_key = Pubkey.from_string(mint)
         authority, authority_bump = Pubkey.find_program_address(
-            [b"pool-authority", bytes(mint_key)], program
+            [b"pool-authority", bytes(mint_key)], Pubkey.from_string(PUMP_PROGRAM)
         )
         pool, pool_bump = Pubkey.find_program_address(
             [b"pool", bytes([0, 0]), bytes(authority), bytes(mint_key),
