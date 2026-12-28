@@ -16,11 +16,13 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from analysis.security_fixture_decoder import derive_metaplex_metadata_pda
+
 TOKEN_LEGACY = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 BASE58 = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 MAX_MINTS = 8
-MAX_ACCOUNTS = 16
+MAX_ACCOUNTS = 17
 MAX_RPC_REQUESTS = 1
 
 
@@ -99,6 +101,12 @@ def main():
         account_roles.setdefault(row["bonding_curve"], []).append(
             {"mint": row["mint"], "role": "bonding_curve"}
         )
+        if row["token_program_from_create_instruction"] == TOKEN_LEGACY:
+            metadata_pda = derive_metaplex_metadata_pda(row["mint"])["address"]
+            row["metaplex_metadata"] = metadata_pda
+            account_roles.setdefault(metadata_pda, []).append(
+                {"mint": row["mint"], "role": "metaplex_metadata"}
+            )
     pubkeys = list(account_roles)
     if len(pubkeys) > MAX_ACCOUNTS:
         raise RuntimeError("Internal account budget exceeded")
