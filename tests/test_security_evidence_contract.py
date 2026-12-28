@@ -1,0 +1,76 @@
+import unittest
+
+from analysis.security_evidence_contract import (
+    REQUIRED_CHECKS, evaluate_record, validate_record,
+)
+
+
+def valid_record():
+    checks = {}
+    for name in REQUIRED_CHECKS:
+        checks[name] = {
+            "status": "pass",
+            "observed_at": "2026-12-28T10:00:00Z",
+            "observed_slot": 123,
+            "source": {
+                "provider": "test-fixture",
+                "method": "fixture",
+                "account": "Account1111111111111111111111111111111",
+                "program_id": "Program111111111111111111111111111111",
+            },
+            "evidence": {"decoded": True},
+        }
+    return {
+        "schema_version": "pumpfun-security-evidence-v1",
+        "mint": "Mint111111111111111111111111111111111",
+        "observed_at": "2026-12-28T10:00:00Z",
+        "observed_slot": 123,
+        "policy_version": "security-policy-v1",
+        "checks": checks,
+    }
+
+
+class SecurityEvidenceContractTests(unittest.TestCase):
+    def test_all_verified_checks_allow_strategy_screen(self):
+        result = evaluate_record(valid_record())
+        self.assertEqual(result["status"], "eligible_for_strategy_screen")
+
+    def test_unknown_security_state_abstains(self):
+        record = valid_record()
+        record["checks"]["freeze_authority"]["status"] = "unknown"
+        record["checks"]["freeze_authority"]["reason"] = "account state unavailable"
+        result = evaluate_record(record)
+        self.assertEqual(result["status"], "abstain")
+
+    def test_stale_security_state_abstains(self):
+        record = valid_record()
+        record["checks"]["liquidity"]["status"] = "stale"
+        record["checks"]["liquidity"]["reason"] = "snapshot exceeded freshness policy"
+        self.assertEqual(evaluate_record(record)["status"], "abstain")
+
+    def test_verified_failure_rejects(self):
+        record = valid_record()
+        record["checks"]["token_extensions"]["status"] = "fail"
+        record["checks"]["token_extensions"]["reason"] = "extension violates policy"
+        self.assertEqual(evaluate_record(record)["status"], "reject")
+
+    def test_not_applicable_requires_reason(self):
+        record = valid_record()
+        record["checks"]["liquidity"]["status"] = "not_applicable"
+        self.assertTrue(any("not_applicable_reason" in x for x in validate_record(record)))
+        record["checks"]["liquidity"]["not_applicable_reason"] = "pre-migration bonding curve"
+        self.assertEqual(evaluate_record(record)["status"], "eligible_for_strategy_screen")
+
+    def test_missing_required_check_abstains(self):
+        record = valid_record()
+        del record["checks"]["mint_authority"]
+        self.assertEqual(evaluate_record(record)["status"], "abstain")
+
+    def test_timezone_is_required(self):
+        record = valid_record()
+        record["observed_at"] = "2026-12-28T10:00:00"
+        self.assertTrue(any("timezone" in x for x in validate_record(record)))
+
+
+if __name__ == "__main__":
+    unittest.main()
