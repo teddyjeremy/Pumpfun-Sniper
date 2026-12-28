@@ -1,11 +1,7 @@
 name: Matched adaptive v3 exit latency on archived session 5
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/replay-session5-adaptive-v3-latency.yml"
-      - "analysis/dynamic-exit-replay.py"
+  # Archived Session 5 research; manual-only to prevent automatic reruns.
   workflow_dispatch:
 
 permissions:
