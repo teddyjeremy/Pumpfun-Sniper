@@ -9,7 +9,7 @@ Status: implemented as an offline, deterministic evaluator; not integrated into 
 - A verified mint or freeze authority is a hard reject.
 - Only the original SPL Token and Token-2022 program owners are recognized. Unsupported/malformed token state abstains.
 - Token-2022 extensions are allowlisted only when their complete semantic decoders exist: MetadataPointer (18) and TokenMetadata (19). Every other extension currently abstains, not passes. Token-2022 supports behavior-changing extensions including permanent delegate, transfer fees, transfer hooks and pausing.
-- Token-2022 metadata must point to the mint itself, match the mint, and have no pointer or update authority. Legacy SPL metadata remains unknown until a Metaplex metadata decoder proves the mint binding and immutable state.
+- Token-2022 metadata must point to the mint itself, match the mint, and have no pointer or update authority. Legacy SPL metadata can now be decoded through the Metaplex MetadataV1 prefix decoder. It passes only when the account owner, canonical PDA, embedded mint and immutable flag are verified.
 - A curve passes only when the pinned full IDL layout is decoded, PDA derivation was independently verified, native SOL is the quote asset, and reserves are positive.
 - Migration passes only with explicit verified curve or pool linkage. Pre-migration liquidity is `not_applicable` only with verified `not_migrated` state and curve linkage.
 - Canonical LP burn requires both transaction-level burn proof and supply reconciliation. A third-party lock requires supported program, verified lock account, full LP-supply coverage, and verified withdrawal restrictions.
@@ -22,7 +22,7 @@ Solana documents Token-2022 extensions that can alter transfer behavior, supply 
 
 ## Current limitations
 
-This evaluator is not yet wired to raw fixtures or candidate screening. Current Run13 snapshots are later than launch, so they cannot establish historical entry-time security state. Legacy Metaplex metadata, PDA derivation verification, additional extension decoders, historical pool/locker proofs and executable sell simulation remain separate tasks. The bounded PumpSwap example's LP residual is unreconciled, so it must abstain under this policy.
+This evaluator is not yet wired to raw fixtures or candidate screening. Current Run13 snapshots are later than launch, so they cannot establish historical entry-time security state. The Metaplex decoder is implemented but not yet included in the existing Run13 raw fixtures or a historical launch-time snapshot. Additional extension decoders, historical pool/locker proofs and executable sell simulation remain separate tasks. The bounded PumpSwap example's LP residual is unreconciled, so it must abstain under this policy.
 
 No live trading, wallet signing, Session 6 access, or new RPC collection is involved.
 
