@@ -1,0 +1,229 @@
+{
+  "schema_version": "pump-public-docs-idl-lock-v1",
+  "source_repository": "pump-fun/pump-public-docs",
+  "source_commit": "e244b35ba70864c029411e81ed1bbd4dee4d2926",
+  "source_commit_date": "2026-11-27T23:20:10Z",
+  "programs": {
+    "pump": {
+      "program_id": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+      "path": "idl/pump.json",
+      "git_blob_sha": "62c20458667fe0f1e86bebb683ecb39984dd60b0",
+      "account": "BondingCurve",
+      "discriminator_hex": "17b7f83760d8ac60",
+      "account_length_bytes_including_discriminator": 206,
+      "fields": [
+        [
+          "virtual_token_reserves",
+          8,
+          "u64"
+        ],
+        [
+          "virtual_sol_reserves",
+          16,
+          "u64"
+        ],
+        [
+          "real_token_reserves",
+          24,
+          "u64"
+        ],
+        [
+          "real_sol_reserves",
+          32,
+          "u64"
+        ],
+        [
+          "token_total_supply",
+          40,
+          "u64"
+        ],
+        [
+          "complete",
+          48,
+          "bool"
+        ],
+        [
+          "creator",
+          49,
+          "pubkey"
+        ],
+        [
+          "is_mayhem_mode",
+          81,
+          "bool"
+        ],
+        [
+          "is_cashback_coin",
+          82,
+          "bool"
+        ],
+        [
+          "quote_mint",
+          83,
+          "pubkey"
+        ],
+        [
+          "creator_fee_bps",
+          115,
+          "u64"
+        ],
+        [
+          "can_edit_creator_fee",
+          123,
+          "bool"
+        ],
+        [
+          "is_holder_reward",
+          124,
+          "bool"
+        ],
+        [
+          "creator_fee",
+          125,
+          "u64"
+        ],
+        [
+          "protocol_fees",
+          133,
+          "u64"
+        ],
+        [
+          "depth",
+          141,
+          "u8"
+        ],
+        [
+          "initial_virtual_quote_reserves",
+          142,
+          "u64"
+        ],
+        [
+          "post_complete_base_out",
+          150,
+          "u64"
+        ],
+        [
+          "post_complete_quote_in",
+          158,
+          "u64"
+        ],
+        [
+          "created_at_slot",
+          166,
+          "u64"
+        ],
+        [
+          "tax_exempt_creator",
+          174,
+          "pubkey"
+        ]
+      ]
+    },
+    "pump_amm": {
+      "program_id": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+      "path": "idl/pump_amm.json",
+      "git_blob_sha": "d907b16a91f035aeb3c3182bfa0972a91bf23a86",
+      "account": "Pool",
+      "discriminator_hex": "f19a6d0411b16dbc",
+      "account_length_bytes_including_discriminator": 287,
+      "fields": [
+        [
+          "pool_bump",
+          8,
+          "u8"
+        ],
+        [
+          "index",
+          9,
+          "u16"
+        ],
+        [
+          "creator",
+          11,
+          "pubkey"
+        ],
+        [
+          "base_mint",
+          43,
+          "pubkey"
+        ],
+        [
+          "quote_mint",
+          75,
+          "pubkey"
+        ],
+        [
+          "lp_mint",
+          107,
+          "pubkey"
+        ],
+        [
+          "pool_base_token_account",
+          139,
+          "pubkey"
+        ],
+        [
+          "pool_quote_token_account",
+          171,
+          "pubkey"
+        ],
+        [
+          "lp_supply",
+          203,
+          "u64"
+        ],
+        [
+          "coin_creator",
+          211,
+          "pubkey"
+        ],
+        [
+          "is_mayhem_mode",
+          243,
+          "bool"
+        ],
+        [
+          "is_cashback_coin",
+          244,
+          "bool"
+        ],
+        [
+          "virtual_quote_reserves",
+          245,
+          "i128"
+        ],
+        [
+          "creator_fee_bps",
+          261,
+          "u64"
+        ],
+        [
+          "can_edit_creator_fee",
+          269,
+          "bool"
+        ],
+        [
+          "is_holder_reward",
+          270,
+          "bool"
+        ],
+        [
+          "protocol_fees",
+          271,
+          "u64"
+        ],
+        [
+          "creator_fees",
+          279,
+          "u64"
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Offsets include the 8-byte Anchor account discriminator.",
+    "The current sampled Pump bonding curve account is exactly 206 bytes and matches the pinned BondingCurve IDL layout.",
+    "The current sampled PumpSwap Pool account is 300 bytes; the pinned Pool IDL accounts for 287 bytes, leaving 13 bytes preserved and unassigned. The sample's 13 trailing bytes are zero.",
+    "This lock pins source IDL files and field offsets, not a deployed program binary. Program upgrades can change account semantics; verify program deployment/version before treating the layout as universal."
+  ]
+}
