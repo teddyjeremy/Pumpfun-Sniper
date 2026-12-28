@@ -1,9 +1,9 @@
 import unittest
 
-from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY
+from analysis.security_fixture_decoder import TOKEN_2022, TOKEN_LEGACY, PUMP_PROGRAM
 from analysis.security_policy_v1 import (
     METAPLEX_TOKEN_METADATA_PROGRAM, POLICY_VERSION, SYSTEM_PROGRAM,
-    evaluate_security_facts,
+    evaluate_security_facts, verify_curve_migration_state,
 )
 
 
@@ -131,6 +131,34 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         curve = decoded_curve()
         curve["quote_mint"] = "OtherQuoteMint111"
         self.assertEqual(evaluate_security_facts(**facts(curve=curve))["decision"], "abstain")
+
+    def test_curve_not_complete_with_positive_real_tokens_proves_pre_migration(self):
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": False, "real_token_reserves": "200"})
+        migration = verify_curve_migration_state(curve, True)
+        self.assertEqual(migration["status"], "verified")
+        self.assertEqual(migration["state"], "not_migrated")
+        self.assertIn("pump-public-docs", migration["evidence"]["protocol_semantics_source"])
+
+    def test_completed_curve_does_not_prove_migration_or_non_migration(self):
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": True, "real_token_reserves": "0"})
+        migration = verify_curve_migration_state(curve, True)
+        self.assertEqual(migration["status"], "unknown")
+        self.assertEqual(migration["state"], "completed")
+        self.assertIn("pool_link_required", migration["reason"])
+
+    def test_inconsistent_curve_completion_and_reserves_stays_unknown(self):
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": False, "real_token_reserves": "0"})
+        self.assertEqual(verify_curve_migration_state(curve, True)["status"], "unknown")
+
+    def test_pre_migration_proof_requires_full_curve_and_pda(self):
+        curve = decoded_curve()
+        curve.update({"owner_program": PUMP_PROGRAM, "complete": False, "real_token_reserves": "200"})
+        curve["idl_fields_complete"] = False
+        self.assertEqual(verify_curve_migration_state(curve, True)["status"], "unknown")
+        self.assertEqual(verify_curve_migration_state(curve, False)["status"], "unknown")
 
     def test_pre_migration_liquidity_na_requires_verified_curve(self):
         migration = {"status": "verified", "state": "not_migrated", "curve_verified": False}
