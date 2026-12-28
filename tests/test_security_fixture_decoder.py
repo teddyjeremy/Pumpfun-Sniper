@@ -11,7 +11,7 @@ from analysis.security_fixture_decoder import (
     decode_mint_account, decode_bonding_curve_account,
     decode_pumpswap_pool_account, decode_token_account, decode_authority_account, decode_snapshot,
     METAPLEX_TOKEN_METADATA_PROGRAM, derive_metaplex_metadata_pda,
-    decode_metaplex_metadata_account,
+    decode_metaplex_metadata_account, _b58decode,
 )
 
 
@@ -65,9 +65,9 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         mint = "11111111111111111111111111111111"
         metadata_value = (
             bytes(32) + bytes(32)
-            + (24).to_bytes(4, "little") + b"Name" + bytes(20)
-            + (8).to_bytes(4, "little") + b"SYM" + bytes(5)
-            + (8).to_bytes(4, "little") + b"uri" + bytes(5)
+            + (4).to_bytes(4, "little") + b"Name"
+            + (3).to_bytes(4, "little") + b"SYM"
+            + (3).to_bytes(4, "little") + b"uri"
             + (0).to_bytes(4, "little")
         )
         raw = bytearray(166)
@@ -286,10 +286,10 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
 
     def _metaplex_metadata_bytes(self, mint, is_mutable=False):
         return (
-            bytes([4]) + bytes([7]) * 32 + __import__("analysis.security_fixture_decoder", fromlist=["_b58decode"])._b58decode(mint)
-            + (4).to_bytes(4, "little") + b"Name"
-            + (3).to_bytes(4, "little") + b"SYM"
-            + (3).to_bytes(4, "little") + b"uri"
+            bytes([4]) + bytes([7]) * 32 + _b58decode(mint)
+            + (24).to_bytes(4, "little") + b"Name" + bytes(20)
+            + (8).to_bytes(4, "little") + b"SYM" + bytes(5)
+            + (8).to_bytes(4, "little") + b"uri" + bytes(5)
             + (250).to_bytes(2, "little")
             + bytes([0]) + bytes([0, int(is_mutable)])
         )
