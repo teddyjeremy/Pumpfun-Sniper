@@ -267,3 +267,23 @@ A new 60-second short-hold replay mode is being added for the feature-family ana
 - use the existing archived S1–S5 artifacts, creator-aware identity mapping, event fee schedule and 100 bps slippage.
 
 The Session 6 protocol has been updated to this 60-second horizon. Session 6 remains sealed until the new S1–S5 short-hold replay and family audit pass and are reviewed. No new collection or historical backfill is authorized.
+
+
+## S1–S5 hard-hold coverage audit — 2026-12-28
+
+The 60-second replay completed successfully in workflow run `52235176495`, and the new exact-chain coverage audit was included in its artifact. The replay did not produce any TIME exits. The coverage audit explains why; unresolved entries are not evidence of a flat or zero return.
+
+| Session | Actual entries with entry line | TP | SL | Unresolved actual entries | Unresolved with same-mint raw event at/after deadline |
+|---|---:|---:|---:|---:|---:|
+| S1 | 109 | 1 | 9 | 99 | 0 |
+| S2 | 72 | 0 | 10 | 62 | 0 |
+| S3 | 121 | 0 | 26 | 95 | 0 |
+| S4 | 73 | 0 | 22 | 51 | 41 |
+| S5 | 54 | 15 | 38 | 1 | 0 |
+| Total | 429 | 16 | 105 | 308 | 41 |
+
+All 308 unresolved actual entries lack a valid 60-second deadline mark in the entry's exact linear reserve component. In S4, 41 of the 51 unresolved entries do have later same-mint raw events, but those events are disconnected from the entry component; they cannot be substituted as exits. The remaining S4 entries and all unresolved S1–S3/S5 entries have no same-mint raw event at the deadline in the retained tape.
+
+This means the 60-second feature-family report is unchanged from the TP/SL-only replay: it still scores 110 resolved outcomes (15 positive, 95 non-positive), with 308 entered-unresolved outcomes; no TIME outcomes were available. The creator feature association remains a weak continuous-return diagnostic (rho 0.270, adjusted q 0.0175), but winner AUC is 0.522 and is not a usable entry classifier. No feature family is promoted as an ENTER rule.
+
+The 60-second replay is therefore not a valid short-hold outcome confirmation on S1–S5. Do not use disconnected events, stale marks, or last-seen prices to fill these gaps. Run 13's already-approved 30-minute archive is being evaluated separately using complete non-Mayhem cohorts with at least 60 seconds and 5 minutes of follow-up. Session 6 remains sealed until that development work is reviewed.
