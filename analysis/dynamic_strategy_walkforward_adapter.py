@@ -12,6 +12,11 @@ from analysis.dynamic_strategy_utility import estimate_entry_net_utility
 
 GROSS_EDGE_FORECAST_SCHEMA = "pumpfun-gross-edge-forecast-v1"
 
+# Deliberately empty. A forecast cannot approve itself by setting JSON flags.
+# Populate only through a reviewed code change after independent, untouched
+# chronological validation. Keys are (method_id, method_version).
+APPROVED_GROSS_EDGE_MODELS = {}
+
 
 def _valid_gross_edge_forecast(forecast, utility_inputs, row):
     if not isinstance(forecast, dict) or not isinstance(utility_inputs, dict):
@@ -26,10 +31,24 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
         return False, "gross_edge_forecast_not_validated"
     if forecast.get("entry_authorization") is not True:
         return False, "gross_edge_forecast_not_authorized"
+    approval = APPROVED_GROSS_EDGE_MODELS.get(
+        (forecast["method_id"], forecast["method_version"])
+    )
+    if not isinstance(approval, dict):
+        return False, "gross_edge_model_not_in_approved_registry"
+    for key in ("validation_id", "validation_protocol",
+                "validation_report_sha256", "training_dataset_id",
+                "validation_dataset_id"):
+        if not isinstance(forecast.get(key), str) or forecast[key] != approval.get(key):
+            return False, "gross_edge_validation_evidence_not_approved"
     if forecast.get("unit") != "stake_bps":
         return False, "gross_edge_forecast_unit_invalid"
     holdout_mints = forecast.get("holdout_mints")
-    if not isinstance(holdout_mints, int) or isinstance(holdout_mints, bool) or holdout_mints <= 0:
+    minimum_holdout_mints = approval.get("minimum_holdout_mints")
+    if (not isinstance(minimum_holdout_mints, int)
+            or isinstance(minimum_holdout_mints, bool) or minimum_holdout_mints <= 0
+            or not isinstance(holdout_mints, int) or isinstance(holdout_mints, bool)
+            or holdout_mints < minimum_holdout_mints):
         return False, "gross_edge_forecast_holdout_support_missing"
     as_of_ms = forecast.get("as_of_ms")
     snapshot_ms = row.get("snapshot_ms")
