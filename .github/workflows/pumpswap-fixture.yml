@@ -1,0 +1,62 @@
+name: Capture bounded PumpSwap fixture
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_pumpswap_fixture.py"
+  pull_request:
+    paths:
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/pumpswap-fixture.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pumpfun-pumpswap-fixture-capture
+  cancel-in-progress: false
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ github.event_name == 'push' && secrets.HELIUS_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline security decoder tests
+        run: python -m unittest tests.test_security_fixture_decoder -v
+      - name: Capture official PumpSwap example pool and linked accounts (one RPC request maximum)
+        if: github.event_name == 'push'
+        run: python analysis/capture_pumpswap_fixture.py pumpswap-fixtures/raw_pumpswap_snapshot.json
+      - name: Decode PumpSwap pool, LP mint, vaults and pair mints
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw = json.loads(Path("pumpswap-fixtures/raw_pumpswap_snapshot.json").read_text())
+          decoded = decode_snapshot(raw)
+          Path("pumpswap-fixtures/decoded_pumpswap_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          print(json.dumps({
+              "context_slot": raw["context"]["slot"],
+              "decoded_items": len(decoded["items"]),
+              "rpc_requests_used": raw["request_budget"]["rpc_requests_used"]
+          }))
+          PY
+      - name: Upload raw and decoded PumpSwap fixture
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-security-fixture-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pumpswap-fixtures/
+          if-no-files-found: warn
+          retention-days: 30
