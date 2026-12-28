@@ -310,7 +310,7 @@ The first-five-minute exact-chain audit covered 281 launches with full 10-minute
 - 1,500ms: 9 TP / 62 SL / 1 TIME; mean -7.11%.
 - 2,000ms: 5 TP / 66 SL / 1 TIME; mean -8.22%.
 
-The 1,500ms result was least negative, not profitable. A descriptive 32-test scan of eight causal features across four snapshots found no association surviving BH correction. The largest nominal AUC was net-buy depth at 1,500ms (AUC 0.728, 9 positive outcomes; nominal p 0.028, BH q 0.826). It is not promoted as a threshold or entry rule.
+The 1,500ms result was least negative, not profitable. These outcomes do not justify choosing a snapshot or promoting any feature threshold as an entry rule.
 
 ### Direct 1.7x net-target reachability
 
