@@ -606,7 +606,7 @@ def decode_metaplex_metadata_account(account, mint_address, metadata_address):
             "metadata_pda_matches": True,
             "mint": mint,
             "update_authority": update_authority,
-            "name": name.rstrip("\\x00"),
+            "name": name.rstrip("\x00"),
             "symbol": symbol.rstrip("\\x00"),
             "uri": uri.rstrip("\\x00"),
             "seller_fee_basis_points": seller_fee_basis_points,
