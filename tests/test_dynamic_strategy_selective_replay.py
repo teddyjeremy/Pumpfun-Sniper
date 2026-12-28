@@ -6,7 +6,8 @@ from pathlib import Path
 from analysis.dynamic_strategy_selective_replay import build_replay
 
 
-def decision(mint, component, position, slot, net_flow, recent_flow=1.0):
+def decision(mint, component, position, slot, net_flow, recent_flow=1.0,
+             recent_sells=0):
     return {
         "mint": mint,
         "decision_id": f"{component}:{position}",
@@ -16,6 +17,7 @@ def decision(mint, component, position, slot, net_flow, recent_flow=1.0):
         "features": {
             "external_net_sol": net_flow,
             "recent_5_event_external_net_sol": recent_flow,
+            "recent_5_event_external_sell_count": recent_sells,
         },
         "entry_state_post_reserves": [1_000_000_000, 1_000_000_000_000],
         "gross_entry_token_quote": 99,
@@ -41,7 +43,7 @@ class SelectiveReplayTests(unittest.TestCase):
         decisions = [
             decision("mint-a", "mint-a:1", 1, 101, 0.03, 1.0),
             decision("mint-a", "mint-a:1", 2, 102, 0.04, 0.5),
-            decision("mint-a", "mint-a:1", 3, 103, 0.05, 0.0),
+            decision("mint-a", "mint-a:1", 3, 103, 0.05, 0.0, 2),
         ]
         states = [
             state("mint-a:1", 0, 100, 900_000_000, 1_100_000_000_000),
