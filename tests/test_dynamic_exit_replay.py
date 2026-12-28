@@ -478,6 +478,20 @@ class DynamicExitReplayTests(unittest.TestCase):
             self.assertEqual(net, 20)
             self.assertEqual(sells, 0)
 
+    def test_reconstructed_chain_entry_is_normalized_for_dynamic_replay(self):
+        chain_event = {
+            "input_line": 27, "slot": 123, "elapsed_ms": 2400,
+            "post_state": [900_000, 1_800_000],
+            "user": "later-transaction-row-wallet",
+        }
+        candidate = {"_wallet": "triggering-buyer"}
+        entry = mod.normalize_chain_entry(chain_event, candidate)
+        self.assertEqual(entry["_post"], (900_000, 1_800_000))
+        self.assertEqual(entry["_slot"], 123)
+        self.assertEqual(entry["_ms"], 2400)
+        self.assertEqual(entry["_line"], 27)
+        self.assertEqual(entry["_wallet"], "triggering-buyer")
+
     def test_dynamic_replay_requires_launch_identity_file(self):
         with self.assertRaises(ValueError):
             mod.load_launch_creator_map(None)
