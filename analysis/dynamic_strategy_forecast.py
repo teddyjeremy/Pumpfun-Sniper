@@ -76,7 +76,7 @@ def fit_prior_strata(examples, decision_session_index, min_samples=30):
             continue
         if row["session_index"] >= decision_session_index:
             continue
-        if row["label_available_session_index"] >= decision_session_index:
+        if row["label_available_session_index"] > decision_session_index:
             continue
         if row["label_status"] == "unresolved":
             unresolved_by_stratum[row["stratum"]] += 1
