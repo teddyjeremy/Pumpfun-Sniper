@@ -22,7 +22,7 @@ def summarize(rows):
 
     slot_gaps = vals("slot_gap")
     ms_gaps = vals("ms_gap")
-    sell_sol = vals("sell_sol")
+    sell_sol = vals("trigger_sell_sol")
     reserve_shares = vals("sell_sol_share_pre_reserve_pct")
     mark_gaps = vals("previous_to_trigger_net_pct_points")
     return {
