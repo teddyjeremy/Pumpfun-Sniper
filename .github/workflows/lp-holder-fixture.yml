@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pumpfun-lp-holder-fixture
+  group: pumpfun-lp-holder-fixture-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
