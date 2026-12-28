@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fetch at most 100 recent successful transactions for one LP authority.
 This is a separate bounded history request, not an open-ended wallet backfill.
+Concurrency is isolated by event so the push capture cannot be cancelled by PR validation.
 
 One Helius getTransactionsForAddress request only. No pagination, retries or
 key rotation. Full transaction data is retained so signer/program evidence can
