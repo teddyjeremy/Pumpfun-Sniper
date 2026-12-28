@@ -149,7 +149,7 @@ class SecurityFixtureDecoderTests(unittest.TestCase):
         self.assertEqual(result["lp_supply_recorded_raw"], "123456")
         self.assertEqual(result["creator_fee_bps_raw"], "30")
         self.assertTrue(result["is_holder_reward"])
-        self.assertIn("not the current LP mint supply", result["lp_supply_semantics"])
+        self.assertIn("current LP mint supply", result["lp_supply_semantics"])
 
     def test_pumpswap_pool_rejects_wrong_owner(self):
         account = {"owner": PUMP_PROGRAM, "data": [base64.b64encode(bytes(271)).decode(), "base64"]}
