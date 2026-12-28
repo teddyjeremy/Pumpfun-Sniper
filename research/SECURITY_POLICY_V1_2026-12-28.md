@@ -52,3 +52,12 @@ A curve with `complete == true` and zero real token reserves is only classified 
 Pre-migration liquidity becomes `not_applicable` only from that strict verifier result. Migrated liquidity still requires LP burn/supply reconciliation or a fully verified supported third-party lock. Sellability remains unknown until a successful, sized sell simulation exists.
 
 Protocol source: [Pinned Pump program README](https://github.com/pump-fun/pump-public-docs/blob/e244b35ba70864c029411e81ed1bbd4dee4d2926/docs/PUMP_PROGRAM_README.md).
+
+
+## Canonical migrated PumpSwap pool proof
+
+The pinned Pump IDL defines the migration pool using the Pump-owned pool-authority PDA `["pool-authority", mint]`, then the PumpSwap-owned pool PDA `["pool", u16(0), pool_authority, mint, WSOL]`. This distinction matters: the pool authority is derived under the Pump program; the pool account is derived under PumpSwap. The pinned Pump migration instruction discriminator is `9beae792ec9ea21e`.
+
+`verify_pumpswap_migration_pool` requires all of the following before it returns migrated: a complete, PDA-verified Pump curve with `complete=true` and zero real token reserves; native-SOL quote semantics; a full PumpSwap pool account owned by PumpSwap; the canonical pool address and expected Pump-owned pool-authority creator; matching base mint and WSOL quote mint; and a successful transaction proof for the exact Pump `migrate` instruction that links the mint, curve and pool addresses, signature and slot. A generic PumpSwap pool or `complete=true` alone is insufficient.
+
+The new PDA derivation is cross-checked against `solders` in dedicated security CI and anchored to the captured PumpSwap example pool `GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J`. This verifier is currently an offline policy primitive; the account-only evidence builder does not have transaction proof input and therefore continues to abstain on completed curves. LP disposition still requires complete supply reconciliation and burn/lock proof.
