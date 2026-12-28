@@ -23,10 +23,18 @@ MAX_TRANSACTIONS = 100
 
 def _account_key(value):
     if isinstance(value, str):
-        return value, False
+        return value, None
     if isinstance(value, dict):
-        return value.get("pubkey") or value.get("key"), bool(value.get("signer", False))
-    return None, False
+        return value.get("pubkey") or value.get("key"), value.get("signer")
+    return None, None
+
+
+def _signature(tx):
+    direct = tx.get("signature")
+    if direct:
+        return direct
+    signatures = ((tx.get("transaction") or {}).get("signatures") or [])
+    return signatures[0] if signatures else None
 
 
 def summarize_history(transactions):
@@ -35,20 +43,46 @@ def summarize_history(transactions):
     program_counts = {}
     total_instructions = 0
     slots = []
+    block_times = []
     signatures = []
+    signer_transactions = []
     for tx in transactions:
-        signatures.append(tx.get("signature"))
+        signature = _signature(tx)
+        signatures.append(signature)
         if isinstance(tx.get("slot"), int):
             slots.append(tx["slot"])
+        if isinstance(tx.get("blockTime"), int):
+            block_times.append(tx["blockTime"])
         message = (tx.get("transaction") or {}).get("message") or {}
-        keys = message.get("accountKeys") or []
-        normalized = [_account_key(k) for k in keys]
-        if any(k == AUTHORITY for k, _ in normalized):
-            authority_key_tx_count += 1
-        if any(k == AUTHORITY and signer for k, signer in normalized):
-            signer_tx_count += 1
-        instructions = list(message.get("instructions") or [])
+        static_keys = message.get("accountKeys") or []
+        header = message.get("header") or {}
+        required_signatures = header.get("numRequiredSignatures", 0)
+        normalized_static = [_account_key(k) for k in static_keys]
         meta = tx.get("meta") or {}
+        loaded = meta.get("loadedAddresses") or {}
+        loaded_keys = (loaded.get("writable") or []) + (loaded.get("readonly") or [])
+        all_keys = normalized_static + [_account_key(k) for k in loaded_keys]
+
+        signer_in_tx = False
+        authority_in_tx = False
+        for idx, (key, explicit_signer) in enumerate(normalized_static):
+            if key != AUTHORITY:
+                continue
+            authority_in_tx = True
+            is_signer = explicit_signer if explicit_signer is not None else idx < required_signatures
+            if is_signer:
+                signer_in_tx = True
+        if authority_in_tx:
+            authority_key_tx_count += 1
+        if signer_in_tx:
+            signer_tx_count += 1
+            signer_transactions.append({
+                "signature": signature,
+                "slot": tx.get("slot"),
+                "blockTime": tx.get("blockTime"),
+            })
+
+        instructions = list(message.get("instructions") or [])
         for group in meta.get("innerInstructions") or []:
             instructions.extend(group.get("instructions") or [])
         total_instructions += len(instructions)
@@ -56,21 +90,24 @@ def summarize_history(transactions):
             program_id = instruction.get("programId")
             if not program_id and isinstance(instruction.get("programIdIndex"), int):
                 idx = instruction["programIdIndex"]
-                if 0 <= idx < len(normalized):
-                    program_id = normalized[idx][0]
+                if 0 <= idx < len(all_keys):
+                    program_id = all_keys[idx][0]
             if program_id:
                 program_counts[program_id] = program_counts.get(program_id, 0) + 1
     return {
         "transactions_returned": len(transactions),
         "authority_in_account_keys": authority_key_tx_count,
         "authority_marked_signer": signer_tx_count,
+        "authority_signer_transactions": signer_transactions,
         "instruction_count_top_level_plus_inner": total_instructions,
         "top_program_ids": sorted(program_counts.items(), key=lambda x: (-x[1], x[0]))[:20],
         "oldest_returned_slot": min(slots) if slots else None,
         "newest_returned_slot": max(slots) if slots else None,
+        "oldest_returned_block_time": min(block_times) if block_times else None,
+        "newest_returned_block_time": max(block_times) if block_times else None,
         "signatures": signatures,
         "interpretation": (
-            "A transaction where the authority is marked signer proves key-based signing capability. "
+            "A transaction where the authority is in a required-signature position proves key-based signing capability. "
             "No signer appearance in this bounded window does not prove the address is a PDA or locker."
         ),
     }
