@@ -40,3 +40,9 @@ The dedicated `security-evidence-contract` workflow runs the builder tests along
 ## Real-fixture result
 
 The PR-only re-decode of capture run `52281661712` (workflow run `52282744576`, artifact `18044137729`) built 8 records from the 17 account-role items. All 8 passed `validate_record`; all 8 aggregate policy decisions were `abstain`. Mint authority, freeze authority, token program, extension and metadata checks passed for all eight. Seven bonding-curve checks passed; one remained unknown because its fully decoded curve used a non-SOL quote mint. Migration, liquidity and sellability remained unknown for all eight. This is the expected fail-closed outcome and demonstrates the builder does not convert account-level passes into a full clearance.
+
+
+
+## Workflow integration
+
+Both the bounded capture's push path and the PR-only re-decode path now call the evidence builder after decoding. The push path uses the raw snapshot it just captured and writes `security_evidence_records.json` into the same artifact; it does not make another RPC request. The PR path downloads the pinned existing artifact and performs the same normalization with zero RPC calls. The workflow reports record count, contract-valid count and aggregate policy decisions.
