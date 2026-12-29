@@ -1,0 +1,13 @@
+{
+  "name": "pump-sdk-readonly-quote-harness",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "quote": "node quote.mjs", "test": "node --test" },
+  "dependencies": {
+    "@pump-fun/pump-sdk": "4.3.2",
+    "@solana/web3.js": "1.98.4",
+    "bn.js": "5.2.2"
+  }
+}
