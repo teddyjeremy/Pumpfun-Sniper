@@ -913,7 +913,8 @@ class DurablePortfolioLedger:
             if (manifest_row["manifest_id"] != manifest_validation["manifest_id"]
                     or manifest_row["provider_id"] != manifest_validation["provider_id"]
                     or manifest_row["provider_version"] != manifest_validation["provider_version"]
-                    or manifest_row["validation_report_sha256"] != manifest_payload["validation_report_sha256"]):
+                    or manifest_row["validation_report_sha256"] != manifest_payload["validation_report_sha256"]
+                    or manifest_row["watermark_slot"] != _u64_text(manifest_validation["watermark"][0])):
                 raise LedgerReservationError("stored_manifest_row_binding_mismatch")
 
             event_rows = conn.execute(
@@ -965,10 +966,24 @@ class DurablePortfolioLedger:
                     "inner_instruction_index", "event_index",
                 )):
                     raise LedgerReservationError("stored_position_event_coordinate_mismatch")
+                claim = conn.execute(
+                    """SELECT position_id,event_sha256 FROM event_claims
+                       WHERE provider_id=? AND provider_version=? AND event_id=?""",
+                    identity,
+                ).fetchone()
+                if (claim is None or claim["position_id"] != position_id
+                        or claim["event_sha256"] != digest):
+                    raise LedgerReservationError("stored_position_event_claim_missing_or_mismatched")
                 actual_identities.add(identity)
                 event_orders.append(order)
                 normalized_events.append(event_validation)
 
+            claim_count = conn.execute(
+                "SELECT COUNT(*) FROM event_claims WHERE position_id=?",
+                (position_id,),
+            ).fetchone()[0]
+            if claim_count != len(event_rows):
+                raise LedgerReservationError("stored_position_event_claim_count_mismatch")
             if not actual_identities or set(manifest_validation["event_identities"]) != actual_identities:
                 raise LedgerReservationError("balance_proof_manifest_event_identity_set_mismatch")
             if any(order > manifest_validation["watermark"] for order in event_orders):
