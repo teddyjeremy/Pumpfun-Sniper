@@ -94,3 +94,31 @@ canonical `PortfolioReservationController` implementation before calling any
 controller methods. The corrected full repository validation passed **444 tests,
 5 skipped** on push run 52464571158. The failed intermediate run is not counted
 as passing validation. No collection/replay stage ran in this validation.
+
+
+## Position lifecycle evidence boundary
+
+The reservation ledger initially exposed `commit` and `close_position` as state
+transitions that depended only on a reservation/position ID and caller-supplied
+version. That was insufficient: a reservation must not become an open position
+without evidence of a confirmed fill, and capacity must not be released merely
+because a caller says a position closed.
+
+Added `analysis/dynamic_strategy_position_event_evidence.py`. Fill and close
+events now require a common schema with event type/status, provider and version,
+approved validation ID/report hash, unique event ID, signature, slot, observed
+and expiry timestamps, reservation ID, mint, quote mint, stake, ordered route,
+and the corresponding raw token/output amount. All fields are checked against
+the exact reservation or open position. Provider approval registry is empty;
+IDs and signatures are not treated as proof on their own.
+
+- `commit` now requires approved `fill_confirmed` evidence and records event,
+  signature, slot and acquired raw token amount.
+- `close_position` now requires approved `position_closed` evidence and records
+  close event, signature, slot and raw output amount before freeing capacity.
+- Same-event retries are idempotent; a different event cannot overwrite an
+  already committed/closed lifecycle.
+- Reservation inspection and entry evidence are bound to quote mint and the
+  exact ordered route program IDs as well as mint and stake.
+- No lifecycle provider is approved, so commit/close abstain by default. This
+  is intentional until real event sources are independently validated.
