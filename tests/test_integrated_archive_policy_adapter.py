@@ -36,6 +36,31 @@ class IntegratedArchivePolicyAdapterTests(unittest.TestCase):
         self.assertIsNone(row["market_features"]["market_cap_usd"]["value"])
         self.assertFalse(row["historical_policy_decision_performed"])
 
+    def test_reserve_state_join_includes_mint_component_and_position(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            paths={name:root/f"{name}.jsonl" for name in
+                   ("decisions","wallets","states","trades","launches","micro")}
+            paths["decisions"].write_text(json.dumps({
+                "decision_id":"d1","mint":"mint-A","session_id":"s",
+                "as_of_chain_component_id":"shared-component",
+                "as_of_chain_position":0,"features":{}})+"\\n")
+            paths["wallets"].write_text(json.dumps({"decision_id":"d1"})+"\\n")
+            paths["states"].write_text("\\n".join(json.dumps(row) for row in [
+                {"mint":"mint-B","chain_component_id":"shared-component",
+                 "chain_position":0,"post_virtual_sol_reserves":111},
+                {"mint":"mint-A","chain_component_id":"shared-component",
+                 "chain_position":0,"post_virtual_sol_reserves":222}])+"\\n")
+            paths["trades"].write_text("")
+            paths["launches"].write_text("")
+            paths["micro"].write_text("")
+            out,summary=root/"mapped.jsonl",root/"summary.json"
+            result=build(paths["decisions"],paths["wallets"],paths["states"],
+                         paths["trades"],paths["launches"],paths["micro"],out,summary)
+            mapped=json.loads(out.read_text())
+            self.assertEqual(mapped["market_features"]["quote_reserve_raw"]["value"],"222")
+            self.assertEqual(result["counts"]["chain_state_joined"],1)
+
     def test_missing_join_rows_remain_unknown(self):
         row=build_record({"decision_id":"d2","mint":"m","features":{}},1,
                          None,None,None,None,None,
