@@ -890,5 +890,47 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                              "token_owner_or_program_context_missing")
             migrated.close()
 
+    def test_subsequent_event_cannot_change_token_owner_or_program(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reservation = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256((
+                "paper-main\\0position\\0" + reservation["reservation_id"]
+            ).encode()).hexdigest()
+            ledger.commit_first_fill(reservation_id=reservation["reservation_id"],
+                                     evidence=self.fill_evidence(position_id),
+                                     now_ms=1100, expected_version=1)
+            changed = self.fill_evidence(position_id)
+            changed.update(event_id="changed-owner-event", event_type="close", slot=11,
+                           token_owner="TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
+            with self.assertRaisesRegex(Exception, "position_binding_mismatch"):
+                ledger.append_position_event(position_id=position_id, evidence=changed,
+                                             now_ms=1200, expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger.recover()["event_count"], 1)
+            ledger.close()
+
+    def test_first_fill_rejects_invalid_owner_and_unsupported_program(self):
+        import hashlib
+        cases = (("token_owner", "not-a-public-key", "token_owner_invalid"),
+                 ("token_program_id", "11111111111111111111111111111111",
+                  "token_program_unsupported"))
+        for field, value, reason in cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+                ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+                reservation = ledger.reserve(**self.reserve_args())
+                position_id = hashlib.sha256((
+                    "paper-main\\0position\\0" + reservation["reservation_id"]
+                ).encode()).hexdigest()
+                evidence = self.fill_evidence(position_id)
+                evidence[field] = value
+                with self.assertRaisesRegex(Exception, reason):
+                    ledger.commit_first_fill(reservation_id=reservation["reservation_id"],
+                                             evidence=evidence, now_ms=1100, expected_version=1)
+                self.assertEqual(ledger.recover()["portfolio_version"], 1)
+                self.assertEqual(ledger.recover()["open_position_count"], 0)
+                ledger.close()
+
 if __name__ == "__main__":
     unittest.main()
