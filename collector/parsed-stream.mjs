@@ -3,6 +3,7 @@ import path from "node:path";
 import { creatorUpdateObservation } from "./creator-updates.mjs";
 import { transactionMetadata } from "./transaction-metadata.mjs";
 import { scheduleLaunchDecision } from "./launch-decision-timer.mjs";
+import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow } from "./capture-window.mjs";
 
 const apiKey = process.env.HELIUS_API_KEY;
 if (!apiKey) {
@@ -98,7 +99,7 @@ let statusTimer = null;
 let stopping = false;
 let acceptingNotifications = true;
 let collectionDeadline = new Date(startedAt.getTime() + durationMinutes * 60000);
-let tailDeadline = new Date(collectionDeadline.getTime() + 10000);
+let tailDeadline = new Date(sessionTailDeadline(collectionDeadline.getTime(), 0));
 let latestLaunchCaptureDeadlineMs = 0;
 let reconnectAttempt = 0;
 let nextRequestId = 1;
@@ -113,11 +114,10 @@ const STABLE_CONNECTION_MS = 60000;
 
 function now() { return new Date().toISOString(); }
 function extendTailForLaunch(state) {
-  if (tradeEventCaptureSeconds === 0 || state.mayhemMode !== false || state.startedAt > collectionDeadline.getTime()) return;
-  const captureDeadline = state.startedAt + tradeEventCaptureMs;
-  if (captureDeadline <= Date.now() || captureDeadline <= latestLaunchCaptureDeadlineMs) return;
+  const captureDeadline = launchCaptureDeadline(state, collectionDeadline.getTime(), tradeEventCaptureMs);
+  if (captureDeadline === null || captureDeadline <= Date.now() || captureDeadline <= latestLaunchCaptureDeadlineMs) return;
   latestLaunchCaptureDeadlineMs = captureDeadline;
-  tailDeadline = new Date(Math.max(collectionDeadline.getTime(), latestLaunchCaptureDeadlineMs) + 10000);
+  tailDeadline = new Date(sessionTailDeadline(collectionDeadline.getTime(), latestLaunchCaptureDeadlineMs));
   if (tailTimer && Date.now() >= collectionDeadline.getTime()) {
     clearTimeout(tailTimer);
     tailTimer = setTimeout(() => {
@@ -421,7 +421,7 @@ function recordNotification(message) {
   for (const state of matchedStates) {
     if (state.mayhemMode !== false) continue;
     const elapsed = Date.parse(receivedAt) - state.startedAt;
-    if (elapsed < 0 || elapsed > tradeEventCaptureMs) continue;
+    if (!withinLaunchCaptureWindow(elapsed, tradeEventCaptureMs)) continue;
     if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
       if (state.decided || failed || labels.includes("create")) continue;
       retainDetailed = true;
