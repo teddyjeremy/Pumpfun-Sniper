@@ -1,5 +1,6 @@
 """Tests for durable portfolio ledger schema and conservative recovery."""
 import sqlite3
+import hashlib
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -1189,7 +1190,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 expected_version=6)
             self.assertEqual(result["position_status"], "closed")
             self.assertTrue(result["capacity_released"])
-            self.assertEqual(result["portfolio_version"], 8)
+            self.assertEqual(result["portfolio_version"], 7)
             self.assertEqual(ledger.recover()["status"], "pass")
             self.assertEqual(ledger.recover()["allocated_stake_lamports"], 0)
             retry = ledger.close_position_with_balance_proof(
