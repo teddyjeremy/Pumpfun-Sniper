@@ -46,7 +46,7 @@ def classify_security_evidence(record, *, decision_id, mint, decision_slot):
             "security_observed_slot": observed_slot,
             "check_observed_slots": check_slots,
             "record_policy_decision": record.get("policy_decision"),
-            "record_contract_evaluation": record.get("contract_evaluation", {}).get("status"),
+            "record_contract_evaluation": (record.get("contract_evaluation") or {}).get("status"),
             "capture_kind": record.get("capture_kind"),
             "check_statuses": {name: record["checks"][name]["status"]
                                for name in REQUIRED_CHECKS},
