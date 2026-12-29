@@ -178,6 +178,20 @@ class PositionEventReconciliationTests(unittest.TestCase):
         self.assertEqual(result["status"], "abstain")
         self.assertEqual(result["event_reason"], "accounting_event_numeric_binding_invalid")
 
+
+    def test_evidence_wrapper_rejects_nonfinalized_commitment(self):
+        expected = {"position_id": "position-a", "mint": "mint-a",
+                    "quote_mint": "So111",
+                    "route_program_ids": ["Router111", "Pool111"]}
+        event = self.accounting_evidence("fill-a", "fill", slot=10)
+        event["commitment"] = "confirmed"
+        with self.approved_accounting_provider():
+            result = reconcile_position_accounting_evidence(
+                [event], expected_position=expected, now_ms=200,
+            )
+        self.assertEqual(result["status"], "abstain")
+        self.assertEqual(result["event_reason"], "accounting_event_not_finalized")
+
     def test_empty_stream_abstains(self):
         result = reconcile_position_event_stream([], position_id="position-a")
         self.assertEqual(result["reason"], "events_missing")
