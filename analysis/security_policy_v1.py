@@ -285,32 +285,23 @@ def _liquidity_check(migration, liquidity):
     return _check("unknown", "unsupported_liquidity_disposition")
 
 
-def _sellability_check(sellability):
-    if not isinstance(sellability, dict) or sellability.get("status") != "simulated":
+from analysis.sell_simulation_evidence import validate_sell_simulation_evidence
+
+
+def _sellability_check(sellability, expected_context=None):
+    if not isinstance(sellability, dict):
         return _check("unknown", "sell_instruction_simulation_missing")
-    if sellability.get("success") is False:
-        return _check("fail", "sell_instruction_simulation_failed")
-    route = sellability.get("route")
-    amount = sellability.get("input_amount_raw")
-    slot = sellability.get("simulation_slot")
-    # Raw token amounts must be exact base-10 integers. In Python bool is
-    # an int subclass, and int(1.5) silently truncates; neither is valid evidence.
-    if type(amount) is int:
-        amount_value = amount
-    elif isinstance(amount, str) and re.fullmatch(r"[0-9]+", amount):
-        amount_value = int(amount)
-    else:
-        amount_value = 0
-    if (sellability.get("success") is not True or not isinstance(route, str) or not route
-            or amount_value <= 0 or type(slot) is not int or slot < 0):
-        return _check("unknown", "sell_simulation_lacks_valid_route_size_or_slot")
-    return _check("pass", evidence={"route": route, "input_amount_raw": str(amount_value),
-                                    "simulation_slot": slot})
+    validation = validate_sell_simulation_evidence(sellability, expected_context)
+    if validation["status"] == "fail":
+        return _check("fail", validation["reason"])
+    if validation["status"] != "pass":
+        return _check("unknown", validation["reason"])
+    return _check("pass", evidence=validation["evidence"])
 
 
 def evaluate_security_facts(*, mint_address, mint, curve, curve_address_matches,
                             migration, liquidity=None, sellability=None,
-                            legacy_metadata=None):
+                            legacy_metadata=None, sellability_context=None):
     """Map decoded facts to contract-compatible statuses; never infer missing facts."""
     checks = {
         "mint_authority": _authority_check(mint, "mint_authority"),
@@ -321,7 +312,7 @@ def evaluate_security_facts(*, mint_address, mint, curve, curve_address_matches,
         "bonding_curve": _curve_check(curve, curve_address_matches),
         "migration": _migration_check(migration),
         "liquidity": _liquidity_check(migration, liquidity),
-        "sellability": _sellability_check(sellability),
+        "sellability": _sellability_check(sellability, sellability_context),
     }
     statuses = {name: item["status"] for name, item in checks.items()}
     if "fail" in statuses.values():
