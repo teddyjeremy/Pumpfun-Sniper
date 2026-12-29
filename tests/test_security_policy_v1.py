@@ -33,8 +33,24 @@ def facts(**overrides):
         "mint_address": MINT_ADDRESS, "mint": decoded_mint(),
         "curve": decoded_curve(), "curve_address_matches": True,
         "migration": {"status": "verified", "state": "not_migrated", "curve_verified": True},
-        "sellability": {"status": "simulated", "success": True, "route": "test-route",
-                        "input_amount_raw": "1000", "simulation_slot": 123},
+        "sellability": {
+            "status": "simulated", "success": True,
+            "mint": MINT_ADDRESS, "token_account": "TokenAccount11111111111111111111111111",
+            "quote_mint": "So11111111111111111111111111111111111111112",
+            "input_amount_raw": "1000", "route_program_ids": ["Router111", "Pool111"],
+            "simulation_slot": 123, "commitment": "confirmed",
+            "output_amount_raw": "980", "min_output_amount_raw": "950",
+            "provider_id": "fixture-provider", "provider_version": "1",
+            "simulation_id": "fixture-simulation-1",
+            "observed_at": "2026-12-29T06:59:58+03:00",
+            "expires_at": "2026-12-29T07:00:05+03:00",
+        },
+        "sellability_context": {
+            "mint": MINT_ADDRESS, "token_account": "TokenAccount11111111111111111111111111",
+            "quote_mint": "So11111111111111111111111111111111111111112",
+            "input_amount_raw": "1000", "route_program_ids": ["Router111", "Pool111"],
+            "snapshot_slot": 123, "evaluated_at": "2026-12-29T07:00:00+03:00",
+        },
         "legacy_metadata": {"status": "decoded", "mint": MINT_ADDRESS,
                             "owner_program": METAPLEX_TOKEN_METADATA_PROGRAM, "metadata_pda_matches": True,
                             "is_mutable": False, "update_authority": "UpdateAuthority111"},
@@ -236,28 +252,47 @@ class SecurityPolicyV1Tests(unittest.TestCase):
         self.assertEqual(result["decision"], "reject")
 
     def test_sell_simulation_rejects_invalid_amount_or_slot(self):
-        invalid_amounts = ( "0", True, False, 1.5, "1.5", "-1", " 100", "")
+        invalid_amounts = ("0", True, False, 1.5, "1.5", "-1", " 100", "")
         for amount in invalid_amounts:
             with self.subTest(amount=amount):
-                sellability = {"status": "simulated", "success": True, "route": "route",
-                               "input_amount_raw": amount, "simulation_slot": 123}
+                sellability = dict(facts()["sellability"], input_amount_raw=amount)
                 result = evaluate_security_facts(**facts(sellability=sellability))
                 self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
                 self.assertEqual(result["decision"], "abstain")
 
-        sellability = {"status": "simulated", "success": True, "route": "route",
-                       "input_amount_raw": "100", "simulation_slot": True}
+        sellability = dict(facts()["sellability"], simulation_slot=True)
         result = evaluate_security_facts(**facts(sellability=sellability))
         self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
         self.assertEqual(result["decision"], "abstain")
 
-    def test_sell_simulation_accepts_exact_positive_integer_amount(self):
-        for amount in (100, "100"):
-            with self.subTest(amount=amount):
-                sellability = {"status": "simulated", "success": True, "route": "route",
-                               "input_amount_raw": amount, "simulation_slot": 123}
+    def test_sell_simulation_must_match_exact_mint_account_quote_size_and_route(self):
+        for field, wrong in (
+            ("mint", "WrongMint111"), ("token_account", "WrongTokenAccount111"),
+            ("quote_mint", "WrongQuote111"), ("input_amount_raw", "1001"),
+            ("route_program_ids", ["Pool111", "Router111"]),
+        ):
+            with self.subTest(field=field):
+                sellability = dict(facts()["sellability"], **{field: wrong})
                 result = evaluate_security_facts(**facts(sellability=sellability))
-                self.assertEqual(result["checks"]["sellability"]["status"], "pass")
+                self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
+                self.assertEqual(result["decision"], "abstain")
+
+    def test_sell_simulation_requires_matching_fresh_confirmed_snapshot(self):
+        for overrides in (
+            {"simulation_slot": 122}, {"simulation_slot": True},
+            {"commitment": "processed"},
+            {"expires_at": "2026-12-29T06:59:59+03:00"},
+        ):
+            with self.subTest(overrides=overrides):
+                sellability = dict(facts()["sellability"], **overrides)
+                result = evaluate_security_facts(**facts(sellability=sellability))
+                self.assertEqual(result["checks"]["sellability"]["status"], "unknown")
+                self.assertEqual(result["decision"], "abstain")
+
+    def test_sell_simulation_accepts_exact_context_bound_fixture(self):
+        result = evaluate_security_facts(**facts())
+        self.assertEqual(result["checks"]["sellability"]["status"], "pass")
+        self.assertEqual(result["checks"]["sellability"]["evidence"]["input_amount_raw"], "1000")
 
     def test_missing_sell_simulation_abstains(self):
         result = evaluate_security_facts(**facts(sellability=None))
