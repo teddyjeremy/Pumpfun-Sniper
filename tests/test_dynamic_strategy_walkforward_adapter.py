@@ -286,6 +286,36 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertEqual(result["utility"]["status"], "abstain")
 
+    def test_cost_evidence_missing_abstains_even_with_other_approved_providers(self):
+        context = self.context()
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        context["execution_cost_evidence"] = None
+        with model_patch, gate_patch, cost_patch:
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("execution_cost_evidence_missing", result["utility"]["reason_codes"])
+
+    def test_cost_provider_not_approved_abstains(self):
+        context = self.context()
+        context["execution_cost_evidence"] = self.cost_evidence(context)
+        model_patch, gate_patch = self.approved_registries(context)[:2]
+        with model_patch, gate_patch:
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("execution_cost_provider_not_in_approved_registry",
+                      result["utility"]["reason_codes"])
+
+    def test_cost_value_or_snapshot_mismatch_abstains(self):
+        context = self.context()
+        context["execution_cost_evidence"] = self.cost_evidence(context)
+        context["execution_cost_evidence"]["values"]["entry_impact_bps"] += 1
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        with model_patch, gate_patch, cost_patch:
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("execution_cost_entry_impact_bps_mismatch_or_invalid",
+                      result["utility"]["reason_codes")
+
 
 if __name__ == "__main__":
     unittest.main()
