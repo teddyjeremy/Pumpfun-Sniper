@@ -152,6 +152,55 @@ def validate_wallet_intelligence_snapshot(snapshot, *, mint,
     return errors
 
 
+def _validate_bound_evidence(snapshot, *, kind, mint, observed_at_ms, observed_slot):
+    """Require decision-time, same-mint provenance for a gate evidence envelope."""
+    errors = []
+    if not isinstance(snapshot, dict):
+        return [kind + "_evidence_invalid"]
+    expected_schema = {
+        "security": "pumpfun-security-decision-v1",
+        "execution": "pumpfun-execution-evidence-v1",
+        "portfolio": "pumpfun-portfolio-capacity-v1",
+    }[kind]
+    if snapshot.get("schema_version") != expected_schema:
+        errors.append(kind + "_evidence_schema_invalid")
+    if snapshot.get("mint") != mint:
+        errors.append(kind + "_evidence_mint_mismatch")
+    as_of_ms = snapshot.get("as_of_ms")
+    as_of_slot = snapshot.get("as_of_slot")
+    if (not isinstance(as_of_ms, int) or isinstance(as_of_ms, bool)
+            or not isinstance(observed_at_ms, int) or isinstance(observed_at_ms, bool)
+            or as_of_ms != observed_at_ms):
+        errors.append(kind + "_evidence_not_decision_time")
+    if (not isinstance(as_of_slot, int) or isinstance(as_of_slot, bool)
+            or not isinstance(observed_slot, int) or isinstance(observed_slot, bool)
+            or as_of_slot > observed_slot):
+        errors.append(kind + "_evidence_slot_invalid")
+    digest = snapshot.get("source_manifest_sha256")
+    if (not isinstance(digest, str) or len(digest) != 64
+            or any(char not in "0123456789abcdef" for char in digest)):
+        errors.append(kind + "_evidence_source_manifest_invalid")
+    if not isinstance(snapshot.get("evidence_id"), str) or not snapshot.get("evidence_id"):
+        errors.append(kind + "_evidence_id_invalid")
+    if kind == "security" and snapshot.get("decision") not in (
+            "eligible_for_strategy_screen", "reject", "abstain"):
+        errors.append("security_evidence_decision_invalid")
+    if kind == "execution":
+        if snapshot.get("sellability_status") not in ("pass", "fail", "unknown"):
+            errors.append("execution_sellability_status_invalid")
+        if snapshot.get("cost_status") not in ("pass", "fail", "unknown"):
+            errors.append("execution_cost_status_invalid")
+        if snapshot.get("quote_basis") not in ("executable_quote_replay", "paper_fill"):
+            errors.append("execution_quote_basis_invalid")
+    if kind == "portfolio":
+        if not isinstance(snapshot.get("capacity_available"), bool):
+            errors.append("portfolio_capacity_status_invalid")
+        version = snapshot.get("portfolio_version")
+        if not isinstance(version, int) or isinstance(version, bool) or version < 0:
+            errors.append("portfolio_version_invalid")
+    return errors
+
+
 def validate_decision_event(record):
     """Validate the minimum provenance and causal contract for one decision row."""
     errors = []
@@ -193,6 +242,12 @@ def validate_decision_event(record):
                   "execution", "portfolio", "decision", "lineage"):
         if not isinstance(record.get(field), dict):
             errors.append(f"{field}_invalid")
+    for kind in ("security", "execution", "portfolio"):
+        errors.extend(_validate_bound_evidence(
+            record.get(kind), kind=kind, mint=record.get("mint"),
+            observed_at_ms=record.get("observed_at_ms"),
+            observed_slot=record.get("observed_slot"),
+        ))
     errors.extend(validate_wallet_intelligence_snapshot(
         record.get("wallet_intelligence"), mint=record.get("mint"),
         observed_at_ms=record.get("observed_at_ms"),
