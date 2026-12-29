@@ -71,7 +71,7 @@ def family_evidence():
 
 
 class IntegratedRuleStrategyTests(unittest.TestCase):
-    def test_impulse_family_requires_flow_price_breadth_and_causal_z_features(self):
+    def test_impulse_family_requires_flow_price_and_causal_flow_confirmation(self):
         result = classify_entry_families(
             market_snapshot=market_snapshot(), wallet_snapshot=wallet_snapshot(),
             causal_z_features=z_features(), supplemental_evidence=family_evidence())
@@ -89,6 +89,19 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
         self.assertEqual(result["impulse_continuation"]["status"], "pass")
         self.assertEqual(result["impulse_continuation"]["diagnostics"]["raw_unique_external_buyers"], 1)
         self.assertEqual(result["impulse_continuation"]["diagnostics"]["top_buyer_share"], 1.0)
+
+    def test_negative_breadth_z_scores_are_context_not_universal_vetoes(self):
+        z = z_features()
+        z["unique_buyer_rate"] = -0.8
+        z["effective_buyers"] = -0.9
+        result = classify_entry_families(
+            market_snapshot=market_snapshot(), wallet_snapshot=wallet_snapshot(),
+            causal_z_features=z, supplemental_evidence=family_evidence())
+        impulse = result["impulse_continuation"]
+        self.assertEqual(impulse["status"], "pass")
+        self.assertEqual(impulse["diagnostics"]["unique_buyer_rate_z"], -0.8)
+        self.assertEqual(impulse["diagnostics"]["effective_buyers_z"], -0.9)
+        self.assertTrue(impulse["diagnostics"]["breadth_context_complete"])
 
     def test_missing_impulse_feature_is_unknown_not_zero(self):
         z = z_features()

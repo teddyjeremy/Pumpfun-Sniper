@@ -290,7 +290,9 @@ There is no single universal entry pattern. Evaluate three distinct long-entry f
 Eligible only when:
 - regime = IMPULSE with adequate causal support;
 - external net flow is positive relative to virtual SOL depth and persists across multiple supported windows;
-- buyer breadth and top-holder concentration are recorded as diagnostics, with no universal raw count/share cutoff; only verified common-control or recycled-flow evidence can become a hard manipulation veto;
+- causal confirmation requires positive net-buy-depth, buy-acceleration and price-impact z evidence, with non-positive sell-depth z; these are frozen research hypotheses, not validated predictors;
+- unique-buyer-rate and effective-buyer z-scores, raw buyer breadth and top-holder concentration are recorded as context/diagnostics, not universal positive gates. The paired pressure-candidate cohorts had typically negative breadth/effective-buyer z-scores, so requiring both to be positive would reject the entire inspected candidate set. Missing breadth context does not by itself veto this family; missing required flow/impact confirmation remains UNKNOWN;
+- only verified common-control or recycled-flow evidence can become a hard manipulation veto;
 - price response is positive and not already excessively extended;
 - sell pressure and creator/early-wallet distribution do not dominate;
 - signal remains fresh at the actual quote/decision timestamp.
@@ -398,6 +400,8 @@ Exit candidate when the exact reserve-price structure breaks below the post-entr
 
 ### J3. Flow-thesis invalidation
 Research baseline from the frozen protocol: first later exact reserve-chain state with a complete five-external-event window whose external net SOL flow is non-positive. No maximum hold time. The optional requirement for at least two sells is sensitivity only, not baseline.
+
+A paired comparison of the same 103 Run13 and 41 Session5 entries found that the two-sell sensitivity changed the selected exit position on 18/103 and 12/41 candidates. Among changed exits resolved under both variants, it worsened the reserve-quote proxy on 14/17 Run13 cases (mean paired change -432.60 bps) and improved 6/12 Session5 cases (mean +162.52 bps). This direction reversal and small sample do not justify adding a two-sell gate; retain it as a sensitivity diagnostic only. These are reserve-quote proxies, not executable fills.
 
 This is a research baseline, not a proven exit edge. Creator attribution must use launch creator plus point-in-time observed creator identities; a naive current-event creator field can misclassify creator sells as external. The recent-five window's immediate fill-gap association reversed across Session4 and Session5, so it is not a standalone execution-quality predictor.
 

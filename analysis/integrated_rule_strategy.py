@@ -32,9 +32,9 @@ FLOW_EXIT_SCHEMA = "pumpfun-flow-exhaustion-evidence-v1"
 # Each family is deliberately separate. These are minimum causal conditions,
 # not fitted coefficients or proof of positive expectancy.
 _IMPULSE_REQUIRED_Z = (
-    "net_buy_depth", "buy_acceleration", "unique_buyer_rate",
-    "effective_buyers", "price_impact", "sell_depth",
+    "net_buy_depth", "buy_acceleration", "price_impact", "sell_depth",
 )
+_IMPULSE_CONTEXT_Z = ("unique_buyer_rate", "effective_buyers")
 _ABSORPTION_REQUIRED = (
     "sell_burst_depth_z", "absorption_ratio", "post_sell_low_held",
     "price_response_efficiency_z", "seller_acceleration_z",
@@ -101,8 +101,11 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
     result = {}
 
     # G1: impulse continuation. No first-buy, raw buyer-count or whale-only
-    # shortcut. Positive net flow, price response and broadening flow evidence
-    # must agree. Top-buyer concentration remains an explicit diagnostic.
+    # shortcut. The pressure-candidate archives showed that positive buyer-
+    # breadth z-scores are not a universal property of the candidate cohort;
+    # breadth/effective buyers are therefore context, not mandatory vetoes.
+    # Net-buy depth, buy acceleration and price impact remain confirmation
+    # hypotheses, not validated standalone predictors.
     needed_market = (
         "normalized_external_net_sol_flow", "price_change_30s",
         "recent_5_buy_count", "recent_5_sell_count",
@@ -121,8 +124,6 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
         structural = (
             z["net_buy_depth"] > 0
             and z["buy_acceleration"] > 0
-            and z["unique_buyer_rate"] > 0
-            and z["effective_buyers"] > 0
             and z["price_impact"] > 0
             and z["sell_depth"] <= 0
         )
@@ -134,6 +135,9 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
             "diagnostics": {
                 "raw_unique_external_buyers": market.get("unique_external_buyers"),
                 "top_buyer_share": market.get("top_buyer_share"),
+                "unique_buyer_rate_z": z.get("unique_buyer_rate"),
+                "effective_buyers_z": z.get("effective_buyers"),
+                "breadth_context_complete": _z_complete(z, _IMPULSE_CONTEXT_Z),
                 "wallet_history_coverage": wallet.get("cross_mint_history_coverage"),
                 "repeat_wallet_buy_share": wallet.get("repeat_wallet_buy_share"),
                 "creator_sell_pressure_ratio": wallet.get("creator_sell_pressure_ratio"),
