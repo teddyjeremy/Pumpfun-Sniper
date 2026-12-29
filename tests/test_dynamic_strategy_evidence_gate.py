@@ -154,6 +154,24 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         )
         self.assertEqual(result["action"], "abstain")
 
+    def test_emergency_exit_needs_quote_but_not_calibrated_continuation(self):
+        invalid = self.evidence(
+            purpose=CONTINUATION_PURPOSE, calibration_status="not_calibrated")
+        result = evaluate_exit_with_evidence(
+            utility_evidence=invalid, decision_as_of_ms=5000,
+            minimum_holdout_mints=30,
+            position_open=True, emergency_invalidation=True,
+            executable_exit_status="pass", exit_now_net_value=None,
+        )
+        self.assertEqual(result["action"], "exit")
+        result = evaluate_exit_with_evidence(
+            utility_evidence=invalid, decision_as_of_ms=5000,
+            minimum_holdout_mints=30,
+            position_open=True, emergency_invalidation=True,
+            executable_exit_status="missing", exit_now_net_value=None,
+        )
+        self.assertEqual(result["action"], "abstain")
+
     def test_dynamic_exit_has_no_maximum_hold_or_minimum_hold_parameter(self):
         result = evaluate_exit_with_evidence(
             utility_evidence=self.evidence(
