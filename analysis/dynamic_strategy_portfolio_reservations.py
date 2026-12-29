@@ -259,11 +259,18 @@ class PortfolioReservationController:
                            position=dict(self._positions[reservation_id]),
                            portfolio_version=self._version)
 
-    def release(self, *, reservation_id, expected_version, now_ms):
-        """Release an unused reservation; repeated releases are harmless."""
+    def release(self, *, reservation_id, expected_version=None, now_ms):
+        """Release an unused reservation; repeated releases are harmless.
+
+        Pass an expected version for optimistic-concurrency checks. Internal
+        cleanup may omit it: the reservation status transition itself is
+        serialized under the controller lock and does not depend on a prior
+        capacity snapshot.
+        """
         if not isinstance(reservation_id, str) or not reservation_id:
             return _result("abstain", "reservation_id_invalid")
-        if not _is_exact_int(expected_version) or not _is_exact_int(now_ms):
+        if ((expected_version is not None and not _is_exact_int(expected_version))
+                or not _is_exact_int(now_ms)):
             return _result("abstain", "version_or_time_invalid")
         with self._lock:
             self._expire(now_ms)
@@ -276,7 +283,7 @@ class PortfolioReservationController:
             if item["status"] != "reserved":
                 return _result("abstain", "reservation_not_active",
                                reservation_status=item["status"])
-            if expected_version != self._version:
+            if expected_version is not None and expected_version != self._version:
                 return _result("abstain", "stale_portfolio_snapshot",
                                portfolio_version=self._version)
             item["status"] = "released"
