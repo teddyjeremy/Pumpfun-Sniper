@@ -227,7 +227,8 @@ def normalize_chain_entry(chain_event, entry_candidate):
 
 
 def hypothetical_network_fee_observation(event, fee_records, network_fee_mode, fee_cache=None):
-    """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
+    """Return a labelled participant-fee proxy or prior-slot environment proxy."""
+    network_fee_mode = normalize_network_fee_mode(network_fee_mode)
     if network_fee_mode == "event_fee_proxy":
         return FEE_ESTIMATOR.fee_for_event(event, fee_records)
     if network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
