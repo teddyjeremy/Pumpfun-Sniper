@@ -106,7 +106,7 @@ This is a **hypothesis for a point-in-time creator-distribution audit**, not a h
 
 The collector previously emitted a launch-filter decision only when a matching transaction arrived after the 2-second window. A launch with no later transaction could remain undecided forever, even when its observed first-two-second activity met the filter. This run contains one such would-be pass.
 
-The fix schedules an explicit decision at the configured boundary (with a short processing grace), keeps post-window events out of the counters, prevents duplicate evaluation, and clears pending timers on shutdown. A focused Node test covers timer-only evaluation, duplicate prevention and already-decided states.
+The fix schedules an explicit decision at the configured boundary (with a short processing grace), keeps post-window events out of the counters, prevents duplicate evaluation, and clears pending timers on shutdown. The collector also now keeps the stream open until the last eligible mint's configured per-launch capture window ends, and bounds detailed raw-transaction retention to the same per-mint window. A focused Node test covers timer-only evaluation, duplicate prevention and already-decided states.
 
 ## 8. Research conclusions and next work
 
@@ -114,7 +114,7 @@ The fix schedules an explicit decision at the configured boundary (with a short 
 2. Treat the 61 pass decisions as an exploratory cohort, not 61 strategy entries.
 3. Prioritize a creator-distribution/flow-exhaustion replay on the SOL-quote cohort, with the original creator identity and point-in-time event order preserved.
 4. Separate native-SOL and non-SOL quote assets in all downstream metrics.
-5. Design the next collection to provide an explicit post-launch observation horizon. A 30-minute global collection window does not provide 30 minutes per mint; obtaining a full 30-minute window for late launches requires a post-discovery tail or a shorter discovery window.
+5. Use the new per-mint capture tail for the next experiment: 10 minutes of launch discovery plus 1,800 seconds (30 minutes) of capture per eligible mint. This gives every launch in the discovery window a full 30-minute post-launch observation window, with a maximum run of about 40 minutes plus reconnect overhead. A 30-minute discovery window plus 30-minute per-mint capture can run close to 60 minutes.
 6. Do not report reserve-price multiples as net PnL. Execution costs, exact fill evidence, slippage and sellability remain separate gates.
 
 **Decision:** No entry or exit threshold is promoted by this run. The dataset is useful for early-path and creator-distribution hypotheses, but per-mint horizon coverage and chain-time/execution evidence remain incomplete.
