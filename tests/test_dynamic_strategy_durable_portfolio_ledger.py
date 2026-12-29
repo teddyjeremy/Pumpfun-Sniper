@@ -60,9 +60,13 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                     100,200,0,'committed','{}','digest')"""
             )
             c.execute(
-                """INSERT INTO positions VALUES
-                   ('p1','paper-main','r1','mint1','sol','["route"]','1000',
-                    150,'open',NULL,NULL,NULL,NULL,NULL)"""
+                """INSERT INTO positions
+                   (position_id,portfolio_id,reservation_id,mint,quote_mint,
+                    route_program_ids_json,stake_lamports,opened_at_ms,status,
+                    remaining_token_amount_raw,last_manifest_sha256,last_reconciliation_id,
+                    token_owner,token_program_id)
+                   VALUES ('p1','paper-main','r1','mint1','sol','["route"]','1000',
+                           150,'open',NULL,NULL,NULL,NULL,NULL)"""
             )
             c.commit()
             result = ledger.recover()
@@ -1154,11 +1158,19 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
 
 
     def prepare_zero_balance_position(self, ledger):
-        position_id = self.prepare_open_position(ledger)
-        mint = "mint-1"
+        mint = "So11111111111111111111111111111111111111112"
+        reserved = ledger.reserve(**self.reserve_args(mint=mint))
+        position_id = hashlib.sha256(
+            ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+        ).hexdigest()
+        fill = self.fill_evidence(position_id)
+        fill["mint"] = mint
+        ledger.commit_first_fill(reservation_id=reserved["reservation_id"],
+                                 evidence=fill, now_ms=1100, expected_version=1)
         close_event = self.accounting_event(
             position_id, event_id="close-zero", event_type="close",
             slot=11, token_amount_raw=5000, quote_amount_raw=900)
+        close_event["mint"] = mint
         ledger.append_position_event(position_id=position_id, evidence=close_event,
                                      now_ms=1200, expected_version=2)
         manifest = self.manifest_evidence(
