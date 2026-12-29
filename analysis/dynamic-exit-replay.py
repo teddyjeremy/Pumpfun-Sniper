@@ -1078,6 +1078,13 @@ def run(args):
         "metadata": {
             "research_only": True, "fee_mode": args.fee_mode,
             "network_fee_mode": args.network_fee_mode,
+            "network_fee_mode_semantics": (
+                "historical participant transaction fee proxy; never an exact hypothetical strategy-order fee"
+                if args.network_fee_mode == "event_fee_proxy" else
+                "strictly prior-slot market-participant fee environment proxy; not a strategy-order quote"
+                if args.network_fee_mode in ("prior_slot_p50", "prior_slot_p90") else
+                "fixed research comparison assumption; not a live fee quote"
+            ),
             "slippage_bps_each_side": args.slippage_bps,
             "hard_loss_cap_pct": args.hard_loss_cap_pct,
             "screen_mode": args.screen_mode, "exit_horizon_ms": args.exit_horizon_ms,
@@ -1112,7 +1119,7 @@ def run(args):
                 (
                     "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs"
                     if args.network_fee_mode == "fixed" else
-                    "exact observed signature fee used as a proxy, not the hypothetical bot's own fee"
+                    "exact historical market-participant transaction fee used only as an event fee proxy; not the hypothetical bot order fee"
                     if args.network_fee_mode == "event_fee_proxy" else
                     f"strictly prior-slot p{50 if args.network_fee_mode == 'prior_slot_p50' else 90} fee estimate for hypothetical transactions; ATA/rent and other instruction-specific costs may remain absent"
                 ),
