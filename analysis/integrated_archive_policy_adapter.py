@@ -161,6 +161,22 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
     launch_ms = timestamp_ms(launch.get("notification_received_at")) if launch_pair else None
     launch_age_ms = (decision_ms - launch_ms
                      if decision_ms is not None and launch_ms is not None else None)
+    causal_z_features = {
+        name: (field(micro.get("causal_z_features", {}).get(name),
+                     source_names["microstructure"], micro_line,
+                     f"causal_z_features.{name}", "strictly_lower_slots_robust_z")
+               if micro_pair and micro.get("coverage", {}).get(name, {}).get("status") == "complete"
+               else unknown())
+        for name in Z_FIELDS
+    }
+    missing_policy_evidence = [
+        "market_cap_usd_and_volume_usd", "chain_time_price_change_30s_and_volatility",
+        "complete_wallet_intelligence_v1", "entry_family_supplemental_evidence",
+        "security_evidence", "executable_quote_and_execution_cost_evidence",
+        "portfolio_capacity_evidence", "independently_approved_net_utility_evidence",
+    ]
+    if not all(item["coverage"] == "complete" for item in causal_z_features.values()):
+        missing_policy_evidence.append("six_causal_z_features")
     return {
         "schema_version": SCHEMA_VERSION,
         "decision_id": decision.get("decision_id"), "mint": decision.get("mint"),
@@ -174,15 +190,7 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
         "launch_timestamp_basis": launch.get("timestamp_basis") if launch_pair else None,
         "source_schema": decision.get("schema_version"), "source_decision_line": line,
         "market_features": market, "wallet_features": wallet_features,
-        "causal_z_features": {
-            name: (field(micro.get("causal_z_features", {}).get(name),
-                         source_names["microstructure"], micro_line,
-                         f"causal_z_features.{name}",
-                         "strictly_lower_slots_robust_z")
-                   if micro_pair and micro.get("coverage", {}).get(name, {}).get("status") == "complete"
-                   else unknown())
-            for name in Z_FIELDS
-        },
+        "causal_z_features": causal_z_features,
         "causal_z_coverage": micro.get("coverage", {}) if micro_pair else {},
         "research_diagnostics": {
             "cumulative_external_volume_sol": (
@@ -193,13 +201,7 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
             "reserve_spot_price_change_since_previous_event": features.get("reserve_spot_price_change"),
             "recent_5_event_external_net_sol": features.get("recent_5_event_external_net_sol"),
         },
-        "missing_policy_evidence": [
-            "market_cap_usd_and_volume_usd", "chain_time_price_change_30s_and_volatility",
-            "complete_wallet_intelligence_v1",
-            "entry_family_supplemental_evidence", "security_evidence",
-            "executable_quote_and_execution_cost_evidence", "portfolio_capacity_evidence",
-            "independently_approved_net_utility_evidence",
-        ],
+        "missing_policy_evidence": missing_policy_evidence,
         "wallet_context_joined": wallet_pair is not None,
         "chain_state_joined": chain_pair is not None,
         "trade_event_joined": trade_pair is not None,
