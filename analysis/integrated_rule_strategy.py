@@ -33,7 +33,7 @@ FLOW_EXIT_SCHEMA = "pumpfun-flow-exhaustion-evidence-v1"
 # not fitted coefficients or proof of positive expectancy.
 _IMPULSE_REQUIRED_Z = (
     "net_buy_depth", "buy_acceleration", "unique_buyer_rate",
-    "price_impact", "sell_depth",
+    "effective_buyers", "price_impact", "sell_depth",
 )
 _ABSORPTION_REQUIRED = (
     "sell_burst_depth_z", "absorption_ratio", "post_sell_low_held",
@@ -105,8 +105,7 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
     # must agree. Top-buyer concentration remains an explicit diagnostic.
     needed_market = (
         "normalized_external_net_sol_flow", "price_change_30s",
-        "unique_external_buyers", "recent_5_buy_count", "recent_5_sell_count",
-        "top_buyer_share",
+        "recent_5_buy_count", "recent_5_sell_count",
     )
     market_ready = all(_complete(market_snapshot, name) for name in needed_market)
     impulse_ready = _z_complete(z, _IMPULSE_REQUIRED_Z)
@@ -117,13 +116,13 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
         positive_market = (
             market["normalized_external_net_sol_flow"] > 0
             and market["price_change_30s"] > 0
-            and market["unique_external_buyers"] >= 3
             and market["recent_5_buy_count"] > market["recent_5_sell_count"]
         )
         structural = (
             z["net_buy_depth"] > 0
             and z["buy_acceleration"] > 0
             and z["unique_buyer_rate"] > 0
+            and z["effective_buyers"] > 0
             and z["price_impact"] > 0
             and z["sell_depth"] <= 0
         )
@@ -133,7 +132,8 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
                              if positive_market and structural
                              else ["impulse_demand_or_price_confirmation_failed"]),
             "diagnostics": {
-                "top_buyer_share": market["top_buyer_share"],
+                "raw_unique_external_buyers": market.get("unique_external_buyers"),
+                "top_buyer_share": market.get("top_buyer_share"),
                 "wallet_history_coverage": wallet.get("cross_mint_history_coverage"),
                 "repeat_wallet_buy_share": wallet.get("repeat_wallet_buy_share"),
                 "creator_sell_pressure_ratio": wallet.get("creator_sell_pressure_ratio"),
