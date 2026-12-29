@@ -22,6 +22,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
         self.assertEqual(row["decision_authorization"], "not_evaluated")
         self.assertFalse(row["historical_policy_decision_performed"])
         self.assertEqual(row["market_source_diagnostics"]["status"], "unknown")
+        self.assertEqual(row["wallet_source_diagnostics"]["status"], "unknown")
 
     def test_causal_microstructure_join_removes_false_missing_z_report(self):
         decision = {"decision_id":"d1","mint":"m1","features":{}}
@@ -78,6 +79,39 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(record["wallet_snapshot_v1"]["status"],"unknown")
             self.assertEqual(result["historical_policy_decisions_performed"],0)
             self.assertEqual(result["market_source_diagnostics_status_counts"], {"unknown": 1})
+            self.assertEqual(result["wallet_source_diagnostics_status_counts"], {"available": 1})
+
+    def test_wallet_source_diagnostics_preserve_strict_prior_slot_contract(self):
+        decision = {
+            "decision_id": "d1", "mint": "m1", "as_of_slot": 100,
+        }
+        wallet = {
+            "schema_version": "pumpfun-wallet-asof-context-v1",
+            "decision_id": "d1", "mint": "m1", "as_of_slot": 99,
+            "history_basis": "strictly_lower_slot_only",
+            "same_slot_activity": "excluded_order_ambiguous",
+            "external_wallet_count": 4,
+            "indexed_external_wallet_count": 3,
+            "wallet_prior_history_coverage": 0.5,
+            "wallet_prior_other_mint_history_coverage": 0.25,
+            "share_prior_multi_other_mint_among_history_wallets": 0.2,
+            "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets": 0.3,
+            "share_prior_other_mint_creator_role_among_cross_mint_history_wallets": None,
+            "top_indexed_wallet_prior_other_mint_volume_share": 0.7,
+            "launch_creator_prior_launch_count": 2,
+            "launch_creator_prior_launch_mints": 2,
+            "launch_creator_prior_other_mint_trade_events": 5,
+        }
+        row = audit_decision(decision, wallet)
+        diagnostics = row["wallet_source_diagnostics"]
+        self.assertEqual(diagnostics["status"], "available")
+        self.assertEqual(diagnostics["history_basis"], "strictly_lower_slot_only")
+        self.assertEqual(diagnostics["creator_history"]["prior_launch_count"], 2)
+        self.assertEqual(
+            diagnostics["external_wallet_behaviour"]["top_indexed_wallet_other_mint_volume_share"],
+            0.7)
+        self.assertIn("known_sniper_buy_share", diagnostics["unavailable_contract_features"])
+        self.assertEqual(row["wallet_snapshot_v1"]["status"], "unknown")
 
     def test_market_source_diagnostics_are_joined_to_each_exact_decision(self):
         decision = {
