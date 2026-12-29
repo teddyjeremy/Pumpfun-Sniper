@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       duration_minutes:
-        description: Collection duration (1–180 minutes)
+        description: Launch discovery window (1–180 minutes); per-mint capture may extend the run
         required: true
         default: "30"
         type: string
@@ -17,7 +17,7 @@ on:
           - parsed
           - standard
       trade_event_capture_seconds:
-        description: "0 = retain compact reserve events until session end; otherwise 10–1800 seconds per launch. No extra Helius requests."
+        description: "0 = retain until session end; otherwise capture 10–1800 seconds after each launch and keep the stream open until the last eligible mint finishes. No extra Helius requests."
         required: true
         default: "0"
         type: string
