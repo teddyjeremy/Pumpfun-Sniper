@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from analysis import dynamic_strategy_position_event_evidence as evidence_contract
+from analysis import dynamic_strategy_position_manifest_evidence as manifest_contract
 from pathlib import Path
 
 from analysis.dynamic_strategy_durable_portfolio_ledger import (
@@ -641,6 +642,136 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(first.recover()["portfolio_version"], 3)
             self.assertEqual(first.recover()["event_count"], 2)
             first.close(); second.close()
+
+    def manifest_evidence(self, position_id, event_identities, *, manifest_id="manifest-1", watermark_slot=10):
+        return {
+            "schema_version": manifest_contract.POSITION_MANIFEST_SCHEMA,
+            "status": "complete", "commitment": "finalized",
+            "provider_id": "manifest-test-fixture", "provider_version": "1",
+            "validation_id": "manifest-validation",
+            "validation_report_sha256": "c" * 64,
+            "manifest_id": manifest_id, "position_id": position_id,
+            "mint": "mint-1", "quote_mint": "So111",
+            "route_program_ids": ["program-a", "program-b"],
+            "observed_at_ms": 1000, "expires_at_ms": 3000,
+            "watermark_slot": watermark_slot,
+            "watermark_transaction_index": 0,
+            "watermark_instruction_index": 10,
+            "watermark_inner_instruction_index": 10,
+            "watermark_event_index": 10,
+            "event_identities": [dict(provider_id=p, provider_version=v, event_id=e)
+                                 for p, v, e in event_identities],
+        }
+
+    def manifest_approval(self):
+        return patch.dict(
+            manifest_contract.APPROVED_POSITION_MANIFEST_PROVIDERS,
+            {("manifest-test-fixture", "1"): {
+                "validation_id": "manifest-validation",
+                "validation_report_sha256": "c" * 64,
+            }},
+        )
+
+    def test_complete_finalized_manifest_accepts_exact_persisted_identity_set(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval(), self.manifest_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")])
+            result = ledger.accept_position_manifest(
+                position_id=position_id, evidence=manifest, now_ms=1200,
+                expected_version=2)
+            self.assertEqual(result["status"], "pass")
+            self.assertEqual(result["portfolio_version"], 3)
+            self.assertFalse(result["capacity_released"])
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            ledger.close()
+
+    def test_manifest_provider_must_be_explicitly_approved(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")])
+            with self.assertRaisesRegex(Exception, "manifest_provider_not_approved"):
+                ledger.accept_position_manifest(
+                    position_id=position_id, evidence=manifest, now_ms=1200,
+                    expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            ledger.close()
+
+    def test_manifest_missing_or_extra_event_identity_abstains(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval(), self.manifest_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "not-stored")])
+            with self.assertRaisesRegex(Exception, "event_identity_set_mismatch"):
+                ledger.accept_position_manifest(
+                    position_id=position_id, evidence=manifest, now_ms=1200,
+                    expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM position_manifests").fetchone()[0], 0)
+            ledger.close()
+
+    def test_manifest_watermark_must_cover_every_stored_execution_coordinate(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval(), self.manifest_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")],
+                watermark_slot=9)
+            with self.assertRaisesRegex(Exception, "watermark_before_stored_event"):
+                ledger.accept_position_manifest(
+                    position_id=position_id, evidence=manifest, now_ms=1200,
+                    expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            ledger.close()
+
+    def test_manifest_exact_retry_is_idempotent_and_changed_reuse_rejects(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval(), self.manifest_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")])
+            first = ledger.accept_position_manifest(
+                position_id=position_id, evidence=manifest, now_ms=1200,
+                expected_version=2)
+            retry = ledger.accept_position_manifest(
+                position_id=position_id, evidence=manifest, now_ms=1200,
+                expected_version=2)
+            self.assertFalse(first["idempotent"])
+            self.assertTrue(retry["idempotent"])
+            altered = dict(manifest)
+            altered["watermark_slot"] = 11
+            with self.assertRaisesRegex(Exception, "manifest_identity_conflict"):
+                ledger.accept_position_manifest(
+                    position_id=position_id, evidence=altered, now_ms=1200,
+                    expected_version=3)
+            self.assertEqual(ledger.recover()["portfolio_version"], 3)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM position_manifests").fetchone()[0], 1)
+            ledger.close()
+
+    def test_manifest_insert_crash_rolls_back_manifest_and_version(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval(), self.manifest_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")])
+            def crash(stage):
+                if stage == "after_manifest_insert":
+                    raise RuntimeError("injected_manifest_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_manifest_crash"):
+                ledger.accept_position_manifest(
+                    position_id=position_id, evidence=manifest, now_ms=1200,
+                    expected_version=2, _fault_injector=crash)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM position_manifests").fetchone()[0], 0)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            ledger.close()
 
 
 if __name__ == "__main__":
