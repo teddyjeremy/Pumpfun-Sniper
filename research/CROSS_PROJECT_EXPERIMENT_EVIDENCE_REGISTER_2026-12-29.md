@@ -231,6 +231,7 @@ A smaller selected cohort is not automatically better. Report opportunity loss a
   - Session5: 10,363 decision examples; 10,234 resolved; 129 unresolved; 10,234 exact reserve edges.
   - Run13: 41,966 decision examples; 41,588 resolved; 378 unresolved; 41,588 exact reserve edges.
   - It then failed before evaluating the hypothesis due to `ModuleNotFoundError: No module named 'analysis'` when importing `analysis.dynamic_strategy_selective_replay`. No breadth/concentration outcome report was produced. This is an infrastructure/import failure, **not a negative or positive strategy result**.
+- The import defect was corrected by adding the repository root to `sys.path` before importing the shared analysis module (commit `936d0f8`). The automatically triggered breadth-audit rerun was then cancelled before any job started; it produced no new result. The code fix is committed, but the audit remains **pending a successful rerun**.
 - The run was on PR #46 branch `research/integrated-dynamic-intelligence-pipeline`. PR #46 remains open/draft and must not be merged without explicit approval.
 - Session6 remains sealed. Run13 and prior archives remain immutable.
 - Do not claim that this register validates a profitable strategy. The current result is a much clearer map of what was tried, what failed, what is only a hypothesis, and what evidence is still missing.
