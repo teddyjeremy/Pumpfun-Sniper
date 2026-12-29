@@ -54,3 +54,13 @@ The integrated archive readiness audit now emits
 source diagnostics in its summary. This join is by the decision row's exact
 identity and slot. The strict `market_snapshot_v1` completeness calculation
 is unchanged: source-native diagnostics do not fill missing contract fields.
+
+## Combined readiness-audit integration
+
+The integrated readiness audit emits both market and wallet source-native
+diagnostics for each exact decision. Wallet diagnostics validate decision ID,
+mint, non-future slot, strictly-lower-slot history basis and same-slot
+exclusion. Summary status counts distinguish available from unknown source
+diagnostics. The strict wallet snapshot v1 contract remains unchanged; source
+diagnostics do not invent graph, sniper, linked-creator or concentration
+features and do not authorize entries.
