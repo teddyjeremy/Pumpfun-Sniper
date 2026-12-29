@@ -189,6 +189,18 @@ This repository remains the canonical evidence store. The following are current 
 
 ---
 
+## 2E. New breadth/concentration audit — Run 52527353823
+
+The previously failed breadth/concentration audit was rerun successfully after fixing the import path. It used Session5 as training and Run13 as evaluation. Full report: [Breadth/concentration audit Run 52527353823](BREADTH_CONCENTRATION_AUDIT_RUN_52527353823_2026-12-29.md).
+
+- Session5 training: 97 unique mints; 41 pressure candidates with concentration; minimum support 20 satisfied; learned median top-buyer share 1.0.
+- Run13 evaluation: 321 unique mints. All-mint cohort 282 resolved / 39 unresolved, mean -155.33 bps, median -309.70 bps, 29.1% positive.
+- 2% reserve-normalized pressure-only: 103/103 resolved, mean +170.85 bps, median +145.58 bps, 68.0% positive, p10 -425.92 bps, worst -1309.17 bps, CVaR10 -916.21 bps.
+- Pressure-only remained +70.85 bps mean under an additional 100 bps cost stress, but positive rate fell to 54.4%, p10 -525.92 bps and CVaR10 -1016.21 bps.
+- Adding at least two buyers and a training-median low-concentration condition reduced coverage to 6/321 (1.87%) and produced mean -111.49 bps, median -252.83 bps, 33.3% positive.
+
+**Decision:** reject simple breadth + low-concentration as a standalone overlay; do not add a universal buyer-count or concentration cutoff. Retain the pressure-only result as exploratory, because Run13 was previously inspected, the 103/103 resolved cohort has a material selection/coverage question, and outcomes are reserve-quote proxies with fixed network-fee assumptions—not executable fills. No entry authorization.
+
 ## 3. Cross-project experiment matrix — what to retain and what not to repeat
 
 | Experiment / feature family | Evidence across projects | Current disposition |
