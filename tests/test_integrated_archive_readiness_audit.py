@@ -52,15 +52,18 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             wallets.write_text(json.dumps({
                 "decision_id":"d1","schema_version":"pumpfun-wallet-asof-context-v1",
                 "history_basis":"strictly_lower_slot_only"})+"\n")
-            micro.write_text(json.dumps({
-                "decision_id":"d1","schema_version":"pumpfun-causal-microstructure-v1",
-                "causal_z_features":{
-                    "net_buy_depth":1.0,"buy_acceleration":1.0,
-                    "unique_buyer_rate":-1.0,"effective_buyers":-1.0,
-                    "price_impact":1.0,"sell_depth":-1.0},
-                "coverage":{name:{"status":"complete"} for name in
-                    ("net_buy_depth","buy_acceleration","unique_buyer_rate",
-                     "effective_buyers","price_impact","sell_depth")}})+"\n")
+            micro.write_text(
+                json.dumps({
+                    "decision_id":"d1","schema_version":"pumpfun-causal-microstructure-v1",
+                    "causal_z_features":{
+                        "net_buy_depth":1.0,"buy_acceleration":1.0,
+                        "unique_buyer_rate":-1.0,"effective_buyers":-1.0,
+                        "price_impact":1.0,"sell_depth":-1.0},
+                    "coverage":{name:{"status":"complete"} for name in
+                        ("net_buy_depth","buy_acceleration","unique_buyer_rate",
+                         "effective_buyers","price_impact","sell_depth")}})+"\n"
+                + json.dumps({"decision_id":"orphan","schema_version":"pumpfun-causal-microstructure-v1"})+"\n"
+            )
             result=run_audit(decisions,wallets,output,summary,micro)
             record=json.loads(output.read_text().strip())
             self.assertEqual(result["wallet_context_match_count"],1)
