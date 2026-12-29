@@ -148,3 +148,12 @@ reservation and therefore cannot consume capacity, even temporarily.
 A regression test verifies that unapproved gate evidence leaves the reservation
 ledger unchanged. The approval registries remain empty in normal operation;
 tests temporarily patch synthetic fixture approvals only.
+
+
+## Race-safe failed-candidate cleanup (2026-12-29)
+
+A second concurrency review found a cleanup race: the adapter previously read a fresh portfolio version and then released a reservation using that version. Another candidate could mutate the ledger between those two calls, causing cleanup to abstain on a stale version and leave the failed candidate's reservation active until TTL expiry.
+
+The controller's release transition now supports an atomic cleanup mode without an expected snapshot version. The transition still runs under the same controller lock, only changes a reservation that is currently active, and cannot release a committed position. Callers may continue supplying an expected version when they specifically want optimistic-concurrency checks. The adapter uses atomic cleanup for reservations it created and then rejects.
+
+A regression test creates a second reservation after the first candidate's snapshot, then verifies that the first reservation can still be released without affecting the second candidate's allocation.
