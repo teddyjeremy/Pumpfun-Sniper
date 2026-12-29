@@ -307,6 +307,35 @@ class PortfolioReservationTests(unittest.TestCase):
         self.assertEqual(snapshot["reserved_count"], 1)
         self.assertEqual(snapshot["open_count"], 2)
 
+    def test_close_arriving_before_fill_does_not_release_reserved_capacity(self):
+        controller = self.make_controller(max_open_positions=1)
+        reserved = self.reserve(controller, "r1", "mint-a")
+        rid = reserved["reservation"]["reservation_id"]
+        premature_close = self.lifecycle_evidence(
+            event_type="position_closed", reservation_id=rid,
+            event_id="close-before-fill", now=102,
+        )
+        with self.approved_position_provider():
+            out_of_order = controller.close_position(
+                position_id=rid, close_evidence=premature_close,
+                expected_version=controller.version, now_ms=102,
+            )
+        self.assertEqual(out_of_order["status"], "abstain")
+        self.assertEqual(out_of_order["reason"], "position_not_found")
+        snapshot = controller.snapshot(now_ms=103)
+        self.assertEqual(snapshot["reserved_count"], 1)
+        self.assertEqual(snapshot["position_count"], 0)
+        fill = self.lifecycle_evidence(
+            event_type="fill_confirmed", reservation_id=rid, now=104,
+        )
+        with self.approved_position_provider():
+            committed = controller.commit(
+                reservation_id=rid, fill_evidence=fill,
+                expected_version=controller.version, now_ms=104,
+            )
+        self.assertEqual(committed["status"], "pass")
+        self.assertEqual(controller.snapshot(now_ms=105)["position_count"], 1)
+
     def test_commit_abstains_without_approved_fill_evidence(self):
         controller = self.make_controller()
         reserved = self.reserve(controller, "r1", "mint-a")
