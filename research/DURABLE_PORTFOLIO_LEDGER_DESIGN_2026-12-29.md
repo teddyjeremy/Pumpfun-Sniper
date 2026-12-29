@@ -250,8 +250,9 @@ The operation now:
   incrementing the version;
 - rolls back every lifecycle write on injected failure.
 
-Five focused tests cover atomic persistence, exact retry, unapproved-provider
-rejection, crash rollback after event claim, and stake mismatch. The provider
+Six focused tests cover atomic persistence, exact retry, unapproved-provider
+rejection, crash rollback after event claim, stake mismatch, and rejection of
+boolean stake values even when Python would equate them to an integer. The provider
 approval registry remains empty in production; the approved fixture is patched
 only within isolated tests. This does not approve a provider or authenticate
 external evidence.
