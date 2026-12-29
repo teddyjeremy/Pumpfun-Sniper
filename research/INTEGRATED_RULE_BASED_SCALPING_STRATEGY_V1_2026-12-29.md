@@ -290,7 +290,9 @@ There is no single universal entry pattern. Evaluate three distinct long-entry f
 Eligible only when:
 - regime = IMPULSE with adequate causal support;
 - external net flow is positive relative to virtual SOL depth and persists across multiple supported windows;
-- buyer breadth and top-holder concentration are recorded as diagnostics, with no universal raw count/share cutoff; only verified common-control or recycled-flow evidence can become a hard manipulation veto;
+- causal confirmation requires positive net-buy-depth, buy-acceleration and price-impact z evidence, with non-positive sell-depth z; these are frozen research hypotheses, not validated predictors;
+- unique-buyer-rate and effective-buyer z-scores, raw buyer breadth and top-holder concentration are recorded as context/diagnostics, not universal positive gates. The paired pressure-candidate cohorts had typically negative breadth/effective-buyer z-scores, so requiring both to be positive would reject the entire inspected candidate set. Missing breadth context does not by itself veto this family; missing required flow/impact confirmation remains UNKNOWN;
+- only verified common-control or recycled-flow evidence can become a hard manipulation veto;
 - price response is positive and not already excessively extended;
 - sell pressure and creator/early-wallet distribution do not dominate;
 - signal remains fresh at the actual quote/decision timestamp.
