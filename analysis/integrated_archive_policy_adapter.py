@@ -95,12 +95,13 @@ def unknown():
 
 
 def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
-                 launch_pair, source_names):
+                 launch_pair, micro_pair, source_names):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_line, wallet = wallet_pair if wallet_pair else (None, {})
     chain_line, chain = chain_pair if chain_pair else (None, {})
     trade_line, trade = trade_pair if trade_pair else (None, {})
     launch_line, launch = launch_pair if launch_pair else (None, {})
+    micro_line, micro = micro_pair if micro_pair else (None, {})
     market = {name: unknown() for name in MARKET_FIELDS}
     direct = {
         "unique_external_buyers": "unique_external_buyers",
@@ -173,7 +174,16 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
         "launch_timestamp_basis": launch.get("timestamp_basis") if launch_pair else None,
         "source_schema": decision.get("schema_version"), "source_decision_line": line,
         "market_features": market, "wallet_features": wallet_features,
-        "causal_z_features": {name: unknown() for name in Z_FIELDS},
+        "causal_z_features": {
+            name: (field(micro.get("causal_z_features", {}).get(name),
+                         source_names["microstructure"], micro_line,
+                         f"causal_z_features.{name}",
+                         "strictly_lower_slots_robust_z")
+                   if micro_pair and micro.get("coverage", {}).get(name, {}).get("status") == "complete"
+                   else unknown())
+            for name in Z_FIELDS
+        },
+        "causal_z_coverage": micro.get("coverage", {}) if micro_pair else {},
         "research_diagnostics": {
             "cumulative_external_volume_sol": (
                 float(decimal_value(features.get("external_buy_sol")) +
@@ -185,7 +195,7 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
         },
         "missing_policy_evidence": [
             "market_cap_usd_and_volume_usd", "chain_time_price_change_30s_and_volatility",
-            "complete_wallet_intelligence_v1", "six_causal_z_features",
+            "complete_wallet_intelligence_v1",
             "entry_family_supplemental_evidence", "security_evidence",
             "executable_quote_and_execution_cost_evidence", "portfolio_capacity_evidence",
             "independently_approved_net_utility_evidence",
@@ -194,6 +204,7 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
         "chain_state_joined": chain_pair is not None,
         "trade_event_joined": trade_pair is not None,
         "launch_record_joined": launch_pair is not None,
+        "microstructure_joined": micro_pair is not None,
         "historical_policy_decision_performed": False,
         "decision_authorization": "not_evaluated", "live_execution_enabled": False,
         "limitations": [
@@ -207,15 +218,17 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
 
 
 def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
-          launches_path, output_path, summary_path):
+          launches_path, microstructure_path, output_path, summary_path):
     wallets = index_unique(wallets_path, ("decision_id",))
     chains = index_unique(chain_states_path, ("chain_component_id", "chain_position"))
     trades = index_unique(trade_events_path, ("mint", "signature",
                                               "instruction_index", "inner_instruction_index"))
     launches = index_unique(launches_path, ("mint",))
+    microstructure = index_unique(microstructure_path, ("decision_id",))
     names = {"decisions": Path(decisions_path).name, "wallets": Path(wallets_path).name,
              "chain_states": Path(chain_states_path).name,
-             "trade_events": Path(trade_events_path).name, "launches": Path(launches_path).name}
+             "trade_events": Path(trade_events_path).name, "launches": Path(launches_path).name,
+             "microstructure": Path(microstructure_path).name}
     counts, total = Counter(), 0
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line, decision in read_jsonl(decisions_path):
@@ -227,12 +240,14 @@ def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
                          decision.get("as_of_inner_instruction_index"))
             trade = trades.get(trade_key)
             launch = launches.get((decision.get("mint"),))
-            row = build_record(decision, line, wallet, chain, trade, launch, names)
+            micro = microstructure.get((decision.get("decision_id"),))
+            row = build_record(decision, line, wallet, chain, trade, launch, micro, names)
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
             for label, present in (
                 ("wallet_context_joined", wallet), ("chain_state_joined", chain),
-                ("trade_event_joined", trade), ("launch_record_joined", launch)):
+                ("trade_event_joined", trade), ("launch_record_joined", launch),
+                ("microstructure_joined", micro)):
                 counts[label] += int(present is not None)
             for label, value in (
                 ("decision_time_available", row["decision_as_of_ms"]),
@@ -241,10 +256,13 @@ def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
                 counts[label] += int(value is not None)
             counts["market_fields_populated"] += sum(x["coverage"] == "complete" for x in row["market_features"].values())
             counts["wallet_fields_populated"] += sum(x["coverage"] == "complete" for x in row["wallet_features"].values())
+            z_present = sum(x["coverage"] == "complete" for x in row["causal_z_features"].values())
+            counts["causal_z_fields_populated"] += z_present
+            counts["complete_causal_z_vectors"] += int(z_present == len(Z_FIELDS))
     summary = {
         "schema_version": SCHEMA_VERSION + "-summary", "decision_count": total,
         "counts": dict(sorted(counts.items())), "complete_market_snapshot_count": 0,
-        "complete_wallet_snapshot_count": 0, "complete_causal_z_vector_count": 0,
+        "complete_wallet_snapshot_count": 0, "complete_causal_z_vector_count": counts["complete_causal_z_vectors"],
         "historical_policy_decisions_performed": 0, "enter_authorizations": 0,
         "live_execution_enabled": False,
         "interpretation": "provenance map; receipt-time fields are observations, policy authorization not evaluated",
@@ -256,11 +274,12 @@ def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("decisions", "wallets", "chain-states", "trade-events", "launches", "output", "summary"):
+    for name in ("decisions", "wallets", "chain-states", "trade-events", "launches", "microstructure", "output", "summary"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()
     print(json.dumps(build(args.decisions, args.wallets, args.chain_states,
-                           args.trade_events, args.launches, args.output, args.summary),
+                           args.trade_events, args.launches, args.microstructure,
+                           args.output, args.summary),
                      indent=2, sort_keys=True))
 
 
