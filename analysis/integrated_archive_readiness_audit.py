@@ -9,6 +9,10 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from analysis.dynamic_strategy_market_source_adapter import (
+    classify_source_market_diagnostics,
+)
+
 MARKET_REQUIRED = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
     "normalized_external_net_sol_flow", "price_change_30s",
@@ -74,6 +78,9 @@ def audit_decision(decision, wallet, microstructure=None):
                        if not isinstance(decision.get(name), dict)]
     extra = decision.get("entry_family_evidence")
     supplemental_missing = not isinstance(extra, dict)
+    market_source = classify_source_market_diagnostics(
+        decision, decision_id=decision.get("decision_id"),
+        mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
     return {
         "schema_version": "pumpfun-integrated-archive-readiness-v1",
         "decision_id": decision.get("decision_id"),
@@ -84,6 +91,8 @@ def audit_decision(decision, wallet, microstructure=None):
         "as_of_chain_component_id": decision.get("as_of_chain_component_id"),
         "as_of_chain_position": decision.get("as_of_chain_position"),
         "source_feature_schema": decision.get("schema_version"),
+        "market_source_schema": decision.get("schema_version"),
+        "market_source_diagnostics": market_source,
         "available_source_features": sorted(
             name for name, value in features.items() if value is not None),
         "available_wallet_context_fields": sorted(
@@ -129,6 +138,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     decision_ids = set()
     source_feature_counts = Counter()
     wallet_context_field_counts = Counter()
+    market_source_status_counts = Counter()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
@@ -144,6 +154,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
                 wallet_context_field_counts.update(
                     name for name, value in wallet.items() if value is not None)
             row = audit_decision(decision, wallet or {}, micro)
+            market_source_status_counts.update([row["market_source_diagnostics"]["status"]])
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
@@ -159,6 +170,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
         "wallet_context_missing_count": total - matched_wallets,
         "source_feature_field_counts": dict(sorted(source_feature_counts.items())),
         "wallet_context_field_counts": dict(sorted(wallet_context_field_counts.items())),
+        "market_source_diagnostics_status_counts": dict(sorted(market_source_status_counts.items())),
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
         "session6_accessed": False,

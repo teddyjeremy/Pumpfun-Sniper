@@ -21,6 +21,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
         self.assertEqual(row["causal_z_features"]["status"], "unknown")
         self.assertEqual(row["decision_authorization"], "not_evaluated")
         self.assertFalse(row["historical_policy_decision_performed"])
+        self.assertEqual(row["market_source_diagnostics"]["status"], "unknown")
 
     def test_causal_microstructure_join_removes_false_missing_z_report(self):
         decision = {"decision_id":"d1","mint":"m1","features":{}}
@@ -76,6 +77,33 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(record["causal_z_features"]["status"],"complete")
             self.assertEqual(record["wallet_snapshot_v1"]["status"],"unknown")
             self.assertEqual(result["historical_policy_decisions_performed"],0)
+            self.assertEqual(result["market_source_diagnostics_status_counts"], {"unknown": 1})
+
+    def test_market_source_diagnostics_are_joined_to_each_exact_decision(self):
+        decision = {
+            "schema_version": "pumpfun-chain-paired-example-v1",
+            "feature_schema_version": 1,
+            "decision_id": "d1", "mint": "m1", "as_of_slot": 100,
+            "feature_basis": "exact_linear_reserve_chain_order",
+            "entry_state_post_reserves": [10_000_000_000, 1_000_000_000],
+            "features": {
+                "external_buy_sol": 1.0, "external_sell_sol": 0.2,
+                "external_net_sol": 0.8, "recent_5_event_external_net_sol": 0.3,
+                "recent_5_event_external_buy_count": 3,
+                "recent_5_event_external_sell_count": 2,
+                "recent_5_event_external_count": 5,
+                "unique_external_buyers": 4, "top_buyer_share": 0.5,
+                "launch_creator_net_sell_sol": 0.0,
+                "reserve_spot_price_change": 0.12, "chain_events_seen": 8,
+            },
+        }
+        row = audit_decision(decision, {})
+        diagnostics = row["market_source_diagnostics"]
+        self.assertEqual(diagnostics["status"], "available")
+        self.assertEqual(diagnostics["decision_id"], "d1")
+        self.assertEqual(diagnostics["observed"]["external_net_sol_cumulative"], 0.8)
+        self.assertIn("market_cap_usd", diagnostics["unavailable_contract_features"])
+        self.assertEqual(row["market_snapshot_v1"]["status"], "partial")
 
     def test_duplicate_wallet_decision_ids_fail_closed(self):
         with tempfile.TemporaryDirectory() as temp:
