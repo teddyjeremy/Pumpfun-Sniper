@@ -1530,6 +1530,7 @@ class DurablePortfolioLedger:
                     "reason": str(exc) or "balance_proof_revalidation_failed",
                 })
 
+        active_position_count = len(positions)
         # A closed status is not sufficient to release capacity. Recovery
         # independently binds every closure to a valid manifest, accepted proof,
         # and zero reconstructed event exposure. Invalid closures remain allocated.
@@ -1546,10 +1547,13 @@ class DurablePortfolioLedger:
                         or proof_id not in valid_reconciliation_ids):
                     raise ValueError("closed_position_missing_valid_closure_evidence")
                 proof_row, proof_validation = valid_reconciliation_rows[proof_id]
+                proof_payload = json.loads(proof_row["balance_proof_json"])
                 if (proof_row["position_id"] != position["position_id"]
                         or proof_row["manifest_id"] != manifest_id
                         or proof_validation["aggregate_amount_raw"] != 0
-                        or position["remaining_token_amount_raw"] != "0"):
+                        or position["remaining_token_amount_raw"] != "0"
+                        or closed_at < proof_payload.get("observed_at_ms", U64_MAX)
+                        or closed_at > proof_payload.get("expires_at_ms", -1)):
                     raise ValueError("closed_position_closure_row_binding_mismatch")
                 event_stream = event_validations_by_position.get(position["position_id"], [])
                 accounting = reconcile_position_event_stream(
@@ -1588,7 +1592,7 @@ class DurablePortfolioLedger:
                             else "ledger_recovered_no_open_positions"),
             "portfolio_version": state["portfolio_version"],
             "reserved_count": len(reservations),
-            "open_position_count": len(positions),
+            "open_position_count": active_position_count,
             "allocated_stake_lamports": reserved_stake + position_stake,
             "event_count": len(events),
             "event_claim_count": len(claims),
