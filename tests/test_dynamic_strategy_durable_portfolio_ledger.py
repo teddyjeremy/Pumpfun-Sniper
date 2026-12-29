@@ -1323,6 +1323,21 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(recovered["allocated_stake_lamports"], 1000)
             ledger.close()
 
+    def test_closure_rejects_timestamp_before_proof_acceptance(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            with self.assertRaisesRegex(Exception,
+                    "position_closure_evidence_acceptance_time_order_invalid"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=1350,
+                    expected_version=5)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
     def test_closure_rejects_nonzero_accepted_balance_proof(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
