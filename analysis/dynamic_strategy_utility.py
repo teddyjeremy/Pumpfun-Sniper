@@ -7,6 +7,10 @@ market forecasts, quote generation, or execution assumptions are supplied.
 import math
 
 
+LAMPORT_FIELDS = ("network_fee_entry_lamports", "network_fee_exit_lamports", "stake_lamports")
+MAX_U64 = (1 << 64) - 1
+
+
 REQUIRED = (
     "expected_gross_edge_bps",
     "protocol_fee_bps",
@@ -24,7 +28,12 @@ REQUIRED = (
 
 
 def _finite(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def estimate_entry_net_utility(inputs, confidence_multiplier=1.645):
@@ -42,13 +51,20 @@ def estimate_entry_net_utility(inputs, confidence_multiplier=1.645):
     if missing:
         return {"status": "abstain", "reason_codes": ["utility_inputs_incomplete"],
                 "missing_fields": missing}
-    nonnegative = [key for key in REQUIRED if key != "expected_gross_edge_bps"]
+    invalid_lamports = [
+        key for key in LAMPORT_FIELDS
+        if type(inputs[key]) is not int
+        or inputs[key] < (1 if key == "stake_lamports" else 0)
+        or inputs[key] > MAX_U64
+    ]
+    nonnegative = [key for key in REQUIRED
+                  if key not in {"expected_gross_edge_bps", *LAMPORT_FIELDS}]
     invalid = [key for key in nonnegative if inputs[key] < 0]
-    if invalid or inputs["stake_lamports"] <= 0:
+    if invalid_lamports or invalid:
         return {"status": "abstain", "reason_codes": ["utility_input_out_of_range"],
-                "invalid_fields": invalid + (["stake_lamports"] if inputs["stake_lamports"] <= 0 else [])}
+                "invalid_fields": invalid + invalid_lamports}
 
-    stake = float(inputs["stake_lamports"])
+    stake = inputs["stake_lamports"]
     network_fee_bps = (
         float(inputs["network_fee_entry_lamports"])
         + float(inputs["network_fee_exit_lamports"])
