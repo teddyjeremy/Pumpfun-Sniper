@@ -31,7 +31,7 @@ _COUNTS = {
     "recent_5_buy_count", "recent_5_sell_count", "unique_external_buyers",
 }
 _SHARES = {"top_buyer_share", "curve_progress"}
-_REQUIRED = _NUMERIC_NONNEGATIVE | _SIGNED_INTEGER | _FINITE | _COUNTS | _SHARES
+_REQUIRED = _NUMERIC_NONNEGATIVE | _RAW_AMOUNTS | _SIGNED_INTEGER | _FINITE | _COUNTS | _SHARES
 _SOL_ONLY = {
     "external_net_sol_flow_lamports",
     "recent_5_external_net_sol_flow_lamports",
