@@ -243,6 +243,43 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(result["decision_event_fee_status_counts"],
                              {"decision_event_fee_available": 1})
 
+    def test_run_audit_reports_prior_fee_environment_without_authorizing_execution(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mint = "Mint111111111111111111111111111111111"
+            decisions, wallets = root / "decisions.jsonl", root / "wallets.jsonl"
+            trades, output, summary = root / "trades.jsonl", root / "audit.jsonl", root / "summary.json"
+            decisions.write_text(json.dumps({
+                "decision_id": "d1", "mint": mint, "as_of_slot": 100,
+                "as_of_signature": "sig-current", "as_of_instruction_index": 2,
+                "as_of_inner_instruction_index": 0, "stake_lamports": 1_000_000,
+                "features": {}}) + "\\n")
+            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\\n")
+            prior = [
+                {"mint": "other-mint-" + str(i), "signature": "sig-" + str(i),
+                 "instruction_index": 1, "inner_instruction_index": 0,
+                 "slot": i, "transaction_fee_lamports": i * 100}
+                for i in range(1, 6)
+            ]
+            current = {
+                "mint": mint, "signature": "sig-current", "instruction_index": 2,
+                "inner_instruction_index": 0, "slot": 100,
+                "transaction_fee_lamports": 5000,
+            }
+            trades.write_text("".join(json.dumps(row) + "\\n" for row in prior + [current]))
+            result = run_audit(decisions, wallets, output, summary, trade_events_path=trades)
+            row = json.loads(output.read_text().strip())
+            diagnostics = row["prior_fee_environment_diagnostics"]
+            self.assertEqual(diagnostics["status"], "prior_fee_environment_available")
+            self.assertEqual(diagnostics["prior_transaction_fee_p50_lamports"], 300)
+            self.assertEqual(diagnostics["prior_transaction_fee_p90_lamports"], 500)
+            self.assertFalse(diagnostics["strategy_order_fee_estimate"])
+            self.assertFalse(diagnostics["execution_cost_evidence_complete"])
+            self.assertFalse(diagnostics["entry_authorization"])
+            self.assertEqual(result["prior_fee_environment_status_counts"],
+                             {"prior_fee_environment_available": 1})
+            self.assertEqual(result["prior_fee_environment_index"]["unique_signatures_with_valid_fee"], 6)
+
     def test_run_audit_does_not_join_nearby_or_mismatched_trade_event(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
