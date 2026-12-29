@@ -215,3 +215,25 @@ relevant chain data, bind each event to a transaction/signature and position,
 and reconcile against the complete event set. Slot alone or receipt order is
 not accepted as sufficient ordering. Until that adapter and durable event store
 exist, partial or incomplete lifecycle data must not change portfolio capacity.
+
+
+### Evidence-gated partial accounting adapter (2026-12-29)
+
+The partial accounting prototype now has a separate evidence validator,
+`validate_position_accounting_event`, and a batch entry point,
+`reconcile_position_accounting_evidence`. Each normalized partial fill/close
+must carry approved provider/version and validation lineage, exact position/mint/
+quote/route bindings, a signature, nonnegative u64 execution coordinates
+(slot, transaction index, instruction index, inner-instruction index, event
+index), positive u64 token and quote amounts, and a current observation window.
+The batch aborts on the first invalid or unapproved event; it never returns a
+partial accounting result from a mixed-trust set.
+
+Tests verify approved synthetic events can be reconciled, unapproved providers
+abort the batch, and boolean transaction indices are rejected as non-integer
+coordinates. The normal provider approval registry remains empty.
+
+This still does not prove that a provider's transaction/instruction indices are
+canonical or that the submitted event set is complete. The controller is not
+wired to this accounting API, and no capacity transition occurs here. A reviewed
+provider adapter and durable reconciliation store remain prerequisites.
