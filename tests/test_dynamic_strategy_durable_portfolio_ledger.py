@@ -947,6 +947,54 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.recover()["open_position_count"], 1)
             ledger.close()
 
+
+    def test_recovery_revalidates_persisted_balance_proof_after_provider_revocation(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            ledger.accept_balance_proof(
+                position_id=position_id, evidence=proof, now_ms=1300,
+                expected_version=3)
+            balance_contract.APPROVED_BALANCE_PROOF_PROVIDERS.clear()
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertTrue(any(
+                item["evidence"] == "balance_proof"
+                and "provider_not_approved" in item["reason"]
+                for item in recovered["evidence_abstentions"]
+            ))
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            self.assertFalse(recovered["capacity_released"])
+            ledger.close()
+
+    def test_recovery_detects_tampered_persisted_balance_proof(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            ledger.accept_balance_proof(
+                position_id=position_id, evidence=proof, now_ms=1300,
+                expected_version=3)
+            altered = proof.copy()
+            altered["observation_slot"] = 12
+            ledger._connection.execute(
+                "UPDATE reconciliations SET balance_proof_json=? WHERE reconciliation_id=?",
+                (balance_contract.canonical_json(altered), proof["proof_id"]),
+            )
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertTrue(any(
+                item["evidence"] == "balance_proof"
+                and item["reason"] == "balance_proof_payload_hash_mismatch"
+                for item in recovered["evidence_abstentions"]
+            ))
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            self.assertFalse(recovered["capacity_released"])
+            ledger.close()
+
     def test_recovery_revalidates_event_provider_approval_after_revocation(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
