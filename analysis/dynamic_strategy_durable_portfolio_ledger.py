@@ -1,7 +1,8 @@
-"""SQLite-backed offline portfolio ledger with atomic reservations and conservative recovery.
+"""SQLite-backed offline portfolio ledger with atomic reservations and first-fill commitment.
 
-This remains a research-only persistence layer, not a trading adapter. It does not
-accept provider evidence, commit fills, reconcile token balances, or release capacity.
+This remains a research-only persistence layer, not a trading adapter. Provider
+approval is required for first-fill evidence; close/reconciliation and capacity
+release are not implemented.
 """
 from __future__ import annotations
 
