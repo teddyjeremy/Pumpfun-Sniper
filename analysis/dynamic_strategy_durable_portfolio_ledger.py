@@ -20,7 +20,7 @@ from analysis.dynamic_strategy_position_manifest_evidence import (
 )
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 U64_MAX = (1 << 64) - 1
 
 
@@ -97,6 +97,8 @@ _SCHEMA = (
         remaining_token_amount_raw TEXT,
         last_manifest_sha256 TEXT,
         last_reconciliation_id TEXT,
+        token_owner TEXT,
+        token_program_id TEXT,
         UNIQUE(portfolio_id, mint)
     )""",
     """CREATE TABLE position_events (
@@ -222,7 +224,7 @@ class DurablePortfolioLedger:
             meta = conn.execute(
                 "SELECT schema_version FROM ledger_meta WHERE singleton=1"
             ).fetchone()
-            if meta is None or meta["schema_version"] != SCHEMA_VERSION:
+            if meta is None or meta["schema_version"] not in (1, SCHEMA_VERSION):
                 raise LedgerSchemaError("unsupported_or_corrupt_schema_version")
             required = {
                 "portfolio_state", "reservations", "positions", "position_events",
@@ -235,6 +237,23 @@ class DurablePortfolioLedger:
             }
             if not required.issubset(actual_tables):
                 raise LedgerSchemaError("ledger_schema_incomplete")
+            if meta["schema_version"] == 1:
+                position_columns = {
+                    row["name"] for row in conn.execute(
+                        "PRAGMA table_info(positions)"
+                    ).fetchall()
+                }
+                has_owner = "token_owner" in position_columns
+                has_program = "token_program_id" in position_columns
+                if has_owner != has_program:
+                    raise LedgerSchemaError("ledger_schema_partial_token_context_migration")
+                if not has_owner:
+                    conn.execute("ALTER TABLE positions ADD COLUMN token_owner TEXT")
+                    conn.execute("ALTER TABLE positions ADD COLUMN token_program_id TEXT")
+                conn.execute(
+                    "UPDATE ledger_meta SET schema_version=? WHERE singleton=1",
+                    (SCHEMA_VERSION,),
+                )
             existing = conn.execute(
                 "SELECT * FROM portfolio_state WHERE portfolio_id=?",
                 (self.portfolio_id,),
@@ -453,6 +472,8 @@ class DurablePortfolioLedger:
                 "mint": reservation["mint"],
                 "quote_mint": reservation["quote_mint"],
                 "route_program_ids": json.loads(reservation["route_program_ids_json"]),
+                "token_owner": evidence.get("token_owner") if isinstance(evidence, dict) else None,
+                "token_program_id": evidence.get("token_program_id") if isinstance(evidence, dict) else None,
             }
             validation = validate_position_accounting_event(
                 evidence, expected, now_ms=now_ms,
