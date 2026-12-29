@@ -222,7 +222,7 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
 def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
           launches_path, microstructure_path, output_path, summary_path):
     wallets = index_unique(wallets_path, ("decision_id",))
-    chains = index_unique(chain_states_path, ("chain_component_id", "chain_position"))
+    chains = index_unique(chain_states_path, ("mint", "chain_component_id", "chain_position"))
     trades = index_unique(trade_events_path, ("mint", "signature",
                                               "instruction_index", "inner_instruction_index"))
     launches = index_unique(launches_path, ("mint",))
@@ -236,7 +236,7 @@ def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
         for line, decision in read_jsonl(decisions_path):
             wallet = wallets.get((decision.get("decision_id"),))
             component, position = decision.get("as_of_chain_component_id"), decision.get("as_of_chain_position")
-            chain = chains.get((component, position)) if component is not None and position is not None else None
+            chain = chains.get((decision.get("mint"), component, position)) if component is not None and position is not None else None
             trade_key = (decision.get("mint"), decision.get("as_of_signature"),
                          decision.get("as_of_instruction_index"),
                          decision.get("as_of_inner_instruction_index"))
