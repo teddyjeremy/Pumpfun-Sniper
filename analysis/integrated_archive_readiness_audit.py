@@ -16,7 +16,7 @@ from analysis.dynamic_strategy_market_source_adapter import (
     classify_source_market_diagnostics,
 )
 from analysis.security_evidence_point_in_time import classify_security_evidence
-from analysis.dynamic_strategy_decision_event_fee_adapter import classify_decision_event_transaction_fee
+from analysis.dynamic_strategy_execution_source_adapter import classify_decision_event_transaction_fee
 
 MARKET_REQUIRED = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
