@@ -66,8 +66,13 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         )
         sources = {
             field: {
-                "source_kind": "executable_quote" if "impact" in field or "slippage" in field
-                              or "fee_bps" in field else "fee_estimate",
+                "source_kind": (
+                    "protocol_fee_schedule" if field == "protocol_fee_bps" else
+                    "creator_fee_schedule" if field == "creator_fee_bps" else
+                    "executable_quote" if "impact" in field or "slippage" in field else
+                    "latency_model" if field == "delay_adverse_bps" else
+                    "network_fee_quote"
+                ),
                 "source_ref": "fixture-" + field,
                 "value": inputs[field],
                 "observed_at": "2026-12-29T06:59:58+03:00",
@@ -314,7 +319,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
         self.assertIn("execution_cost_entry_impact_bps_mismatch_or_invalid",
-                      result["utility"]["reason_codes")
+                      result["utility"]["reason_codes"])
 
 
 if __name__ == "__main__":
