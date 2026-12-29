@@ -235,13 +235,13 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             result = run_audit(decisions, wallets, output, summary,
                                trade_events_path=trades)
             row = json.loads(output.read_text().strip())
-            self.assertEqual(row["execution_source_diagnostics"]["status"],
-                             "entry_fee_available")
-            self.assertEqual(row["execution_source_diagnostics"]["entry_transaction_fee_lamports"],
+            self.assertEqual(row["decision_event_fee_diagnostics"]["status"],
+                             "decision_event_fee_available")
+            self.assertEqual(row["decision_event_fee_diagnostics"]["decision_event_transaction_fee_lamports"],
                              5000)
-            self.assertIsNone(row["execution_source_diagnostics"]["round_trip_network_fee_lamports"])
-            self.assertEqual(result["execution_source_diagnostics_status_counts"],
-                             {"entry_fee_available": 1})
+            self.assertIsNone(row["decision_event_fee_diagnostics"]["round_trip_network_fee_lamports"])
+            self.assertEqual(result["decision_event_fee_diagnostics_status_counts"],
+                             {"decision_event_fee_available": 1})
 
     def test_run_audit_does_not_join_nearby_or_mismatched_trade_event(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -260,8 +260,8 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
                 "transaction_fee_lamports": 5000}) + "\n")
             run_audit(decisions, wallets, output, summary, trade_events_path=trades)
             row = json.loads(output.read_text().strip())
-            self.assertEqual(row["execution_source_diagnostics"]["reason_codes"],
-                             ["exact_entry_trade_event_missing"])
+            self.assertEqual(row["decision_event_fee_diagnostics"]["reason_codes"],
+                             ["exact_decision_trade_event_missing"])
 
 if __name__ == "__main__":
     unittest.main()
