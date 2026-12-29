@@ -82,6 +82,78 @@ class DurablePositionEventJournal:
                 )
             )
         """)
+        self._migrate_legacy_coordinate_columns()
+
+    def _migrate_legacy_coordinate_columns(self):
+        """Upgrade the first journal schema's signed INTEGER coordinates to u64 TEXT."""
+        columns = {
+            row["name"]: row["type"].upper()
+            for row in self._connection.execute("PRAGMA table_info(position_events)")
+        }
+        if columns.get("slot") == "TEXT":
+            return
+        coordinate_fields = (
+            "slot", "transaction_index", "instruction_index",
+            "inner_instruction_index", "event_index",
+        )
+        if any(columns.get(field) != "INTEGER" for field in coordinate_fields):
+            raise RuntimeError("journal_schema_coordinate_type_unsupported")
+        invalid = self._connection.execute(
+            """SELECT COUNT(*) FROM position_events
+               WHERE typeof(slot) != 'integer' OR slot < 0
+                  OR typeof(transaction_index) != 'integer' OR transaction_index < 0
+                  OR typeof(instruction_index) != 'integer' OR instruction_index < 0
+                  OR typeof(inner_instruction_index) != 'integer' OR inner_instruction_index < 0
+                  OR typeof(event_index) != 'integer' OR event_index < 0"""
+        ).fetchone()[0]
+        if invalid:
+            raise RuntimeError("journal_schema_legacy_coordinate_corrupt")
+        connection = self._connection
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("ALTER TABLE position_events RENAME TO position_events_legacy")
+            connection.execute("""
+                CREATE TABLE position_events (
+                    provider_id TEXT NOT NULL,
+                    provider_version TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    position_id TEXT NOT NULL,
+                    slot TEXT NOT NULL,
+                    transaction_index TEXT NOT NULL,
+                    instruction_index TEXT NOT NULL,
+                    inner_instruction_index TEXT NOT NULL,
+                    event_index TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    accepted_at_ms INTEGER NOT NULL,
+                    PRIMARY KEY (provider_id, provider_version, event_id),
+                    UNIQUE (
+                        position_id, slot, transaction_index, instruction_index,
+                        inner_instruction_index, event_index
+                    )
+                )
+            """)
+            connection.execute("""
+                INSERT INTO position_events (
+                    provider_id, provider_version, event_id, position_id,
+                    slot, transaction_index, instruction_index,
+                    inner_instruction_index, event_index, payload_json,
+                    payload_sha256, accepted_at_ms
+                )
+                SELECT provider_id, provider_version, event_id, position_id,
+                       printf('%020d', slot),
+                       printf('%020d', transaction_index),
+                       printf('%020d', instruction_index),
+                       printf('%020d', inner_instruction_index),
+                       printf('%020d', event_index),
+                       payload_json, payload_sha256, accepted_at_ms
+                FROM position_events_legacy
+            """)
+            connection.execute("DROP TABLE position_events_legacy")
+            connection.execute("COMMIT")
+        except sqlite3.Error as error:
+            connection.execute("ROLLBACK")
+            raise RuntimeError("journal_schema_migration_failed") from error
 
     def close(self):
         with self._lock:
