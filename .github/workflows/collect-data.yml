@@ -85,6 +85,9 @@ jobs:
           node --check collector/transaction-metadata.mjs
           node --check collector/test-transaction-metadata.mjs
           node collector/test-transaction-metadata.mjs
+          node --check collector/launch-decision-timer.mjs
+          node --check collector/test-launch-decision-timer.mjs
+          node collector/test-launch-decision-timer.mjs
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
