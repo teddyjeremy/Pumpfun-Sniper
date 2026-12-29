@@ -1214,6 +1214,57 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertTrue(retry["idempotent"])
             ledger.close()
 
+    def test_recovery_accepts_closure_after_superseded_manifest_and_proof(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            first_manifest = self.manifest_evidence(
+                position_id, [("ledger-test-fixture", "1", "fill-event-1")],
+                manifest_id="manifest-first", watermark_slot=10)
+            ledger.accept_position_manifest(position_id=position_id,
+                evidence=first_manifest, now_ms=1150, expected_version=2)
+            first_proof = self.balance_proof_evidence(
+                position_id, "mint-1", manifest_id="manifest-first")
+            first_proof["proof_id"] = "balance-proof-first"
+            ledger.accept_balance_proof(position_id=position_id,
+                evidence=first_proof, now_ms=1200, expected_version=3)
+
+            close_event = self.accounting_event(
+                position_id, event_id="close-zero-later", event_type="close",
+                slot=11, token_amount_raw=5000, quote_amount_raw=900)
+            ledger.append_position_event(position_id=position_id,
+                evidence=close_event, now_ms=1300, expected_version=4)
+
+            final_manifest = self.manifest_evidence(
+                position_id,
+                [("ledger-test-fixture", "1", "fill-event-1"),
+                 ("ledger-test-fixture", "1", "close-zero-later")],
+                manifest_id="manifest-final", watermark_slot=11)
+            ledger.accept_position_manifest(position_id=position_id,
+                evidence=final_manifest, now_ms=1400, expected_version=5)
+
+            final_proof = self.balance_proof_evidence(
+                position_id, "mint-1", manifest_id="manifest-final")
+            final_proof.update(proof_id="balance-proof-final",
+                observed_at_ms=1400, expires_at_ms=2500, observation_slot=12,
+                account_count=0, aggregate_amount_raw=0, accounts=[])
+            final_proof["account_set_sha256"] = hashlib.sha256(
+                balance_contract.canonical_json([]).encode()).hexdigest()
+            ledger.accept_balance_proof(position_id=position_id,
+                evidence=final_proof, now_ms=1500, expected_version=6)
+            ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-final",
+                reconciliation_id="balance-proof-final", now_ms=1600,
+                expected_version=7)
+
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "pass")
+            self.assertEqual(recovered["allocated_stake_lamports"], 0)
+            self.assertEqual(recovered["open_position_count"], 0)
+            self.assertEqual(recovered["evidence_abstentions"], [])
+            ledger.close()
+
     def test_closure_rejects_nonzero_accepted_balance_proof(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
