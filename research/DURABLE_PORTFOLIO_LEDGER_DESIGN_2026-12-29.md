@@ -283,3 +283,16 @@ Eight focused tests were added for partial fill/close accounting, exact retry, o
 **Validation status:** these new tests and the complete repository suite have not yet been confirmed by a GitHub Actions run. Do not describe this checkpoint as CI-validated until a run against the current branch head completes.
 
 **Remaining blockers:** no production provider is approved; no multi-event batch API, complete finalized event manifest, independent finalized token-balance proof, manifest acceptance, position closure, capacity release, adapter integration, RPC access or live execution is implemented or authorized.
+
+
+## Implementation checkpoint 5: independent finalized-event manifest acceptance
+
+Implemented in analysis/dynamic_strategy_position_manifest_evidence.py and DurablePortfolioLedger.accept_position_manifest(..., expected_version).
+
+The separate manifest evidence contract requires a finalized, complete status; provider/version and validation lineage; position, mint, quote and route binding; an unexpired observation; a unique nonempty event-identity list; and a finalized execution watermark. Its production approval registry is empty by default.
+
+The ledger operation uses BEGIN IMMEDIATE, validates the manifest, compares its exact provider/version/event-ID set with every persisted event for the position, and rejects missing/extra identities or a watermark earlier than any stored event. It stores the canonical manifest and SHA-256, increments portfolio version once, and supports exact idempotent retries. Changed payload reuse of a manifest ID rejects. Injected failure rolls back manifest persistence and version together.
+
+Six focused tests cover approved acceptance, unapproved provider rejection, identity-set mismatch, insufficient watermark, exact retry/altered reuse, and crash rollback. Test approval is patched only inside isolated fixtures.
+
+This is a completeness-evidence acceptance foundation, not independent proof of completeness: trust still depends on future explicit review and approval of a provider's manifest/watermark contract. It does not verify token balances, close positions, release capacity, or alter risk allocation. No production manifest provider is approved. The latest manifest and event-ingestion tests have not yet been confirmed by GitHub Actions; CI validation remains pending.
