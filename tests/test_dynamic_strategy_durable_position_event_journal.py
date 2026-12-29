@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from analysis import dynamic_strategy_position_event_evidence as evidence_contract
@@ -101,6 +102,33 @@ class DurablePositionEventJournalTests(unittest.TestCase):
         self.assertEqual(first["inserted_count"], 1)
         self.assertEqual(retry["inserted_count"], 0)
         self.assertEqual(retry["idempotent_count"], 1)
+
+    def test_independent_journal_instances_serialize_duplicate_concurrent_appends(self):
+        event = self.event("fill-race", "fill", slot=10)
+        with self.approved():
+            first = DurablePositionEventJournal(self.path)
+            second = DurablePositionEventJournal(self.path)
+            try:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(
+                        lambda journal: journal.append_batch(
+                            [event], expected_position=self.expected,
+                            accepted_at_ms=100,
+                        ),
+                        [first, second],
+                    ))
+                self.assertTrue(all(result["status"] == "pass" for result in results))
+                self.assertEqual(
+                    sorted(result["inserted_count"] for result in results), [0, 1]
+                )
+                self.assertEqual(
+                    sorted(result["idempotent_count"] for result in results), [0, 1]
+                )
+                recovered = first.reconcile(expected_position=self.expected)
+                self.assertEqual(recovered["durable_event_count"], 1)
+            finally:
+                first.close()
+                second.close()
 
     def test_same_event_identity_with_changed_payload_aborts(self):
         first = self.event("fill-a", "fill", slot=10, token=100)
