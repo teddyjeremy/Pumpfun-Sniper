@@ -1230,6 +1230,36 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
             ledger.close()
 
+    def test_closure_rejects_balance_proof_stale_at_closure_time(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            with self.assertRaisesRegex(Exception, "balance_proof_stale_or_future"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=2600,
+                    expected_version=5)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_closed_position_rejects_changed_closure_identity_retry(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=5)
+            with self.assertRaisesRegex(Exception, "position_closure_identity_conflict"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="different-proof", now_ms=1500,
+                    expected_version=6)
+            ledger.close()
+
     def test_closure_crash_after_status_update_rolls_back_status_and_version(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
