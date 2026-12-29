@@ -108,6 +108,35 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ).fetchone()[0], 3)
             c.close()
 
+
+    def test_incomplete_existing_schema_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "partial.sqlite")
+            c = sqlite3.connect(path)
+            c.execute("CREATE TABLE ledger_meta (singleton INTEGER PRIMARY KEY, schema_version INTEGER)")
+            c.execute("INSERT INTO ledger_meta VALUES (1,1)")
+            c.commit()
+            c.close()
+            with self.assertRaises(LedgerSchemaError):
+                self.make_ledger(path)
+
+    def test_corrupt_persisted_risk_amount_abstains_on_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "ledger.sqlite")
+            ledger = self.make_ledger(path)
+            c = ledger._connection
+            c.execute("BEGIN IMMEDIATE")
+            c.execute(
+                """INSERT INTO reservations VALUES
+                   ('r1','paper-main','q1','mint1','sol','["route"]','01',
+                    100,200,0,'reserved','{}','digest')"""
+            )
+            c.commit()
+            result = ledger.recover()
+            self.assertEqual(result["status"], "abstain")
+            self.assertEqual(result["reason"], "persisted_risk_amount_invalid")
+            ledger.close()
+
     def test_u64_execution_coordinate_encoding_is_exact_and_orderable(self):
         values = [0, 1, (1 << 63) - 1, 1 << 63, U64_MAX]
         encoded = [_u64_text(value) for value in values]
