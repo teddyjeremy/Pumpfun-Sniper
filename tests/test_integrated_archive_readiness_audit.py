@@ -79,7 +79,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(record["wallet_snapshot_v1"]["status"],"unknown")
             self.assertEqual(result["historical_policy_decisions_performed"],0)
             self.assertEqual(result["market_source_diagnostics_status_counts"], {"unknown": 1})
-            self.assertEqual(result["wallet_source_diagnostics_status_counts"], {"available": 1})
+            self.assertEqual(result["wallet_source_diagnostics_status_counts"], {"unknown": 1})
 
     def test_wallet_source_diagnostics_preserve_strict_prior_slot_contract(self):
         decision = {
