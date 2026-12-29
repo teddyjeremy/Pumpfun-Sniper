@@ -62,7 +62,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             "protocol_fee_bps", "creator_fee_bps", "entry_impact_bps",
             "exit_impact_bps", "entry_slippage_bps", "exit_slippage_bps",
             "delay_adverse_bps", "network_fee_entry_lamports",
-            "network_fee_exit_lamports",
+            "network_fee_exit_lamports", "uncertainty_sd_bps",
         )
         sources = {
             field: {
@@ -71,6 +71,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
                     "creator_fee_schedule" if field == "creator_fee_bps" else
                     "executable_quote" if "impact" in field or "slippage" in field else
                     "latency_model" if field == "delay_adverse_bps" else
+                    "uncertainty_calibration" if field == "uncertainty_sd_bps" else
                     "network_fee_quote"
                 ),
                 "source_ref": "fixture-" + field,
