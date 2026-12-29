@@ -17,6 +17,9 @@ from analysis.dynamic_strategy_market_source_adapter import (
 )
 from analysis.security_evidence_point_in_time import classify_security_evidence
 from analysis.dynamic_strategy_execution_source_adapter import classify_decision_event_transaction_fee
+from analysis.dynamic_strategy_fee_environment_diagnostics import (
+    build_fee_environment_index, classify_prior_fee_environment,
+)
 
 MARKET_REQUIRED = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
@@ -125,7 +128,7 @@ def _entry_trade_event(decision, trade_events):
     return trade_events.get(key)
 
 
-def audit_decision(decision, wallet, microstructure=None, security_records=None, trade_event=None):
+def audit_decision(decision, wallet, microstructure=None, security_records=None, trade_event=None, fee_environment=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
     market = _coverage(MARKET_REQUIRED, features)
@@ -158,6 +161,8 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None,
         selected_security, decision_id=decision.get("decision_id"),
         mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
     decision_event_fee = classify_decision_event_transaction_fee(decision, trade_event)
+    fee_environment_diagnostics = classify_prior_fee_environment(
+        decision, fee_environment or {})
     return {
         "schema_version": "pumpfun-integrated-archive-readiness-v1",
         "decision_id": decision.get("decision_id"),
@@ -172,6 +177,7 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None,
         "market_source_diagnostics": market_source,
         "security_source_diagnostics": security_source,
         "decision_event_fee_diagnostics": decision_event_fee,
+        "prior_fee_environment_diagnostics": fee_environment_diagnostics,
         "available_source_features": sorted(
             name for name, value in features.items() if value is not None),
         "available_wallet_context_fields": sorted(
@@ -214,6 +220,15 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     microstructure = index_wallets(microstructure_path) if microstructure_path else {}
     security_records = index_security_records(security_path) if security_path else {}
     trade_events = index_trade_events(trade_events_path) if trade_events_path else {}
+    fee_environment_index, fee_environment_index_summary = (
+        build_fee_environment_index(trade_events.values()) if trade_events_path else ({}, {
+            "event_rows": 0, "unique_signatures_with_valid_fee": 0,
+            "signatures_with_conflicting_fee_or_slot": 0,
+            "rows_missing_signature": 0, "rows_missing_fee": 0,
+            "rows_with_invalid_fee_or_slot": 0,
+            "deduplication": "no trade-event source supplied",
+        })
+    )
     counts = Counter()
     total = 0
     matched_wallets = 0
@@ -224,6 +239,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     wallet_source_status_counts = Counter()
     security_source_status_counts = Counter()
     decision_event_fee_status_counts = Counter()
+    prior_fee_environment_status_counts = Counter()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
@@ -239,11 +255,13 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
                 wallet_context_field_counts.update(
                     name for name, value in wallet.items() if value is not None)
             trade_event = _entry_trade_event(decision, trade_events)
-            row = audit_decision(decision, wallet or {}, micro, security_records, trade_event)
+            row = audit_decision(decision, wallet or {}, micro, security_records,
+                                 trade_event, fee_environment_index)
             market_source_status_counts.update([row["market_source_diagnostics"]["status"]])
             wallet_source_status_counts.update([row["wallet_source_diagnostics"]["status"]])
             security_source_status_counts.update([row["security_source_diagnostics"]["status"]])
             decision_event_fee_status_counts.update([row["decision_event_fee_diagnostics"]["status"]])
+            prior_fee_environment_status_counts.update([row["prior_fee_environment_diagnostics"]["status"]])
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
@@ -263,6 +281,8 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
         "wallet_source_diagnostics_status_counts": dict(sorted(wallet_source_status_counts.items())),
         "security_source_diagnostics_status_counts": dict(sorted(security_source_status_counts.items())),
         "decision_event_fee_status_counts": dict(sorted(decision_event_fee_status_counts.items())),
+        "prior_fee_environment_status_counts": dict(sorted(prior_fee_environment_status_counts.items())),
+        "prior_fee_environment_index": fee_environment_index_summary,
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
         "session6_accessed": False,
