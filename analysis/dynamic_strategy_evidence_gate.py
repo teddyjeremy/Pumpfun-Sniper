@@ -149,7 +149,14 @@ def evaluate_entry_with_evidence(*, utility_evidence, decision_as_of_ms,
 
 def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
                                 minimum_holdout_mints, **exit_gates):
-    """Compare executable exit-now value with independently supported continuation."""
+    """Compare executable exit-now value with independently supported continuation.
+
+    Emergency invalidation is an exception: it requires an executable exit quote,
+    but must not wait for a continuation estimator to be calibrated.
+    """
+    if (exit_gates.get("position_open") is not True
+            or exit_gates.get("emergency_invalidation") is True):
+        return evaluate_exit(**exit_gates, continuation_utility_lcb=None)
     validation = validate_net_utility_evidence(
         utility_evidence, purpose=CONTINUATION_PURPOSE,
         decision_as_of_ms=decision_as_of_ms,
