@@ -154,6 +154,25 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             result = journal.reconcile(expected_position=self.expected)
         self.assertEqual(result["reason"], "journal_payload_integrity_failure")
 
+
+    def test_unsigned_u64_execution_coordinates_round_trip(self):
+        event = self.event("fill-u64", "fill", slot=(1 << 64) - 1)
+        event["transaction_index"] = (1 << 64) - 1
+        event["instruction_index"] = (1 << 64) - 2
+        event["inner_instruction_index"] = (1 << 64) - 3
+        event["event_index"] = (1 << 64) - 4
+        with self.approved(), DurablePositionEventJournal(self.path) as journal:
+            appended = journal.append_batch(
+                [event], expected_position=self.expected, accepted_at_ms=100,
+            )
+            recovered = journal.reconcile(expected_position=self.expected)
+        self.assertEqual(appended["status"], "pass")
+        self.assertEqual(recovered["status"], "pass")
+        self.assertEqual(recovered["last_execution_order"], [
+            (1 << 64) - 1, (1 << 64) - 1, (1 << 64) - 2,
+            (1 << 64) - 3, (1 << 64) - 4,
+        ])
+
     def test_provider_revocation_aborts_recovery(self):
         event = self.event("fill-a", "fill", slot=10)
         with self.approved():
