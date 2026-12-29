@@ -76,7 +76,7 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
     return True, None
 
 
-def _valid_strategy_gate_evidence(evidence, row, reservation_verification=None):
+def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None):
     """Validate a reviewed provider envelope; never fall back to loose booleans."""
     if not isinstance(evidence, dict):
         return False, "strategy_gate_evidence_missing"
@@ -114,19 +114,25 @@ def _valid_strategy_gate_evidence(evidence, row, reservation_verification=None):
         return False, "strategy_gate_execution_status_invalid"
     if type(evidence.get("capacity_available")) is not bool:
         return False, "strategy_gate_capacity_status_invalid"
-    verified = (reservation_verification.get("reservation")
-                if isinstance(reservation_verification, dict)
-                and reservation_verification.get("status") == "pass" else None)
     execution = row.get("execution_context")
-    if not isinstance(verified, dict) or not isinstance(execution, dict):
+    if not isinstance(execution, dict) or reservation_controller is None:
         return False, "atomic_portfolio_reservation_not_verified"
-    if (evidence.get("portfolio_reservation_id") != verified.get("reservation_id")
-            or verified.get("mint") != execution.get("mint")
+    verified_result = reservation_controller.inspect_reservation(
+        reservation_id=evidence.get("portfolio_reservation_id"),
+        mint=execution.get("mint"),
+        stake_lamports=execution.get("stake_lamports"),
+        now_ms=row.get("snapshot_ms"),
+    )
+    verified = (verified_result.get("reservation")
+                if verified_result.get("status") == "pass" else None)
+    if not isinstance(verified, dict):
+        return False, "atomic_portfolio_reservation_not_verified"
+    if (verified.get("mint") != execution.get("mint")
             or verified.get("stake_lamports") != execution.get("stake_lamports")
             or verified.get("status") != "reserved"
             or evidence.get("portfolio_id") != verified.get("portfolio_id")
             or evidence.get("portfolio_reservation_stake_lamports") != verified.get("stake_lamports")
-            or evidence.get("portfolio_reservation_version") != reservation_verification.get("portfolio_version")):
+            or evidence.get("portfolio_reservation_version") != verified_result.get("portfolio_version")):
         return False, "atomic_portfolio_reservation_binding_mismatch"
     return True, None
 
@@ -147,7 +153,7 @@ def _valid_execution_cost_evidence(evidence, utility_inputs, row):
     return True, None
 
 
-def evaluate_snapshot_entry(row, regime_state, *, reservation_verification=None):
+def evaluate_snapshot_entry(row, regime_state, *, reservation_controller=None):
     context = row.get("strategy_context")
     if not isinstance(context, dict):
         context = {}
@@ -178,7 +184,7 @@ def evaluate_snapshot_entry(row, regime_state, *, reservation_verification=None)
                           "reason_codes": ["unversioned_utility_estimate_rejected"]}
 
     valid_gates, gate_error = _valid_strategy_gate_evidence(
-        context.get("gate_evidence"), row, reservation_verification
+        context.get("gate_evidence"), row, reservation_controller
     )
     if not valid_gates:
         decision = {"action": "abstain", "reason_codes": [gate_error]}
