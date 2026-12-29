@@ -7,6 +7,8 @@ accounting without prematurely wiring partial events into capacity release.
 """
 from __future__ import annotations
 
+from analysis.dynamic_strategy_position_event_evidence import validate_position_accounting_event
+
 U64_MAX = (1 << 64) - 1
 
 
@@ -44,7 +46,7 @@ def reconcile_position_event_stream(events, *, position_id):
     if not isinstance(events, list) or not events:
         return {"status": "abstain", "reason": "events_missing"}
 
-    required_text = ("event_id", "signature", "position_id")
+    required_text = ("event_id", "signature", "position_id", "provider_id", "provider_version")
     required_uint = (
         "slot", "transaction_index", "instruction_index",
         "inner_instruction_index", "event_index",
@@ -69,9 +71,10 @@ def reconcile_position_event_stream(events, *, position_id):
                 "token_amount_raw", "quote_amount_raw"
             }):
                 return {"status": "abstain", "reason": "event_coordinate_or_amount_invalid"}
-        if event["event_id"] in seen_ids:
+        identity = (event["provider_id"], event["provider_version"], event["event_id"])
+        if identity in seen_ids:
             return {"status": "abstain", "reason": "duplicate_event_id"}
-        seen_ids.add(event["event_id"])
+        seen_ids.add(identity)
         order = _order_key(event)
         if order in seen_order:
             return {"status": "abstain", "reason": "ambiguous_execution_order"}
@@ -117,3 +120,32 @@ def reconcile_position_event_stream(events, *, position_id):
         "position_status": "closed" if remaining == 0 else "open",
         "last_execution_order": list(normalized[-1][0]),
     }
+
+
+def reconcile_position_accounting_evidence(evidence_events, *, expected_position, now_ms):
+    """Validate every provider event, then reconcile the complete event set.
+
+    Any unapproved, stale, mismatched, or malformed event aborts the entire
+    batch. No partial accounting result is returned from a mixed-trust batch.
+    """
+    if not isinstance(evidence_events, list) or not evidence_events:
+        return {"status": "abstain", "reason": "events_missing"}
+    validated = []
+    for index, evidence in enumerate(evidence_events):
+        result = validate_position_accounting_event(
+            evidence, expected_position, now_ms=now_ms
+        )
+        if result.get("status") != "pass":
+            return {
+                "status": "abstain",
+                "reason": "accounting_event_validation_failed",
+                "event_index": index,
+                "event_reason": result.get("reason", "accounting_event_invalid"),
+            }
+        validated.append(result)
+    position_id = expected_position.get("position_id") if isinstance(expected_position, dict) else None
+    reconciled = reconcile_position_event_stream(validated, position_id=position_id)
+    if reconciled.get("status") != "pass":
+        return reconciled
+    reconciled["validated_event_count"] = len(validated)
+    return reconciled
