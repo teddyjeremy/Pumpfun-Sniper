@@ -1,0 +1,79 @@
+name: Audit early demand breadth and concentration
+
+on:
+  push:
+    branches: [research/integrated-dynamic-intelligence-pipeline]
+    paths:
+      - analysis/dynamic_strategy_breadth_concentration_audit.py
+      - analysis/dynamic_strategy_paired_dataset.py
+      - analysis/dynamic_strategy_selective_replay.py
+      - tests/test_dynamic_strategy_breadth_concentration_audit.py
+      - .github/workflows/breadth-concentration-screen.yml
+  pull_request:
+    paths:
+      - analysis/dynamic_strategy_breadth_concentration_audit.py
+      - analysis/dynamic_strategy_paired_dataset.py
+      - analysis/dynamic_strategy_selective_replay.py
+      - tests/test_dynamic_strategy_breadth_concentration_audit.py
+      - .github/workflows/breadth-concentration-screen.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: breadth-concentration-screen
+  cancel-in-progress: false
+
+jobs:
+  archived-session-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download immutable Session5 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 51939600353
+          github-token: ${{ github.token }}
+          path: artifacts/session5
+      - name: Download immutable Run13 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ github.token }}
+          path: artifacts/run13
+      - name: Build causal Session5 and Run13 paired datasets
+        shell: bash
+        run: |
+          set -euo pipefail
+          S5_LAUNCHES="$(find artifacts/session5 -name launches.jsonl -print -quit)"
+          S5_TRADES="$(find artifacts/session5 -name trade_events.jsonl -print -quit)"
+          R13_LAUNCHES="$(find artifacts/run13 -name launches.jsonl -print -quit)"
+          R13_TRADES="$(find artifacts/run13 -name trade_events.jsonl -print -quit)"
+          test -n "$S5_LAUNCHES" && test -n "$S5_TRADES"
+          test -n "$R13_LAUNCHES" && test -n "$R13_TRADES"
+          python analysis/dynamic_strategy_paired_dataset.py --session-id session5 --session-index 5 --launches "$S5_LAUNCHES" --trade-events "$S5_TRADES" --output-dir paired/session5
+          python analysis/dynamic_strategy_paired_dataset.py --session-id run13 --session-index 13 --launches "$R13_LAUNCHES" --trade-events "$R13_TRADES" --output-dir paired/run13
+      - name: Evaluate frozen Session5 concentration cutoff on Run13
+        run: |
+          python analysis/dynamic_strategy_breadth_concentration_audit.py \
+            --train-decisions paired/session5/decision_examples.jsonl \
+            --train-states paired/session5/chain_states.jsonl \
+            --test-decisions paired/run13/decision_examples.jsonl \
+            --test-states paired/run13/chain_states.jsonl \
+            --output breadth-concentration-report.json
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: breadth-concentration-audit-${{ github.run_id }}
+          path: breadth-concentration-report.json
+          if-no-files-found: error
+          retention-days: 30
