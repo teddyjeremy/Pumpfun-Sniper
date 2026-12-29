@@ -65,6 +65,23 @@ A verified emergency or flow-exhaustion signal plus a fresh position-bound quote
 - Current quote/fill/portfolio provider registries remain unapproved. All outputs remain research/paper decisions.
 - No live signing, real-money trading, production deployment or self-modifying policy is enabled.
 
+## Batch replay interface
+
+`analysis/integrated_rule_strategy_batch.py` reads one decision envelope per JSONL row and writes:
+- one immutable decision trace per input row (same decision ID/mint/time, policy decision, regime/family diagnostics and reason codes);
+- a summary of total records, action counts and most common abstention/rejection reasons.
+
+Example:
+
+```bash
+python analysis/integrated_rule_strategy_batch.py \
+  --input artifacts/integrated/decision-inputs.jsonl \
+  --output artifacts/integrated/decisions.jsonl \
+  --summary artifacts/integrated/summary.json
+```
+
+The input envelope is intentionally explicit; the runner will not fabricate missing wallet, security, quote, fee or portfolio evidence. Each input row must include the required point-in-time snapshots and typed evidence fields documented in the function signatures. Entry rows use `decision_type: "entry"`; position rows use `decision_type: "exit"`. Unknown decision types are recorded as ABSTAIN.
+
 ## Tests added
 
 `tests/test_integrated_rule_strategy.py` covers:
