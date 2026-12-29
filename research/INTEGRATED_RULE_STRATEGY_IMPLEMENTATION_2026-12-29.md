@@ -1,0 +1,81 @@
+# Integrated policy implementation v1 — 2026-12-29
+
+## What is now wired
+
+The canonical implementation entry point is `analysis/integrated_rule_strategy.py`. It composes existing, separately tested components instead of duplicating them:
+
+- `dynamic_strategy_market_snapshot.py`: point-in-time launch age, market-cap, volume, quote-asset, reserve and feature-coverage validation.
+- `dynamic_strategy_wallet_asof.py` + `dynamic_strategy_contract.py`: strictly prior-slot wallet/creator context and point-in-time snapshot validation.
+- `dynamic_regime_experts.py` + `dynamic_regime_adaptation.py`: causal robust-normalized regime inference, explicit UNKNOWN, and transparent structural expert weights.
+- `dynamic_strategy_evidence_gate.py`: same-mint/same-time security, execution, portfolio and independent utility evidence gates.
+- `dynamic_strategy_execution_cost_evidence.py`, `dynamic_strategy_utility.py`, `dynamic_strategy_gross_edge.py`: execution cost and conservative net-utility research components.
+- `security_policy_v1.py`: fail-closed token, authority, extension, metadata, curve, migration, liquidity and sellability checks.
+- `dynamic_strategy_portfolio_reservations.py` and position-event evidence modules: reservation and lifecycle evidence.
+- `integrated_rule_strategy.py`: single entry facade and position-bound flow-exhaustion exit trigger.
+
+## Single entry call
+
+Call `evaluate_integrated_entry(...)` with:
+- current market snapshot;
+- point-in-time wallet intelligence snapshot;
+- causal robust z-feature vector;
+- supplemental entry-family evidence;
+- typed security, execution and portfolio evidence envelopes;
+- independent utility evidence;
+- mint, decision time, slot and configured minimum volume.
+
+The function:
+1. validates market and wallet evidence;
+2. infers regime with explicit UNKNOWN;
+3. evaluates three distinct entry families;
+4. calls the existing selective evidence gate only when a family is confirmed;
+5. records regime, family pass/unknown state and gate reasons.
+
+### Entry family definitions
+
+**Impulse continuation** requires positive normalized external net flow, positive price response, at least three observed external buyer addresses, more buys than sells in the recent five-event window, and positive causal z-evidence for net-buy depth, buy acceleration, unique-buyer rate and price impact while sell-depth z is non-positive. Top-buyer share and wallet/creator features are retained as diagnostics; no old 72% threshold is treated as proven.
+
+**Post-sell absorption** requires a complete supplemental envelope proving a sell burst relative to depth, absorption ratio at least 1, post-sell low held, improved price-response efficiency, seller acceleration no longer positive, persistent flow after the initiating buyer stops, and a fresh signal.
+
+**Pullback/reclaim** requires a prior impulse, volatility-bounded pullback, held structure low, confirmed reclaim, renewed flow acceleration and a fresh signal.
+
+A family condition is a candidate-generation rule only. It does not override hard gates or independently establish positive expectancy. Supplemental features must be point-in-time, same-mint and provenance-bound.
+
+## Single exit call
+
+Call `evaluate_integrated_exit(...)` with open-position identity, current time/slot, position-bound flow-exhaustion evidence, fresh exit quote evidence and continuation utility evidence.
+
+The frozen flow exit candidate requires:
+- exactly five external TradeEvents;
+- verified event ordering and same exact reserve-chain component as entry;
+- current window strictly after entry;
+- complete creator attribution;
+- continuous reserve chain;
+- non-positive external net SOL flow.
+
+A verified emergency or flow-exhaustion signal plus a fresh position-bound quote produces `exit_candidate`, not a fabricated fill. A separate successor quote/fill event must confirm the close. Without a trigger, the existing continuation-value gate remains authoritative and requires independent approval. There is no fixed maximum holding time.
+
+## Important limitations (intentional)
+
+- `APPROVED_NET_UTILITY_ESTIMATORS` remains empty by default. This prevents a research-only model or hand-authored positive score from authorizing ENTER. The new facade does not bypass this.
+- Regime expert weights are transparent structural priors, not calibrated probabilities or profitability proof.
+- The market snapshot currently has a configured $5k–$10k candidate band and 5-minute age limit; the volume minimum must be explicitly supplied from a pre-registered training-only calibration.
+- Wallet profiles are point-in-time evidence. Their incremental predictive value is not yet proven.
+- Absorption and pullback supplemental feature builders must be connected to complete causal event/chain evidence before those families can pass on real archives.
+- Current quote/fill/portfolio provider registries remain unapproved. All outputs remain research/paper decisions.
+- No live signing, real-money trading, production deployment or self-modifying policy is enabled.
+
+## Tests added
+
+`tests/test_integrated_rule_strategy.py` covers:
+- impulse family agreement across flow, price, breadth and causal z-features;
+- missing features remain UNKNOWN;
+- absorption and pullback/reclaim require all confirmations;
+- flow exit requires exact five-event ordering, same chain component and creator attribution;
+- integrated entry cannot bypass the empty independent-estimator approval registry.
+
+The main validation workflow now includes the new module in `py_compile` and automatically discovers the test file through `unittest discover -s tests`.
+
+## Next execution step
+
+Run the repository validation workflow on this branch and fix any failures. Then connect the existing archived decision/market/wallet snapshots to this facade in a deterministic batch adapter, preserving Session6 sealed and reporting every candidate, reject, abstention and unresolved path. Do not tune family thresholds on the same archive used to report confirmation.
