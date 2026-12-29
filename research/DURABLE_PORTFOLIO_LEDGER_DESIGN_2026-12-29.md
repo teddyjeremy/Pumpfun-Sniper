@@ -228,3 +228,36 @@ The ledger now exposes a narrow `reserve(..., expected_version)` operation:
 The reservation operation does not create a position, accept provider evidence, submit an order, or release committed capacity. Exact retries require the same canonical payload, including timestamps. The ledger remains a single-node SQLite store and is not integrated with the existing controller or event journal.
 
 Ten reservation tests were added, including two independent connections racing for one available slot and an injected exception after the reservation insert. The test suite must still be run in GitHub Actions before this checkpoint is considered validated.
+
+
+## Implementation checkpoint 3: atomic first-fill commitment
+
+Implemented in `analysis/dynamic_strategy_durable_portfolio_ledger.py` as
+`commit_first_fill(..., expected_version)`.
+
+The operation now:
+- derives a deterministic position ID from the exact portfolio and reservation;
+- validates a finalized accounting fill against the reservation's mint, quote mint,
+  route, and deterministic position ID using the existing position-event evidence
+  validator;
+- additionally requires the fill evidence's explicit `stake_lamports` to equal
+  the reserved stake;
+- inserts the open position, immutable position event and event-identity claim,
+  marks the reservation committed, and increments portfolio version in one
+  `BEGIN IMMEDIATE` transaction;
+- persists exact u64 execution coordinates as fixed-width decimal text;
+- recognizes an exact event-payload retry without creating duplicate rows or
+  incrementing the version;
+- rolls back every lifecycle write on injected failure.
+
+Five focused tests cover atomic persistence, exact retry, unapproved-provider
+rejection, crash rollback after event claim, and stake mismatch. The provider
+approval registry remains empty in production; the approved fixture is patched
+only within isolated tests. This does not approve a provider or authenticate
+external evidence.
+
+The operation is deliberately limited to the first finalized fill. It does not
+support subsequent partial fills, close events, complete event manifests,
+independent token-balance proofs, position closure, or capacity release. An
+open position continues to make recovery abstain and retain its full stake
+allocation. No live order submission or wallet signing is present.
