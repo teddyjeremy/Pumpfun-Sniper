@@ -5,11 +5,13 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 const require = createRequire(import.meta.url);
 const {
-  PUMP_SDK, bondingCurvePda, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA,
+  PUMP_SDK, PUMP_PROGRAM_ID, PUMP_FEE_PROGRAM_ID, bondingCurvePda,
+  GLOBAL_PDA, PUMP_FEE_CONFIG_PDA,
   getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount,
   getSellSolAmountFromTokenAmount,
 } = require("@pump-fun/pump-sdk");
 import { makeQuoteObservation, WSOL_MINT } from "./quote-observation.mjs";
+import { assertQuoteAccountOwners } from "./account-owners.mjs";
 
 function args(argv) {
   const out = {};
@@ -45,15 +47,24 @@ async function main() {
     [mint, curveAddress, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA],
     { commitment: "confirmed" },
   );
-  const infos = context.value;
-  const [coherentMintInfo, coherentCurveInfo, coherentGlobalInfo, coherentFeeConfigInfo] = infos;
-  if (!coherentMintInfo || !coherentCurveInfo || !coherentGlobalInfo) {
+  const [mintInfo, curveInfo, globalInfo, feeConfigInfo] = context.value;
+  if (!mintInfo || !curveInfo || !globalInfo) {
     throw new Error("required_context_account_missing");
   }
-  const tokenProgram = coherentMintInfo.owner;
-  const curve = PUMP_SDK.decodeBondingCurve(coherentCurveInfo);
-  const global = PUMP_SDK.decodeGlobal(coherentGlobalInfo);
-  const feeConfig = coherentFeeConfigInfo ? PUMP_SDK.decodeFeeConfig(coherentFeeConfigInfo) : null;
+
+  assertQuoteAccountOwners({
+    mintOwner: mintInfo.owner.toBase58(),
+    curveOwner: curveInfo.owner.toBase58(),
+    globalOwner: globalInfo.owner.toBase58(),
+    feeConfigOwner: feeConfigInfo?.owner.toBase58() ?? null,
+    pumpProgramId: PUMP_PROGRAM_ID.toBase58(),
+    pumpFeeProgramId: PUMP_FEE_PROGRAM_ID.toBase58(),
+  });
+
+  const tokenProgram = mintInfo.owner;
+  const curve = PUMP_SDK.decodeBondingCurve(curveInfo);
+  const global = PUMP_SDK.decodeGlobal(globalInfo);
+  const feeConfig = feeConfigInfo ? PUMP_SDK.decodeFeeConfig(feeConfigInfo) : null;
 
   if (curve.quoteMint.toBase58() !== WSOL_MINT) throw new Error("unsupported_non_sol_quote_mint");
   if (curve.complete) throw new Error("curve_complete_migration_path_not_supported");
@@ -94,10 +105,9 @@ async function main() {
     mayhemMode: curve.isMayhemMode, cashbackCoin: curve.isCashbackCoin,
     slotBefore: context.context.slot, slotAfter: context.context.slot,
     accountHashes: {
-      mint: hash(coherentMintInfo.data),
-      bonding_curve: hash(coherentCurveInfo.data),
-      global: hash(coherentGlobalInfo.data),
-      fee_config: coherentFeeConfigInfo ? hash(coherentFeeConfigInfo.data) : null,
+      mint: hash(mintInfo.data), bonding_curve: hash(curveInfo.data),
+      global: hash(globalInfo.data),
+      fee_config: feeConfigInfo ? hash(feeConfigInfo.data) : null,
     },
     buyLamports: str(buyInput), buyTokenOut: str(buyTokenOut),
     exactBuyCostLamports: str(exactBuyCost), sellTokenIn: str(sellInput),
