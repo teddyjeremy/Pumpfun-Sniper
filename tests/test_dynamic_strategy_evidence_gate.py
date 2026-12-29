@@ -112,6 +112,34 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         row.update(overrides)
         return row
 
+
+    def gate_evidence(self, **overrides):
+        security = {
+            "schema_version": "pumpfun-security-decision-v1", "mint": "mint1",
+            "as_of_ms": 5000, "as_of_slot": 100, "evidence_id": "sec-1",
+            "source_manifest_sha256": "c" * 64,
+            "decision": "eligible_for_strategy_screen",
+        }
+        execution = {
+            "schema_version": "pumpfun-execution-evidence-v1", "mint": "mint1",
+            "as_of_ms": 5000, "as_of_slot": 100, "evidence_id": "exec-1",
+            "source_manifest_sha256": "d" * 64,
+            "sellability_status": "pass", "cost_status": "pass",
+            "quote_basis": "executable_quote_replay",
+            "execution_reference_id": "quote-replay-1",
+            "execution_reference_as_of_ms": 5000,
+        }
+        portfolio = {
+            "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
+            "as_of_ms": 5000, "as_of_slot": 100, "evidence_id": "port-1",
+            "source_manifest_sha256": "e" * 64,
+            "capacity_available": True, "portfolio_version": 7,
+        }
+        values = {"security_evidence": security, "execution_evidence": execution,
+                  "portfolio_evidence": portfolio, "regime_state": "organic_expansion"}
+        values.update(overrides)
+        return values
+
     def test_estimator_registry_is_empty_by_default_and_unapproved_estimator_abstains(self):
         with patch.dict(APPROVED_NET_UTILITY_ESTIMATORS, {}, clear=True):
             result = validate_net_utility_evidence(
@@ -254,9 +282,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             mint="mint1", decision_as_of_ms=5000, observed_slot=100,
             minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
             minimum_holdout_mints=30,
-            security_decision="eligible_for_strategy_screen",
-            sellability_status="pass", regime_state="organic_expansion",
-            execution_cost_status="pass", capacity_available=True,
+            **self.gate_evidence(),
         )
         self.assertEqual(result["action"], "enter")
         self.assertTrue(result["wallet_intelligence_recorded"])
@@ -270,9 +296,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             mint="mint1", decision_as_of_ms=5000, observed_slot=100,
             minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
             minimum_holdout_mints=30,
-            security_decision="eligible_for_strategy_screen",
-            sellability_status="pass", regime_state="organic_expansion",
-            execution_cost_status="pass", capacity_available=True,
+            **self.gate_evidence(),
         )
         result = evaluate_selective_entry(market_snapshot=high_cap, **args)
         self.assertEqual(result["action"], "monitor")
@@ -290,9 +314,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             mint="mint1", decision_as_of_ms=5000, observed_slot=100,
             minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
             minimum_holdout_mints=30,
-            security_decision="eligible_for_strategy_screen",
-            sellability_status="pass", regime_state="organic_expansion",
-            execution_cost_status="pass", capacity_available=True,
+            **self.gate_evidence(),
         )
         self.assertEqual(result["action"], "abstain")
         self.assertIn("wallet_intelligence_not_point_in_time", result["reason_codes"])
