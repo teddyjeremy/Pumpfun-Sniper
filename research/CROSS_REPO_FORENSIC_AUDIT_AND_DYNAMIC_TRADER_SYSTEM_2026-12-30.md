@@ -557,3 +557,105 @@ This synthesis does not claim:
 - that the current strategy is approved for live trading.
 
 No new Helius collection, RPC backfill, live transaction, wallet signing or strategy threshold sweep is part of this document. The next step is a controlled 30-minute-per-coin paper research cohort using the frozen deterministic rules above.
+
+
+---
+
+## 8. Second-pass raw-data and artifact audit (2026-12-30)
+
+This section corrects the scope of the first synthesis. The repository trees contain substantially more raw data than the first pass described. In particular, `entry-and-exit` and `chtrader` contain multi-gigabyte / gigabyte-scale tracked JSONL archives. The first pass did not parse every raw record in those archives; the aggregate files below are the evidence actually inspected in this second pass.
+
+### 8.1 Exact repository tree inventory
+
+| Repository | Tree entries | Markdown/text docs | Data-like files | Tracked data bytes | Workflow files |
+|---|---:|---:|---:|---:|---:|
+| Pumpfun-Sniper | 566 | 205 | 9 | 20,693 | 78 |
+| pumpfun-scalper | 253 | 26 | 1 | 328,788 | 15 |
+| pumpfun-paper-trader | 268 | 20 | 10 | 383,827 | 23 |
+| entry-and-exit | 5,404 | 3 | 4,204 | 2,510,899,929 | 1 |
+| scalping-bot | 85 | 3 | 6 | 17,386 | 18 |
+| chtrader | 109 | 4 | 82 | 1,514,076,396 | 3 |
+
+All six recursive Git trees returned `truncated=false`. The `entry-and-exit` raw archive is approximately 2.51 GB and `chtrader` is approximately 1.51 GB. Tree inventory and aggregate report inspection do not equal complete row-by-row parsing of these raw archives. The large JSONL archives still require a reproducible local/streaming analysis pass before claiming every record was inspected.
+
+### 8.2 entry-and-exit — actual November 10 00:00 UTC cohort
+
+Inspected the committed `cohort-summary.json`, `analysis-summary.json`, `strategy-replay-summary.json` and per-coin replay CSV. This is a real complete one-hour historical cohort, not merely a README description.
+
+Discovery denominator:
+- 1,614 launches in the hour;
+- 389 qualified and deeply collected;
+- 1,225 rejected by the initial screen;
+- the discovery screen required at least five buyers in the first ten seconds and capped bundle supply share at 20%, with invalid/missing bundle evidence kept out of deep collection.
+
+Raw analysis:
+- 158,844 raw records read;
+- 92,685 unique transaction signatures;
+- 56,094 curve-state events;
+- 29,833 decoded buys and 26,011 decoded sells;
+- 5,773 unclassified wallet flows;
+- 3,182 unique wallets in decoded events;
+- 66,159 duplicate records across mint and curve addresses were detected/removed;
+- zero parser errors and zero failed transactions in the analysis output.
+
+The replay summary is decisive:
+- 389 coins replayed;
+- 34 price-only confirmed setups without the mandatory three-window flow filter: 8 wins / 26 losses, gross mean -3.52%, gross median -10.73%; after an illustrative 4% haircut, mean -7.38%, median -14.30%;
+- 25 of the 34 confirmed setups failed the three-window flow gate; the remaining 9 lacked three evaluable flow windows;
+- all 25 evaluated flow candidates failed the minimum five distinct buyers across windows, at least one window's >3:1 buy/sell quote ratio, at least one window's minimum three unique buyers, and seller-count constraint; 23/25 also failed the <=72% largest-buyer share;
+- zero official strategy trades passed.
+
+The strict hypothesis was therefore not “profitable but too cautious.” It was **zero qualified entries** in this cohort. The 34 price-only trades were explicitly counterfactual, not official strategy trades. The 4% cost haircut was illustrative, not executable. The decoder did not decode Pump instruction bytes; it used token transfers and signed balance deltas. Native SOL balance deltas may include fees, tips, rent and unrelated transfers. The summary explicitly says no historical quote simulation, slippage, wallet clustering, realized PnL or final BUY decision was produced.
+
+The configured historical entry rule was: 20% impulse, 10–40% pullback, 1% pivot reclaim, 1–2 second confirmation, three consecutive 2-second flow windows, each >3:1 buy/sell quote ratio, at least three unique buyers per window, at least five overall, sellers no more than half of buyers, largest buyer share <=72%, entry within 60 seconds. Exit parameters in that replay were -5% hard stop, trailing activation +10%, 40% giveback, profit-lock floors (at +10% lock +5%, +50% lock +15%, +100% lock +40%, +200% lock +80%) and 300-second max hold. These were research settings, not validated live rules.
+
+### 8.3 chtrader — 243,000-record November 10 paper replay
+
+Inspected the committed paper-trading report and raw signal examples. The report was generated 2026-12-29 from 73 source JSONL files (72 numbered ~20.9 MB chunks plus one additional file):
+- 243,000 input records, zero malformed;
+- 11,851 parsed swap records;
+- 2,710 swap-event records;
+- 578 tokens with swaps;
+- 1,228 pullback/watch signals;
+- 221 reclaim-pass candidates, 202 flow-pass candidates, 29 technical-pass candidates and 29 next-event confirmations;
+- 17 shadow entries, all closed: 3 wins / 14 losses, 17.65% win rate, -$3.163656 shadow PnL;
+- **zero official paper trades opened**.
+
+The strategy used 20% impulse, 10–40% pullback, 1% reclaim, three consecutive 2-second windows with >3:1 buy/sell quote, >=3 unique buyers per window, >=5 distinct buyers overall, <=72% largest-buyer share, and <=50% sellers relative to buyers. Its illustrative fee assumptions were 1% per side venue fee, 0.5% per side slippage, and $0.001 network fee per side: $0.032 estimated round-trip cost on a $1 trade (3.2%). The report says these are approximations.
+
+Crucial source limitations: prices and flow were reconstructed from parsed swap events, not one-second bonding-curve snapshots; same-second transaction order was unavailable; shadow fills bypassed creator, tax, reserve and exit-route checks; creator risk, curve reserves and executable exit impact were unknown. Official paper entries were blocked pending creator-risk and bonding-curve exit verification. Therefore the 17 shadow losses are a warning about the price/flow pattern, not a definitive executable Pump curve strategy PnL. The 243,000 records are useful historical raw evidence and should be retained; they must not be confused with 243,000 trades or 243,000 complete coin histories.
+
+### 8.4 pumpfun-paper-trader — 746-token historical report
+
+Inspected `data/helius/backtest-report.json`. The dataset contained 746 tokens, but only 167 had a price path; 409 lacked a price path and were excluded from PnL. The report warns that public lists over-weighted November 13–14 and coins still tracked by Gecko/GMGN.
+
+The reported train/validation results:
+- Unfiltered launch: validation 102 trades, 37.25% wins, +$0.01964 expectancy, +$2.0029 PnL; worst return -87.5%.
+- Launch-snipe 1m/2x/15m: validation 77 trades, 40.26% wins, +$0.02882 expectancy, +$2.2193 PnL; worst return -81.04%.
+- Strict rug: validation 24 trades, 45.83% wins, +$0.03732 expectancy, +$0.8958 PnL; worst return -78.36%.
+- Five-minute momentum: validation 49 trades, 32.65% wins, -$0.00441 expectancy, -$0.2160 PnL; worst return -96.99%.
+- Graduation: validation 36 trades, 27.78% wins, +$0.02626 expectancy, +$0.9454 PnL; worst return -78.36%.
+
+The selected launch-snipe family used a light risk screen, not the later dynamic curve/creator/flow framework. It had 60 trades after portfolio concurrency in the holdout, +$1.8377 portfolio PnL and 17.54% max drawdown. Cost assumptions included 125 bps venue fee, 30 bps slippage floor, 15,000 lamports per transaction and rent. Copy trading was not selected because the wallet file lacked mint-level buy timestamps; only 3/61 wallets were copy-eligible. The results are promising historical price-path evidence, but the missing price paths, severe tail losses, selection bias and lack of executable bonding-curve quotes prevent direct promotion into the current strategy.
+
+### 8.5 scalping-bot — November 1 collection reality
+
+Inspected the actual `nov1_coin_readiness.csv` and source coverage manifest. The CSV has ten transaction-complete ten-minute captures marked research-incomplete plus two partial captures. The leading coin had 59/60 ten-second buckets and 1,776 trade events (1,003 buys, 773 sells, 526 buyers, 449 sellers, 384.95 SOL buys, 349.32 SOL sells, two creator sells, top buyer share 2.30%, max drawdown 65.64%). It lacked USD price, holder snapshots, locked-liquidity verification and failed-transaction history. The next nine records had only 0–27 observed buckets; one was a valid zero-activity control. Two additional captures had only one bucket and were partial. None was marked research-ready.
+
+The source manifest covers November 1–23 as a target window, but the external Loopholetape source only had launch data for November 1–5 and documented a November 1 04:42–05:33 UTC recorder gap. Pumpdata's free endpoint began November 23, not November 1–22. External sampled features were explicitly not substitutes for our own raw 10-minute transaction archive. At the manifest timestamp, the primary archive reported `own_raw_coin_records_uploaded=0` and `full_backfill_started=false`; ten external supplement files were uploaded/readback verified, but those are not our own complete coin archives. This is the key collection-status distinction.
+
+### 8.6 pumpfun-scalper — corrected executable simulation
+
+Inspected the final corrected event-driven simulation report. Run 15 was incomplete: 47 closed, 36W/11L, +$3.842970, PF 2.0105, but is not a full-session result. Run 16: 10 closed, 1W/9L, -$0.373003, PF 0.2198. Run 17: 14 closed, 5W/9L, -$2.727459, PF 0.4042. Pooled 71-trade result is +$0.742508 only because the incomplete Run 15 is included. The two complete sessions together were 24 closed, 6W/18L, -$3.100462, PF 0.386765. Run 17 also had one pending stop exit with no eligible later-slot fill before capture ended; no forced liquidation was fabricated.
+
+The final corrected replay recovered 103 missing Pump inner event-CPI trades (331 target-mint event-CPI events vs 228 log-decoded rows); the 19 apparent reserve-gap candidate paths became continuous after canonical slot/transaction/inner-instruction ordering. The corrected simulation workflow succeeded. This confirms the replay tape was materially improved, but it does not rescue the negative complete-session results.
+
+### 8.7 Updated trader conclusions from the actual data
+
+1. The strict 20% impulse + 10–40% pullback + reclaim + three-window buyer breadth/pressure pattern is **too restrictive in the November 10 one-hour cohort (zero official entries)** and the corresponding chtrader shadow implementation lost money on 17 proxy fills. Do not make it the universal primary entry system.
+2. The older launch-snipe family had positive historical price-path expectancy on the 746-token dataset, but its extreme tail losses and incomplete price coverage mean it needs exact curve, creator and cost reconstruction before it can be trusted.
+3. The multi-buyer sniper result was promising in early reserve-mark sessions, but corrected complete-session curve replay in Runs 16–17 was negative. It remains a conditional feature, not a standalone entry.
+4. The best next research direction is a **family-based state machine**, not one rigid conjunction: (A) early independent-demand continuation, (B) post-sell absorption, (C) pullback/reclaim, with separate eligibility and exit rules. The system must retain rejected and missed candidates to measure opportunity cost.
+5. The collector must not call a coin complete because transaction pagination is complete. A ten-minute/30-minute sample also needs full time-bucket coverage, market/curve state, security, creator, fee and exit quote evidence. Collection readiness is multidimensional.
+6. Do not discard the large raw archives. Build reproducible streaming parsers and derived compact per-mint feature tables; avoid repeatedly downloading or parsing gigabytes for every experiment.
+
