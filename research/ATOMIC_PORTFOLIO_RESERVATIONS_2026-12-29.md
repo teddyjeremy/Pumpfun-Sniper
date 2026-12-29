@@ -157,3 +157,8 @@ A second concurrency review found a cleanup race: the adapter previously read a 
 The controller's release transition now supports an atomic cleanup mode without an expected snapshot version. The transition still runs under the same controller lock, only changes a reservation that is currently active, and cannot release a committed position. Callers may continue supplying an expected version when they specifically want optimistic-concurrency checks. The adapter uses atomic cleanup for reservations it created and then rejects.
 
 A regression test creates a second reservation after the first candidate's snapshot, then verifies that the first reservation can still be released without affecting the second candidate's allocation.
+
+
+## Strict lifecycle-event retry idempotency (2026-12-29)
+
+Review of fill/close retry handling found that matching only `event_id` was insufficient: a retry could reuse an event ID while changing its signature or amount and still be reported as already applied. The controller now stores a SHA-256 fingerprint of the complete canonical JSON evidence payload after the first event has passed the approved-provider and candidate-binding validator. A repeated fill or close is idempotent only when its complete payload has the same fingerprint. Reuse of an event ID with any changed field abstains with a payload-conflict reason and cannot mutate portfolio exposure. Exact retries remain idempotent even if the original evidence later ages past its observation expiry, because the original validated payload—not a fresh event—is being replayed. Added regression tests for exact retries and altered-signature / altered-output retries. The approved position-event provider registry remains empty outside synthetic test fixtures.
