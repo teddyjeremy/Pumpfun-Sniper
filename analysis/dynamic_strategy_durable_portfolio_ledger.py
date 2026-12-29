@@ -15,6 +15,9 @@ from analysis.dynamic_strategy_position_event_evidence import (
 from analysis.dynamic_strategy_position_event_reconciliation import (
     reconcile_position_event_stream,
 )
+from analysis.dynamic_strategy_position_manifest_evidence import (
+    validate_position_manifest,
+)
 
 
 SCHEMA_VERSION = 1
@@ -718,6 +721,107 @@ class DurablePortfolioLedger:
                 raise
             if isinstance(exc, sqlite3.IntegrityError):
                 raise LedgerReservationError("position_event_integrity_conflict") from exc
+            raise
+
+
+    def accept_position_manifest(self, *, position_id, evidence, now_ms,
+                                 expected_version, _fault_injector=None):
+        """Atomically accept a provider-approved complete finalized event manifest.
+
+        Exact identity-set equality is checked against the persisted event stream.
+        This is not an independent balance proof and cannot close a position.
+        """
+        if not _valid_text(position_id):
+            raise LedgerReservationError("position_id_invalid")
+        if not _exact_int(now_ms) or not _exact_int(expected_version):
+            raise LedgerReservationError("manifest_numeric_input_invalid")
+        conn = self._connection
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            state = conn.execute(
+                "SELECT * FROM portfolio_state WHERE portfolio_id=?",
+                (self.portfolio_id,),
+            ).fetchone()
+            position = conn.execute(
+                "SELECT * FROM positions WHERE portfolio_id=? AND position_id=?",
+                (self.portfolio_id, position_id),
+            ).fetchone()
+            if state is None or position is None:
+                raise LedgerReservationError("position_not_found")
+            expected = {
+                "position_id": position_id, "mint": position["mint"],
+                "quote_mint": position["quote_mint"],
+                "route_program_ids": json.loads(position["route_program_ids_json"]),
+            }
+            validation = validate_position_manifest(evidence, expected, now_ms=now_ms)
+            if validation.get("status") != "pass":
+                raise LedgerReservationError("position_manifest_" + validation.get("reason", "invalid"))
+            payload_json = _canonical_json(evidence)
+            payload_sha256 = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+            prior = conn.execute(
+                "SELECT manifest_json,manifest_sha256 FROM position_manifests WHERE manifest_id=?",
+                (validation["manifest_id"],),
+            ).fetchone()
+            if prior is not None:
+                if prior["manifest_sha256"] != payload_sha256 or prior["manifest_json"] != payload_json:
+                    raise LedgerReservationError("position_manifest_identity_conflict")
+                conn.commit()
+                return {"status": "pass", "reason": "position_manifest_idempotent_retry",
+                        "position_id": position_id, "manifest_id": validation["manifest_id"],
+                        "portfolio_version": state["portfolio_version"], "idempotent": True}
+            if state["portfolio_version"] != expected_version:
+                raise LedgerReservationError("portfolio_version_conflict")
+            if position["status"] != "open":
+                raise LedgerReservationError("position_not_open")
+            stored = conn.execute(
+                """SELECT provider_id,provider_version,event_id,slot,transaction_index,
+                          instruction_index,inner_instruction_index,event_index
+                   FROM position_events WHERE position_id=?""",
+                (position_id,),
+            ).fetchall()
+            actual_ids = {(row["provider_id"], row["provider_version"], row["event_id"])
+                          for row in stored}
+            supplied_ids = set(validation["event_identities"])
+            if not actual_ids or supplied_ids != actual_ids:
+                raise LedgerReservationError("position_manifest_event_identity_set_mismatch")
+            watermark = validation["watermark"]
+            if any(tuple(int(row[key]) for key in (
+                    "slot", "transaction_index", "instruction_index",
+                    "inner_instruction_index", "event_index")) > watermark
+                   for row in stored):
+                raise LedgerReservationError("position_manifest_watermark_before_stored_event")
+            if _fault_injector:
+                _fault_injector("after_manifest_validation")
+            conn.execute(
+                """INSERT INTO position_manifests
+                   (manifest_id,position_id,provider_id,provider_version,manifest_json,
+                    manifest_sha256,watermark_slot,validation_report_sha256,accepted_at_ms)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                (validation["manifest_id"], position_id, validation["provider_id"],
+                 validation["provider_version"], payload_json, payload_sha256,
+                 _u64_text(watermark[0]), evidence["validation_report_sha256"], now_ms),
+            )
+            if _fault_injector:
+                _fault_injector("after_manifest_insert")
+            next_version = state["portfolio_version"] + 1
+            updated = conn.execute(
+                "UPDATE portfolio_state SET portfolio_version=? WHERE portfolio_id=? AND portfolio_version=?",
+                (next_version, self.portfolio_id, expected_version),
+            )
+            if updated.rowcount != 1:
+                raise LedgerReservationError("portfolio_version_update_failed")
+            conn.commit()
+            return {"status": "pass", "reason": "position_manifest_accepted",
+                    "position_id": position_id, "manifest_id": validation["manifest_id"],
+                    "portfolio_version": next_version, "idempotent": False,
+                    "event_count": len(actual_ids), "capacity_released": False}
+        except Exception as exc:
+            if conn.in_transaction:
+                conn.rollback()
+            if isinstance(exc, LedgerReservationError):
+                raise
+            if isinstance(exc, sqlite3.IntegrityError):
+                raise LedgerReservationError("position_manifest_integrity_conflict") from exc
             raise
 
     def integrity_check(self):
