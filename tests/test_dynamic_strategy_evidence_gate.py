@@ -319,6 +319,33 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertIn("wallet_intelligence_not_point_in_time", result["reason_codes"])
 
+
+    def test_selective_entry_rejects_stale_execution_reference_even_if_status_says_pass(self):
+        gates = self.gate_evidence()
+        gates["execution_evidence"]["execution_reference_as_of_ms"] = 4999
+        result = evaluate_selective_entry(
+            market_snapshot=self.market_snapshot(),
+            wallet_intelligence_snapshot=self.wallet_snapshot(),
+            mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
+            minimum_holdout_mints=30, **gates,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("execution_reference_not_decision_time", result["reason_codes"])
+
+    def test_selective_entry_rejects_capacity_evidence_for_another_mint(self):
+        gates = self.gate_evidence()
+        gates["portfolio_evidence"]["mint"] = "other-mint"
+        result = evaluate_selective_entry(
+            market_snapshot=self.market_snapshot(),
+            wallet_intelligence_snapshot=self.wallet_snapshot(),
+            mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
+            minimum_holdout_mints=30, **gates,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("portfolio_evidence_mint_mismatch", result["reason_codes"])
+
     def test_emergency_exit_needs_quote_but_not_calibrated_continuation(self):
         invalid = self.evidence(
             purpose=CONTINUATION_PURPOSE, calibration_status="not_calibrated")
