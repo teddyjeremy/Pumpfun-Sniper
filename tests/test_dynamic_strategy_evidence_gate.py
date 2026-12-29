@@ -14,6 +14,11 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             "purpose": purpose,
             "estimator_id": "deterministic-prior-only",
             "estimator_version": "v1",
+            "decision_mode": "deterministic",
+            "estimator_family": "deterministic_statistics",
+            "online_learning": False,
+            "automatic_retraining": False,
+            "policy_self_modification": False,
             "calibration_status": "calibrated",
             "measurement_basis": "executable_quote_replay",
             "uncertainty_method": "chronological_block_bootstrap_lower_bound",
@@ -45,6 +50,20 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         )
         self.assertEqual(result["action"], "abstain")
         self.assertIn("estimator_not_calibrated", result["reason_codes"])
+
+    def test_ai_or_self_learning_estimators_cannot_authorize_decisions(self):
+        for changes, expected in (
+            ({"decision_mode": "ai"}, "decision_mode_not_deterministic"),
+            ({"estimator_family": "neural_network"}, "estimator_family_not_deterministic"),
+            ({"online_learning": True}, "online_learning_must_be_disabled"),
+            ({"automatic_retraining": True}, "automatic_retraining_must_be_disabled"),
+            ({"policy_self_modification": True}, "policy_self_modification_must_be_disabled"),
+        ):
+            result = validate_net_utility_evidence(
+                self.evidence(**changes), purpose=ENTRY_PURPOSE,
+                decision_as_of_ms=5000, minimum_holdout_mints=30)
+            self.assertEqual(result["status"], "abstain")
+            self.assertIn(expected, result["reason_codes"])
 
     def test_reserve_mark_proxy_cannot_authorize_entry(self):
         row = self.evidence(measurement_basis="constant_product_reserve_mark")
