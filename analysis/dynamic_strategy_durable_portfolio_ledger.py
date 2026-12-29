@@ -836,7 +836,7 @@ class DurablePortfolioLedger:
             return {"status": "abstain", "reason": "ledger_integrity_check_failed"}
 
     def recover(self):
-        """Recompute persisted capacity without mutating or releasing anything."""
+        """Revalidate durable evidence and recompute capacity without mutation."""
         integrity = self.integrity_check()
         if integrity["status"] != "pass":
             return integrity
@@ -855,23 +855,30 @@ class DurablePortfolioLedger:
                    WHERE portfolio_id=? AND status='reserved'""",
                 (self.portfolio_id,),
             ).fetchall()
-            positions = conn.execute(
-                """SELECT * FROM positions
-                   WHERE portfolio_id=? AND status IN ('open','quarantined')""",
+            all_positions = conn.execute(
+                "SELECT * FROM positions WHERE portfolio_id=?",
                 (self.portfolio_id,),
             ).fetchall()
-            event_count = conn.execute(
-                """SELECT COUNT(*) FROM position_events e
+            positions = [row for row in all_positions
+                         if row["status"] in ("open", "quarantined")]
+            events = conn.execute(
+                """SELECT e.* FROM position_events e
                    JOIN positions p ON p.position_id=e.position_id
                    WHERE p.portfolio_id=?""",
                 (self.portfolio_id,),
-            ).fetchone()[0]
+            ).fetchall()
             claims = conn.execute(
-                """SELECT COUNT(*) FROM event_claims c
+                """SELECT c.* FROM event_claims c
                    JOIN positions p ON p.position_id=c.position_id
                    WHERE p.portfolio_id=?""",
                 (self.portfolio_id,),
-            ).fetchone()[0]
+            ).fetchall()
+            manifests = conn.execute(
+                """SELECT m.* FROM position_manifests m
+                   JOIN positions p ON p.position_id=m.position_id
+                   WHERE p.portfolio_id=?""",
+                (self.portfolio_id,),
+            ).fetchall()
             conn.commit()
         except sqlite3.Error:
             if conn.in_transaction:
@@ -894,6 +901,113 @@ class DurablePortfolioLedger:
                                  for row in positions)
         except (TypeError, ValueError, OverflowError):
             return {"status": "abstain", "reason": "persisted_risk_amount_invalid"}
+
+        position_by_id = {row["position_id"]: row for row in all_positions}
+        claim_by_identity = {
+            (row["provider_id"], row["provider_version"], row["event_id"]): row
+            for row in claims
+        }
+        evidence_abstentions = []
+        event_ids_by_position = {}
+        event_orders_by_position = {}
+        for row in events:
+            identity = (row["provider_id"], row["provider_version"], row["event_id"])
+            position = position_by_id.get(row["position_id"])
+            try:
+                payload = json.loads(row["payload_json"])
+                canonical = _canonical_json(payload)
+                digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                if canonical != row["payload_json"] or digest != row["payload_sha256"]:
+                    raise ValueError("event_payload_hash_mismatch")
+                if position is None:
+                    raise ValueError("event_position_missing")
+                expected = {
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "quote_mint": position["quote_mint"],
+                    "route_program_ids": json.loads(position["route_program_ids_json"]),
+                }
+                validation = validate_position_accounting_event(
+                    payload, expected, now_ms=row["accepted_at_ms"],
+                )
+                if validation.get("status") != "pass":
+                    raise ValueError("event_revalidation_" + validation.get("reason", "failed"))
+                if (identity != (validation["provider_id"], validation["provider_version"],
+                                 validation["event_id"])
+                        or row["mint"] != position["mint"]
+                        or row["quote_mint"] != position["quote_mint"]
+                        or row["route_program_ids_json"] != position["route_program_ids_json"]):
+                    raise ValueError("event_row_binding_mismatch")
+                order = tuple(_u64_text(validation[key]) for key in (
+                    "slot", "transaction_index", "instruction_index",
+                    "inner_instruction_index", "event_index",
+                ))
+                if order != tuple(row[key] for key in (
+                    "slot", "transaction_index", "instruction_index",
+                    "inner_instruction_index", "event_index",
+                )):
+                    raise ValueError("event_execution_coordinate_mismatch")
+                claim = claim_by_identity.get(identity)
+                if (claim is None or claim["position_id"] != row["position_id"]
+                        or claim["event_sha256"] != digest):
+                    raise ValueError("event_claim_missing_or_mismatched")
+                event_ids_by_position.setdefault(row["position_id"], set()).add(identity)
+                event_orders_by_position.setdefault(row["position_id"], []).append(
+                    tuple(int(value) for value in order)
+                )
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                evidence_abstentions.append({
+                    "position_id": row["position_id"],
+                    "evidence": "position_event",
+                    "reason": str(exc) or "event_revalidation_failed",
+                })
+
+        if len(claim_by_identity) != len(events):
+            evidence_abstentions.append({
+                "position_id": None, "evidence": "event_claims",
+                "reason": "event_claim_count_mismatch",
+            })
+
+        for row in manifests:
+            try:
+                payload = json.loads(row["manifest_json"])
+                canonical = _canonical_json(payload)
+                digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                if canonical != row["manifest_json"] or digest != row["manifest_sha256"]:
+                    raise ValueError("manifest_payload_hash_mismatch")
+                position = position_by_id.get(row["position_id"])
+                if position is None:
+                    raise ValueError("manifest_position_missing")
+                expected = {
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "quote_mint": position["quote_mint"],
+                    "route_program_ids": json.loads(position["route_program_ids_json"]),
+                }
+                validation = validate_position_manifest(
+                    payload, expected, now_ms=row["accepted_at_ms"],
+                )
+                if validation.get("status") != "pass":
+                    raise ValueError("manifest_revalidation_" + validation.get("reason", "failed"))
+                if (row["manifest_id"] != validation["manifest_id"]
+                        or row["provider_id"] != validation["provider_id"]
+                        or row["provider_version"] != validation["provider_version"]
+                        or row["validation_report_sha256"] != payload["validation_report_sha256"]
+                        or row["watermark_slot"] != _u64_text(validation["watermark"][0])):
+                    raise ValueError("manifest_row_binding_mismatch")
+                if set(validation["event_identities"]) != event_ids_by_position.get(
+                        row["position_id"], set()):
+                    raise ValueError("manifest_event_identity_set_stale")
+                if any(order > validation["watermark"]
+                       for order in event_orders_by_position.get(row["position_id"], [])):
+                    raise ValueError("manifest_watermark_before_event")
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                evidence_abstentions.append({
+                    "position_id": row["position_id"],
+                    "evidence": "position_manifest",
+                    "reason": str(exc) or "manifest_revalidation_failed",
+                })
+
         reasons = []
         for position in positions:
             reasons.append({
@@ -901,16 +1015,18 @@ class DurablePortfolioLedger:
                 "reason": "independent_complete_manifest_and_balance_proof_required",
             })
         result = {
-            "status": "abstain" if positions else "pass",
+            "status": "abstain" if positions or evidence_abstentions else "pass",
             "reason": "open_positions_require_independent_reconciliation" if positions
-                      else "ledger_recovered_no_open_positions",
+                      else ("persisted_evidence_revalidation_failed" if evidence_abstentions
+                            else "ledger_recovered_no_open_positions"),
             "portfolio_version": state["portfolio_version"],
             "reserved_count": len(reservations),
             "open_position_count": len(positions),
             "allocated_stake_lamports": reserved_stake + position_stake,
-            "event_count": event_count,
-            "event_claim_count": claims,
+            "event_count": len(events),
+            "event_claim_count": len(claims),
             "position_abstentions": reasons,
+            "evidence_abstentions": evidence_abstentions,
             "capacity_released": False,
         }
         if (len(reservations) + len(positions) > state["max_open_positions"]
