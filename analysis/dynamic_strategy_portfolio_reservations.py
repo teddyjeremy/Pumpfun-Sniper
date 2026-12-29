@@ -66,6 +66,8 @@ class PortfolioReservationController:
         self._positions = {}
         self._closed_positions = {}
         self._requests = {}
+        # Provider-scoped event IDs are single-use across this controller.
+        self._event_claims = {}
 
     @property
     def version(self):
@@ -95,6 +97,10 @@ class PortfolioReservationController:
             "reserved_count": len(active_reservations),
             "position_count": len(active_positions),
         }
+
+    def _event_claim_key(self, evidence_result):
+        return (evidence_result["provider_id"], evidence_result["provider_version"],
+                evidence_result["event_id"])
 
     def snapshot(self, *, now_ms):
         if not _is_exact_int(now_ms):
@@ -236,8 +242,6 @@ class PortfolioReservationController:
                                    position=dict(position), portfolio_version=self._version)
                 return _result("abstain", "fill_retry_payload_conflict",
                                reservation_status=item["status"])
-                return _result("abstain", "reservation_not_active",
-                               reservation_status=item["status"])
             if item["status"] != "reserved":
                 return _result("abstain", "reservation_not_active",
                                reservation_status=item["status"])
@@ -259,6 +263,10 @@ class PortfolioReservationController:
             )
             if evidence_result.get("status") != "pass":
                 return _result("abstain", evidence_result.get("reason", "fill_evidence_invalid"))
+            event_key = self._event_claim_key(evidence_result)
+            if event_key in self._event_claims:
+                return _result("abstain", "position_event_already_claimed", event_type="fill_confirmed")
+            self._event_claims[event_key] = {"reservation_id": reservation_id, "event_type": "fill_confirmed", "signature": evidence_result["signature"], "evidence_sha256": _event_fingerprint(fill_evidence)}
             self._positions[reservation_id] = {
                 "position_id": reservation_id,
                 "mint": item["mint"],
@@ -326,7 +334,6 @@ class PortfolioReservationController:
                     return _result("pass", "position_close_already_applied",
                                    position=dict(closed), portfolio_version=self._version)
                 return _result("abstain", "close_retry_payload_conflict")
-                return _result("abstain", "position_already_closed")
             if expected_version != self._version:
                 return _result("abstain", "stale_portfolio_snapshot",
                                portfolio_version=self._version)
@@ -343,6 +350,10 @@ class PortfolioReservationController:
             )
             if evidence_result.get("status") != "pass":
                 return _result("abstain", evidence_result.get("reason", "close_evidence_invalid"))
+            event_key = self._event_claim_key(evidence_result)
+            if event_key in self._event_claims:
+                return _result("abstain", "position_event_already_claimed", event_type="position_closed")
+            self._event_claims[event_key] = {"reservation_id": position_id, "event_type": "position_closed", "signature": evidence_result["signature"], "evidence_sha256": _event_fingerprint(close_evidence)}
             position = self._positions.pop(position_id)
             closed = dict(position)
             closed["close_event_id"] = evidence_result["event_id"]
