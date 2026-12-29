@@ -1,0 +1,66 @@
+"""Fail-closed evidence validation for offline position lifecycle events.
+
+Provider approval is intentionally empty. Structural lineage alone is not
+proof of a fill or close; the controller will not commit/release exposure until
+a provider is explicitly reviewed and registered in code.
+"""
+import re
+
+POSITION_EVENT_SCHEMA = "pumpfun-position-event-evidence-v1"
+APPROVED_POSITION_EVENT_PROVIDERS = {}
+
+
+def _exact_uint(value, *, positive=False):
+    return (isinstance(value, int) and not isinstance(value, bool)
+            and value >= (1 if positive else 0))
+
+
+def validate_position_event_evidence(evidence, expected, *, event_type, now_ms):
+    if event_type not in {"fill_confirmed", "position_closed"}:
+        return {"status": "abstain", "reason": "position_event_type_invalid"}
+    if not isinstance(evidence, dict) or not isinstance(expected, dict):
+        return {"status": "abstain", "reason": "position_event_evidence_missing"}
+    if evidence.get("schema_version") != POSITION_EVENT_SCHEMA:
+        return {"status": "abstain", "reason": "position_event_schema_invalid"}
+    if evidence.get("event_type") != event_type or evidence.get("status") != "confirmed":
+        return {"status": "abstain", "reason": "position_event_not_confirmed"}
+    for key in ("provider_id", "provider_version", "validation_id",
+                "validation_report_sha256", "event_id", "signature",
+                "reservation_id", "mint", "quote_mint"):
+        if not isinstance(evidence.get(key), str) or not evidence[key].strip():
+            return {"status": "abstain", "reason": "position_event_lineage_incomplete"}
+    digest = evidence["validation_report_sha256"]
+    if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        return {"status": "abstain", "reason": "position_event_report_hash_invalid"}
+    if not _exact_uint(evidence.get("slot")) or not _exact_uint(evidence.get("stake_lamports"), positive=True):
+        return {"status": "abstain", "reason": "position_event_numeric_binding_invalid"}
+    if not _exact_uint(now_ms):
+        return {"status": "abstain", "reason": "position_event_now_invalid"}
+    observed_at_ms = evidence.get("observed_at_ms")
+    expires_at_ms = evidence.get("expires_at_ms")
+    if (not _exact_uint(observed_at_ms) or not _exact_uint(expires_at_ms)
+            or observed_at_ms > now_ms or expires_at_ms < now_ms
+            or expires_at_ms < observed_at_ms):
+        return {"status": "abstain", "reason": "position_event_stale_or_future"}
+    for key in ("reservation_id", "mint", "stake_lamports", "quote_mint"):
+        if evidence.get(key) != expected.get(key):
+            return {"status": "abstain", "reason": "position_event_candidate_binding_mismatch"}
+    route = evidence.get("route_program_ids")
+    if (not isinstance(route, list) or not route
+            or any(not isinstance(x, str) or not x.strip() for x in route)
+            or route != expected.get("route_program_ids")):
+        return {"status": "abstain", "reason": "position_event_route_mismatch"}
+    amount_key = "token_amount_raw" if event_type == "fill_confirmed" else "output_amount_raw"
+    if not _exact_uint(evidence.get(amount_key), positive=True):
+        return {"status": "abstain", "reason": "position_event_amount_invalid"}
+    approval = APPROVED_POSITION_EVENT_PROVIDERS.get(
+        (evidence["provider_id"], evidence["provider_version"])
+    )
+    if not isinstance(approval, dict):
+        return {"status": "abstain", "reason": "position_event_provider_not_approved"}
+    for key in ("validation_id", "validation_report_sha256"):
+        if evidence.get(key) != approval.get(key):
+            return {"status": "abstain", "reason": "position_event_provider_validation_not_approved"}
+    return {"status": "pass", "reason": "position_event_evidence_verified",
+            "event_id": evidence["event_id"], "signature": evidence["signature"],
+            "slot": evidence["slot"], "amount_raw": evidence[amount_key]}
