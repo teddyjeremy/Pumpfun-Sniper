@@ -1,12 +1,16 @@
-# Exact entry transaction-fee source diagnostics — 2026-12-29
+# Decision-event transaction-fee source diagnostics — 2026-12-29
 
 ## What this adds
 
-The paired decision record already carries an exact entry signature and instruction indexes. This adapter joins only the corresponding archived trade event and exposes its observed `transaction_fee_lamports` when mint, signature, instruction indexes, and slot all match.
+The paired decision record carries the exact signature and instruction indexes of the observed trade event that caused that decision state. This adapter joins only that exact archived market-participant trade event and exposes its observed `transaction_fee_lamports` when mint, signature, instruction indexes, and slot all match.
+
+## Critical interpretation
+
+This fee belongs to the historical on-chain transaction that produced the decision-triggering market event. It is **not** a fee paid by the hypothetical strategy order, and it must never be used as the strategy's entry or exit transaction cost. It is source telemetry only. The hypothetical order's priority fee, base fee, route/program fees, and actual fill costs remain unknown until an order-specific execution model or authorized paper-execution trace supplies them.
 
 ## What it does not claim
 
-An observed entry transaction fee is not a round-trip cost estimate. The adapter does not infer the exit fee, priority-fee conditions, protocol/creator fees, executable quote impact, slippage, delay adverse selection, or uncertainty calibration. It does not satisfy the complete execution-cost evidence contract and cannot authorize entry.
+It does not estimate the strategy's entry fee, exit fee, round-trip network fee, executable quote impact, slippage, delay adverse selection, or uncertainty calibration. It cannot satisfy the execution-cost evidence contract or authorize entry.
 
 ## Fail-closed rules
 
