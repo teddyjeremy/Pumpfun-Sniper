@@ -1134,6 +1134,12 @@ class DurablePortfolioLedger:
                    WHERE p.portfolio_id=?""",
                 (self.portfolio_id,),
             ).fetchall()
+            reconciliations = conn.execute(
+                """SELECT r.* FROM reconciliations r
+                   JOIN positions p ON p.position_id=r.position_id
+                   WHERE p.portfolio_id=?""",
+                (self.portfolio_id,),
+            ).fetchall()
             conn.commit()
         except sqlite3.Error:
             if conn.in_transaction:
@@ -1165,6 +1171,8 @@ class DurablePortfolioLedger:
         evidence_abstentions = []
         event_ids_by_position = {}
         event_orders_by_position = {}
+        event_validations_by_position = {}
+        valid_manifest_ids = set()
         for row in events:
             identity = (row["provider_id"], row["provider_version"], row["event_id"])
             position = position_by_id.get(row["position_id"])
@@ -1212,6 +1220,9 @@ class DurablePortfolioLedger:
                 event_orders_by_position.setdefault(row["position_id"], []).append(
                     tuple(int(value) for value in order)
                 )
+                event_validations_by_position.setdefault(row["position_id"], []).append(
+                    validation
+                )
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 evidence_abstentions.append({
                     "position_id": row["position_id"],
@@ -1258,11 +1269,64 @@ class DurablePortfolioLedger:
                 if any(order > validation["watermark"]
                        for order in event_orders_by_position.get(row["position_id"], [])):
                     raise ValueError("manifest_watermark_before_event")
+                valid_manifest_ids.add(row["manifest_id"])
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 evidence_abstentions.append({
                     "position_id": row["position_id"],
                     "evidence": "position_manifest",
                     "reason": str(exc) or "manifest_revalidation_failed",
+                })
+
+        for row in reconciliations:
+            try:
+                payload = json.loads(row["balance_proof_json"])
+                canonical = _canonical_json(payload)
+                digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                if canonical != row["balance_proof_json"] or digest != row["balance_proof_sha256"]:
+                    raise ValueError("balance_proof_payload_hash_mismatch")
+                position = position_by_id.get(row["position_id"])
+                if position is None:
+                    raise ValueError("balance_proof_position_missing")
+                if row["manifest_id"] not in valid_manifest_ids:
+                    raise ValueError("balance_proof_manifest_missing_or_invalid")
+                if payload.get("manifest_id") != row["manifest_id"]:
+                    raise ValueError("balance_proof_manifest_row_binding_mismatch")
+                expected = {
+                    "manifest_id": row["manifest_id"],
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "token_owner": position["token_owner"],
+                    "token_program_id": position["token_program_id"],
+                }
+                validation = validate_balance_proof(
+                    payload, expected, now_ms=row["accepted_at_ms"],
+                )
+                if validation.get("status") != "pass":
+                    raise ValueError(
+                        "balance_proof_revalidation_" + validation.get("reason", "failed")
+                    )
+                if (validation["proof_id"] != row["reconciliation_id"]
+                        or validation["position_id"] != row["position_id"]
+                        or validation["manifest_id"] != row["manifest_id"]
+                        or str(validation["aggregate_amount_raw"]) != row["remaining_token_amount_raw"]
+                        or _u64_text(validation["observation_slot"]) != row["observation_slot"]):
+                    raise ValueError("balance_proof_row_binding_mismatch")
+                event_stream = event_validations_by_position.get(row["position_id"], [])
+                accounting = reconcile_position_event_stream(
+                    event_stream, position_id=row["position_id"],
+                )
+                if accounting.get("status") != "pass":
+                    raise ValueError(
+                        "balance_proof_event_accounting_"
+                        + accounting.get("reason", "failed")
+                    )
+                if validation["aggregate_amount_raw"] != accounting["remaining_token_amount_raw"]:
+                    raise ValueError("balance_proof_event_exposure_mismatch")
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                evidence_abstentions.append({
+                    "position_id": row["position_id"],
+                    "evidence": "balance_proof",
+                    "reason": str(exc) or "balance_proof_revalidation_failed",
                 })
 
         reasons = []
