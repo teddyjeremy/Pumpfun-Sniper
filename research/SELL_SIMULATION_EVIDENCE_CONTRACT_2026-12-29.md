@@ -14,7 +14,7 @@ The caller must independently supply:
 - `token_account`: exact token account whose balance is being sold.
 - `quote_mint`: exact output asset mint; SOL and WSOL are not interchangeable labels.
 - `input_amount_raw`: exact positive integer amount in token base units.
-- `route_program_ids`: non-empty, ordered, unique program ID sequence expected for the route.
+- `route_program_ids`: non-empty, ordered program ID sequence (repeated program IDs are permitted when the route invokes a program more than once) expected for the route.
 - `snapshot_slot`: exact slot of the state snapshot against which the simulation was evaluated.
 - `evaluated_at`: timezone-aware ISO-8601 timestamp for the decision evaluation.
 
