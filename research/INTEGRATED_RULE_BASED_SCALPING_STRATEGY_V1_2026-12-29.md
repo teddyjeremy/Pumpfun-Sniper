@@ -53,6 +53,7 @@ The strategy is deterministic and rule-based. It does not use opaque AI decision
 - Dynamic exit comparisons have substantial unresolved coverage and policy-dependent tail outcomes. No hard-loss, trailing or flow exit is promoted as optimal.
 - Continuation-value model was trained on only 41 launches; wallet augmentation had low support and worse diagnostics. Do not use it as a live exit estimator.
 - Historical paper-trader profitability is biased by missing token paths and tracking/survival selection.
+- **New Run 52527353823 breadth/concentration audit:** Session5 training learned a top-buyer-share median of 1.0 among 41 reserve-normalized pressure candidates. Run13 pressure-only selected 103/321 mints (all 103 had first-successor marks), mean +170.85 bps and median +145.58 bps, but the archive was previously inspected and outcomes are reserve-quote proxies. Adding >=2 buyers plus low concentration selected only 6/321 and lost on mean (-111.49 bps), median (-252.83 bps) and positive rate (33.3%). Therefore no universal buyer-count or low-concentration gate is justified; keep breadth/concentration contextual and prioritize richer wallet-history/price-response interactions. See [audit report](BREADTH_CONCENTRATION_AUDIT_RUN_52527353823_2026-12-29.md).
 - A reserve state is not globally ordered merely because slot or receipt time is known. Use exact chain links and transaction/instruction coordinates where verified.
 
 ## 3. Strategy state machine
