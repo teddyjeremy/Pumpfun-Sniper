@@ -195,18 +195,39 @@ class DurablePositionEventJournal:
             "event_count": len(prepared),
         }
 
-    def reconcile(self, *, expected_position):
-        """Recover and reconcile every stored event for the requested position."""
+    def reconcile(self, *, expected_position, expected_event_identities):
+        """Reconcile only when caller's finalized event manifest matches storage.
+
+        expected_event_identities is a list of exact
+        {provider_id, provider_version, event_id} objects from an independently
+        obtained complete finalized position-event manifest. This method checks
+        set equality; it cannot authenticate the manifest or prove provider
+        completeness. Without an authoritative manifest, recovery abstains.
+        """
         if not isinstance(expected_position, dict):
             return {"status": "abstain", "reason": "expected_position_invalid"}
         position_id = expected_position.get("position_id")
         if not isinstance(position_id, str) or not position_id.strip():
             return {"status": "abstain", "reason": "position_id_invalid"}
 
+        if not isinstance(expected_event_identities, list) or not expected_event_identities:
+            return {"status": "abstain", "reason": "complete_event_manifest_required"}
+        expected_keys = []
+        for item in expected_event_identities:
+            if (not isinstance(item, dict)
+                    or set(item) != {"provider_id", "provider_version", "event_id"}
+                    or any(not isinstance(item[key], str) or not item[key].strip()
+                           for key in ("provider_id", "provider_version", "event_id"))):
+                return {"status": "abstain", "reason": "event_manifest_entry_invalid"}
+            expected_keys.append((item["provider_id"], item["provider_version"], item["event_id"]))
+        if len(set(expected_keys)) != len(expected_keys):
+            return {"status": "abstain", "reason": "event_manifest_duplicate_identity"}
+
         with self._lock:
             try:
                 rows = self._connection.execute(
-                    """SELECT payload_json, payload_sha256, accepted_at_ms
+                    """SELECT provider_id, provider_version, event_id,
+                              payload_json, payload_sha256, accepted_at_ms
                        FROM position_events WHERE position_id=?
                        ORDER BY slot, transaction_index, instruction_index,
                                 inner_instruction_index, event_index""",
@@ -217,6 +238,17 @@ class DurablePositionEventJournal:
 
         if not rows:
             return {"status": "abstain", "reason": "events_missing"}
+        stored_keys = [
+            (row["provider_id"], row["provider_version"], row["event_id"])
+            for row in rows
+        ]
+        if set(stored_keys) != set(expected_keys) or len(stored_keys) != len(expected_keys):
+            return {
+                "status": "abstain",
+                "reason": "event_manifest_storage_mismatch",
+                "expected_event_count": len(expected_keys),
+                "stored_event_count": len(stored_keys),
+            }
 
         normalized = []
         for index, row in enumerate(rows):
