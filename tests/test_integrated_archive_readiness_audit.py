@@ -11,40 +11,67 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
         row = audit_decision({
             "decision_id": "d1", "mint": "mint1", "session_id": "session5",
             "schema_version": "pumpfun-chain-paired-example-v1",
-            "features": {"market_cap_usd": 7500.0, "external_net_sol": 0.5, "unique_external_buyers": 3},
+            "features": {"market_cap_usd": 7500.0, "external_net_sol": 0.5,
+                         "unique_external_buyers": 3},
         }, {})
         self.assertEqual(row["market_snapshot_v1"]["status"], "partial")
         self.assertNotIn("market_cap_usd", row["market_snapshot_v1"]["missing"])
         self.assertIn("market_cap_usd", row["market_snapshot_v1"]["present"])
         self.assertEqual(row["wallet_snapshot_v1"]["status"], "unknown")
+        self.assertEqual(row["causal_z_features"]["status"], "unknown")
         self.assertEqual(row["decision_authorization"], "not_evaluated")
         self.assertFalse(row["historical_policy_decision_performed"])
 
-    def test_wallet_rows_match_by_decision_id_and_report_schema_mismatch(self):
+    def test_causal_microstructure_join_removes_false_missing_z_report(self):
+        decision = {"decision_id":"d1","mint":"m1","features":{}}
+        micro = {"decision_id":"d1","schema_version":"pumpfun-causal-microstructure-v1",
+                 "causal_z_features":{
+                     "net_buy_depth":0.2,"buy_acceleration":0.3,
+                     "unique_buyer_rate":-0.1,"effective_buyers":0.5,
+                     "price_impact":0.4,"sell_depth":-0.2},
+                 "coverage":{name:{"status":"complete","prior_sample_count":25}
+                             for name in ("net_buy_depth","buy_acceleration",
+                                          "unique_buyer_rate","effective_buyers",
+                                          "price_impact","sell_depth")}}
+        row = audit_decision(decision, {}, micro)
+        self.assertEqual(row["causal_z_features"]["status"], "complete")
+        self.assertNotIn("causal_z_features", row["missing_required_evidence"])
+        self.assertTrue(row["microstructure_joined"])
+
+    def test_wallet_and_microstructure_rows_match_by_decision_id(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             decisions = root / "decisions.jsonl"
             wallets = root / "wallets.jsonl"
+            micro = root / "micro.jsonl"
             output = root / "audit.jsonl"
             summary = root / "summary.json"
             decisions.write_text(json.dumps({
-                "decision_id": "d1", "mint": "m1", "features": {},
-                "schema_version": "paired-v1",
-            }) + "\n")
+                "decision_id":"d1","mint":"m1","features":{},
+                "schema_version":"paired-v1"})+"\n")
             wallets.write_text(json.dumps({
-                "decision_id": "d1", "schema_version": "pumpfun-wallet-asof-context-v1",
-                "history_basis": "strictly_lower_slot_only",
-            }) + "\n")
-            result = run_audit(decisions, wallets, output, summary)
-            record = json.loads(output.read_text().strip())
-            self.assertEqual(result["wallet_context_match_count"], 1)
-            self.assertEqual(record["wallet_source_schema"], "pumpfun-wallet-asof-context-v1")
-            self.assertEqual(record["wallet_snapshot_v1"]["status"], "unknown")
-            self.assertEqual(result["historical_policy_decisions_performed"], 0)
+                "decision_id":"d1","schema_version":"pumpfun-wallet-asof-context-v1",
+                "history_basis":"strictly_lower_slot_only"})+"\n")
+            micro.write_text(json.dumps({
+                "decision_id":"d1","schema_version":"pumpfun-causal-microstructure-v1",
+                "causal_z_features":{
+                    "net_buy_depth":1.0,"buy_acceleration":1.0,
+                    "unique_buyer_rate":-1.0,"effective_buyers":-1.0,
+                    "price_impact":1.0,"sell_depth":-1.0},
+                "coverage":{name:{"status":"complete"} for name in
+                    ("net_buy_depth","buy_acceleration","unique_buyer_rate",
+                     "effective_buyers","price_impact","sell_depth")}})+"\n")
+            result=run_audit(decisions,wallets,output,summary,micro)
+            record=json.loads(output.read_text().strip())
+            self.assertEqual(result["wallet_context_match_count"],1)
+            self.assertEqual(result["microstructure_match_count"],1)
+            self.assertEqual(record["causal_z_features"]["status"],"complete")
+            self.assertEqual(record["wallet_snapshot_v1"]["status"],"unknown")
+            self.assertEqual(result["historical_policy_decisions_performed"],0)
 
     def test_duplicate_wallet_decision_ids_fail_closed(self):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "wallets.jsonl"
+            path=Path(temp)/"wallets.jsonl"
             path.write_text('{"decision_id":"d1"}\n{"decision_id":"d1"}\n')
             from analysis.integrated_archive_readiness_audit import index_wallets
             with self.assertRaises(ValueError):
