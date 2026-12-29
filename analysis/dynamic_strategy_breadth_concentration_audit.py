@@ -9,8 +9,13 @@ import argparse
 import json
 import math
 import statistics
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+# Direct execution sets sys.path[0] to analysis/, not the repository root.
+# Add the root so sibling analysis modules resolve in GitHub Actions and locally.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from analysis.dynamic_strategy_selective_replay import _net_bps, _int, _number, read_jsonl
 
