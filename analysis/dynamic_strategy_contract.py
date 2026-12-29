@@ -7,8 +7,10 @@ fail-closed integrity gates plus explicit utility comparisons.
 
 import math
 
-SCHEMA_VERSION = "pumpfun-dynamic-decision-v2"
-POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v2"
+from analysis.dynamic_strategy_market_snapshot import validate_market_state_snapshot
+
+SCHEMA_VERSION = "pumpfun-dynamic-decision-v3"
+POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v3"
 
 ENTRY_ACTIONS = {"enter", "monitor", "abstain", "reject"}
 EXIT_ACTIONS = {"exit", "hold", "abstain", "no_position"}
@@ -194,6 +196,11 @@ def validate_decision_event(record):
     errors.extend(validate_wallet_intelligence_snapshot(
         record.get("wallet_intelligence"), mint=record.get("mint"),
         observed_at_ms=record.get("observed_at_ms"),
+        observed_slot=record.get("observed_slot"),
+    ))
+    errors.extend(validate_market_state_snapshot(
+        record.get("market_state"), mint=record.get("mint"),
+        decision_as_of_ms=record.get("observed_at_ms"),
         observed_slot=record.get("observed_slot"),
     ))
     decision = record.get("decision")
