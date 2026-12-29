@@ -14,8 +14,8 @@ DEFAULT_MAX_ENTRY_AGE_MS = 300_000
 
 _NUMERIC_NONNEGATIVE = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
-    "quote_reserve_raw", "token_reserve_raw",
 }
+_RAW_AMOUNTS = {"quote_reserve_raw", "token_reserve_raw"}
 _SIGNED_INTEGER = {
     "external_net_sol_flow_lamports",
     "recent_5_external_net_sol_flow_lamports",
@@ -73,7 +73,8 @@ def validate_market_state_snapshot(snapshot, *, mint, decision_as_of_ms,
     quote_mint = snapshot.get("quote_asset_mint")
     if not isinstance(quote_mint, str) or not quote_mint.strip():
         errors.append("market_state_quote_asset_missing")
-    if snapshot.get("quote_asset_decimals", 19) > 18:
+    decimals = snapshot.get("quote_asset_decimals")
+    if _uint(decimals) and decimals > 18:
         errors.append("market_state_quote_decimals_invalid")
     if quote_mint == SOL_MINT and snapshot.get("quote_asset_decimals") != 9:
         errors.append("sol_quote_decimals_must_be_nine")
@@ -105,6 +106,11 @@ def validate_market_state_snapshot(snapshot, *, mint, decision_as_of_ms,
         if name in _NUMERIC_NONNEGATIVE:
             if not _finite(value) or float(value) < 0:
                 errors.append("market_feature_nonnegative_invalid:" + name)
+        elif name in _RAW_AMOUNTS:
+            if (not isinstance(value, str) or not value.isascii()
+                    or not value.isdigit() or (len(value) > 1 and value.startswith("0"))
+                    or int(value) > (1 << 64) - 1):
+                errors.append("market_feature_raw_amount_invalid:" + name)
         elif name in _SIGNED_INTEGER:
             if not isinstance(value, int) or isinstance(value, bool):
                 errors.append("market_feature_integer_invalid:" + name)
