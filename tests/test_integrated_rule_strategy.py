@@ -172,5 +172,29 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
         self.assertIn("impulse_continuation", result.get("eligible_entry_families", []))
 
 
+    def test_batch_runner_writes_one_decision_per_input_and_summary(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from analysis.integrated_rule_strategy_batch import run_batch
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "input.jsonl"
+            output = root / "decisions.jsonl"
+            summary = root / "summary.json"
+            source.write_text(json.dumps({
+                "decision_id": "d1", "mint": "mint1",
+                "decision_type": "unknown",
+                "decision_as_of_ms": 1000, "observed_slot": 5,
+            }) + "\\n", encoding="utf-8")
+            result = run_batch(source, output, summary)
+            rows = [json.loads(line) for line in output.read_text().splitlines()]
+            self.assertEqual(result["total_records"], 1)
+            self.assertEqual(result["action_counts"], {"abstain": 1})
+            self.assertEqual(rows[0]["decision"]["reason_codes"], ["decision_type_unknown"])
+            self.assertFalse(result["live_execution_enabled"])
+
+
 if __name__ == "__main__":
     unittest.main()
