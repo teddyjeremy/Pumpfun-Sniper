@@ -103,6 +103,7 @@ class PositionEventReconciliationTests(unittest.TestCase):
             "schema_version": "pumpfun-position-accounting-event-v1",
             "event_type": event_type,
             "status": "confirmed",
+            "commitment": "finalized",
             "provider_id": "accounting-fixture",
             "provider_version": "1",
             "validation_id": "accounting-validation",
