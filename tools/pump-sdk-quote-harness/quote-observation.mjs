@@ -4,16 +4,22 @@ export const WSOL_MINT = "So11111111111111111111111111111111111111112";
 
 export function makeQuoteObservation({
   mint, quoteMint, tokenProgram, curveComplete, mayhemMode, cashbackCoin,
-  slotBefore, slotAfter, buyLamports, buyTokenOut, exactBuyCostLamports,
-  sellTokenIn, sellLamportsOut, sdkVersion = SDK_VERSION,
+  slotBefore, slotAfter, accountHashes, buyLamports, buyTokenOut,
+  exactBuyCostLamports, sellTokenIn, sellLamportsOut, sdkVersion = SDK_VERSION,
 }) {
   const uint = (v) => Number.isSafeInteger(v) && v >= 0;
   const decimal = (v) => typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v);
+  const hash = (v) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
   if ([mint, quoteMint, tokenProgram].some((v) => typeof v !== "string" || !v.trim())) {
     throw new Error("mint_quote_mint_and_token_program_required");
   }
-  if (!uint(slotBefore) || !uint(slotAfter) || slotAfter < slotBefore) {
-    throw new Error("invalid_slot_observation_bounds");
+  if (!uint(slotBefore) || !uint(slotAfter) || slotBefore !== slotAfter) {
+    throw new Error("quote_accounts_not_from_one_bank_context");
+  }
+  if (!accountHashes || !hash(accountHashes.mint) || !hash(accountHashes.bonding_curve)
+      || !hash(accountHashes.global)
+      || (accountHashes.fee_config !== null && !hash(accountHashes.fee_config))) {
+    throw new Error("invalid_account_state_hashes");
   }
   for (const [name, value] of Object.entries({
     buyLamports, buyTokenOut, exactBuyCostLamports, sellTokenIn, sellLamportsOut,
@@ -33,9 +39,9 @@ export function makeQuoteObservation({
     mayhem_mode: Boolean(mayhemMode),
     cashback_coin: Boolean(cashbackCoin),
     rpc_commitment: "confirmed",
-    observation_slot_before: slotBefore,
-    observation_slot_after: slotAfter,
-    context_consistency: "non_atomic_separate_rpc_reads",
+    snapshot_slot: slotBefore,
+    context_consistency: "single_bank_context_getMultipleAccountsInfoAndContext",
+    account_sha256: accountHashes,
     buy: buyLamports == null ? null : {
       quote_input_lamports: buyLamports,
       expected_token_output_raw: buyTokenOut,
@@ -49,11 +55,11 @@ export function makeQuoteObservation({
     execution_cost_evidence_complete: false,
     strategy_authorization: false,
     limitations: [
-      "separate RPC reads are not an atomic bank snapshot",
       "quote is not a transaction simulation or fill",
       "buy and sell observations are not a same-position round trip",
       "network and priority fees, ATA/rent, inclusion and realized slippage are excluded",
       "quote state may change before transaction execution",
+      "same-creation-slot Block0 tax is rejected because signer/execution context is unresolved",
       "non-SOL quote mints and completed curves are unsupported by this harness",
     ],
   };
