@@ -836,5 +836,59 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ledger.close()
 
 
+    def test_first_fill_persists_token_owner_and_program_context(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reservation = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256((
+                "paper-main\\0position\\0" + reservation["reservation_id"]
+            ).encode()).hexdigest()
+            evidence = self.fill_evidence(position_id)
+            ledger.commit_first_fill(reservation_id=reservation["reservation_id"],
+                                     evidence=evidence, now_ms=1100, expected_version=1)
+            row = ledger._connection.execute(
+                "SELECT token_owner,token_program_id FROM positions WHERE position_id=?",
+                (position_id,),
+            ).fetchone()
+            self.assertEqual(row["token_owner"], evidence["token_owner"])
+            self.assertEqual(row["token_program_id"], evidence["token_program_id"])
+            ledger.close()
+
+    def test_v1_schema_migration_preserves_positions_and_fails_closed_for_missing_context(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "ledger.sqlite")
+            ledger = self.make_ledger(path)
+            conn = ledger._connection
+            conn.execute("INSERT INTO reservations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                         ("r1", "paper-main", "q1", "mint1", "sol", '["route"]',
+                          "1000", 100, 200, 0, "committed", "{}", "digest"))
+            conn.execute("INSERT INTO positions (position_id,portfolio_id,reservation_id,mint,quote_mint,route_program_ids_json,stake_lamports,opened_at_ms,status,remaining_token_amount_raw,last_manifest_sha256,last_reconciliation_id,token_owner,token_program_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                         ("p1", "paper-main", "r1", "mint1", "sol", '["route"]',
+                          "1000", 150, "open", None, None, None,
+                          "11111111111111111111111111111111",
+                          "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"))
+            conn.execute("ALTER TABLE positions DROP COLUMN token_program_id")
+            conn.execute("ALTER TABLE positions DROP COLUMN token_owner")
+            conn.execute("UPDATE ledger_meta SET schema_version=1")
+            conn.commit()
+            ledger.close()
+            migrated = self.make_ledger(path)
+            version = migrated._connection.execute(
+                "SELECT schema_version FROM ledger_meta WHERE singleton=1"
+            ).fetchone()[0]
+            row = migrated._connection.execute(
+                "SELECT position_id,token_owner,token_program_id FROM positions WHERE position_id='p1'"
+            ).fetchone()
+            self.assertEqual(version, 2)
+            self.assertEqual(row["position_id"], "p1")
+            self.assertIsNone(row["token_owner"])
+            self.assertIsNone(row["token_program_id"])
+            recovery = migrated.recover()
+            self.assertEqual(recovery["status"], "abstain")
+            self.assertEqual(recovery["position_abstentions"][0]["reason"],
+                             "token_owner_or_program_context_missing")
+            migrated.close()
+
 if __name__ == "__main__":
     unittest.main()
