@@ -45,12 +45,17 @@ def estimate_entry_net_utility(inputs, confidence_multiplier=1.645):
     """
     if not isinstance(inputs, dict):
         return {"status": "abstain", "reason_codes": ["utility_inputs_missing"]}
-    missing = [key for key in REQUIRED if key not in inputs or not _finite(inputs[key])]
+    missing = [key for key in REQUIRED if key not in inputs]
+    invalid_numeric = [key for key in REQUIRED
+                       if key in inputs and not _finite(inputs[key])]
     if not _finite(confidence_multiplier) or confidence_multiplier < 0:
         return {"status": "abstain", "reason_codes": ["confidence_multiplier_invalid"]}
     if missing:
         return {"status": "abstain", "reason_codes": ["utility_inputs_incomplete"],
                 "missing_fields": missing}
+    if invalid_numeric:
+        return {"status": "abstain", "reason_codes": ["utility_input_invalid_type_or_non_finite"],
+                "invalid_fields": invalid_numeric}
     invalid_lamports = [
         key for key in LAMPORT_FIELDS
         if type(inputs[key]) is not int
