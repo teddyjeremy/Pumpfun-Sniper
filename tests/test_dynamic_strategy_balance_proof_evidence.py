@@ -32,7 +32,7 @@ class BalanceProofEvidenceTests(unittest.TestCase):
             "status": "complete", "commitment": "finalized",
             "provider_id": "reviewed-provider", "provider_version": "1",
             "validation_id": "validation-1", "validation_report_sha256": "a" * 64,
-            "proof_id": "proof-1", "position_id": "position-1",
+            "proof_id": "proof-1", "manifest_id": "manifest-1", "position_id": "position-1",
             "mint": account["mint"], "token_owner": account["owner"],
             "token_program_id": account["token_program_id"],
             "observed_at_ms": 100, "expires_at_ms": 300,
