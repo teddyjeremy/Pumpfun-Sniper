@@ -241,16 +241,66 @@ def evaluate_selective_entry(*, market_snapshot, wallet_intelligence_snapshot,
     return result
 
 
-def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
-                                minimum_holdout_mints, **exit_gates):
-    """Compare executable exit-now value with independently supported continuation.
+def validate_exit_quote_evidence(evidence, *, mint, position_id,
+                                  decision_as_of_ms, observed_slot):
+    """Validate an executable/paper exit reference bound to this open position."""
+    errors = []
+    if not isinstance(evidence, dict):
+        return {"status": "abstain", "reason_codes": ["exit_quote_evidence_invalid"]}
+    if evidence.get("schema_version") != "pumpfun-exit-quote-evidence-v1":
+        errors.append("exit_quote_schema_invalid")
+    if evidence.get("mint") != mint:
+        errors.append("exit_quote_mint_mismatch")
+    if evidence.get("position_id") != position_id or not _text(position_id):
+        errors.append("exit_quote_position_mismatch")
+    if (not _uint(evidence.get("as_of_ms"))
+            or evidence.get("as_of_ms") != decision_as_of_ms):
+        errors.append("exit_quote_not_decision_time")
+    if (not _uint(evidence.get("as_of_slot"))
+            or not _uint(observed_slot)
+            or evidence.get("as_of_slot") > observed_slot):
+        errors.append("exit_quote_slot_invalid")
+    if not _text(evidence.get("quote_id")):
+        errors.append("exit_quote_id_missing")
+    if not isinstance(evidence.get("source_manifest_sha256"), str) or not _SHA256.fullmatch(evidence["source_manifest_sha256"]):
+        errors.append("exit_quote_source_manifest_invalid")
+    if evidence.get("quote_basis") not in ("executable_quote_replay", "paper_fill"):
+        errors.append("exit_quote_basis_invalid")
+    if not _finite(evidence.get("exit_now_net_value_bps")):
+        errors.append("exit_quote_net_value_invalid")
+    if errors:
+        return {"status": "abstain", "reason_codes": errors}
+    return {
+        "status": "pass", "reason_codes": ["position_bound_exit_quote_valid"],
+        "exit_now_net_value": float(evidence["exit_now_net_value_bps"]) / 10_000.0,
+        "quote_id": evidence["quote_id"],
+    }
 
-    Emergency invalidation is an exception: it requires an executable exit quote,
-    but must not wait for a continuation estimator to be calibrated.
+
+def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
+                                minimum_holdout_mints, mint=None,
+                                position_id=None, observed_slot=None,
+                                exit_quote_evidence=None, **exit_gates):
+    """Compare continuation with a fresh exit reference bound to mint + position.
+
+    Emergency invalidation bypasses continuation calibration, never quote
+    provenance. No-position decisions do not need an exit quote or estimator.
     """
-    if (exit_gates.get("position_open") is not True
-            or exit_gates.get("emergency_invalidation") is True):
+    if exit_gates.get("position_open") is not True:
         return evaluate_exit(**exit_gates, continuation_utility_lcb=None)
+    quote = validate_exit_quote_evidence(
+        exit_quote_evidence, mint=mint, position_id=position_id,
+        decision_as_of_ms=decision_as_of_ms, observed_slot=observed_slot,
+    )
+    if quote["status"] != "pass":
+        return {"action": "abstain",
+                "reason_codes": ["executable_exit_quote_evidence_invalid", *quote["reason_codes"]]}
+    exit_gates["executable_exit_status"] = "pass"
+    exit_gates["exit_now_net_value"] = quote["exit_now_net_value"]
+    if exit_gates.get("emergency_invalidation") is True:
+        result = evaluate_exit(**exit_gates, continuation_utility_lcb=None)
+        result["exit_quote_id"] = quote["quote_id"]
+        return result
     validation = validate_net_utility_evidence(
         utility_evidence, purpose=CONTINUATION_PURPOSE,
         decision_as_of_ms=decision_as_of_ms,
@@ -264,4 +314,5 @@ def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
         continuation_utility_lcb=validation["lower_bound_bps"] / 10_000.0,
     )
     result["utility_evidence"] = validation
+    result["exit_quote_id"] = quote["quote_id"]
     return result
