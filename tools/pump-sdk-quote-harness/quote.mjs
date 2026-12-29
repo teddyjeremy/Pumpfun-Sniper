@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { Connection, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 const require = createRequire(import.meta.url);
 const {
-  OnlinePumpSdk,
-  getBuyTokenAmountFromSolAmount,
-  getBuySolAmountFromTokenAmount,
+  PUMP_SDK, bondingCurvePda, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA,
+  getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount,
   getSellSolAmountFromTokenAmount,
 } = require("@pump-fun/pump-sdk");
 import { makeQuoteObservation, WSOL_MINT } from "./quote-observation.mjs";
@@ -27,6 +27,7 @@ function amount(value, name) {
   return new BN(value, 10);
 }
 function str(value) { return value === null ? null : value.toString(10); }
+function hash(data) { return createHash("sha256").update(data).digest("hex"); }
 
 async function main() {
   const cli = args(process.argv.slice(2));
@@ -38,23 +39,34 @@ async function main() {
   if (!buyInput && !sellInput) throw new Error("provide_buy_lamports_or_sell_token_units");
 
   const connection = new Connection(rpcUrl, { commitment: "confirmed" });
-  const sdk = new OnlinePumpSdk(connection);
   const mint = new PublicKey(cli.mint);
-  const user = PublicKey.default; // Read-only placeholder; no signer or transaction is created.
-  const slotBefore = await connection.getSlot("confirmed");
-  const mintInfo = await connection.getAccountInfo(mint, "confirmed");
-  if (!mintInfo) throw new Error("mint_account_not_found");
-  const tokenProgram = mintInfo.owner;
-  const [global, feeConfig, state] = await Promise.all([
-    sdk.fetchGlobal(),
-    sdk.fetchFeeConfig(),
-    sdk.fetchBuyState(mint, user, tokenProgram),
-  ]);
-  const slotAfter = await connection.getSlot("confirmed");
-  const curve = state.bondingCurve;
+  const curveAddress = bondingCurvePda(mint);
+  const context = await connection.getMultipleAccountsInfoAndContext(
+    [mint, curveAddress, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA],
+    { commitment: "confirmed" },
+  );
+  const infos = context.value;
+  const [coherentMintInfo, coherentCurveInfo, coherentGlobalInfo, coherentFeeConfigInfo] = infos;
+  if (!coherentMintInfo || !coherentCurveInfo || !coherentGlobalInfo) {
+    throw new Error("required_context_account_missing");
+  }
+  const tokenProgram = coherentMintInfo.owner;
+  const curve = PUMP_SDK.decodeBondingCurve(coherentCurveInfo);
+  const global = PUMP_SDK.decodeGlobal(coherentGlobalInfo);
+  const feeConfig = coherentFeeConfigInfo ? PUMP_SDK.decodeFeeConfig(coherentFeeConfigInfo) : null;
+
   if (curve.quoteMint.toBase58() !== WSOL_MINT) throw new Error("unsupported_non_sol_quote_mint");
   if (curve.complete) throw new Error("curve_complete_migration_path_not_supported");
   if (curve.isCashbackCoin) throw new Error("cashback_coin_not_supported_by_this_harness");
+  if (!curve.createdAtSlot || !BN.isBN(curve.createdAtSlot)) {
+    throw new Error("curve_creation_slot_unavailable_block0_tax_cannot_be_ruled_out");
+  }
+  if (curve.createdAtSlot.eq(new BN(context.context.slot))) {
+    throw new Error("same_creation_slot_block0_tax_and_signer_context_unresolved");
+  }
+  if (curve.createdAtSlot.gt(new BN(context.context.slot))) {
+    throw new Error("curve_creation_slot_after_snapshot_invalid");
+  }
 
   let buyTokenOut = null;
   let exactBuyCost = null;
@@ -80,9 +92,16 @@ async function main() {
     mint: mint.toBase58(), quoteMint: curve.quoteMint.toBase58(),
     tokenProgram: tokenProgram.toBase58(), curveComplete: curve.complete,
     mayhemMode: curve.isMayhemMode, cashbackCoin: curve.isCashbackCoin,
-    slotBefore, slotAfter, buyLamports: str(buyInput),
-    buyTokenOut: str(buyTokenOut), exactBuyCostLamports: str(exactBuyCost),
-    sellTokenIn: str(sellInput), sellLamportsOut: str(sellLamportsOut),
+    slotBefore: context.context.slot, slotAfter: context.context.slot,
+    accountHashes: {
+      mint: hash(coherentMintInfo.data),
+      bonding_curve: hash(coherentCurveInfo.data),
+      global: hash(coherentGlobalInfo.data),
+      fee_config: coherentFeeConfigInfo ? hash(coherentFeeConfigInfo.data) : null,
+    },
+    buyLamports: str(buyInput), buyTokenOut: str(buyTokenOut),
+    exactBuyCostLamports: str(exactBuyCost), sellTokenIn: str(sellInput),
+    sellLamportsOut: str(sellLamportsOut),
   });
   process.stdout.write(JSON.stringify(observation, null, 2) + "\n");
 }
