@@ -1,6 +1,9 @@
 export const OBSERVATION_SCHEMA = "pumpfun-sdk-live-quote-observation-v1";
 export const SDK_VERSION = "4.3.2";
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
+export const NATIVE_SOL_MINT = "11111111111111111111111111111111";
+export const SOL_QUOTE_MINTS = Object.freeze([NATIVE_SOL_MINT, WSOL_MINT]);
+export const isSupportedSolQuoteMint = (mint) => SOL_QUOTE_MINTS.includes(mint);
 
 export function makeQuoteObservation({
   mint, quoteMint, tokenProgram, curveComplete, mayhemMode, cashbackCoin,
@@ -60,7 +63,7 @@ export function makeQuoteObservation({
       "network and priority fees, ATA/rent, inclusion and realized slippage are excluded",
       "quote state may change before transaction execution",
       "same-creation-slot Block0 tax is rejected because signer/execution context is unresolved",
-      "non-SOL quote mints and completed curves are unsupported by this harness",
+      "non-SOL quote mints and completed curves are unsupported by this harness; native SOL system-program and wrapped-SOL quote mints are accepted",
     ],
   };
 }
