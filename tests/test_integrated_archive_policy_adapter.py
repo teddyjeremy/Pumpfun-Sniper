@@ -44,13 +44,13 @@ class IntegratedArchivePolicyAdapterTests(unittest.TestCase):
             paths["decisions"].write_text(json.dumps({
                 "decision_id":"d1","mint":"mint-A","session_id":"s",
                 "as_of_chain_component_id":"shared-component",
-                "as_of_chain_position":0,"features":{}})+"\\n")
-            paths["wallets"].write_text(json.dumps({"decision_id":"d1"})+"\\n")
-            paths["states"].write_text("\\n".join(json.dumps(row) for row in [
+                "as_of_chain_position":0,"features":{}})+"\n")
+            paths["wallets"].write_text(json.dumps({"decision_id":"d1"})+"\n")
+            paths["states"].write_text("\n".join(json.dumps(row) for row in [
                 {"mint":"mint-B","chain_component_id":"shared-component",
                  "chain_position":0,"post_virtual_sol_reserves":111},
                 {"mint":"mint-A","chain_component_id":"shared-component",
-                 "chain_position":0,"post_virtual_sol_reserves":222}])+"\\n")
+                 "chain_position":0,"post_virtual_sol_reserves":222}])+"\n")
             paths["trades"].write_text("")
             paths["launches"].write_text("")
             paths["micro"].write_text("")
