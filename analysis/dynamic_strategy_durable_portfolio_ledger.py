@@ -1475,6 +1475,13 @@ class DurablePortfolioLedger:
                 invalid_manifest_reasons[row["manifest_id"]] = (
                     str(exc) or "manifest_revalidation_failed"
                 )
+                position = position_by_id.get(row["position_id"])
+                if position is not None and position["status"] != "closed":
+                    evidence_abstentions.append({
+                        "position_id": row["position_id"],
+                        "evidence": "position_manifest",
+                        "reason": invalid_manifest_reasons[row["manifest_id"]],
+                    })
 
         valid_reconciliation_ids = set()
         valid_reconciliation_rows = {}
@@ -1532,6 +1539,13 @@ class DurablePortfolioLedger:
                 invalid_reconciliation_reasons[row["reconciliation_id"]] = (
                     str(exc) or "balance_proof_revalidation_failed"
                 )
+                position = position_by_id.get(row["position_id"])
+                if position is not None and position["status"] != "closed":
+                    evidence_abstentions.append({
+                        "position_id": row["position_id"],
+                        "evidence": "balance_proof",
+                        "reason": invalid_reconciliation_reasons[row["reconciliation_id"]],
+                    })
 
         active_position_count = len(positions)
         # A closed status is not sufficient to release capacity. Recovery
