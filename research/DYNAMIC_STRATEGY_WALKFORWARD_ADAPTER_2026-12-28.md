@@ -53,3 +53,10 @@ Tests cover:
 No calibrated utility estimator or complete historical per-snapshot security/sellability/execution/portfolio context is wired into the archived walk-forward manifest. Existing historical runs should abstain. This is intended.
 
 Do not calibrate on Session 6 or infer profitability from the legacy TP/SL ledger. No RPC collection, historical backfill, wallet signing, live trading, deployment, or Session 6 access is authorized.
+
+
+## Lamport amount validation hardening (2026-12-29)
+
+The utility estimator now treats entry/exit network fees and stake as exact Solana lamport quantities: Python integers only, booleans and floats rejected, network fees non-negative, stake positive, and every amount bounded by the Solana `u64` maximum. Fractional lamports and out-of-range amounts abstain instead of being converted to floats. Numeric finiteness checks also catch overflow from extremely large integers rather than raising during validation.
+
+This validates units and numeric ranges only. It does not establish the provenance or correctness of network fee estimates, priority fees, impact, slippage, delay, gross-edge forecasts, or uncertainty. Those upstream values still require independent evidence and approval; the gate-provider registry remains empty.
