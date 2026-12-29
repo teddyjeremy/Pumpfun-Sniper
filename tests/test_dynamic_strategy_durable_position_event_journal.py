@@ -35,6 +35,18 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             except FileNotFoundError:
                 pass
 
+
+    @staticmethod
+    def manifest(*events):
+        return [
+            {
+                "provider_id": event["provider_id"],
+                "provider_version": event["provider_version"],
+                "event_id": event["event_id"],
+            }
+            for event in events
+        ]
+
     def approved(self):
         return patch.dict(
             evidence_contract.APPROVED_POSITION_EVENT_PROVIDERS,
@@ -82,7 +94,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             journal.close()
 
             recovered = DurablePositionEventJournal(self.path)
-            result = recovered.reconcile(expected_position=self.expected)
+            result = recovered.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(*events))
             self.assertEqual(result["status"], "pass")
             self.assertEqual(result["remaining_token_amount_raw"], 750)
             self.assertEqual(result["position_status"], "open")
@@ -124,7 +136,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 self.assertEqual(
                     sorted(result["idempotent_count"] for result in results), [0, 1]
                 )
-                recovered = first.reconcile(expected_position=self.expected)
+                recovered = first.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
                 self.assertEqual(recovered["durable_event_count"], 1)
             finally:
                 first.close()
@@ -140,7 +152,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             result = journal.append_batch(
                 [changed], expected_position=self.expected, accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected)
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
         self.assertEqual(result["reason"], "event_identity_payload_conflict")
         self.assertEqual(recovered["filled_token_amount_raw"], 100)
 
@@ -152,7 +164,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 [first, conflicting], expected_position=self.expected,
                 accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected)
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first))
         self.assertEqual(result["reason"], "event_execution_coordinate_conflict")
         self.assertEqual(recovered["reason"], "events_missing")
 
@@ -165,7 +177,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 [first, second], expected_position=self.expected,
                 accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected)
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, conflicting))
         self.assertEqual(result["reason"], "accounting_event_validation_failed")
         self.assertEqual(recovered["reason"], "events_missing")
 
@@ -179,7 +191,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 "UPDATE position_events SET payload_json=? WHERE event_id=?",
                 (json.dumps({"tampered": True}), "fill-a"),
             )
-            result = journal.reconcile(expected_position=self.expected)
+            result = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, second))
         self.assertEqual(result["reason"], "journal_payload_integrity_failure")
 
 
@@ -193,13 +205,36 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             appended = journal.append_batch(
                 [event], expected_position=self.expected, accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected)
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
         self.assertEqual(appended["status"], "pass")
         self.assertEqual(recovered["status"], "pass")
         self.assertEqual(recovered["last_execution_order"], [
             (1 << 64) - 1, (1 << 64) - 1, (1 << 64) - 2,
             (1 << 64) - 3, (1 << 64) - 4,
         ])
+
+    def test_incomplete_manifest_abstains_instead_of_reconstructing_partial_state(self):
+        fill = self.event("fill-a", "fill", slot=10, token=1000, quote=500)
+        close = self.event("close-a", "close", slot=11, token=250, quote=120)
+        with self.approved(), DurablePositionEventJournal(self.path) as journal:
+            journal.append_batch(
+                [fill], expected_position=self.expected, accepted_at_ms=100,
+            )
+            result = journal.reconcile(
+                expected_position=self.expected,
+                expected_event_identities=self.manifest(fill, close),
+            )
+        self.assertEqual(result["status"], "abstain")
+        self.assertEqual(result["reason"], "event_manifest_storage_mismatch")
+
+    def test_missing_manifest_abstains(self):
+        fill = self.event("fill-a", "fill", slot=10)
+        with self.approved(), DurablePositionEventJournal(self.path) as journal:
+            journal.append_batch(
+                [fill], expected_position=self.expected, accepted_at_ms=100,
+            )
+            result = journal.reconcile(expected_position=self.expected)
+        self.assertEqual(result["reason"], "complete_event_manifest_required")
 
     def test_provider_revocation_aborts_recovery(self):
         event = self.event("fill-a", "fill", slot=10)
@@ -210,7 +245,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 )
         with patch.dict(evidence_contract.APPROVED_POSITION_EVENT_PROVIDERS, {}, clear=True):
             with DurablePositionEventJournal(self.path) as journal:
-                result = journal.reconcile(expected_position=self.expected)
+                result = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
         self.assertEqual(result["reason"], "journal_event_revalidation_failed")
         self.assertEqual(result["event_reason"], "accounting_event_provider_not_approved")
 
