@@ -302,9 +302,10 @@ def evaluate_flow_exhaustion(*, evidence, mint, position_id,
         value = evidence.get(field)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             errors.append(field + "_invalid")
+    if (evidence.get("chain_component_id") != evidence.get("entry_chain_component_id")):
+        errors.append("flow_exit_chain_component_mismatch")
     if (isinstance(evidence.get("chain_position"), int)
             and isinstance(evidence.get("entry_chain_position"), int)
-            and evidence["chain_component_id"] == evidence["entry_chain_component_id"]
             and evidence["chain_position"] <= evidence["entry_chain_position"]):
         errors.append("flow_exit_not_after_entry")
     if evidence.get("window_event_count") != 5:
