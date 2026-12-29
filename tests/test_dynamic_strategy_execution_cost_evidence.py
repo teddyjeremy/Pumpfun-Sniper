@@ -42,6 +42,7 @@ def fixture():
     return {
         "schema_version": "pumpfun-execution-cost-evidence-v1",
         "mint": "Mint111", "quote_mint": "So111",
+        "stake_lamports": 1_000_000,
         "route_program_ids": ["Router111", "Pool111"],
         "snapshot_ms": 123456,
         "provider_id": "fixture-provider", "provider_version": "1",
