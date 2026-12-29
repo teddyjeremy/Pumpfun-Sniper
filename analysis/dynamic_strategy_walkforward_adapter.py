@@ -297,18 +297,16 @@ def evaluate_snapshot_entry_with_reservation(
         route_program_ids=execution.get("route_program_ids"), now_ms=now_ms,
     )
     if verified.get("status") != "pass":
-        current = reservation_controller.snapshot(now_ms=now_ms)
         reservation_controller.release(
             reservation_id=reserved["reservation_id"],
-            expected_version=current["portfolio_version"], now_ms=now_ms,
+            expected_version=None, now_ms=now_ms,
         )
         return abstain("portfolio_reservation_verification_failed", verified)
 
     def release_reservation():
-        current = reservation_controller.snapshot(now_ms=now_ms)
         reservation_controller.release(
             reservation_id=reserved["reservation_id"],
-            expected_version=current["portfolio_version"], now_ms=now_ms,
+            expected_version=None, now_ms=now_ms,
         )
 
     final_row = copy.deepcopy(row)
