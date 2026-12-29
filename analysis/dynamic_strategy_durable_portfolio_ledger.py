@@ -485,7 +485,8 @@ class DurablePortfolioLedger:
                 raise LedgerReservationError("reservation_not_active")
             if reservation["expires_at_ms"] < now_ms:
                 raise LedgerReservationError("reservation_expired")
-            if evidence.get("stake_lamports") != int(reservation["stake_lamports"]):
+            if (not _exact_int(evidence.get("stake_lamports"), minimum=1)
+                    or evidence["stake_lamports"] != int(reservation["stake_lamports"])):
                 raise LedgerReservationError("fill_stake_binding_mismatch")
 
             route_json = reservation["route_program_ids_json"]
