@@ -256,7 +256,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             wallets.write_text(json.dumps({"decision_id": "d1"}) + "\n")
             trades.write_text(json.dumps({
                 "mint": mint, "signature": "sig1", "instruction_index": 2,
-                "inner_instruction_index": 0, "slot": 100,
+                "inner_instruction_index": 1, "slot": 100,
                 "transaction_fee_lamports": 5000}) + "\n")
             run_audit(decisions, wallets, output, summary, trade_events_path=trades)
             row = json.loads(output.read_text().strip())
