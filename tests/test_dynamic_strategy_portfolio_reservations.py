@@ -9,6 +9,7 @@ from analysis.dynamic_strategy_portfolio_reservations import (
 class PortfolioReservationTests(unittest.TestCase):
     def make_controller(self, **overrides):
         values = {
+            "portfolio_id": "paper-portfolio",
             "max_open_positions": 2,
             "max_total_stake_lamports": 100,
             "max_position_stake_lamports": 80,
@@ -49,6 +50,14 @@ class PortfolioReservationTests(unittest.TestCase):
                          second["reservation"]["reservation_id"])
         self.assertEqual(second["reason"], "idempotent_retry_reserved")
         self.assertEqual(controller.snapshot(now_ms=101)["reserved_count"], 1)
+
+    def test_controller_rejects_another_portfolio_identity(self):
+        controller = self.make_controller()
+        result = controller.reserve(
+            portfolio_id="different-portfolio", request_id="r1", mint="mint-a",
+            stake_lamports=10, expected_version=0, now_ms=100, ttl_ms=50,
+        )
+        self.assertEqual(result["reason"], "portfolio_identity_mismatch")
 
     def test_same_request_with_different_payload_is_rejected(self):
         controller = self.make_controller()
