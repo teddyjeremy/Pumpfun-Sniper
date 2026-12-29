@@ -1,9 +1,9 @@
-"""Pure accounting for ordered, pre-validated partial position events.
+"""Evidence-gated accounting for ordered partial position events.
 
-This module does not validate provider evidence, fetch chain data, or mutate the
-portfolio reservation controller. Its input must already have passed an
-independent event-evidence validator. It exists to specify cumulative exposure
-accounting without prematurely wiring partial events into capacity release.
+The evidence wrapper validates provider approval, position bindings, finalized
+commitment and explicit execution coordinates before calling the pure
+accounting function. This module does not fetch chain data or mutate the
+portfolio reservation controller.
 """
 from __future__ import annotations
 
