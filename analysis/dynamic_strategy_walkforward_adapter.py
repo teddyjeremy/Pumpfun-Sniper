@@ -216,8 +216,8 @@ def evaluate_snapshot_entry_with_reservation(
         return {"action": "abstain", "reason_codes": [reason],
                 "details": details, "utility": None}
 
-    if reservation_controller is None:
-        return abstain("portfolio_controller_missing")
+    if type(reservation_controller) is not PortfolioReservationController:
+        return abstain("portfolio_controller_missing_or_untrusted")
     if not isinstance(row, dict) or not isinstance(row.get("execution_context"), dict):
         return abstain("execution_context_missing")
     execution = row["execution_context"]
