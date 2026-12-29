@@ -1,5 +1,10 @@
 # Pumpfun-Sniper
 
+## Consolidated research evidence
+
+The cross-project experiment register documents findings from `entry-and-exit`, `scalping-bot`, `pumpfun-paper-trader`, the current research history, and the no-repeat experiment matrix: [Cross-project experiment evidence register](research/CROSS_PROJECT_EXPERIMENT_EVIDENCE_REGISTER_2026-12-29.md).
+
+
 ## Current research status — 2026-12-27
 
 Five chronological collection sessions are archived. Two sessions (Dec 25 and Dec 26) have longer full-lifecycle tapes and have now been replayed with the committed matched dynamic-exit evaluator. **No profitable or production-ready strategy has been validated.** Research remains offline/paper-replay only; no wallet signing or live trades.
