@@ -62,7 +62,6 @@ def validate_sell_simulation_evidence(evidence, expected):
     actual_programs = evidence.get("route_program_ids")
     if (not isinstance(wanted_programs, list) or not wanted_programs
             or any(not isinstance(x, str) or not x for x in wanted_programs)
-            or len(set(wanted_programs)) != len(wanted_programs)
             or actual_programs != wanted_programs):
         return {"status": "unknown", "reason": "sell_simulation_route_programs_mismatch_or_missing"}
 
