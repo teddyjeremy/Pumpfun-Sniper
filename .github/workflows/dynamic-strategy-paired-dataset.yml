@@ -69,6 +69,8 @@ jobs:
             --decisions paired-causal-run13/decision_examples.jsonl \
             --wallets paired-causal-run13/wallet_intelligence.jsonl \
             --chain-states paired-causal-run13/chain_states.jsonl \
+            --trade-events "${{ steps.run13.outputs.trades }}" \
+            --launches "${{ steps.run13.outputs.launches }}" \
             --output paired-causal-run13/integrated_policy_evidence_map.jsonl \
             --summary paired-causal-run13/integrated_policy_evidence_map.summary.json
       - name: Replay selective Run13 entries and event-driven exits
@@ -157,6 +159,8 @@ jobs:
             --decisions paired-causal-session5/decision_examples.jsonl \
             --wallets paired-causal-session5/wallet_intelligence.jsonl \
             --chain-states paired-causal-session5/chain_states.jsonl \
+            --trade-events "${{ steps.session5.outputs.trades }}" \
+            --launches "${{ steps.session5.outputs.launches }}" \
             --output paired-causal-session5/integrated_policy_evidence_map.jsonl \
             --summary paired-causal-session5/integrated_policy_evidence_map.summary.json
       - name: Replay selective Session5 entries and event-driven exits
