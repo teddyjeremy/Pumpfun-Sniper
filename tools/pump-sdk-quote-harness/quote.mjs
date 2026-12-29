@@ -99,16 +99,45 @@ async function main() {
       bondingCurve: curve, amount: sellInput,
     });
   }
+  let snapshotBlockhash = null;
+  let snapshotBlockhashStatus = "unavailable";
+  try {
+    const block = await connection.getBlock(context.context.slot, {
+      commitment: "confirmed", transactionDetails: "none", rewards: false,
+      maxSupportedTransactionVersion: 0,
+    });
+    if (typeof block?.blockhash === "string" && block.blockhash.length > 0) {
+      snapshotBlockhash = block.blockhash;
+      snapshotBlockhashStatus = "available";
+    } else {
+      snapshotBlockhashStatus = "block_not_returned";
+    }
+  } catch {
+    snapshotBlockhashStatus = "rpc_error";
+  }
+
+  const accountHashes = {
+    mint: hash(mintInfo.data),
+    bonding_curve: hash(curveInfo.data),
+    global: hash(globalInfo.data),
+    fee_config: feeConfigInfo ? hash(feeConfigInfo.data) : null,
+  };
+  const accountState = {
+    mint: { owner: mintInfo.owner.toBase58(), data_base64: mintInfo.data.toString("base64"), sha256: accountHashes.mint },
+    bonding_curve: { owner: curveInfo.owner.toBase58(), data_base64: curveInfo.data.toString("base64"), sha256: accountHashes.bonding_curve },
+    global: { owner: globalInfo.owner.toBase58(), data_base64: globalInfo.data.toString("base64"), sha256: accountHashes.global },
+    fee_config: feeConfigInfo ? {
+      owner: feeConfigInfo.owner.toBase58(),
+      data_base64: feeConfigInfo.data.toString("base64"),
+      sha256: accountHashes.fee_config,
+    } : null,
+  };
   const observation = makeQuoteObservation({
     mint: mint.toBase58(), quoteMint: curve.quoteMint.toBase58(),
     tokenProgram: tokenProgram.toBase58(), curveComplete: curve.complete,
     mayhemMode: curve.isMayhemMode, cashbackCoin: curve.isCashbackCoin,
     slotBefore: context.context.slot, slotAfter: context.context.slot,
-    accountHashes: {
-      mint: hash(mintInfo.data), bonding_curve: hash(curveInfo.data),
-      global: hash(globalInfo.data),
-      fee_config: feeConfigInfo ? hash(feeConfigInfo.data) : null,
-    },
+    accountHashes, accountState, snapshotBlockhash, snapshotBlockhashStatus,
     buyLamports: str(buyInput), buyTokenOut: str(buyTokenOut),
     exactBuyCostLamports: str(exactBuyCost), sellTokenIn: str(sellInput),
     sellLamportsOut: str(sellLamportsOut),
