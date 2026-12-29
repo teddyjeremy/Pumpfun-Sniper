@@ -9,6 +9,7 @@ import math
 
 from analysis.dynamic_strategy_contract import evaluate_entry
 from analysis.dynamic_strategy_utility import estimate_entry_net_utility
+from analysis.dynamic_strategy_execution_cost_evidence import validate_execution_cost_evidence
 
 GROSS_EDGE_FORECAST_SCHEMA = "pumpfun-gross-edge-forecast-v1"
 STRATEGY_GATE_EVIDENCE_SCHEMA = "pumpfun-strategy-gate-evidence-v1"
@@ -20,6 +21,10 @@ APPROVED_GROSS_EDGE_MODELS = {}
 # A provider may be added only after its security, sellability, execution-cost,
 # and atomic portfolio-capacity outputs have independent validation.
 APPROVED_STRATEGY_GATE_PROVIDERS = {}
+
+# Empty until a cost provider is independently benchmarked against executable
+# quotes/measurements and its validation report is reviewed.
+APPROVED_EXECUTION_COST_PROVIDERS = {}
 
 
 def _valid_gross_edge_forecast(forecast, utility_inputs, row):
@@ -111,6 +116,22 @@ def _valid_strategy_gate_evidence(evidence, row):
     return True, None
 
 
+def _valid_execution_cost_evidence(evidence, utility_inputs, row):
+    expected = row.get("execution_context")
+    result = validate_execution_cost_evidence(evidence, utility_inputs, expected)
+    if result.get("status") != "pass":
+        return False, result.get("reason", "execution_cost_evidence_invalid")
+    approval = APPROVED_EXECUTION_COST_PROVIDERS.get(
+        (result["provider_id"], result["provider_version"])
+    )
+    if not isinstance(approval, dict):
+        return False, "execution_cost_provider_not_in_approved_registry"
+    for key in ("validation_id", "validation_report_sha256"):
+        if result.get(key) != approval.get(key):
+            return False, "execution_cost_provider_validation_not_approved"
+    return True, None
+
+
 def evaluate_snapshot_entry(row, regime_state):
     context = row.get("strategy_context")
     if not isinstance(context, dict):
@@ -123,12 +144,18 @@ def evaluate_snapshot_entry(row, regime_state):
             context.get("gross_edge_forecast"), utility_inputs, row
         )
         if valid_forecast:
-            utility_result = estimate_entry_net_utility(
-                utility_inputs,
-                confidence_multiplier=context.get("confidence_multiplier", 1.645),
+            valid_costs, cost_error = _valid_execution_cost_evidence(
+                context.get("execution_cost_evidence"), utility_inputs, row
             )
-            if utility_result.get("status") == "pass":
-                utility = utility_result["net_utility_lcb_return"]
+            if valid_costs:
+                utility_result = estimate_entry_net_utility(
+                    utility_inputs,
+                    confidence_multiplier=context.get("confidence_multiplier", 1.645),
+                )
+                if utility_result.get("status") == "pass":
+                    utility = utility_result["net_utility_lcb_return"]
+            else:
+                utility_result = {"status": "abstain", "reason_codes": [cost_error]}
         else:
             utility_result = {"status": "abstain", "reason_codes": [forecast_error]}
     elif "entry_utility_lcb" in context:
