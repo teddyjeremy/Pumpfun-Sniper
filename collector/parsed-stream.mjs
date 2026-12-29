@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { creatorUpdateObservation } from "./creator-updates.mjs";
 import { transactionMetadata } from "./transaction-metadata.mjs";
+import { scheduleLaunchDecision } from "./launch-decision-timer.mjs";
 
 const apiKey = process.env.HELIUS_API_KEY;
 if (!apiKey) {
@@ -31,6 +32,10 @@ const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_reject
 function evaluateLaunch(state) {
   if (state.decided) return;
   state.decided = true;
+  if (state.decisionTimer) {
+    clearTimeout(state.decisionTimer);
+    state.decisionTimer = null;
+  }
   const rule = collectionFilter.entry_signal;
   state.passed = state.buyTransactions >= rule.successful_buy_transactions_min && state.buyers.size >= rule.distinct_buyers_min && state.sellTransactions <= rule.successful_sell_transactions_max;
   filterStats.launches_evaluated++;
@@ -279,7 +284,19 @@ function recordNotification(message) {
   };
   if (launch?.mint) {
     const mayhemMode = launch.is_mayhem_mode;
-    launchStates.set(launch.mint, { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode });
+    const launchState = { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
+    launchStates.set(launch.mint, launchState);
+    // Evaluate at the fixed decision boundary even if no later transaction arrives.
+    // A short grace lets notifications received at the 2-second boundary finish processing;
+    // events received after the configured window are still excluded by the elapsed check below.
+    if (Date.parse(receivedAt) <= collectionDeadline.getTime()) {
+      launchState.decisionTimer = scheduleLaunchDecision(
+        launchState,
+        collectionFilter.entry_signal.decision_time_ms,
+        evaluateLaunch,
+        50
+      );
+    }
     if (mayhemMode === true) {
       filterStats.mayhem_launches_excluded++;
       stats.mayhem_launches_excluded = filterStats.mayhem_launches_excluded;
@@ -573,6 +590,10 @@ function writeStatus(phase) {
 async function shutdown(reason) {
   if (stopping) return;
   stopping = true;
+  for (const state of launchStates.values()) {
+    if (state.decisionTimer) clearTimeout(state.decisionTimer);
+    state.decisionTimer = null;
+  }
   acceptingNotifications = false;
   clearTimeout(ackTimer);
   clearInterval(watchdogTimer);
