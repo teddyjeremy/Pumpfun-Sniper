@@ -33,8 +33,10 @@ The closure tests use isolated fixture providers with test-only approvals. Passi
 
 ## Validation status
 
-The first workflow run for this implementation failed: it exposed an invalid placeholder mint in the new closure fixtures and a legacy test using positional insertion against the expanded positions schema. Both fixtures have since been corrected and additional stale-proof/identity tests added. A fresh CI run against the corrected branch head is still required; do not treat the earlier failed run as validation.
+The first workflow run exposed an invalid placeholder mint in the new closure fixtures and a legacy test using positional insertion against the expanded positions schema. Both fixtures were corrected. The corrected collector workflow run 52505078081 on commit 31078abbd6e029bf068a16871f84ffa64af18d98 passed 547 tests (5 skipped), including the new zero-balance closure, stale-proof, rollback, and tampered-closure recovery tests. The paired Run13/Session5 workflow was not part of that successful test job.
 
-The paired Run13/Session5 dataset workflow was cancelled in that run, and all archive replay steps were skipped. No new market-data collection or archive replay is claimed.
+The PR-triggered bounded security fixture workflows re-decoded existing artifacts only. Their new RPC capture steps were skipped. The bounded pool-history fetch step was also skipped. No new RPC request, account enumeration, historical collection or archive replay is claimed.
+
+A separate ledger-only validation workflow was added, and the paired Run13/Session5 workflow was changed to manual `workflow_dispatch` only so future ledger-only PR changes cannot launch an archive replay automatically. Two earlier paired-dataset workflow runs (52505078071 and 52505299788) were already queued before that trigger change; the connected GitHub actions tools do not expose cancellation. They must be manually cancelled in the Actions UI before they start, because their workflow definition includes archived Run13/Session5 dataset replay. No completion or replay is claimed for either pending run.
 
 PR #46 remains open, draft, and unmerged. Session6 remains sealed. Existing Run13 and earlier archives are unchanged.
