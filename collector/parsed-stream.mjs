@@ -115,9 +115,15 @@ function now() { return new Date().toISOString(); }
 function extendTailForLaunch(state) {
   if (tradeEventCaptureSeconds === 0 || state.mayhemMode !== false || state.startedAt > collectionDeadline.getTime()) return;
   const captureDeadline = state.startedAt + tradeEventCaptureMs;
-  if (captureDeadline > latestLaunchCaptureDeadlineMs) {
-    latestLaunchCaptureDeadlineMs = captureDeadline;
-    tailDeadline = new Date(Math.max(collectionDeadline.getTime(), latestLaunchCaptureDeadlineMs) + 10000);
+  if (captureDeadline <= Date.now() || captureDeadline <= latestLaunchCaptureDeadlineMs) return;
+  latestLaunchCaptureDeadlineMs = captureDeadline;
+  tailDeadline = new Date(Math.max(collectionDeadline.getTime(), latestLaunchCaptureDeadlineMs) + 10000);
+  if (tailTimer && Date.now() >= collectionDeadline.getTime()) {
+    clearTimeout(tailTimer);
+    tailTimer = setTimeout(() => {
+      acceptingNotifications = false;
+      void shutdown("duration_complete_with_capture_tail");
+    }, Math.max(0, tailDeadline.getTime() - Date.now()));
   }
 }
 function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
@@ -597,6 +603,7 @@ function writeStatus(phase) {
     elapsed_seconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
     collection_deadline_at: collectionDeadline.toISOString(),
     tail_deadline_at: tailDeadline.toISOString(),
+    latest_launch_capture_deadline_at: latestLaunchCaptureDeadlineMs ? new Date(latestLaunchCaptureDeadlineMs).toISOString() : null,
     last_delivered_slot: lastDeliveredSlot,
     notification_silence_seconds: Math.round((Date.now() - lastNotificationMs) / 1000),
     subscription_id: subscriptionId,
