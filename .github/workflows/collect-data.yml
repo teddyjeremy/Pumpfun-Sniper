@@ -17,9 +17,9 @@ on:
           - parsed
           - standard
       trade_event_capture_seconds:
-        description: "0 = retain until session end; otherwise capture 10–1800 seconds after each launch and keep the stream open until the last eligible mint finishes. No extra Helius requests."
+        description: "Capture each eligible normal-mode mint for 30 minutes after launch; the collector keeps running until the last eligible mint finishes."
         required: true
-        default: "0"
+        default: "1800"
         type: string
 
 permissions:
