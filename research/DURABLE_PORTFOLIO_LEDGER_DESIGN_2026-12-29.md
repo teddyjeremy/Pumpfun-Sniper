@@ -262,3 +262,24 @@ support subsequent partial fills, close events, complete event manifests,
 independent token-balance proofs, position closure, or capacity release. An
 open position continues to make recovery abstain and retain its full stake
 allocation. No live order submission or wallet signing is present.
+
+
+## Implementation checkpoint 4: atomic subsequent event ingestion
+
+Implemented in analysis/dynamic_strategy_durable_portfolio_ledger.py as append_position_event(..., expected_version).
+
+The operation now:
+- accepts one additional finalized fill or close accounting event for an existing open position; it does not yet accept multi-event batches;
+- validates provider approval, position/mint/quote/route binding, finalized commitment, timestamps, exact integer amounts and execution coordinates;
+- reloads and revalidates all previously stored events, then recomputes exposure over the complete event set sorted by slot, transaction index, instruction index, inner-instruction index and event index—not receipt order;
+- rejects oversells, duplicate event identity with altered payload, and execution-coordinate collisions;
+- atomically inserts the event and durable identity claim, updates the derived remaining token amount, and increments portfolio version exactly once;
+- treats exact payload retries as idempotent without a version increment;
+- rolls back event, claim, exposure and version together on injected failure;
+- retains the position as open and keeps its full original stake allocation even when event arithmetic reaches zero.
+
+Eight focused tests were added for partial fill/close accounting, exact retry, oversell rejection, zero-exposure non-closure, crash rollback, changed-payload identity reuse, out-of-order receipt versus chain execution order, and two independent SQLite connections competing on the same expected version.
+
+**Validation status:** these new tests and the complete repository suite have not yet been confirmed by a GitHub Actions run. Do not describe this checkpoint as CI-validated until a run against the current branch head completes.
+
+**Remaining blockers:** no production provider is approved; no multi-event batch API, complete finalized event manifest, independent finalized token-balance proof, manifest acceptance, position closure, capacity release, adapter integration, RPC access or live execution is implemented or authorized.
