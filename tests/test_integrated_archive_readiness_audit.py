@@ -14,7 +14,8 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             "features": {"market_cap_usd": 7500.0, "external_net_sol": 0.5, "unique_external_buyers": 3},
         }, {})
         self.assertEqual(row["market_snapshot_v1"]["status"], "partial")
-        self.assertNotIn("market_cap_usd", row["market_snapshot_v1"]["missing"])\n        self.assertIn("market_cap_usd", row["market_snapshot_v1"]["present"])
+        self.assertNotIn("market_cap_usd", row["market_snapshot_v1"]["missing"])
+        self.assertIn("market_cap_usd", row["market_snapshot_v1"]["present"])
         self.assertEqual(row["wallet_snapshot_v1"]["status"], "unknown")
         self.assertEqual(row["decision_authorization"], "not_evaluated")
         self.assertFalse(row["historical_policy_decision_performed"])
