@@ -138,6 +138,8 @@ class PositionEventReconciliationTests(unittest.TestCase):
     def test_evidence_wrapper_validates_then_reconciles_partial_events(self):
         expected = {"position_id": "position-a", "mint": "mint-a",
                     "quote_mint": "So111",
+                    "token_owner": "11111111111111111111111111111111",
+                    "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
                     "route_program_ids": ["Router111", "Pool111"]}
         events = [
             self.accounting_evidence("fill-a", "fill", slot=10, token=100, quote=50),
