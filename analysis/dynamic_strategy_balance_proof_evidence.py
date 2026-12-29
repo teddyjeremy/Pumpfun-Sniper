@@ -155,6 +155,7 @@ def validate_balance_proof(evidence, expected, *, now_ms):
         "provider_id": evidence["provider_id"],
         "provider_version": evidence["provider_version"],
         "proof_id": evidence["proof_id"],
+        "manifest_id": evidence["manifest_id"],
         "position_id": evidence["position_id"],
         "mint": evidence["mint"],
         "token_owner": evidence["token_owner"],
