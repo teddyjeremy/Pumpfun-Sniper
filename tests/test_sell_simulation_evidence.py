@@ -61,6 +61,12 @@ class SellSimulationEvidenceTests(unittest.TestCase):
                 self.assertEqual(validate_sell_simulation_evidence(
                     evidence(route_program_ids=programs), EXPECTED)["status"], "unknown")
 
+    def test_repeated_program_invocations_are_valid_when_order_matches(self):
+        expected = dict(EXPECTED, route_program_ids=["Router111", "Pool111", "Router111"])
+        result = validate_sell_simulation_evidence(
+            evidence(route_program_ids=["Router111", "Pool111", "Router111"]), expected)
+        self.assertEqual(result["status"], "pass")
+
     def test_snapshot_slot_and_commitment_are_required(self):
         for overrides in ({"simulation_slot": 12344}, {"simulation_slot": True},
                           {"commitment": "processed"}):
