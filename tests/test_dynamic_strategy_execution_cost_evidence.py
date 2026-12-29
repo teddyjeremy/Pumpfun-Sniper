@@ -1,7 +1,7 @@
 import unittest
 
 from analysis.dynamic_strategy_execution_cost_evidence import (
-    COST_FIELDS, validate_execution_cost_evidence,
+    COST_FIELDS, EVIDENCE_FIELDS, validate_execution_cost_evidence,
 )
 
 
@@ -12,6 +12,7 @@ INPUTS = {
     "delay_adverse_bps": 8.0,
     "network_fee_entry_lamports": 5000,
     "network_fee_exit_lamports": 6000,
+    "uncertainty_sd_bps": 10.0,
     "stake_lamports": 1_000_000,
 }
 CONTEXT = {
@@ -37,7 +38,7 @@ def fixture():
             "value": INPUTS[field],
             "observed_at": "2026-12-29T06:59:58+03:00",
             "expires_at": "2026-12-29T07:00:05+03:00",
-        } for field in COST_FIELDS
+        } for field in EVIDENCE_FIELDS
     }
     return {
         "schema_version": "pumpfun-execution-cost-evidence-v1",
@@ -49,7 +50,7 @@ def fixture():
         "validation_id": "fixture-validation",
         "validation_report_sha256": "a" * 64,
         "quote_or_measurement_id": "fixture-quote-1",
-        "values": {field: INPUTS[field] for field in COST_FIELDS},
+        "values": {field: INPUTS[field] for field in EVIDENCE_FIELDS},
         "sources": sources,
     }
 
@@ -65,7 +66,7 @@ class ExecutionCostEvidenceTests(unittest.TestCase):
     def test_complete_context_bound_lineage_passes_structural_validation(self):
         result = self.validate()
         self.assertEqual(result["status"], "pass")
-        self.assertEqual(result["field_count"], len(COST_FIELDS))
+        self.assertEqual(result["field_count"], len(EVIDENCE_FIELDS))
         self.assertIn("provider approval", result["interpretation"])
 
     def test_missing_or_incomplete_context_abstains(self):
