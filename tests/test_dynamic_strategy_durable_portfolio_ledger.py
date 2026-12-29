@@ -156,5 +156,148 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 self.make_ledger(path, max_position_stake_lamports=1.5)
 
 
+    def reserve_args(self, **overrides):
+        values = dict(
+            request_id="request-1", mint="mint-1", quote_mint="So111",
+            route_program_ids=["program-a", "program-b"], stake_lamports=1000,
+            now_ms=1000, expires_at_ms=2000, expected_version=0,
+        )
+        values.update(overrides)
+        return values
+
+    def test_reserve_persists_and_increments_version_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "ledger.sqlite")
+            ledger = self.make_ledger(path)
+            result = ledger.reserve(**self.reserve_args())
+            self.assertEqual(result["status"], "pass")
+            self.assertFalse(result["idempotent"])
+            self.assertEqual(result["portfolio_version"], 1)
+            recovered = ledger.recover()
+            self.assertEqual(recovered["reserved_count"], 1)
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            ledger.close()
+            reopened = self.make_ledger(path)
+            self.assertEqual(reopened.recover()["portfolio_version"], 1)
+            reopened.close()
+
+    def test_exact_reservation_retry_is_idempotent_without_version_increment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            first = ledger.reserve(**self.reserve_args())
+            second = ledger.reserve(**self.reserve_args())
+            self.assertEqual(first["reservation_id"], second["reservation_id"])
+            self.assertTrue(second["idempotent"])
+            self.assertEqual(second["portfolio_version"], 1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_changed_payload_reusing_request_id_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            ledger.reserve(**self.reserve_args())
+            with self.assertRaisesRegex(Exception, "idempotency_payload_conflict"):
+                ledger.reserve(**self.reserve_args(stake_lamports=1001))
+            self.assertEqual(ledger.recover()["portfolio_version"], 1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_stale_version_does_not_mutate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            ledger.reserve(**self.reserve_args())
+            with self.assertRaisesRegex(Exception, "portfolio_version_conflict"):
+                ledger.reserve(**self.reserve_args(
+                    request_id="request-2", mint="mint-2", expected_version=0))
+            self.assertEqual(ledger.recover()["portfolio_version"], 1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_position_and_portfolio_capacity_are_enforced_from_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(
+                str(Path(tmp) / "ledger.sqlite"), max_open_positions=1,
+                max_total_stake_lamports=1500, max_position_stake_lamports=1500)
+            ledger.reserve(**self.reserve_args(stake_lamports=1000))
+            with self.assertRaisesRegex(Exception, "open_position_limit_exceeded"):
+                ledger.reserve(**self.reserve_args(
+                    request_id="request-2", mint="mint-2", stake_lamports=100,
+                    expected_version=1))
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_duplicate_mint_is_rejected_across_active_reservations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            ledger.reserve(**self.reserve_args())
+            with self.assertRaisesRegex(Exception, "mint_already_allocated"):
+                ledger.reserve(**self.reserve_args(
+                    request_id="request-2", expected_version=1))
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_expired_reservation_is_replaced_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            ledger.reserve(**self.reserve_args())
+            result = ledger.reserve(**self.reserve_args(
+                request_id="request-2", mint="mint-2", now_ms=2000,
+                expires_at_ms=3000, expected_version=1))
+            self.assertEqual(result["portfolio_version"], 2)
+            statuses = [r[0] for r in ledger._connection.execute(
+                "SELECT status FROM reservations ORDER BY request_id")]
+            self.assertEqual(statuses, ["expired", "reserved"])
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            ledger.close()
+
+    def test_crash_after_reservation_insert_rolls_back_all_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            def crash(stage):
+                if stage == "after_reservation_insert":
+                    raise RuntimeError("injected_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_crash"):
+                ledger.reserve(**self.reserve_args(), _fault_injector=crash)
+            self.assertEqual(ledger.recover()["portfolio_version"], 0)
+            self.assertEqual(ledger.recover()["reserved_count"], 0)
+            ledger.close()
+
+    def test_two_independent_connections_cannot_overallocate(self):
+        import threading
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "ledger.sqlite")
+            first = self.make_ledger(path, max_open_positions=1)
+            second = self.make_ledger(path, max_open_positions=1)
+            barrier = threading.Barrier(2)
+            outcomes = []
+            def attempt(ledger, request_id, mint):
+                barrier.wait()
+                try:
+                    outcomes.append(("pass", ledger.reserve(**self.reserve_args(
+                        request_id=request_id, mint=mint))))
+                except Exception as exc:
+                    outcomes.append(("reject", str(exc)))
+            a = threading.Thread(target=attempt, args=(first, "r-a", "mint-a"))
+            b = threading.Thread(target=attempt, args=(second, "r-b", "mint-b"))
+            a.start(); b.start(); a.join(); b.join()
+            self.assertEqual(sum(1 for status, _ in outcomes if status == "pass"), 1)
+            self.assertEqual(first.recover()["reserved_count"], 1)
+            first.close(); second.close()
+
+    def test_invalid_values_fail_before_opening_transaction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            for overrides in (
+                {"stake_lamports": True}, {"stake_lamports": 1.5},
+                {"now_ms": False}, {"route_program_ids": ["x", "x"]},
+                {"expires_at_ms": 1000},
+            ):
+                with self.assertRaises(Exception):
+                    ledger.reserve(**self.reserve_args(**overrides))
+                self.assertFalse(ledger._connection.in_transaction)
+            self.assertEqual(ledger.recover()["portfolio_version"], 0)
+            ledger.close()
+
+
 if __name__ == "__main__":
     unittest.main()
