@@ -90,10 +90,9 @@ From the paired audit, complete six-feature vectors were available for 37,568 / 
 
 The current archives are not devoid of useful data. They contain full paired decision-to-wallet joins, 12 consistently populated market/flow source fields, exact reserve-state rows, and a substantial causal microstructure subset. The blocker is **contract mismatch and missing dimensions**, not an absence of all source context.
 
-Implement two explicit adapters next:
+The repository already contains `analysis/integrated_archive_policy_adapter.py`, which performs provenance-carrying joins across decisions, wallet context, exact reserve states, trade events, launch records and causal microstructure. It maps recent-five counts, concentration, raw reserves, reserve-normalized flow and selected wallet-history fields while preserving unknowns and receipt-time limitations. Reuse and extend this adapter rather than creating a parallel implementation.
 
-1. **Market snapshot v2 adapter:** join decision to reserve state by exact `(mint, chain_component_id, chain_position)`; map recent-five counts and concentration; calculate reserve-normalized flow only with explicit units/formula; expose missing USD, 30-second and age fields as unknown until their independent sources are wired.
-2. **Wallet intelligence v2 adapter:** preserve the actual as-of source schema, denominators, history coverage, null reasons and strictly-lower-slot rule. Do not fabricate graph, sniper, fresh-wallet or creator-inventory features.
+Next, extend that existing adapter with a versioned **wallet source contract** that preserves the actual as-of schema, denominators, history coverage, null reasons and strictly-lower-slot rule. Keep unsupported graph, sniper, fresh-wallet and creator-inventory features unknown. For market data, add only independently sourced USD, 30-second and canonical launch-time fields; do not promote receipt-time proxies.
 
 Keep the current v1 validators strict. Do not rename the raw v1 source into the v1 typed contract. Once adapters are implemented, add fixture tests for exact chain joins, unit conversion, null propagation, duplicate/mismatched keys, and strict point-in-time boundaries. Only then build a deterministic replay input adapter. Any profitability claim still requires an untouched holdout and executable cost/quote evidence.
 
