@@ -1,0 +1,37 @@
+name: Validate Parsed Collector
+
+on:
+  pull_request:
+    paths:
+      - "collector/**"
+      - "strategy/collection-filter-v0.2.json"
+      - ".github/workflows/validate-collector.yml"
+  push:
+    branches: [main]
+    paths:
+      - "collector/**"
+      - "strategy/collection-filter-v0.2.json"
+      - ".github/workflows/validate-collector.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parsed-collector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check collector syntax
+        run: |
+          node --check collector/parsed-stream.mjs
+          node --check collector/launch-decision-timer.mjs
+          node --check collector/test-launch-decision-timer.mjs
+          node --check collector/capture-window.mjs
+          node --check collector/test-capture-window.mjs
+      - name: Test fixed-boundary launch decisions
+        run: node collector/test-launch-decision-timer.mjs
+      - name: Test per-mint capture windows
+        run: node collector/test-capture-window.mjs
