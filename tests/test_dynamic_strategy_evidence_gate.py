@@ -1,13 +1,65 @@
 import unittest
 
+from analysis.dynamic_strategy_market_snapshot import (
+    MARKET_STATE_SCHEMA, SOL_MINT, _REQUIRED as MARKET_REQUIRED,
+)
+
 from analysis.dynamic_strategy_evidence_gate import (
     EVIDENCE_SCHEMA, ENTRY_PURPOSE, CONTINUATION_PURPOSE,
     REQUIRED_NET_COSTS, validate_net_utility_evidence,
     evaluate_entry_with_evidence, evaluate_exit_with_evidence,
+    evaluate_selective_entry,
 )
 
 
 class DynamicStrategyEvidenceGateTests(unittest.TestCase):
+    def market_snapshot(self, **overrides):
+        features = {
+            "market_cap_usd": 7500.0, "volume_since_launch_usd": 1500.0,
+            "volume_last_30s_usd": 300.0, "quote_reserve_raw": "10000000000",
+            "token_reserve_raw": "100000000000",
+            "external_net_sol_flow_lamports": 200000000,
+            "recent_5_external_net_sol_flow_lamports": -100000000,
+            "creator_net_sell_lamports": -50000000,
+            "normalized_external_net_sol_flow": 0.02,
+            "normalized_recent_5_net_flow": -0.01,
+            "recent_5_buy_count": 3, "recent_5_sell_count": 2,
+            "unique_external_buyers": 5, "top_buyer_share": 0.3,
+            "curve_progress": 0.2, "price_change_30s": 0.1,
+            "realized_volatility_30s": 0.2,
+        }
+        row = {
+            "schema_version": MARKET_STATE_SCHEMA, "mint": "mint1",
+            "launch_time_ms": 4000, "as_of_ms": 5000, "as_of_slot": 100,
+            "quote_asset_mint": SOL_MINT, "quote_asset_decimals": 9,
+            "source_manifest_sha256": "d" * 64,
+            "usd_conversion_source": "point-in-time-price-index",
+            "usd_conversion_as_of_ms": 4990,
+            "features": features,
+            "coverage": {key: "complete" for key in MARKET_REQUIRED},
+        }
+        row.update(overrides)
+        return row
+
+    def wallet_snapshot(self, **overrides):
+        features = {
+            "creator_prior_launch_count": 0, "creator_net_sell_sol": 0.0,
+            "creator_sell_pressure_ratio": 0.0, "early_wallet_concentration": 0.1,
+            "top_buyer_share": 0.2, "known_sniper_buy_share": 0.0,
+            "fresh_wallet_buy_share": 0.5, "repeat_wallet_buy_share": 0.1,
+            "linked_creator_wallet_count": 0, "cross_mint_history_coverage": 0.8,
+            "wallet_graph_cluster_count": 0,
+        }
+        row = {
+            "schema_version": "pumpfun-wallet-intelligence-v1",
+            "mint": "mint1", "as_of_ms": 4900, "as_of_slot": 99,
+            "source_manifest_sha256": "a" * 64, "wallet_set_sha256": "b" * 64,
+            "features": features,
+            "coverage": {key: "complete" for key in features},
+        }
+        row.update(overrides)
+        return row
+
     def evidence(self, purpose=ENTRY_PURPOSE, **overrides):
         row = {
             "schema_version": EVIDENCE_SCHEMA,
@@ -153,6 +205,55 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             executable_exit_status="pass", exit_now_net_value=0.001,
         )
         self.assertEqual(result["action"], "abstain")
+
+    def test_selective_entry_requires_market_wallet_and_net_edge_gates(self):
+        result = evaluate_selective_entry(
+            market_snapshot=self.market_snapshot(),
+            wallet_intelligence_snapshot=self.wallet_snapshot(),
+            mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
+            minimum_holdout_mints=30,
+            security_decision="eligible_for_strategy_screen",
+            sellability_status="pass", regime_state="organic_expansion",
+            execution_cost_status="pass", capacity_available=True,
+        )
+        self.assertEqual(result["action"], "enter")
+        self.assertTrue(result["wallet_intelligence_recorded"])
+        self.assertEqual(result["candidate_screen"]["market_cap_usd"], 7500.0)
+
+    def test_selective_entry_does_not_override_market_cap_or_launch_age_filters(self):
+        high_cap = self.market_snapshot()
+        high_cap["features"]["market_cap_usd"] = 15000.0
+        args = dict(
+            wallet_intelligence_snapshot=self.wallet_snapshot(),
+            mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
+            minimum_holdout_mints=30,
+            security_decision="eligible_for_strategy_screen",
+            sellability_status="pass", regime_state="organic_expansion",
+            execution_cost_status="pass", capacity_available=True,
+        )
+        result = evaluate_selective_entry(market_snapshot=high_cap, **args)
+        self.assertEqual(result["action"], "monitor")
+        old_launch = self.market_snapshot()
+        old_launch["launch_time_ms"] = 1000
+        result = evaluate_selective_entry(market_snapshot=old_launch, **args)
+        self.assertEqual(result["action"], "reject")
+
+    def test_selective_entry_abstains_on_future_wallet_context(self):
+        wallet = self.wallet_snapshot(as_of_ms=5001)
+        result = evaluate_selective_entry(
+            market_snapshot=self.market_snapshot(),
+            wallet_intelligence_snapshot=wallet,
+            mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            minimum_volume_usd=1000.0, utility_evidence=self.evidence(),
+            minimum_holdout_mints=30,
+            security_decision="eligible_for_strategy_screen",
+            sellability_status="pass", regime_state="organic_expansion",
+            execution_cost_status="pass", capacity_available=True,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("wallet_intelligence_not_point_in_time", result["reason_codes"])
 
     def test_emergency_exit_needs_quote_but_not_calibrated_continuation(self):
         invalid = self.evidence(
