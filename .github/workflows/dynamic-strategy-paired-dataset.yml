@@ -70,6 +70,7 @@ jobs:
             --decisions paired-causal-run13/decision_examples.jsonl \
             --wallets paired-causal-run13/wallet_intelligence.jsonl \
             --microstructure paired-causal-run13/causal_microstructure.jsonl \
+            --trade-events "${{ steps.run13.outputs.trades }}" \
             --output paired-causal-run13/integrated_readiness.jsonl \
             --summary paired-causal-run13/integrated_readiness.summary.json
       - name: Map Run13 archive evidence to integrated policy fields (no authorization)
@@ -159,6 +160,7 @@ jobs:
             --decisions paired-causal-session5/decision_examples.jsonl \
             --wallets paired-causal-session5/wallet_intelligence.jsonl \
             --microstructure paired-causal-session5/causal_microstructure.jsonl \
+            --trade-events "${{ steps.session5.outputs.trades }}" \
             --output paired-causal-session5/integrated_readiness.jsonl \
             --summary paired-causal-session5/integrated_readiness.summary.json
       - name: Train on older Session5 and replay continuation value on Run13
