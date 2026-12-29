@@ -26,8 +26,11 @@ def _result(status, reason, **details):
 class PortfolioReservationController:
     """Atomic in-process capacity ledger with explicit snapshot versioning."""
 
-    def __init__(self, *, max_open_positions, max_total_stake_lamports,
+    def __init__(self, *, portfolio_id, max_open_positions, max_total_stake_lamports,
                  max_position_stake_lamports):
+        if not isinstance(portfolio_id, str) or not portfolio_id.strip():
+            raise ValueError("portfolio_id_invalid")
+        self.portfolio_id = portfolio_id
         for name, value in (
             ("max_open_positions", max_open_positions),
             ("max_total_stake_lamports", max_total_stake_lamports),
@@ -107,6 +110,8 @@ class PortfolioReservationController:
         if stake_lamports > self.max_position_stake_lamports:
             return _result("reject", "per_position_risk_limit_exceeded")
 
+        if portfolio_id != self.portfolio_id:
+            return _result("reject", "portfolio_identity_mismatch")
         request_key = (portfolio_id, request_id)
         payload = (mint, stake_lamports)
         with self._lock:
