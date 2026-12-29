@@ -59,9 +59,9 @@ jobs:
       - name: Audit Run13 archive readiness for integrated policy (no fabricated fields)
         run: |
           python analysis/integrated_archive_readiness_audit.py \\
-            --decisions paired-causal-run13/decision_examples.jsonl \\
-            --wallets paired-causal-run13/wallet_intelligence.jsonl \\
-            --output paired-causal-run13/integrated_readiness.jsonl \\
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --wallets paired-causal-run13/wallet_intelligence.jsonl \
+            --output paired-causal-run13/integrated_readiness.jsonl \
             --summary paired-causal-run13/integrated_readiness.summary.json
       - name: Replay selective Run13 entries and event-driven exits
         run: |
@@ -128,9 +128,9 @@ jobs:
       - name: Audit Session5 archive readiness for integrated policy (no fabricated fields)
         run: |
           python analysis/integrated_archive_readiness_audit.py \\
-            --decisions paired-causal-session5/decision_examples.jsonl \\
-            --wallets paired-causal-session5/wallet_intelligence.jsonl \\
-            --output paired-causal-session5/integrated_readiness.jsonl \\
+            --decisions paired-causal-session5/decision_examples.jsonl \
+            --wallets paired-causal-session5/wallet_intelligence.jsonl \
+            --output paired-causal-session5/integrated_readiness.jsonl \
             --summary paired-causal-session5/integrated_readiness.summary.json
       - name: Train on older Session5 and replay continuation value on Run13
         run: |
