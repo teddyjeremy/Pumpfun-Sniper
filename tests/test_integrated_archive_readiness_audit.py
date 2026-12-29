@@ -11,7 +11,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
         row = audit_decision({
             "decision_id": "d1", "mint": "mint1", "session_id": "session5",
             "schema_version": "pumpfun-chain-paired-example-v1",
-            "features": {"external_net_sol": 0.5, "unique_external_buyers": 3},
+            "features": {"market_cap_usd": 7500.0, "external_net_sol": 0.5, "unique_external_buyers": 3},
         }, {})
         self.assertEqual(row["market_snapshot_v1"]["status"], "partial")
         self.assertIn("market_cap_usd", row["market_snapshot_v1"]["missing"])
