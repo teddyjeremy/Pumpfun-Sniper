@@ -1,5 +1,9 @@
 # Pumpfun-Sniper
 
+## Canonical integrated strategy
+
+The complete deterministic, selective, rule-based strategy specification combines prior repository findings with current causal market, wallet, creator, security, execution, portfolio and dynamic-exit research: [Integrated rule-based scalping strategy v1](research/INTEGRATED_RULE_BASED_SCALPING_STRATEGY_V1_2026-12-29.md). It is a research specification, not a validated profitable or live-approved strategy.
+
 ## Consolidated research evidence
 
 The cross-project experiment register documents findings from `entry-and-exit`, `scalping-bot`, `pumpfun-paper-trader`, the current research history, and the no-repeat experiment matrix: [Cross-project experiment evidence register](research/CROSS_PROJECT_EXPERIMENT_EVIDENCE_REGISTER_2026-12-29.md).
