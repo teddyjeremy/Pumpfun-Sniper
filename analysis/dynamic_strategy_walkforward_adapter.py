@@ -77,7 +77,7 @@ def _valid_gross_edge_forecast(forecast, utility_inputs, row):
     return True, None
 
 
-def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None):
+def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None, *, verify_reservation=True):
     """Validate a reviewed provider envelope; never fall back to loose booleans."""
     if not isinstance(evidence, dict):
         return False, "strategy_gate_evidence_missing"
@@ -115,6 +115,8 @@ def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None):
         return False, "strategy_gate_execution_status_invalid"
     if type(evidence.get("capacity_available")) is not bool:
         return False, "strategy_gate_capacity_status_invalid"
+    if not verify_reservation:
+        return True, None
     execution = row.get("execution_context")
     if (not isinstance(execution, dict)
             or type(reservation_controller) is not PortfolioReservationController):
@@ -234,6 +236,45 @@ def evaluate_snapshot_entry_with_reservation(
     if (not isinstance(stake_lamports, int) or isinstance(stake_lamports, bool)
             or stake_lamports <= 0):
         return abstain("reservation_stake_invalid")
+
+    context = row.get("strategy_context")
+    if not isinstance(context, dict):
+        return abstain("strategy_context_missing")
+
+    # Preflight all evidence that does not depend on capacity. This prevents
+    # malformed or unapproved candidates from briefly occupying a scarce slot.
+    gates = context.get("gate_evidence")
+    valid_gates, gate_error = _valid_strategy_gate_evidence(
+        gates, row, verify_reservation=False
+    )
+    if not valid_gates:
+        return abstain(gate_error)
+
+    utility_inputs = context.get("utility_inputs")
+    valid_forecast, forecast_error = _valid_gross_edge_forecast(
+        context.get("gross_edge_forecast"), utility_inputs, row
+    )
+    if not valid_forecast:
+        return abstain(forecast_error)
+    valid_costs, cost_error = _valid_execution_cost_evidence(
+        context.get("execution_cost_evidence"), utility_inputs, row
+    )
+    if not valid_costs:
+        return abstain(cost_error)
+    preflight_utility = estimate_entry_net_utility(
+        utility_inputs,
+        confidence_multiplier=context.get("confidence_multiplier", 1.645),
+    )
+    if preflight_utility.get("status") != "pass":
+        return abstain(preflight_utility.get("reason_codes", ["entry_utility_invalid"])[0],
+                       preflight_utility)
+    if preflight_utility.get("net_utility_lcb_return", 0) <= 0:
+        return {
+            "action": "monitor",
+            "reason_codes": ["net_utility_not_positive"],
+            "details": None,
+            "utility": preflight_utility,
+        }
 
     snapshot = reservation_controller.snapshot(now_ms=now_ms)
     if snapshot.get("status") != "pass":
