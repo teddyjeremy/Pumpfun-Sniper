@@ -290,7 +290,7 @@ There is no single universal entry pattern. Evaluate three distinct long-entry f
 Eligible only when:
 - regime = IMPULSE with adequate causal support;
 - external net flow is positive relative to virtual SOL depth and persists across multiple supported windows;
-- buyer participation is not explained predominantly by one buyer or a suspected linked cluster;
+- buyer breadth and top-holder concentration are recorded as diagnostics, with no universal raw count/share cutoff; only verified common-control or recycled-flow evidence can become a hard manipulation veto;
 - price response is positive and not already excessively extended;
 - sell pressure and creator/early-wallet distribution do not dominate;
 - signal remains fresh at the actual quote/decision timestamp.
