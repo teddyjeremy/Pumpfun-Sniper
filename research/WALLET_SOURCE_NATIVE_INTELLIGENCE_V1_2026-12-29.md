@@ -42,6 +42,10 @@ adapter. They must not be populated from approximate or similarly named fields.
 
 ## Integration status
 
-This module is a source-native diagnostic adapter only. The integrated policy's
-strict wallet snapshot and independent security, execution, portfolio and
-utility gates remain unchanged. It cannot authorize ENTER.
+The per-launch wallet intelligence report now embeds these diagnostics under
+`wallet_source_diagnostics` and reports available/unknown diagnostic counts.
+This makes the source evidence visible alongside the existing replay outcomes.
+
+This remains a diagnostic adapter only. The integrated policy's strict wallet
+snapshot and independent security, execution, portfolio and utility gates remain
+unchanged. It cannot authorize ENTER.

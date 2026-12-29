@@ -12,6 +12,10 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from analysis.dynamic_strategy_wallet_source_adapter import (
+    classify_source_wallet_intelligence,
+)
+
 
 def rows(path):
     with Path(path).open(encoding="utf-8") as handle:
@@ -89,6 +93,15 @@ def build_report(decisions_path, wallets_path, replay_path, output_path):
         wallet = wallet_by_id.get(decision.get("decision_id"), {})
         replay = replay_by_mint.get(mint, {})
         candidate = ratio is not None and ratio > 0.02
+        wallet_diagnostics = (
+            classify_source_wallet_intelligence(
+                wallet, decision_id=decision.get("decision_id"),
+                mint=mint, decision_slot=decision.get("as_of_slot"))
+            if wallet else {
+                "status": "unknown",
+                "reason_codes": ["wallet_source_context_missing"],
+            }
+        )
         all_rows.append({
             "mint": mint, "decision_id": decision.get("decision_id"),
             "session_id": decision.get("session_id"),
@@ -103,6 +116,7 @@ def build_report(decisions_path, wallets_path, replay_path, output_path):
             "top_buyer_share": features.get("top_buyer_share"),
             "reserve_spot_price_change": features.get("reserve_spot_price_change"),
             "wallet_history_status": wallet.get("status", "missing"),
+            "wallet_source_diagnostics": wallet_diagnostics,
             "wallet_prior_history_coverage": wallet.get("wallet_prior_history_coverage"),
             "wallet_prior_other_mint_history_coverage": wallet.get("wallet_prior_other_mint_history_coverage"),
             "share_prior_multi_other_mint_among_history_wallets": wallet.get("share_prior_multi_other_mint_among_history_wallets"),
@@ -152,6 +166,10 @@ def build_report(decisions_path, wallets_path, replay_path, output_path):
             "pressure_candidates": len(candidates),
             "pressure_candidate_rate": len(candidates) / len(all_rows) if all_rows else None,
             "wallet_context_matched": sum(r["wallet_history_status"] == "pass" for r in all_rows),
+            "wallet_source_diagnostics_available": sum(
+                r["wallet_source_diagnostics"]["status"] == "available" for r in all_rows),
+            "wallet_source_diagnostics_unknown": sum(
+                r["wallet_source_diagnostics"]["status"] != "available" for r in all_rows),
             "candidate_exit_resolved": sum(r["dynamic_exit_status"] == "resolved" for r in candidates),
             "candidate_exit_unresolved": sum(r["dynamic_exit_status"] != "resolved" for r in candidates),
         },
