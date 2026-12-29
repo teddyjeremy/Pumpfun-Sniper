@@ -33,7 +33,7 @@ The function:
 
 ### Entry family definitions
 
-**Impulse continuation** requires positive normalized external net flow, positive price response, at least three observed external buyer addresses, more buys than sells in the recent five-event window, and positive causal z-evidence for net-buy depth, buy acceleration, unique-buyer rate and price impact while sell-depth z is non-positive. Top-buyer share and wallet/creator features are retained as diagnostics; no old 72% threshold is treated as proven.
+**Impulse continuation** requires complete point-in-time evidence for positive normalized external net flow, positive price response, and more buys than sells in the recent five-event window. Its structural confirmation requires positive causal z-evidence for net-buy depth, buy acceleration and price impact, with sell-depth z non-positive. Unique-buyer-rate and effective-buyer z-scores, raw buyer count and top-buyer share are contextual diagnostics, not universal hard gates: the pressure-candidate cohort was overwhelmingly single-buyer/concentrated, and adding a two-buyer/low-concentration gate reduced the cohort while worsening observed proxy outcomes. This does not prove concentrated launches are safe or profitable; concentration remains a manipulation and risk diagnostic, and the impulse family still cannot bypass security, executable economics or portfolio gates.
 
 **Post-sell absorption** requires a complete supplemental envelope proving a sell burst relative to depth, absorption ratio at least 1, post-sell low held, improved price-response efficiency, seller acceleration no longer positive, persistent flow after the initiating buyer stops, and a fresh signal.
 
@@ -103,7 +103,7 @@ The paired Session5/Run13 workflow now runs this audit immediately after constru
 
 ## Next execution step
 
-Run the repository validation workflow on this branch and fix any failures. Then connect the existing archived decision/market/wallet snapshots to this facade in a deterministic batch adapter, preserving Session6 sealed and reporting every candidate, reject, abstention and unresolved path. Do not tune family thresholds on the same archive used to report confirmation.
+The facade and deterministic batch adapter are implemented. The remaining critical engineering work is to build versioned point-in-time market and wallet snapshot adapters from the actual collector schemas, with explicit provenance and missingness, then connect them to the facade without fabricating USD market cap/volume or wallet relationship fields. Replay only on an untouched holdout after the adapters and policy version are frozen; report every candidate, reject, abstention and unresolved path. Do not tune family thresholds on the same archive used to report confirmation.
 
 
 ## Per-launch wallet intelligence outcome report
@@ -122,3 +122,8 @@ It deliberately does **not** convert these wallet descriptors into a good-wallet
 The prior readiness-audit CI failure was a contradictory test assertion: its fixture explicitly supplied `market_cap_usd`, while the test expected that field to be missing. The assertion is corrected to require the supplied field to be present. This is a fixture correction, not evidence that the integrated policy has been replayed.
 
 **Execution status:** the report is now wired into the workflow, but no new Session5/Run13 report artifact has been generated in this continuation. The workflow is `workflow_dispatch` only; the available GitHub connection here can read and commit repository files but does not expose a workflow-dispatch action. Do not treat the new report as run or its outputs as known until the workflow is manually dispatched and its artifacts inspected.
+
+
+## Source-field coverage audit (PR #54)
+
+The archive readiness audit now reports non-null raw source feature and wallet-context field counts, plus each decision's available source fields. This is separate from strict `market_snapshot_v1` and `wallet_snapshot_v1` contract completeness: raw field presence does not silently satisfy a typed contract. Use these counts to define explicit adapters and identify genuinely unavailable fields. The merge passed pull-request validation; the main-branch push validation is tracked separately and must complete before the change is considered fully validated on `main`.
