@@ -5,6 +5,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from analysis import dynamic_strategy_position_event_evidence as evidence_contract
@@ -1395,6 +1396,49 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 if stage == "after_position_status_update":
                     raise RuntimeError("injected_closure_crash")
             with self.assertRaisesRegex(RuntimeError, "injected_closure_crash"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=1500,
+                    expected_version=5, _fault_injector=crash)
+            row = ledger._connection.execute(
+                "SELECT status,closed_at_ms FROM positions WHERE position_id=?",
+                (position_id,)).fetchone()
+            self.assertEqual(row["status"], "open")
+            self.assertIsNone(row["closed_at_ms"])
+            self.assertEqual(ledger.recover()["portfolio_version"], 5)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_concurrent_exact_closure_is_single_atomic_transition(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            path = str(Path(tmp) / "ledger.sqlite")
+            first = self.make_ledger(path)
+            position_id, _ = self.prepare_zero_balance_position(first)
+            second = self.make_ledger(path)
+            def close(ledger):
+                return ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=1500,
+                    expected_version=5)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(close, (first, second)))
+            self.assertEqual(sorted(item["idempotent"] for item in results),
+                             [False, True])
+            self.assertEqual(first.recover()["status"], "pass")
+            self.assertEqual(first.recover()["allocated_stake_lamports"], 0)
+            second.close()
+            first.close()
+
+    def test_closure_crash_after_version_update_rolls_back_everything(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            def crash(stage):
+                if stage == "after_version_update":
+                    raise RuntimeError("injected_version_stage_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_version_stage_crash"):
                 ledger.close_position_with_balance_proof(
                     position_id=position_id, manifest_id="manifest-1",
                     reconciliation_id="balance-proof-zero", now_ms=1500,
