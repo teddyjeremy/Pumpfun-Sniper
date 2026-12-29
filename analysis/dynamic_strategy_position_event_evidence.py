@@ -82,11 +82,13 @@ def validate_position_accounting_event(evidence, expected, *, now_ms):
         return {"status": "abstain", "reason": "accounting_event_type_invalid"}
     if evidence.get("status") != "confirmed":
         return {"status": "abstain", "reason": "accounting_event_not_confirmed"}
+    if evidence.get("commitment") != "finalized":
+        return {"status": "abstain", "reason": "accounting_event_not_finalized"}
 
     text_fields = (
         "provider_id", "provider_version", "validation_id",
         "validation_report_sha256", "event_id", "signature",
-        "position_id", "mint", "quote_mint",
+        "position_id", "mint", "quote_mint", "commitment",
     )
     for key in text_fields:
         if not isinstance(evidence.get(key), str) or not evidence[key].strip():
