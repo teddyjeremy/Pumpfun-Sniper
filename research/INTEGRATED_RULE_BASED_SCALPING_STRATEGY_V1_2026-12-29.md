@@ -401,6 +401,8 @@ Exit candidate when the exact reserve-price structure breaks below the post-entr
 ### J3. Flow-thesis invalidation
 Research baseline from the frozen protocol: first later exact reserve-chain state with a complete five-external-event window whose external net SOL flow is non-positive. No maximum hold time. The optional requirement for at least two sells is sensitivity only, not baseline.
 
+A paired comparison of the same 103 Run13 and 41 Session5 entries found that the two-sell sensitivity changed the selected exit position on 18/103 and 12/41 candidates. Among changed exits resolved under both variants, it worsened the reserve-quote proxy on 14/17 Run13 cases (mean paired change -432.60 bps) and improved 6/12 Session5 cases (mean +162.52 bps). This direction reversal and small sample do not justify adding a two-sell gate; retain it as a sensitivity diagnostic only. These are reserve-quote proxies, not executable fills.
+
 This is a research baseline, not a proven exit edge. Creator attribution must use launch creator plus point-in-time observed creator identities; a naive current-event creator field can misclassify creator sells as external. The recent-five window's immediate fill-gap association reversed across Session4 and Session5, so it is not a standalone execution-quality predictor.
 
 ### J4. Absorption failure
