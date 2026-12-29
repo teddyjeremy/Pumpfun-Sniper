@@ -79,9 +79,13 @@ def validate_net_utility_evidence(evidence, *, purpose, decision_as_of_ms,
             or not _uint(evidence.get("holdout_mint_count"))
             or evidence.get("holdout_mint_count", 0) < minimum_holdout_mints):
         errors.append("independent_holdout_sample_too_small")
-    if not _uint(evidence.get("resolved_holdout_mint_count")) or evidence.get(
-            "resolved_holdout_mint_count", 0) > evidence.get("holdout_mint_count", -1):
+    holdout_count = evidence.get("holdout_mint_count")
+    resolved_count = evidence.get("resolved_holdout_mint_count")
+    if (not _uint(resolved_count) or not _uint(holdout_count)
+            or resolved_count > holdout_count):
         errors.append("resolved_holdout_count_invalid")
+    elif _uint(minimum_holdout_mints) and resolved_count < minimum_holdout_mints:
+        errors.append("resolved_holdout_sample_too_small")
     for field in ("independent_holdout", "mint_disjoint",
                   "policy_frozen_before_holdout"):
         if evidence.get(field) is not True:
