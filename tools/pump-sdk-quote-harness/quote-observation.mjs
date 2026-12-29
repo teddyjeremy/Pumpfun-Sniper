@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export const OBSERVATION_SCHEMA = "pumpfun-sdk-live-quote-observation-v1";
 export const SDK_VERSION = "4.3.2";
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
@@ -8,11 +10,13 @@ export const isSupportedSolQuoteMint = (mint) => SOL_QUOTE_MINTS.includes(mint);
 export function makeQuoteObservation({
   mint, quoteMint, tokenProgram, curveComplete, mayhemMode, cashbackCoin,
   slotBefore, slotAfter, accountHashes, buyLamports, buyTokenOut,
-  exactBuyCostLamports, sellTokenIn, sellLamportsOut, sdkVersion = SDK_VERSION,
+  exactBuyCostLamports, sellTokenIn, sellLamportsOut, accountState,
+  snapshotBlockhash = null, snapshotBlockhashStatus = "unavailable", sdkVersion = SDK_VERSION,
 }) {
   const uint = (v) => Number.isSafeInteger(v) && v >= 0;
   const decimal = (v) => typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v);
   const hash = (v) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+  const hashBytes = (v) => createHash("sha256").update(v).digest("hex");
   if ([mint, quoteMint, tokenProgram].some((v) => typeof v !== "string" || !v.trim())) {
     throw new Error("mint_quote_mint_and_token_program_required");
   }
@@ -23,6 +27,41 @@ export function makeQuoteObservation({
       || !hash(accountHashes.global)
       || (accountHashes.fee_config !== null && !hash(accountHashes.fee_config))) {
     throw new Error("invalid_account_state_hashes");
+  }
+  if (!accountState || typeof accountState !== "object") {
+    throw new Error("raw_account_state_required");
+  }
+  for (const name of ["mint", "bonding_curve", "global"]) {
+    const account = accountState[name];
+    if (!account || typeof account.owner !== "string" || !account.owner.trim()
+        || typeof account.data_base64 !== "string" || !account.data_base64
+        || !hash(account.sha256) || account.sha256 !== accountHashes[name]) {
+      throw new Error("invalid_raw_account_state:" + name);
+    }
+    const bytes = Buffer.from(account.data_base64, "base64");
+    if (bytes.length === 0 || hashBytes(bytes) !== account.sha256) {
+      throw new Error("raw_account_state_hash_mismatch:" + name);
+    }
+  }
+  if (accountState.fee_config === null) {
+    if (accountHashes.fee_config !== null) throw new Error("fee_config_state_hash_mismatch");
+  } else {
+    const account = accountState.fee_config;
+    if (!account || typeof account.owner !== "string" || !account.owner.trim()
+        || typeof account.data_base64 !== "string" || !account.data_base64
+        || !hash(account.sha256) || account.sha256 !== accountHashes.fee_config) {
+      throw new Error("invalid_raw_account_state:fee_config");
+    }
+    const bytes = Buffer.from(account.data_base64, "base64");
+    if (bytes.length === 0 || hashBytes(bytes) !== account.sha256) {
+      throw new Error("raw_account_state_hash_mismatch:fee_config");
+    }
+  }
+  if (snapshotBlockhash !== null && (typeof snapshotBlockhash !== "string" || !snapshotBlockhash.trim())) {
+    throw new Error("invalid_snapshot_blockhash");
+  }
+  if (typeof snapshotBlockhashStatus !== "string" || !snapshotBlockhashStatus.trim()) {
+    throw new Error("snapshot_blockhash_status_required");
   }
   for (const [name, value] of Object.entries({
     buyLamports, buyTokenOut, exactBuyCostLamports, sellTokenIn, sellLamportsOut,
@@ -43,6 +82,9 @@ export function makeQuoteObservation({
     cashback_coin: Boolean(cashbackCoin),
     rpc_commitment: "confirmed",
     snapshot_slot: slotBefore,
+    snapshot_blockhash: snapshotBlockhash,
+    snapshot_blockhash_status: snapshotBlockhashStatus,
+    account_state: accountState,
     context_consistency: "single_bank_context_getMultipleAccountsInfoAndContext",
     account_sha256: accountHashes,
     buy: buyLamports == null ? null : {
