@@ -1,8 +1,8 @@
 """SQLite-backed offline portfolio ledger with atomic reservations and first-fill commitment.
 
 This remains a research-only persistence layer, not a trading adapter. Provider
-approval is required for first-fill evidence; close/reconciliation and capacity
-release are not implemented.
+approval is required for lifecycle evidence. Final position closure and capacity
+release are not implemented; accepted balance proofs leave positions open.
 """
 from __future__ import annotations
 
