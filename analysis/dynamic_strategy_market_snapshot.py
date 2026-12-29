@@ -107,9 +107,13 @@ def validate_market_state_snapshot(snapshot, *, mint, decision_as_of_ms,
             if not _finite(value) or float(value) < 0:
                 errors.append("market_feature_nonnegative_invalid:" + name)
         elif name in _RAW_AMOUNTS:
-            if (not isinstance(value, str) or not value.isascii()
-                    or not value.isdigit() or (len(value) > 1 and value.startswith("0"))
-                    or int(value) > (1 << 64) - 1):
+            invalid_raw = (not isinstance(value, str) or not value.isascii()
+                           or not value.isdigit()
+                           or (len(value) > 1 and value.startswith("0")))
+            if not invalid_raw:
+                invalid_raw = (len(value) > 20 or
+                               (len(value) == 20 and value > "18446744073709551615"))
+            if invalid_raw:
                 errors.append("market_feature_raw_amount_invalid:" + name)
         elif name in _SIGNED_INTEGER:
             if not isinstance(value, int) or isinstance(value, bool):
