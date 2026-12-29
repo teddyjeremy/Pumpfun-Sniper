@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from analysis.dynamic_strategy_market_snapshot import (
     MARKET_STATE_SCHEMA, SOL_MINT, _REQUIRED as MARKET_REQUIRED,
@@ -6,13 +7,31 @@ from analysis.dynamic_strategy_market_snapshot import (
 
 from analysis.dynamic_strategy_evidence_gate import (
     EVIDENCE_SCHEMA, ENTRY_PURPOSE, CONTINUATION_PURPOSE,
-    REQUIRED_NET_COSTS, validate_net_utility_evidence,
+    REQUIRED_NET_COSTS, APPROVED_NET_UTILITY_ESTIMATORS, validate_net_utility_evidence,
     evaluate_entry_with_evidence, evaluate_exit_with_evidence,
     evaluate_selective_entry,
 )
 
 
 class DynamicStrategyEvidenceGateTests(unittest.TestCase):
+    def setUp(self):
+        approval = {
+            "status": "approved", "approval_id": "fixture-approval",
+            "decision_mode": "deterministic",
+            "estimator_family": "deterministic_statistics",
+            "calibration_report_sha256": "a" * 64,
+            "dataset_manifest_sha256": "b" * 64,
+            "policy_spec_sha256": "c" * 64,
+            "minimum_holdout_mints": 30,
+            "approved_at_ms": 900,
+            "reviewer_id": "independent-review-fixture",
+        }
+        self.approval_patch = patch.dict(
+            APPROVED_NET_UTILITY_ESTIMATORS,
+            {("deterministic-prior-only", "v1"): approval})
+        self.approval_patch.start()
+        self.addCleanup(self.approval_patch.stop)
+
     def market_snapshot(self, **overrides):
         features = {
             "market_cap_usd": 7500.0, "volume_since_launch_usd": 1500.0,
@@ -66,6 +85,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             "purpose": purpose,
             "estimator_id": "deterministic-prior-only",
             "estimator_version": "v1",
+            "approval_id": "fixture-approval",
             "decision_mode": "deterministic",
             "estimator_family": "deterministic_statistics",
             "online_learning": False,
@@ -91,6 +111,27 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         }
         row.update(overrides)
         return row
+
+    def test_estimator_registry_is_empty_by_default_and_unapproved_estimator_abstains(self):
+        with patch.dict(APPROVED_NET_UTILITY_ESTIMATORS, {}, clear=True):
+            result = validate_net_utility_evidence(
+                self.evidence(), purpose=ENTRY_PURPOSE,
+                decision_as_of_ms=5000, minimum_holdout_mints=30)
+        self.assertEqual(result["status"], "abstain")
+        self.assertIn("estimator_not_independently_approved", result["reason_codes"])
+
+    def test_estimator_approval_is_bound_to_exact_report_dataset_and_policy(self):
+        with patch.dict(APPROVED_NET_UTILITY_ESTIMATORS, {
+            ("deterministic-prior-only", "v1"): {
+                **APPROVED_NET_UTILITY_ESTIMATORS[("deterministic-prior-only", "v1")],
+                "calibration_report_sha256": "e" * 64,
+            }}):
+            result = validate_net_utility_evidence(
+                self.evidence(), purpose=ENTRY_PURPOSE,
+                decision_as_of_ms=5000, minimum_holdout_mints=30)
+        self.assertEqual(result["status"], "abstain")
+        self.assertIn("estimator_approval_binding_mismatch:calibration_report_sha256",
+                      result["reason_codes"])
 
     def test_uncalibrated_positive_estimate_cannot_authorize_entry(self):
         result = evaluate_entry_with_evidence(
