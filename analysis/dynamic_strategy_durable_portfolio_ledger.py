@@ -521,12 +521,14 @@ class DurablePortfolioLedger:
                 """INSERT INTO positions
                    (position_id,portfolio_id,reservation_id,mint,quote_mint,
                     route_program_ids_json,stake_lamports,opened_at_ms,status,
-                    remaining_token_amount_raw,last_manifest_sha256,last_reconciliation_id)
-                   VALUES(?,?,?,?,?,?,?,?, 'open', ?,NULL,NULL)""",
+                    remaining_token_amount_raw,last_manifest_sha256,last_reconciliation_id,
+                    token_owner,token_program_id)
+                   VALUES(?,?,?,?,?,?,?,?, 'open', ?,NULL,NULL,?,?)""",
                 (position_id, self.portfolio_id, reservation_id,
                  reservation["mint"], reservation["quote_mint"], route_json,
                  reservation["stake_lamports"], now_ms,
-                 str(validation["token_amount_raw"])),
+                 str(validation["token_amount_raw"]), evidence["token_owner"],
+                 evidence["token_program_id"]),
             )
             if _fault_injector:
                 _fault_injector("after_position_insert")
@@ -614,6 +616,8 @@ class DurablePortfolioLedger:
                 "mint": position["mint"],
                 "quote_mint": position["quote_mint"],
                 "route_program_ids": json.loads(position["route_program_ids_json"]),
+                "token_owner": position["token_owner"],
+                "token_program_id": position["token_program_id"],
             }
             validation = validate_position_accounting_event(
                 evidence, expected, now_ms=now_ms,
@@ -947,6 +951,8 @@ class DurablePortfolioLedger:
                     "mint": position["mint"],
                     "quote_mint": position["quote_mint"],
                     "route_program_ids": json.loads(position["route_program_ids_json"]),
+                    "token_owner": position["token_owner"],
+                    "token_program_id": position["token_program_id"],
                 }
                 validation = validate_position_accounting_event(
                     payload, expected, now_ms=row["accepted_at_ms"],
@@ -1031,9 +1037,11 @@ class DurablePortfolioLedger:
 
         reasons = []
         for position in positions:
+            missing_context = (not position["token_owner"] or not position["token_program_id"])
             reasons.append({
                 "position_id": position["position_id"],
-                "reason": "independent_complete_manifest_and_balance_proof_required",
+                "reason": ("token_owner_or_program_context_missing" if missing_context
+                           else "independent_complete_manifest_and_balance_proof_required"),
             })
         result = {
             "status": "abstain" if positions or evidence_abstentions else "pass",
