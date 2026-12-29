@@ -205,93 +205,69 @@ def evaluate_snapshot_entry(row, regime_state, *, reservation_controller=None):
 
 def evaluate_snapshot_entry_with_reservation(
         row, regime_state, *, reservation_controller, request_id, now_ms, ttl_ms):
-    """Evaluate a candidate and atomically reserve capacity before returning enter.
+    """Return an entry decision only while a matching atomic reservation is live.
 
-    This is an offline, in-process research path. It does not commit a position:
-    a separately verified fill/position event must drive controller.commit().
+    Reservation is bookkeeping only. A verified fill/position event must drive
+    commit(); this function never submits or signs a transaction.
     """
+    def abstain(reason, details=None):
+        return {"action": "abstain", "reason_codes": [reason],
+                "details": details, "utility": None}
+
     if reservation_controller is None:
-        return {"action": "abstain", "reason_codes": ["portfolio_controller_missing"],
-                "details": None, "utility": None}
+        return abstain("portfolio_controller_missing")
     if not isinstance(row, dict) or not isinstance(row.get("execution_context"), dict):
-        return {"action": "abstain", "reason_codes": ["execution_context_missing"],
-                "details": None, "utility": None}
+        return abstain("execution_context_missing")
     execution = row["execution_context"]
     snapshot_ms = row.get("snapshot_ms")
     if (not isinstance(snapshot_ms, int) or isinstance(snapshot_ms, bool)
             or now_ms != snapshot_ms):
-        return {"action": "abstain", "reason_codes": ["reservation_time_not_snapshot_bound"],
-                "details": None, "utility": None}
+        return abstain("reservation_time_not_snapshot_bound")
     mint = execution.get("mint")
     stake_lamports = execution.get("stake_lamports")
     if not isinstance(mint, str) or not mint.strip():
-        return {"action": "abstain", "reason_codes": ["reservation_mint_missing"],
-                "details": None, "utility": None}
+        return abstain("reservation_mint_missing")
     if (not isinstance(stake_lamports, int) or isinstance(stake_lamports, bool)
             or stake_lamports <= 0):
-        return {"action": "abstain", "reason_codes": ["reservation_stake_invalid"],
-                "details": None, "utility": None}
+        return abstain("reservation_stake_invalid")
 
-    # Preflight only: this result is never returned as an entry authorization.
-    # The reservation ID in caller evidence is replaced with the controller's
-    # actual ID before the final decision is evaluated.
-    preflight = evaluate_snapshot_entry(row, regime_state)
-    if preflight["action"] != "enter":
-        return preflight
     snapshot = reservation_controller.snapshot(now_ms=now_ms)
     if snapshot.get("status") != "pass":
-        return {"action": "abstain", "reason_codes": ["portfolio_snapshot_unavailable"],
-                "details": snapshot, "utility": preflight.get("utility")}
+        return abstain("portfolio_snapshot_unavailable", snapshot)
     reservation = reservation_controller.reserve(
         portfolio_id=reservation_controller.portfolio_id,
-        request_id=request_id,
-        mint=mint,
-        stake_lamports=stake_lamports,
+        request_id=request_id, mint=mint, stake_lamports=stake_lamports,
         expected_version=snapshot["portfolio_version"],
-        now_ms=now_ms,
-        ttl_ms=ttl_ms,
+        now_ms=now_ms, ttl_ms=ttl_ms,
     )
     if reservation.get("status") != "pass":
-        return {"action": "abstain", "reason_codes": [reservation.get("reason", "portfolio_reservation_failed")],
-                "details": reservation, "utility": preflight.get("utility")}
-
+        return abstain(reservation.get("reason", "portfolio_reservation_failed"),
+                       reservation)
     reserved = reservation["reservation"]
-    verified = reservation_controller.inspect_reservation(
-        reservation_id=reserved["reservation_id"], mint=mint,
-        stake_lamports=stake_lamports, now_ms=now_ms,
-    )
-    if verified.get("status") != "pass":
+
+    def release_reservation():
         current = reservation_controller.snapshot(now_ms=now_ms)
         reservation_controller.release(
             reservation_id=reserved["reservation_id"],
             expected_version=current["portfolio_version"], now_ms=now_ms,
         )
-        return {"action": "abstain", "reason_codes": ["portfolio_reservation_verification_failed"],
-                "details": verified, "utility": preflight.get("utility")}
 
     final_row = copy.deepcopy(row)
     final_context = final_row.setdefault("strategy_context", {})
     final_gates = final_context.get("gate_evidence")
     if not isinstance(final_gates, dict):
-        current = reservation_controller.snapshot(now_ms=now_ms)
-        reservation_controller.release(
-            reservation_id=reserved["reservation_id"],
-            expected_version=current["portfolio_version"], now_ms=now_ms,
-        )
-        return {"action": "abstain", "reason_codes": ["strategy_gate_evidence_missing"],
-                "details": None, "utility": preflight.get("utility")}
+        release_reservation()
+        return abstain("strategy_gate_evidence_missing")
     final_gates["portfolio_id"] = reservation_controller.portfolio_id
     final_gates["portfolio_reservation_id"] = reserved["reservation_id"]
-    final_gates["portfolio_reservation_version"] = verified["portfolio_version"]
     final_gates["portfolio_reservation_stake_lamports"] = stake_lamports
     final_gates["capacity_available"] = True
-    decision = evaluate_snapshot_entry(final_row, regime_state,\n                                       reservation_verification=verified)
+    # The adapter verifies the live reservation directly against the controller.
+    decision = evaluate_snapshot_entry(
+        final_row, regime_state, reservation_controller=reservation_controller
+    )
     if decision["action"] != "enter":
-        current = reservation_controller.snapshot(now_ms=now_ms)
-        reservation_controller.release(
-            reservation_id=reserved["reservation_id"],
-            expected_version=current["portfolio_version"], now_ms=now_ms,
-        )
+        release_reservation()
         return decision
     decision["reservation"] = reserved
     decision["reservation_status"] = "reserved_not_committed"
