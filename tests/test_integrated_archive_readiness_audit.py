@@ -70,9 +70,9 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(result["microstructure_match_count"],1)
             self.assertEqual(result["source_feature_field_counts"], {})
             self.assertEqual(result["wallet_context_field_counts"], {
-                "history_basis": 1, "schema_version": 1})
+                "decision_id": 1, "history_basis": 1, "schema_version": 1})
             self.assertEqual(record["available_wallet_context_fields"],
-                             ["history_basis", "schema_version"])
+                             ["decision_id", "history_basis", "schema_version"])
             self.assertEqual(record["causal_z_features"]["status"],"complete")
             self.assertEqual(record["wallet_snapshot_v1"]["status"],"unknown")
             self.assertEqual(result["historical_policy_decisions_performed"],0)
