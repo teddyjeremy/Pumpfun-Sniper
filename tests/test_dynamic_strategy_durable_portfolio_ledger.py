@@ -594,5 +594,54 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ledger.close()
 
 
+    def test_execution_order_not_receipt_order_controls_reconstruction(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            later_fill = self.accounting_event(
+                position_id, event_id="later-fill", slot=13,
+                token_amount_raw=2000, quote_amount_raw=500)
+            ledger.append_position_event(
+                position_id=position_id, evidence=later_fill, now_ms=1200,
+                expected_version=2)
+            earlier_close = self.accounting_event(
+                position_id, event_id="earlier-close", event_type="close",
+                slot=11, token_amount_raw=3000, quote_amount_raw=900)
+            result = ledger.append_position_event(
+                position_id=position_id, evidence=earlier_close, now_ms=1300,
+                expected_version=3)
+            # Chain order is: original fill 5,000; close 3,000; later fill 2,000.
+            self.assertEqual(result["remaining_token_amount_raw"], 4000)
+            ledger.close()
+
+    def test_two_connections_serialize_competing_position_events(self):
+        import threading
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            path = str(Path(tmp) / "ledger.sqlite")
+            first = self.make_ledger(path)
+            position_id = self.prepare_open_position(first)
+            second = self.make_ledger(path)
+            barrier = threading.Barrier(2)
+            outcomes = []
+            def attempt(ledger, event_id, slot):
+                barrier.wait()
+                event = self.accounting_event(
+                    position_id, event_id=event_id, slot=slot)
+                try:
+                    result = ledger.append_position_event(
+                        position_id=position_id, evidence=event, now_ms=1200,
+                        expected_version=2)
+                    outcomes.append(("pass", result))
+                except Exception as exc:
+                    outcomes.append(("reject", str(exc)))
+            a = threading.Thread(target=attempt, args=(first, "race-a", 11))
+            b = threading.Thread(target=attempt, args=(second, "race-b", 12))
+            a.start(); b.start(); a.join(); b.join()
+            self.assertEqual(sum(1 for status, _ in outcomes if status == "pass"), 1)
+            self.assertEqual(first.recover()["portfolio_version"], 3)
+            self.assertEqual(first.recover()["event_count"], 2)
+            first.close(); second.close()
+
+
 if __name__ == "__main__":
     unittest.main()
