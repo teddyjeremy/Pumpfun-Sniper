@@ -1,4 +1,8 @@
 import unittest
+from unittest.mock import patch
+
+from analysis import dynamic_strategy_position_event_evidence as evidence_contract
+from analysis.dynamic_strategy_position_event_reconciliation import reconcile_position_accounting_evidence
 
 from analysis.dynamic_strategy_position_event_reconciliation import (
     reconcile_position_event_stream,
@@ -10,6 +14,8 @@ class PositionEventReconciliationTests(unittest.TestCase):
               inner=0, event_index=0, token=100, quote=50):
         return {
             "position_id": "position-a",
+            "provider_id": "accounting-fixture",
+            "provider_version": "1",
             "event_id": event_id,
             "event_type": event_type,
             "signature": "signature-" + event_id,
