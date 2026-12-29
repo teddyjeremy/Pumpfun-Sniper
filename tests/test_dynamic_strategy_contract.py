@@ -2,11 +2,36 @@ import unittest
 
 from analysis.dynamic_strategy_contract import (
     SCHEMA_VERSION, POLICY_VERSION, evaluate_entry, evaluate_exit,
-    validate_decision_event,
+    validate_decision_event, validate_wallet_intelligence_snapshot,
 )
 
 
 class DynamicStrategyContractTests(unittest.TestCase):
+    def wallet_snapshot(self, **overrides):
+        features = {
+            "creator_prior_launch_count": 0,
+            "creator_net_sell_sol": 0.0,
+            "creator_sell_pressure_ratio": 0.0,
+            "early_wallet_concentration": 0.1,
+            "top_buyer_share": 0.2,
+            "known_sniper_buy_share": 0.0,
+            "fresh_wallet_buy_share": 0.5,
+            "repeat_wallet_buy_share": 0.1,
+            "linked_creator_wallet_count": 0,
+            "cross_mint_history_coverage": 0.8,
+            "wallet_graph_cluster_count": 0,
+        }
+        row = {
+            "schema_version": "pumpfun-wallet-intelligence-v1",
+            "mint": "mint1", "as_of_ms": 900, "as_of_slot": 4,
+            "source_manifest_sha256": "a" * 64,
+            "wallet_set_sha256": "b" * 64,
+            "features": features,
+            "coverage": {key: "complete" for key in features},
+        }
+        row.update(overrides)
+        return row
+
     def test_entry_abstains_on_unknown_security_even_with_large_utility(self):
         result = evaluate_entry(
             security_decision="abstain", sellability_status="pass",
@@ -97,13 +122,55 @@ class DynamicStrategyContractTests(unittest.TestCase):
             "observed_slot": 5, "chain_component_id": "component-a",
             "chain_position": 2,
             "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
-            "security": {}, "market_state": {}, "execution": {}, "portfolio": {},
+            "security": {}, "market_state": {},
+            "wallet_intelligence": self.wallet_snapshot(),
+            "execution": {}, "portfolio": {},
             "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
             "lineage": {"session": "S5"},
         }
         self.assertEqual(validate_decision_event(row), [])
         row["feature_snapshot"]["as_of_ms"] = 1001
         self.assertIn("feature_snapshot_not_point_in_time", validate_decision_event(row))
+
+    def test_wallet_intelligence_rejects_future_timestamp_or_slot(self):
+        snapshot = self.wallet_snapshot(as_of_ms=1001)
+        errors = validate_wallet_intelligence_snapshot(
+            snapshot, mint="mint1", observed_at_ms=1000, observed_slot=5)
+        self.assertIn("wallet_intelligence_not_point_in_time", errors)
+        snapshot = self.wallet_snapshot(as_of_slot=6)
+        errors = validate_wallet_intelligence_snapshot(
+            snapshot, mint="mint1", observed_at_ms=1000, observed_slot=5)
+        self.assertIn("wallet_intelligence_slot_not_point_in_time", errors)
+
+    def test_unknown_wallet_feature_must_be_null_not_zero(self):
+        snapshot = self.wallet_snapshot()
+        snapshot["coverage"]["known_sniper_buy_share"] = "unknown"
+        snapshot["features"]["known_sniper_buy_share"] = 0.0
+        errors = validate_wallet_intelligence_snapshot(
+            snapshot, mint="mint1", observed_at_ms=1000, observed_slot=5)
+        self.assertIn(
+            "unverified_wallet_feature_must_be_null:known_sniper_buy_share", errors)
+
+    def test_unknown_wallet_feature_can_be_explicitly_null(self):
+        snapshot = self.wallet_snapshot()
+        snapshot["coverage"]["known_sniper_buy_share"] = "unknown"
+        snapshot["features"]["known_sniper_buy_share"] = None
+        errors = validate_wallet_intelligence_snapshot(
+            snapshot, mint="mint1", observed_at_ms=1000, observed_slot=5)
+        self.assertEqual(errors, [])
+
+    def test_decision_event_requires_wallet_intelligence_snapshot(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_component_id": "component-a",
+            "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {}, "market_state": {}, "execution": {}, "portfolio": {},
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        self.assertIn("wallet_intelligence_missing", validate_decision_event(row))
 
     def test_decision_event_rejects_missing_chain_component(self):
         row = {
