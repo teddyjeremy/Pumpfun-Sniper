@@ -6,15 +6,17 @@ on:
   push:
     branches:
       - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/dynamic_strategy_paired_dataset.py"
+      - "tests/test_dynamic_strategy_paired_dataset.py"
+      - "analysis/dynamic_strategy_wallet_asof.py"
+      - "tests/test_dynamic_strategy_wallet_asof.py"
   pull_request:
     paths:
       - "analysis/dynamic_strategy_paired_dataset.py"
       - "tests/test_dynamic_strategy_paired_dataset.py"
       - "analysis/dynamic_strategy_wallet_asof.py"
       - "tests/test_dynamic_strategy_wallet_asof.py"
-      - "analysis/dynamic_strategy_durable_portfolio_ledger.py"
-      - "tests/test_dynamic_strategy_durable_portfolio_ledger.py"
-      - ".github/workflows/dynamic-strategy-paired-dataset.yml"
 
 permissions:
   contents: read
