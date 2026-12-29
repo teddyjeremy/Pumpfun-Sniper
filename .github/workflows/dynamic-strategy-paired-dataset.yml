@@ -79,6 +79,7 @@ jobs:
             --chain-states paired-causal-run13/chain_states.jsonl \
             --trade-events "${{ steps.run13.outputs.trades }}" \
             --launches "${{ steps.run13.outputs.launches }}" \
+            --microstructure paired-causal-run13/causal_microstructure.jsonl \
             --output paired-causal-run13/integrated_policy_evidence_map.jsonl \
             --summary paired-causal-run13/integrated_policy_evidence_map.summary.json
       - name: Replay selective Run13 entries and event-driven exits
@@ -177,6 +178,7 @@ jobs:
             --chain-states paired-causal-session5/chain_states.jsonl \
             --trade-events "${{ steps.session5.outputs.trades }}" \
             --launches "${{ steps.session5.outputs.launches }}" \
+            --microstructure paired-causal-session5/causal_microstructure.jsonl \
             --output paired-causal-session5/integrated_policy_evidence_map.jsonl \
             --summary paired-causal-session5/integrated_policy_evidence_map.summary.json
       - name: Replay selective Session5 entries and event-driven exits
