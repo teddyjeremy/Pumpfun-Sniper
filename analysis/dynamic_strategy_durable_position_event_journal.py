@@ -195,7 +195,7 @@ class DurablePositionEventJournal:
             "event_count": len(prepared),
         }
 
-    def reconcile(self, *, expected_position, expected_event_identities):
+    def reconcile(self, *, expected_position, expected_event_identities=None):
         """Reconcile only when caller's finalized event manifest matches storage.
 
         expected_event_identities is a list of exact
