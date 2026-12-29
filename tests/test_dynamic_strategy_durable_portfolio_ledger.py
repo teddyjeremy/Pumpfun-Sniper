@@ -803,7 +803,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
     def balance_proof_evidence(self, position_id, mint, manifest_id="manifest-1"):
         import hashlib
         owner = "11111111111111111111111111111111"
-        token_program = "TokenkegQfeZyiNwAJbNbKFXCWuBvf9Ss623VQ5DA"
+        token_program = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         account = {
             "token_account": "11111111111111111111111111111111",
             "mint": mint, "owner": owner, "token_program_id": token_program,
