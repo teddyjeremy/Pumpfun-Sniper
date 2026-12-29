@@ -122,9 +122,11 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     counts = Counter()
     total = 0
     matched_wallets = 0
+    decision_ids = set()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
+            decision_ids.add(decision_id)
             wallet = wallets.get(decision_id)
             matched_wallets += wallet is not None
             micro = microstructure.get(decision_id)
@@ -137,10 +139,10 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
         "schema_version": "pumpfun-integrated-archive-readiness-summary-v2",
         "decision_count": total,
         "wallet_context_match_count": matched_wallets,
-        "microstructure_match_count": sum(1 for row in microstructure.values()
-                                          if row.get("decision_id") in {
-                                              decision.get("decision_id")
-                                              for _, decision in read_jsonl(decisions_path)}),
+        "microstructure_match_count": sum(
+            1 for row in microstructure.values()
+            if row.get("decision_id") in decision_ids
+        ),
         "wallet_context_missing_count": total - matched_wallets,
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
