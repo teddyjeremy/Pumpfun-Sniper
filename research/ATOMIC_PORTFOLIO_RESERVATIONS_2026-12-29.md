@@ -283,3 +283,28 @@ A future controller integration must first reconcile the complete finalized
 event stream and compare recovered token exposure against independently
 observed on-chain balances; it must not release capacity from this prototype
 alone.
+
+
+### Complete-stream manifest gate (2026-12-29)
+
+A recovery review found that a validly ordered set of stored partial events is
+not necessarily a complete event stream. Reconciliation could previously
+produce an apparently valid remaining-token balance even when a later partial
+close had not yet been appended. That result was unsuitable as a recovery
+checkpoint.
+
+The journal's `reconcile` API now requires a non-empty
+`expected_event_identities` manifest containing exact
+`provider_id`, `provider_version`, and `event_id` triples. Recovery compares
+the manifest with the full stored identity set for the position and abstains
+on any missing, extra, or duplicate identity. Calling recovery without a
+manifest also abstains. Tests cover missing manifests and a manifest that
+expects a later close event which has not been stored.
+
+This is only a completeness *consistency check*: the journal cannot
+authenticate the manifest or prove that the upstream provider included every
+finalized event. A future approved provider must supply an independently
+validated, finalized completeness manifest (including a trustworthy finalized
+watermark or equivalent proof). Until that exists, even a manifest-matched
+reconciliation is research evidence only and cannot release portfolio
+capacity.
