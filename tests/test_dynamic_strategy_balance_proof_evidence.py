@@ -47,6 +47,7 @@ class BalanceProofEvidenceTests(unittest.TestCase):
 
     def expected(self):
         return {
+            "manifest_id": "manifest-1",
             "position_id": "position-1",
             "mint": "So11111111111111111111111111111111111111112",
             "token_owner": "11111111111111111111111111111111",
