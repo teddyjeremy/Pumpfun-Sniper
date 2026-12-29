@@ -354,9 +354,19 @@ class DurablePortfolioLedger:
         ).hexdigest()
         # A forged or incomplete closed row must not silently free capacity.
         recovery = self.recover()
-        if any(item.get("evidence") == "position_closure"
-               for item in recovery.get("evidence_abstentions", [])):
-            raise LedgerReservationError("closed_position_recovery_abstain")
+        hard_recovery_failure = recovery.get("reason") in {
+            "ledger_integrity_failure", "ledger_integrity_check_failed",
+            "ledger_recovery_read_failed", "portfolio_state_missing",
+            "persisted_risk_amount_invalid", "persisted_capacity_invariant_violation",
+            "persisted_evidence_revalidation_failed",
+        }
+        missing_position_context = any(
+            item.get("reason") == "token_owner_or_program_context_missing"
+            for item in recovery.get("position_abstentions", [])
+        )
+        if (hard_recovery_failure or recovery.get("evidence_abstentions")
+                or missing_position_context):
+            raise LedgerReservationError("ledger_recovery_abstain")
         conn = self._connection
         try:
             conn.execute("BEGIN IMMEDIATE")
