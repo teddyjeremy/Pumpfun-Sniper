@@ -67,11 +67,11 @@ class DurablePositionEventJournal:
                 provider_version TEXT NOT NULL,
                 event_id TEXT NOT NULL,
                 position_id TEXT NOT NULL,
-                slot INTEGER NOT NULL,
-                transaction_index INTEGER NOT NULL,
-                instruction_index INTEGER NOT NULL,
-                inner_instruction_index INTEGER NOT NULL,
-                event_index INTEGER NOT NULL,
+                slot TEXT NOT NULL,
+                transaction_index TEXT NOT NULL,
+                instruction_index TEXT NOT NULL,
+                inner_instruction_index TEXT NOT NULL,
+                event_index TEXT NOT NULL,
                 payload_json TEXT NOT NULL,
                 payload_sha256 TEXT NOT NULL,
                 accepted_at_ms INTEGER NOT NULL,
@@ -103,7 +103,7 @@ class DurablePositionEventJournal:
         if not isinstance(evidence_events, list) or not evidence_events:
             return {"status": "abstain", "reason": "events_missing"}
         if (not isinstance(accepted_at_ms, int) or isinstance(accepted_at_ms, bool)
-                or accepted_at_ms < 0):
+                or accepted_at_ms < 0 or accepted_at_ms > ((1 << 63) - 1)):
             return {"status": "abstain", "reason": "accepted_at_ms_invalid"}
         if not isinstance(expected_position, dict):
             return {"status": "abstain", "reason": "expected_position_invalid"}
@@ -129,7 +129,7 @@ class DurablePositionEventJournal:
                 "provider_version": validation["provider_version"],
                 "event_id": validation["event_id"],
                 "position_id": validation["position_id"],
-                "order": tuple(validation[field] for field in _ORDER_FIELDS),
+                "order": tuple(f"{validation[field]:020d}" for field in _ORDER_FIELDS),
                 "payload": payload,
                 "digest": _sha256(payload),
                 "accepted_at_ms": accepted_at_ms,
@@ -182,7 +182,7 @@ class DurablePositionEventJournal:
             except sqlite3.IntegrityError:
                 connection.execute("ROLLBACK")
                 return {"status": "abstain", "reason": "event_execution_coordinate_conflict"}
-            except (ValueError, sqlite3.Error) as error:
+            except (ValueError, OverflowError, sqlite3.Error) as error:
                 connection.execute("ROLLBACK")
                 reason = str(error) if isinstance(error, ValueError) else "journal_write_failed"
                 return {"status": "abstain", "reason": reason}
