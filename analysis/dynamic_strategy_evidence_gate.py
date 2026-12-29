@@ -7,7 +7,10 @@ utility evidence before the lower bound can reach the decision contract.
 import math
 import re
 
-from analysis.dynamic_strategy_contract import evaluate_entry, evaluate_exit
+from analysis.dynamic_strategy_contract import (
+    evaluate_entry, evaluate_exit, validate_wallet_intelligence_snapshot,
+)
+from analysis.dynamic_strategy_market_snapshot import screen_candidate
 
 EVIDENCE_SCHEMA = "pumpfun-net-utility-evidence-v1"
 ENTRY_PURPOSE = "entry_utility"
@@ -146,6 +149,46 @@ def evaluate_entry_with_evidence(*, utility_evidence, decision_as_of_ms,
     result["utility_evidence"] = validation
     return result
 
+
+
+def evaluate_selective_entry(*, market_snapshot, wallet_intelligence_snapshot,
+                             mint, decision_as_of_ms, observed_slot,
+                             minimum_volume_usd, utility_evidence,
+                             minimum_holdout_mints,
+                             min_market_cap_usd=5_000.0,
+                             max_market_cap_usd=10_000.0,
+                             max_entry_age_ms=300_000, **entry_gates):
+    """Run launch/market screen, causal wallet validation, then net-edge gates.
+
+    This is the deterministic selective-entry path. A candidate screen pass is
+    not an entry; every security, sellability, regime, execution, capacity and
+    calibrated net-utility gate must also pass.
+    """
+    candidate = screen_candidate(
+        market_snapshot, mint=mint, decision_as_of_ms=decision_as_of_ms,
+        observed_slot=observed_slot, minimum_volume_usd=minimum_volume_usd,
+        min_market_cap_usd=min_market_cap_usd,
+        max_market_cap_usd=max_market_cap_usd,
+        max_entry_age_ms=max_entry_age_ms,
+    )
+    if candidate["action"] != "candidate":
+        return candidate
+    wallet_errors = validate_wallet_intelligence_snapshot(
+        wallet_intelligence_snapshot, mint=mint,
+        observed_at_ms=decision_as_of_ms, observed_slot=observed_slot,
+    )
+    if wallet_errors:
+        return {"action": "abstain",
+                "reason_codes": ["wallet_intelligence_snapshot_invalid", *wallet_errors]}
+    result = evaluate_entry_with_evidence(
+        utility_evidence=utility_evidence,
+        decision_as_of_ms=decision_as_of_ms,
+        minimum_holdout_mints=minimum_holdout_mints,
+        **entry_gates,
+    )
+    result["candidate_screen"] = candidate["details"]
+    result["wallet_intelligence_recorded"] = True
+    return result
 
 def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
                                 minimum_holdout_mints, **exit_gates):
