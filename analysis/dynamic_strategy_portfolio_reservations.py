@@ -8,6 +8,7 @@ a separately validated transactional store and are intentionally unsupported.
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 
 from analysis.dynamic_strategy_position_event_evidence import validate_position_event_evidence
@@ -23,6 +24,20 @@ def _is_exact_int(value, *, minimum=0, maximum=U64_MAX):
 
 def _result(status, reason, **details):
     return {"status": status, "reason": reason, **details}
+
+
+def _event_fingerprint(evidence):
+    """Hash the complete canonical event payload for strict idempotent retries."""
+    if not isinstance(evidence, dict):
+        return None
+    try:
+        encoded = json.dumps(
+            evidence, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class PortfolioReservationController:
@@ -214,10 +229,13 @@ class PortfolioReservationController:
                 return _result("abstain", "reservation_not_found")
             if item["status"] == "committed":
                 position = self._positions.get(reservation_id)
-                if (position is not None and isinstance(fill_evidence, dict)
-                        and fill_evidence.get("event_id") == position.get("fill_event_id")):
+                fingerprint = _event_fingerprint(fill_evidence)
+                if (position is not None and fingerprint is not None
+                        and fingerprint == position.get("fill_evidence_sha256")):
                     return _result("pass", "fill_commit_already_applied",
                                    position=dict(position), portfolio_version=self._version)
+                return _result("abstain", "fill_retry_payload_conflict",
+                               reservation_status=item["status"])
                 return _result("abstain", "reservation_not_active",
                                reservation_status=item["status"])
             if item["status"] != "reserved":
@@ -248,6 +266,7 @@ class PortfolioReservationController:
                 "quote_mint": item["quote_mint"],
                 "route_program_ids": list(item["route_program_ids"]),
                 "fill_event_id": evidence_result["event_id"],
+                "fill_evidence_sha256": _event_fingerprint(fill_evidence),
                 "fill_signature": evidence_result["signature"],
                 "fill_slot": evidence_result["slot"],
                 "token_amount_raw": evidence_result["amount_raw"],
@@ -301,10 +320,12 @@ class PortfolioReservationController:
             self._expire(now_ms)
             if position_id in self._closed_positions:
                 closed = self._closed_positions[position_id]
-                if (isinstance(close_evidence, dict)
-                        and close_evidence.get("event_id") == closed.get("close_event_id")):
+                fingerprint = _event_fingerprint(close_evidence)
+                if (fingerprint is not None
+                        and fingerprint == closed.get("close_evidence_sha256")):
                     return _result("pass", "position_close_already_applied",
                                    position=dict(closed), portfolio_version=self._version)
+                return _result("abstain", "close_retry_payload_conflict")
                 return _result("abstain", "position_already_closed")
             if expected_version != self._version:
                 return _result("abstain", "stale_portfolio_snapshot",
@@ -325,6 +346,7 @@ class PortfolioReservationController:
             position = self._positions.pop(position_id)
             closed = dict(position)
             closed["close_event_id"] = evidence_result["event_id"]
+            closed["close_evidence_sha256"] = _event_fingerprint(close_evidence)
             closed["close_signature"] = evidence_result["signature"]
             closed["close_slot"] = evidence_result["slot"]
             closed["output_amount_raw"] = evidence_result["amount_raw"]
