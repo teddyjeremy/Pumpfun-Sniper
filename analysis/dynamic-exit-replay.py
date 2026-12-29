@@ -228,7 +228,7 @@ def normalize_chain_entry(chain_event, entry_candidate):
 
 def hypothetical_network_fee_observation(event, fee_records, network_fee_mode, fee_cache=None):
     """Estimate our hypothetical transaction cost without borrowing another trader's exact fee."""
-    if network_fee_mode == "transaction":
+    if network_fee_mode == "event_fee_proxy":
         return FEE_ESTIMATOR.fee_for_event(event, fee_records)
     if network_fee_mode in ("prior_slot_p50", "prior_slot_p90"):
         slot = int(event["slot"])
@@ -295,6 +295,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
                   stress_loss_pct, max_open_positions, network_fee_lamports=65000,
                   max_fixed_fee_share_pct=None, network_fee_mode="fixed",
                   launches_path=None, entry_min_ms=2000, entry_max_ms=10000):
+    network_fee_mode = normalize_network_fee_mode(network_fee_mode)
     launch_creator_by_mint = load_launch_creator_map(launches_path)
     rows = BASE.load_raw(raw_path, exit_horizon_ms=0,
                          launch_creators=launch_creator_by_mint)
@@ -414,7 +415,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
         if not tokens:
             coverage["entry_quote_failed"] += 1
             continue
-        if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") and max_fixed_fee_share_pct is not None:
+        if network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90") and max_fixed_fee_share_pct is not None:
             fee_floor = int(math.ceil((entry_transaction_fee + expected_exit_transaction_fee) * 100.0 / max_fixed_fee_share_pct))
         else:
             fee_floor = fixed_fee_floor_lamports(network_fee_lamports, max_fixed_fee_share_pct)
@@ -489,6 +490,7 @@ def final_transaction_event_indices(chain):
 
 def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
                    fee_mode, hard_cap_pct=8.0, exit_delay_states=0, network_fee_mode="fixed"):
+    network_fee_mode = normalize_network_fee_mode(network_fee_mode)
     chain, entry = position["chain"], position["entry"]
     tokens, stake = position["tokens"], position["stake"]
     horizon = position["exit_horizon_ms"]
@@ -1054,6 +1056,7 @@ def summarize(results):
     }
 
 def run(args):
+    args.network_fee_mode = normalize_network_fee_mode(args.network_fee_mode)
     entries, coverage = build_entries(
         args.trade_events, args.reserve_chains, args.stake_usd, args.sol_usd,
         args.fee_bps, args.slippage_bps, args.screen_mode, args.fee_mode,
