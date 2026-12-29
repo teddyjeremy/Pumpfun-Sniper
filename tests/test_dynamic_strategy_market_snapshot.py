@@ -111,6 +111,13 @@ class DynamicStrategyMarketSnapshotTests(unittest.TestCase):
             row, mint="mint1", decision_as_of_ms=5000, observed_slot=100)
         self.assertIn("market_feature_raw_amount_invalid:quote_reserve_raw", errors)
 
+    def test_raw_reserve_amount_rejects_u64_overflow_without_parsing_huge_int(self):
+        row = self.snapshot()
+        row["features"]["token_reserve_raw"] = "9" * 5000
+        errors = validate_market_state_snapshot(
+            row, mint="mint1", decision_as_of_ms=5000, observed_slot=100)
+        self.assertIn("market_feature_raw_amount_invalid:token_reserve_raw", errors)
+
     def test_unknown_features_must_be_null_not_zero(self):
         row = self.snapshot()
         row["coverage"]["top_buyer_share"] = "unknown"
