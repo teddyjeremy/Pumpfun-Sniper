@@ -176,7 +176,8 @@ class PortfolioReservationController:
                            reservation=dict(reservation),
                            portfolio_version=self._version)
 
-    def inspect_reservation(self, *, reservation_id, mint, stake_lamports, now_ms):
+    def inspect_reservation(self, *, reservation_id, mint, stake_lamports,
+                            quote_mint, route_program_ids, now_ms):
         """Return a live reservation only when all candidate bindings match."""
         if not isinstance(reservation_id, str) or not reservation_id:
             return _result("abstain", "reservation_id_invalid")
@@ -191,7 +192,9 @@ class PortfolioReservationController:
                 return _result("abstain", "reservation_not_found")
             if item["status"] != "reserved":
                 return _result("abstain", "reservation_not_active")
-            if item["mint"] != mint or item["stake_lamports"] != stake_lamports:
+            if (item["mint"] != mint or item["stake_lamports"] != stake_lamports
+                    or item["quote_mint"] != quote_mint
+                    or item["route_program_ids"] != route_program_ids):
                 return _result("reject", "reservation_candidate_binding_mismatch")
             if item["portfolio_id"] != self.portfolio_id:
                 return _result("reject", "reservation_portfolio_binding_mismatch")
