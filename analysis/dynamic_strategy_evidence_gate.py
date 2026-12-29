@@ -13,6 +13,8 @@ EVIDENCE_SCHEMA = "pumpfun-net-utility-evidence-v1"
 ENTRY_PURPOSE = "entry_utility"
 CONTINUATION_PURPOSE = "continuation_utility"
 
+ALLOWED_ESTIMATOR_FAMILIES = {"deterministic_rules", "deterministic_statistics"}
+
 REQUIRED_NET_COSTS = (
     "entry_protocol_fee",
     "exit_protocol_fee",
@@ -55,6 +57,13 @@ def validate_net_utility_evidence(evidence, *, purpose, decision_as_of_ms,
     for field in ("estimator_id", "estimator_version", "uncertainty_method"):
         if not _text(evidence.get(field)):
             errors.append(field + "_missing")
+    if evidence.get("decision_mode") != "deterministic":
+        errors.append("decision_mode_not_deterministic")
+    if evidence.get("estimator_family") not in ALLOWED_ESTIMATOR_FAMILIES:
+        errors.append("estimator_family_not_deterministic")
+    for field in ("online_learning", "automatic_retraining", "policy_self_modification"):
+        if evidence.get(field) is not False:
+            errors.append(field + "_must_be_disabled")
     if evidence.get("calibration_status") != "calibrated":
         errors.append("estimator_not_calibrated")
     if evidence.get("measurement_basis") not in (
