@@ -210,8 +210,8 @@ def causal_z_by_slot(rows, min_prior=20, max_prior=200):
             output[row["decision_id"]] = {
                 "schema_version": SCHEMA, "decision_id": row["decision_id"],
                 "mint": row.get("mint"), "as_of_slot": slot,
-                "as_of_chain_component_id": row["as_of_chain_component_id"],
-                "as_of_chain_position": row["as_of_chain_position"],
+                "as_of_chain_component_id": row.get("as_of_chain_component_id"),
+                "as_of_chain_position": row.get("as_of_chain_position"),
                 "causal_z_features": z_features, "coverage": coverage,
                 "baseline_rule": "strictly_lower_slots_only",
                 "timestamp_basis": "local_confirmed_notification_receipt",
