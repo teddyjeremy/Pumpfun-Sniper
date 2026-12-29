@@ -1130,6 +1130,23 @@ class DurablePortfolioLedger:
                 or not _exact_int(now_ms) or not _exact_int(expected_version)):
             raise LedgerReservationError("position_closure_input_invalid")
         conn = self._connection
+        # Idempotency must not turn a previously closed row into a permanent
+        # success token after its persisted provider evidence is revoked/tampered.
+        preflight = conn.execute(
+            "SELECT status FROM positions WHERE portfolio_id=? AND position_id=?",
+            (self.portfolio_id, position_id),
+        ).fetchone()
+        if preflight is not None and preflight["status"] == "closed":
+            recovery = self.recover()
+            closure_invalid = any(
+                item.get("position_id") == position_id
+                and item.get("evidence") == "position_closure"
+                for item in recovery.get("evidence_abstentions", [])
+            )
+            if (closure_invalid or recovery.get("reason") in (
+                    "ledger_integrity_failure", "ledger_integrity_check_failed",
+                    "ledger_recovery_read_failed", "persisted_risk_amount_invalid")):
+                raise LedgerReservationError("position_closure_recovery_revalidation_failed")
         try:
             conn.execute("BEGIN IMMEDIATE")
             state = conn.execute(
