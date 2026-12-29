@@ -23,6 +23,15 @@ FEE_SPEC = importlib.util.spec_from_file_location("transaction_fee_estimator", F
 FEE_ESTIMATOR = importlib.util.module_from_spec(FEE_SPEC)
 FEE_SPEC.loader.exec_module(FEE_ESTIMATOR)
 
+def normalize_network_fee_mode(mode):
+    """Label exact historical participant fees as proxies, never bot fees."""
+    if mode == "transaction":
+        return "event_fee_proxy"
+    if mode not in ("fixed", "event_fee_proxy", "prior_slot_p50", "prior_slot_p90"):
+        raise ValueError("unsupported network fee mode: " + str(mode))
+    return mode
+
+
 POLICIES = ("fixed_8_5", "hard_cap_8", "volatility_stop", "adaptive_trailing_stop", "adaptive_trailing_stop_v2",
             "thesis_invalidation", "trailing", "flow_exhaustion",
             "trailing_with_cap", "flow_with_cap", "combined_legacy", "combined", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware")
