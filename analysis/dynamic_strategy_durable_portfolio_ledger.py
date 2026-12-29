@@ -381,12 +381,12 @@ class DurablePortfolioLedger:
             )
             if _fault_injector:
                 _fault_injector("after_reservation_insert")
-            conn.execute(
+            updated = conn.execute(
                 """UPDATE portfolio_state SET portfolio_version=?
                    WHERE portfolio_id=? AND portfolio_version=?""",
                 (next_version, self.portfolio_id, expected_version),
             )
-            if conn.total_changes == 0:
+            if updated.rowcount != 1:
                 raise LedgerReservationError("portfolio_version_update_failed")
             if _fault_injector:
                 _fault_injector("after_version_update")
