@@ -69,7 +69,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertFalse(result["capacity_released"])
             self.assertEqual(
                 result["position_abstentions"][0]["reason"],
-                "independent_complete_manifest_and_balance_proof_required",
+                "token_owner_or_program_context_missing",
             )
             ledger.close()
 
