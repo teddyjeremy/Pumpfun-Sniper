@@ -1469,6 +1469,8 @@ class DurablePortfolioLedger:
                     "reason": str(exc) or "manifest_revalidation_failed",
                 })
 
+        valid_reconciliation_ids = set()
+        valid_reconciliation_rows = {}
         for row in reconciliations:
             try:
                 payload = json.loads(row["balance_proof_json"])
@@ -1514,12 +1516,57 @@ class DurablePortfolioLedger:
                     )
                 if validation["aggregate_amount_raw"] != accounting["remaining_token_amount_raw"]:
                     raise ValueError("balance_proof_event_exposure_mismatch")
+                valid_reconciliation_ids.add(row["reconciliation_id"])
+                valid_reconciliation_rows[row["reconciliation_id"]] = (row, validation)
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 evidence_abstentions.append({
                     "position_id": row["position_id"],
                     "evidence": "balance_proof",
                     "reason": str(exc) or "balance_proof_revalidation_failed",
                 })
+
+        # A closed status is not sufficient to release capacity. Recovery
+        # independently binds every closure to a valid manifest, accepted proof,
+        # and zero reconstructed event exposure. Invalid closures remain allocated.
+        unverified_closed_positions = []
+        for position in all_positions:
+            if position["status"] != "closed":
+                continue
+            try:
+                proof_id = position["closure_reconciliation_id"]
+                manifest_id = position["closure_manifest_id"]
+                closed_at = position["closed_at_ms"]
+                if (not _valid_text(proof_id) or not _valid_text(manifest_id)
+                        or not _exact_int(closed_at)
+                        or proof_id not in valid_reconciliation_ids):
+                    raise ValueError("closed_position_missing_valid_closure_evidence")
+                proof_row, proof_validation = valid_reconciliation_rows[proof_id]
+                if (proof_row["position_id"] != position["position_id"]
+                        or proof_row["manifest_id"] != manifest_id
+                        or proof_validation["aggregate_amount_raw"] != 0
+                        or position["remaining_token_amount_raw"] != "0"):
+                    raise ValueError("closed_position_closure_row_binding_mismatch")
+                event_stream = event_validations_by_position.get(position["position_id"], [])
+                accounting = reconcile_position_event_stream(
+                    event_stream, position_id=position["position_id"])
+                if (accounting.get("status") != "pass"
+                        or accounting["remaining_token_amount_raw"] != 0):
+                    raise ValueError("closed_position_event_exposure_not_zero")
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                unverified_closed_positions.append(position)
+                evidence_abstentions.append({
+                    "position_id": position["position_id"],
+                    "evidence": "position_closure",
+                    "reason": str(exc) or "closed_position_revalidation_failed",
+                })
+
+        if unverified_closed_positions:
+            positions = positions + unverified_closed_positions
+            try:
+                position_stake = sum(parse_canonical_amount(row["stake_lamports"])
+                                      for row in positions)
+            except (TypeError, ValueError, OverflowError):
+                return {"status": "abstain", "reason": "persisted_risk_amount_invalid"}
 
         reasons = []
         for position in positions:
