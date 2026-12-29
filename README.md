@@ -1,5 +1,18 @@
 # Pumpfun-Sniper
 
+## Canonical integrated strategy
+
+The complete deterministic, selective, rule-based strategy specification combines prior repository findings with current causal market, wallet, creator, security, execution, portfolio and dynamic-exit research: [Integrated rule-based scalping strategy v1](research/INTEGRATED_RULE_BASED_SCALPING_STRATEGY_V1_2026-12-29.md). It is a research specification, not a validated profitable or live-approved strategy.
+
+The executable research facade is [analysis/integrated_rule_strategy.py](analysis/integrated_rule_strategy.py). It wires the existing market, wallet, regime, security, execution-cost, utility and portfolio evidence modules into one deterministic entry/exit decision path. Its new tests are in [tests/test_integrated_rule_strategy.py](tests/test_integrated_rule_strategy.py), and the wiring/evidence contract is documented in [the implementation note](research/INTEGRATED_RULE_STRATEGY_IMPLEMENTATION_2026-12-29.md). Research-only: independent estimator approval is still empty, so the facade cannot authorize entries. The JSONL batch runner is [analysis/integrated_rule_strategy_batch.py](analysis/integrated_rule_strategy_batch.py) and produces per-mint decision traces plus action/abstention summaries.
+
+Latest completed experiment: [Run 52527353823 breadth/concentration audit](research/BREADTH_CONCENTRATION_AUDIT_RUN_52527353823_2026-12-29.md) — the pressure-only cohort remained an exploratory lead, while adding a simple breadth/low-concentration filter materially reduced coverage and performed worse.
+
+## Consolidated research evidence
+
+The cross-project experiment register documents findings from `entry-and-exit`, `scalping-bot`, `pumpfun-paper-trader`, the current research history, and the no-repeat experiment matrix: [Cross-project experiment evidence register](research/CROSS_PROJECT_EXPERIMENT_EVIDENCE_REGISTER_2026-12-29.md).
+
+
 ## Current research status — 2026-12-27
 
 Five chronological collection sessions are archived. Two sessions (Dec 25 and Dec 26) have longer full-lifecycle tapes and have now been replayed with the committed matched dynamic-exit evaluator. **No profitable or production-ready strategy has been validated.** Research remains offline/paper-replay only; no wallet signing or live trades.

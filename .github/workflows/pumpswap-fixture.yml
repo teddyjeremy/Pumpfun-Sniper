@@ -1,0 +1,108 @@
+name: Capture bounded PumpSwap fixture
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_pumpswap_fixture.py"
+  pull_request:
+    paths:
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/pumpswap-fixture.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pumpfun-pumpswap-fixture-capture-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ github.event_name == 'push' && secrets.HELIUS_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline security decoder tests
+        run: python -m unittest tests.test_security_fixture_decoder -v
+      - name: Install PDA derivation helper
+        if: github.event_name == 'push'
+        run: python -m pip install "solders>=0.21,<1"
+      - name: Capture official PumpSwap example pool and linked accounts (one RPC request maximum)
+        if: github.event_name == 'push'
+        run: python analysis/capture_pumpswap_fixture.py pumpswap-fixtures/raw_pumpswap_snapshot.json
+      - name: Decode PumpSwap pool, LP mint, vaults and pair mints
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw = json.loads(Path("pumpswap-fixtures/raw_pumpswap_snapshot.json").read_text())
+          decoded = decode_snapshot(raw)
+          Path("pumpswap-fixtures/decoded_pumpswap_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          print(json.dumps({
+              "context_slot": raw["context"]["slot"],
+              "decoded_items": len(decoded["items"]),
+              "rpc_requests_used": raw["request_budget"]["rpc_requests_used"]
+          }))
+          PY
+      - name: Download existing PumpSwap linked fixture (decode only; no RPC)
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpswap-security-fixture-52276169941-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52276169941
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/pumpswap-linked-fixture
+      - name: Re-decode existing PumpSwap linked fixture with pinned IDL
+        if: github.event_name == 'pull_request'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw_path = next(Path("artifacts/pumpswap-linked-fixture").rglob("raw_pumpswap_snapshot.json"))
+          raw = json.loads(raw_path.read_text())
+          decoded = decode_snapshot(raw)
+          Path("pumpswap-fixtures").mkdir(parents=True, exist_ok=True)
+          Path("pumpswap-fixtures/redecoded_pumpswap_snapshot.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          pool = next(x["decoded"] for x in decoded["items"] if x["role"] == "pumpswap_pool")
+          curve = next(x["decoded"] for x in decoded["items"] if x["role"] == "bonding_curve")
+          print(json.dumps({
+              "context_slot": raw["context"]["slot"],
+              "pool_protocol_fees_raw": pool.get("protocol_fees_raw"),
+              "pool_creator_fees_raw": pool.get("creator_fees_raw"),
+              "pool_uninterpreted_tail_bytes": len(pool.get("uninterpreted_trailing_bytes_hex", "")) // 2,
+              "curve_creator_fee_raw": curve.get("creator_fee_raw"),
+              "curve_protocol_fees_raw": curve.get("protocol_fees_raw"),
+              "curve_depth": curve.get("depth"),
+              "curve_idl_fields_complete": curve.get("idl_fields_complete"),
+              "rpc_requests_used": 0
+          }))
+          PY
+      - name: Upload re-decoded existing PumpSwap fixture
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-security-fixture-redecoded-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pumpswap-fixtures/redecoded_pumpswap_snapshot.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload raw and decoded PumpSwap fixture
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-security-fixture-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pumpswap-fixtures/
+          if-no-files-found: warn
+          retention-days: 30

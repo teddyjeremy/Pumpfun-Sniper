@@ -1,0 +1,156 @@
+"""Audit archive readiness for the integrated rule policy without fabricating inputs.
+
+Consumes paired causal decisions and strict-slot wallet context. It does not
+construct market/security/execution/utility evidence or run policy decisions.
+Every input decision receives an explicit availability report.
+"""
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+MARKET_REQUIRED = {
+    "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
+    "normalized_external_net_sol_flow", "price_change_30s",
+    "recent_5_buy_count", "recent_5_sell_count", "quote_reserve_raw",
+    "token_reserve_raw", "curve_progress", "top_buyer_share",
+}
+WALLET_V1_REQUIRED = {
+    "creator_prior_launch_count", "linked_creator_wallet_count",
+    "wallet_graph_cluster_count", "creator_sell_pressure_ratio",
+    "early_wallet_concentration", "top_buyer_share", "known_sniper_buy_share",
+    "fresh_wallet_buy_share", "repeat_wallet_buy_share",
+    "cross_mint_history_coverage", "creator_net_sell_sol",
+}
+Z_REQUIRED = {
+    "net_buy_depth", "buy_acceleration", "unique_buyer_rate",
+    "effective_buyers", "price_impact", "sell_depth",
+}
+GATE_TYPES = ("security_evidence", "execution_evidence", "portfolio_evidence")
+UTILITY_TYPES = ("utility_evidence", "continuation_utility_evidence")
+
+
+def read_jsonl(path):
+    with Path(path).open(encoding="utf-8") as stream:
+        for line_no, line in enumerate(stream, 1):
+            if line.strip():
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise ValueError(f"{path}:{line_no}: expected object")
+                yield line_no, row
+
+
+def index_wallets(path):
+    rows = {}
+    for line_no, row in read_jsonl(path):
+        key = row.get("decision_id")
+        if not key:
+            raise ValueError(f"{path}:{line_no}: wallet row missing decision_id")
+        if key in rows:
+            raise ValueError(f"{path}:{line_no}: duplicate wallet decision_id {key}")
+        rows[key] = row
+    return rows
+
+
+def _coverage(required, values):
+    present = sorted(name for name in required if name in values and values[name] is not None)
+    missing = sorted(required - set(present))
+    return {"required_count": len(required), "present_count": len(present),
+            "missing_count": len(missing), "present": present, "missing": missing,
+            "status": "complete" if not missing else ("partial" if present else "unknown")}
+
+
+def audit_decision(decision, wallet):
+    features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
+    wallet_features = wallet or {}
+    market = _coverage(MARKET_REQUIRED, features)
+    wallet_v1 = _coverage(WALLET_V1_REQUIRED, wallet_features)
+    z = _coverage(Z_REQUIRED, decision.get("causal_z_features") or {})
+    gate_missing = [name for name in GATE_TYPES
+                    if not isinstance(decision.get(name), dict)]
+    utility_missing = [name for name in UTILITY_TYPES
+                       if not isinstance(decision.get(name), dict)]
+    extra = decision.get("entry_family_evidence")
+    supplemental_missing = not isinstance(extra, dict)
+    return {
+        "schema_version": "pumpfun-integrated-archive-readiness-v1",
+        "decision_id": decision.get("decision_id"),
+        "mint": decision.get("mint"),
+        "session_id": decision.get("session_id"),
+        "session_index": decision.get("session_index"),
+        "as_of_slot": decision.get("as_of_slot"),
+        "as_of_chain_component_id": decision.get("as_of_chain_component_id"),
+        "as_of_chain_position": decision.get("as_of_chain_position"),
+        "source_feature_schema": decision.get("schema_version"),
+        "available_source_features": sorted(features),
+        "market_snapshot_v1": market,
+        "wallet_snapshot_v1": wallet_v1,
+        "wallet_source_schema": wallet_features.get("schema_version"),
+        "wallet_history_basis": wallet_features.get("history_basis"),
+        "causal_z_features": z,
+        "supplemental_entry_family_evidence": (
+            "present" if not supplemental_missing else "missing"),
+        "missing_typed_gate_envelopes": gate_missing,
+        "missing_utility_envelopes": utility_missing,
+        "missing_required_evidence": sorted(
+            (["market_snapshot_v1"] if market["status"] != "complete" else [])
+            + (["wallet_snapshot_v1"] if wallet_v1["status"] != "complete" else [])
+            + (["causal_z_features"] if z["status"] != "complete" else [])
+            + (["entry_family_evidence"] if supplemental_missing else [])
+            + gate_missing + utility_missing),
+        "historical_policy_decision_performed": False,
+        "decision_authorization": "not_evaluated",
+        "limitations": [
+            "Paired reserve-chain features are not a complete market snapshot.",
+            "Strict-slot wallet context is not the versioned wallet-intelligence contract.",
+            "No USD market cap, volume, event-time launch age or full causal z-vector is inferred.",
+            "No security, executable quote, portfolio or independently approved utility evidence is fabricated.",
+            "Missing archive evidence is reported as missing, not zero or a failed market signal.",
+        ],
+    }
+
+
+def run_audit(decisions_path, wallets_path, output_path, summary_path):
+    wallets = index_wallets(wallets_path)
+    counts = Counter()
+    total = 0
+    matched_wallets = 0
+    with Path(output_path).open("w", encoding="utf-8") as output:
+        for line_no, decision in read_jsonl(decisions_path):
+            decision_id = decision.get("decision_id")
+            wallet = wallets.get(decision_id)
+            matched_wallets += wallet is not None
+            row = audit_decision(decision, wallet or {})
+            row["input_line"] = line_no
+            output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+            total += 1
+            counts.update(row["missing_required_evidence"])
+    summary = {
+        "schema_version": "pumpfun-integrated-archive-readiness-summary-v1",
+        "decision_count": total,
+        "wallet_context_match_count": matched_wallets,
+        "wallet_context_missing_count": total - matched_wallets,
+        "missing_evidence_decision_counts": dict(sorted(counts.items())),
+        "historical_policy_decisions_performed": 0,
+        "session6_accessed": False,
+        "live_execution_enabled": False,
+        "interpretation": "readiness audit only; no profitability or policy replay claim",
+    }
+    Path(summary_path).write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n",
+                                  encoding="utf-8")
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--decisions", required=True)
+    parser.add_argument("--wallets", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--summary", required=True)
+    args = parser.parse_args()
+    print(json.dumps(run_audit(args.decisions, args.wallets, args.output, args.summary),
+                     indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

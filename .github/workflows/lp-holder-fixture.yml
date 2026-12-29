@@ -1,0 +1,71 @@
+name: Capture bounded PumpSwap LP holders
+
+on:
+  push:
+    branches:
+      - "research/integrated-dynamic-intelligence-pipeline"
+    paths:
+      - "analysis/capture_lp_holder_fixture.py"
+  pull_request:
+    paths:
+      - "analysis/security_fixture_decoder.py"
+      - "tests/test_security_fixture_decoder.py"
+      - ".github/workflows/lp-holder-fixture.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpfun-lp-holder-fixture-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HELIUS_API_KEY: ${{ github.event_name == 'push' && secrets.HELIUS_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline security decoder tests
+        run: python -m unittest tests.test_security_fixture_decoder -v
+      - name: Enumerate LP-mint token accounts (one RPC request maximum)
+        if: github.event_name == 'push'
+        run: python analysis/capture_lp_holder_fixture.py lp-holder-fixtures/raw_lp_accounts.json
+      - name: Decode LP token-account base state and summarize balances
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.security_fixture_decoder import decode_snapshot
+          raw = json.loads(Path("lp-holder-fixtures/raw_lp_accounts.json").read_text())
+          decoded = decode_snapshot(raw)
+          rows = decoded["items"]
+          valid = [x["decoded"] for x in rows if x["decoded"].get("status") in {"decoded_base_only", "partial"}]
+          summary = {
+              "context_slot": raw["context"]["slot"],
+              "lp_mint": raw["filter"]["mint"],
+              "token_accounts_returned": len(rows),
+              "nonzero_accounts": sum(int(x.get("amount_raw", "0")) > 0 for x in valid),
+              "sum_amount_raw": str(sum(int(x.get("amount_raw", "0")) for x in valid)),
+              "unique_token_authorities": len({x.get("token_owner") for x in valid if x.get("token_owner")}),
+              "partial_extension_accounts": sum(x.get("status") == "partial" for x in valid),
+              "rpc_requests_used": raw["request_budget"]["rpc_requests_used"],
+              "disposition": "unknown_until_each_authority_and_lock_program_is_verified"
+          }
+          Path("lp-holder-fixtures/decoded_lp_accounts.json").write_text(json.dumps(decoded, indent=2) + "\n")
+          Path("lp-holder-fixtures/lp_holder_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+          print(json.dumps(summary))
+          PY
+      - name: Upload raw LP accounts and decoded summary
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-lp-holders-${{ github.run_id }}-${{ github.run_attempt }}
+          path: lp-holder-fixtures/
+          if-no-files-found: warn
+          retention-days: 30

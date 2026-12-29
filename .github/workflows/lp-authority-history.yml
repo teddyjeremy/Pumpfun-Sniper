@@ -1,0 +1,68 @@
+name: Inspect bounded LP authority history
+
+on:
+  pull_request:
+    paths:
+      - "analysis/capture_lp_authority_history.py"
+      - "tests/test_lp_authority_history.py"
+      - ".github/workflows/lp-authority-history.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline authority-history parser tests
+        run: python -m unittest tests.test_lp_authority_history -v
+      - name: Download the already captured 100-transaction page (no RPC)
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpswap-lp-authority-history-52277198926-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52277198926
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/lp-authority-history
+      - name: Recompute signer and program summary from existing transactions
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.capture_lp_authority_history import summarize_history
+          raw_path = next(Path("artifacts/lp-authority-history").rglob("authority_history.json"))
+          raw = json.loads(raw_path.read_text())
+          summary = summarize_history(raw["transactions"])
+          out = Path("lp-authority-history/authority_history_summary.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps({
+              "source_run": 52277198926,
+              "source_context": raw.get("context"),
+              "source_transaction_count": raw["request_budget"]["transactions_returned"],
+              "pagination_token_present": raw["pagination_token_present"],
+              "summary": summary,
+              "warning": "Offline reprocessing only; no RPC request was made."
+          }, indent=2) + "\n")
+          print(json.dumps({
+              "transactions": summary["transactions_returned"],
+              "authority_signer_tx_count": summary["authority_marked_signer"],
+              "authority_account_key_tx_count": summary["authority_in_account_keys"],
+              "oldest_slot": summary["oldest_returned_slot"],
+              "newest_slot": summary["newest_returned_slot"],
+              "rpc_requests_used": 0
+          }))
+          PY
+      - name: Upload corrected offline summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpswap-lp-authority-history-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: lp-authority-history/authority_history_summary.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,98 @@
+name: Gross-edge forecast research
+
+on:
+  push:
+    branches: [research/integrated-dynamic-intelligence-pipeline]
+    paths:
+      - 'analysis/dynamic_strategy_gross_edge.py'
+      - 'analysis/dynamic_strategy_paired_dataset.py'
+      - 'analysis/dynamic_strategy_selective_replay.py'
+      - '.github/workflows/gross-edge-research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  exploratory-gross-edge:
+    name: Train Session5, evaluate Run13 (exploratory only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download existing Session5 raw archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 51939600353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/session5
+
+      - name: Download existing Run13 raw archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          repository: teddyjeremy/Pumpfun-Sniper
+          run-id: 52148521337
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/run13
+
+      - name: Build paired causal datasets from existing archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          S5_LAUNCHES="$(find artifacts/session5 -name launches.jsonl -print -quit)"
+          S5_TRADES="$(find artifacts/session5 -name trade_events.jsonl -print -quit)"
+          R13_LAUNCHES="$(find artifacts/run13 -name launches.jsonl -print -quit)"
+          R13_TRADES="$(find artifacts/run13 -name trade_events.jsonl -print -quit)"
+          test -n "$S5_LAUNCHES" && test -n "$S5_TRADES"
+          test -n "$R13_LAUNCHES" && test -n "$R13_TRADES"
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --trade-events "$S5_TRADES" --launches "$S5_LAUNCHES" \
+            --output-dir artifacts/research/session5 --session-id session5 --session-index 5
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --trade-events "$R13_TRADES" --launches "$R13_LAUNCHES" \
+            --output-dir artifacts/research/run13 --session-id run13 --session-index 13
+
+      - name: Run frozen selective entry and dynamic exit replay
+        run: |
+          set -euo pipefail
+          python analysis/dynamic_strategy_selective_replay.py \
+            --decisions artifacts/research/session5/decision_examples.jsonl \
+            --chain-states artifacts/research/session5/chain_states.jsonl \
+            --output artifacts/research/session5/selective_replay.jsonl
+          python analysis/dynamic_strategy_selective_replay.py \
+            --decisions artifacts/research/run13/decision_examples.jsonl \
+            --chain-states artifacts/research/run13/chain_states.jsonl \
+            --output artifacts/research/run13/selective_replay.jsonl
+
+      - name: Train prior-only gross-edge model on Session5 and evaluate Run13
+        run: |
+          python analysis/dynamic_strategy_gross_edge.py \
+            --train-decisions artifacts/research/session5/decision_examples.jsonl \
+            --train-states artifacts/research/session5/chain_states.jsonl \
+            --train-replay artifacts/research/session5/selective_replay.jsonl \
+            --test-decisions artifacts/research/run13/decision_examples.jsonl \
+            --test-states artifacts/research/run13/chain_states.jsonl \
+            --test-replay artifacts/research/run13/selective_replay.jsonl \
+            --output artifacts/research/gross-edge-session5-to-run13.json
+
+      - name: Upload exploratory gross-edge forecast report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gross-edge-session5-to-run13
+          path: |
+            artifacts/research/gross-edge-session5-to-run13.json
+            artifacts/research/session5/summary.json
+            artifacts/research/run13/summary.json
+            artifacts/research/session5/selective_replay.summary.json
+            artifacts/research/run13/selective_replay.summary.json
+          if-no-files-found: error
