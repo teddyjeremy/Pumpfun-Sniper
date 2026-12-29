@@ -237,3 +237,49 @@ This still does not prove that a provider's transaction/instruction indices are
 canonical or that the submitted event set is complete. The controller is not
 wired to this accounting API, and no capacity transition occurs here. A reviewed
 provider adapter and durable reconciliation store remain prerequisites.
+
+
+## Durable partial-position event journal prototype (2026-12-29)
+
+Added `analysis/dynamic_strategy_durable_position_event_journal.py`, a local
+SQLite append-only journal for already validated partial fill/close evidence.
+The journal:
+
+- validates every event against the currently approved provider registry before
+  writing; the registry remains empty outside synthetic tests;
+- appends a whole batch in one `BEGIN IMMEDIATE` transaction, with
+  `synchronous=FULL` and WAL mode for file-backed databases;
+- enforces durable uniqueness for provider/version/event identity and for the
+  full per-position execution coordinate;
+- treats an exact canonical-payload retry as idempotent and rejects event-ID
+  reuse with changed content;
+- rolls back the entire batch if any execution coordinate conflicts;
+- stores a SHA-256 digest of each canonical evidence payload and verifies it
+  before recovery;
+- revalidates stored evidence against the current provider approval registry,
+  using its original accepted timestamp to distinguish a previously accepted
+  event from a new stale observation; provider revocation still blocks recovery;
+- reconstructs cumulative token exposure from the full ordered event stream
+  after closing and reopening the journal.
+
+The new tests cover restart recovery of a partially closed position, exact
+idempotent retries, conflicting event payloads, execution-coordinate conflict
+rollback, invalid-event batch rollback, payload tampering, and provider
+revocation.
+
+**Critical limits:** this is a local research persistence prototype, not a
+production distributed ledger or controller integration. SQLite durability
+depends on the host filesystem and deployment configuration; it does not
+protect against disk loss, malicious database replacement, backup rollback,
+or a compromised host. It has no encryption/key management, replication,
+cross-region recovery, provider adapter, canonical-chain-index proof, or
+atomic transaction with chain execution. The event provider approval registry
+is still empty. The journal does not reserve or release portfolio capacity.
+
+The reconciler reports gross observed quote spend and quote proceeds. These are
+not realized PnL: fees, network costs, priority fees, slippage, failed
+transactions, token decimals, and valuation differences are not netted here.
+A future controller integration must first reconcile the complete finalized
+event stream and compare recovered token exposure against independently
+observed on-chain balances; it must not release capacity from this prototype
+alone.
