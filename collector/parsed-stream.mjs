@@ -99,6 +99,7 @@ let stopping = false;
 let acceptingNotifications = true;
 let collectionDeadline = new Date(startedAt.getTime() + durationMinutes * 60000);
 let tailDeadline = new Date(collectionDeadline.getTime() + 10000);
+let latestLaunchCaptureDeadlineMs = 0;
 let reconnectAttempt = 0;
 let nextRequestId = 1;
 let subscriptionId = null;
@@ -111,6 +112,14 @@ const SUBSCRIPTION_ACK_TIMEOUT_MS = 15000;
 const STABLE_CONNECTION_MS = 60000;
 
 function now() { return new Date().toISOString(); }
+function extendTailForLaunch(state) {
+  if (tradeEventCaptureSeconds === 0 || state.mayhemMode !== false || state.startedAt > collectionDeadline.getTime()) return;
+  const captureDeadline = state.startedAt + tradeEventCaptureMs;
+  if (captureDeadline > latestLaunchCaptureDeadlineMs) {
+    latestLaunchCaptureDeadlineMs = captureDeadline;
+    tailDeadline = new Date(Math.max(collectionDeadline.getTime(), latestLaunchCaptureDeadlineMs) + 10000);
+  }
+}
 function writeJsonl(stream, value) { stream.write(JSON.stringify(value) + "\n"); }
 function normalized(value) { return String(value ?? "").toLowerCase().replaceAll("_", "").replaceAll("-", ""); }
 function parseMayhemFlag(value) {
@@ -286,6 +295,7 @@ function recordNotification(message) {
     const mayhemMode = launch.is_mayhem_mode;
     const launchState = { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
     launchStates.set(launch.mint, launchState);
+    extendTailForLaunch(launchState);
     // Evaluate at the fixed decision boundary even if no later transaction arrives.
     // A short grace lets notifications received at the 2-second boundary finish processing;
     // events received after the configured window are still excluded by the elapsed check below.
@@ -321,6 +331,7 @@ function recordNotification(message) {
       writeJsonl(streams.events, { type: "mayhem_launch_excluded", mint: state.mint, detected_at: receivedAt, signature: tx.signature, detection_source: "Pump.fun TradeEvent.decoded.args.mayhem_mode" });
     } else if (eventMayhem === false && state.mayhemMode === null) {
       state.mayhemMode = false;
+      extendTailForLaunch(state);
     }
     const elapsedMs = Date.parse(receivedAt) - state.startedAt;
     if (state.mayhemMode === false && !state.decided && !state.decisionTimer && state.startedAt <= collectionDeadline.getTime()) {
@@ -404,7 +415,7 @@ function recordNotification(message) {
   for (const state of matchedStates) {
     if (state.mayhemMode !== false) continue;
     const elapsed = Date.parse(receivedAt) - state.startedAt;
-    if (elapsed < 0) continue;
+    if (elapsed < 0 || elapsed > tradeEventCaptureMs) continue;
     if (elapsed <= collectionFilter.entry_signal.decision_time_ms) {
       if (state.decided || failed || labels.includes("create")) continue;
       retainDetailed = true;
@@ -631,7 +642,7 @@ writeJsonl(streams.events, {
   estimated_credit_per_delivered_event: 1,
   parsed_stream_filter: parsedStreamFilter,
   collection_deadline_at: collectionDeadline.toISOString(),
-  post_deadline_observation_tail_seconds: 10,
+  post_deadline_observation_tail_policy: tradeEventCaptureSeconds === 0 ? "10-second session tail" : "until latest eligible mint capture deadline plus 10 seconds",
   trade_event_capture_seconds: tradeEventCaptureSeconds,
   trade_event_capture_policy: tradeEventCaptureSeconds === 0 ? "until_collection_end_and_tail" : "per_launch_window",
   endpoint: "wss://beta.helius-rpc.com",
@@ -670,13 +681,13 @@ stopTimer = setTimeout(() => {
   writeJsonl(streams.events, {
     type: "collection_deadline_reached",
     at: now(),
-    message: "The launch cohort is closed. Continue observing stream notifications for the 10-second completion tail."
+    message: "The launch cohort is closed. Continue observing until the last eligible mint's capture window ends, then retain a 10-second completion tail."
   });
   console.log("Collection deadline reached; retaining the 10-second completion tail.");
   tailTimer = setTimeout(() => {
     acceptingNotifications = false;
-    void shutdown("duration_complete_with_10s_tail");
-  }, 10000);
+    void shutdown("duration_complete_with_capture_tail");
+  }, Math.max(0, tailDeadline.getTime() - Date.now()));
 }, durationMinutes * 60000);
 
-console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes; compact reserve-event capture is " + (tradeEventCaptureSeconds === 0 ? "unbounded until session end" : tradeEventCaptureSeconds + " seconds per launch") + ", followed by a 10-second completion tail.");
+console.log("Collecting filtered Pump.fun create/buy/sell transactions through Helius Parsed Streams for " + durationMinutes + " minutes of launch discovery; compact reserve-event capture is " + (tradeEventCaptureSeconds === 0 ? "unbounded until session end" : tradeEventCaptureSeconds + " seconds per launch") + ", with a post-discovery tail through the last eligible mint's capture deadline.");
