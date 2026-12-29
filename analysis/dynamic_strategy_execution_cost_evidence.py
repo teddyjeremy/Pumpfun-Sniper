@@ -74,7 +74,10 @@ def validate_execution_cost_evidence(evidence, utility_inputs, expected_context)
         return {"status": "unknown", "reason": "execution_cost_quote_mint_mismatch"}
     if type(expected_context["stake_lamports"]) is not int or expected_context["stake_lamports"] <= 0:
         return {"status": "unknown", "reason": "execution_cost_stake_invalid"}
-    if utility_inputs.get("stake_lamports") != expected_context["stake_lamports"] or type(utility_inputs.get("stake_lamports")) is not int:
+    if (utility_inputs.get("stake_lamports") != expected_context["stake_lamports"]
+            or type(utility_inputs.get("stake_lamports")) is not int
+            or type(evidence.get("stake_lamports")) is not int
+            or evidence.get("stake_lamports") != expected_context["stake_lamports"]):
         return {"status": "unknown", "reason": "execution_cost_stake_mismatch"}
     route = expected_context["route_program_ids"]
     if not isinstance(route, list) or not route or evidence.get("route_program_ids") != route:
