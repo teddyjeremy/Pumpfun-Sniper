@@ -80,6 +80,8 @@ def validate_position_accounting_event(evidence, expected, *, now_ms):
         return {"status": "abstain", "reason": "accounting_event_schema_invalid"}
     if evidence.get("event_type") not in {"fill", "close"}:
         return {"status": "abstain", "reason": "accounting_event_type_invalid"}
+    if evidence.get("status") != "confirmed":
+        return {"status": "abstain", "reason": "accounting_event_not_confirmed"}
 
     text_fields = (
         "provider_id", "provider_version", "validation_id",
