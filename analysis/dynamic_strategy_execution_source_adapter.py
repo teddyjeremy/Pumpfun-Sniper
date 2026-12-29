@@ -39,7 +39,7 @@ def classify_decision_event_transaction_fee(decision, trade_event):
         return {**base, "reason_codes": ["decision_trade_event_slot_missing_or_invalid"]}
     if event_slot > decision_slot:
         return {**base, "status": "rejected_future_evidence",
-                "reason_codes": ["decision_trade_event_event_after_decision"],
+                "reason_codes": ["decision_trade_event_after_decision"],
                 "event_slot": event_slot}
     if event_slot != decision_slot:
         return {**base, "reason_codes": ["decision_trade_event_slot_not_exactly_bound"],
