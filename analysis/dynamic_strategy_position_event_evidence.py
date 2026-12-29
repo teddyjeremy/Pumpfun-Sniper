@@ -98,7 +98,8 @@ def validate_position_accounting_event(evidence, expected, *, now_ms):
         "expires_at_ms", "token_amount_raw", "quote_amount_raw",
     )
     for key in uint_fields:
-        if not _exact_uint(evidence.get(key)):
+        if (not _exact_uint(evidence.get(key))
+                or evidence[key] > ((1 << 64) - 1)):
             return {"status": "abstain", "reason": "accounting_event_numeric_binding_invalid"}
     if evidence["token_amount_raw"] == 0 or evidence["quote_amount_raw"] == 0:
         return {"status": "abstain", "reason": "accounting_event_amount_invalid"}
