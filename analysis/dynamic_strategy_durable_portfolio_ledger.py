@@ -13,6 +13,23 @@ SCHEMA_VERSION = 1
 U64_MAX = (1 << 64) - 1
 
 
+
+import hashlib
+import json
+
+
+class LedgerReservationError(RuntimeError):
+    """A reservation request was rejected without changing durable state."""
+
+
+def _canonical_json(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _valid_text(value, *, maximum=256):
+    return isinstance(value, str) and 0 < len(value) <= maximum and value.strip() == value
+
+
 class LedgerSchemaError(RuntimeError):
     """Raised when an existing database cannot be safely opened."""
 
@@ -235,6 +252,159 @@ class DurablePortfolioLedger:
             conn.commit()
         except Exception:
             conn.rollback()
+            raise
+
+
+    def reserve(self, *, request_id, mint, quote_mint, route_program_ids,
+                stake_lamports, now_ms, expires_at_ms, expected_version,
+                _fault_injector=None):
+        """Atomically reserve capacity; never creates a position or accepts provider evidence.
+
+        _fault_injector is private test-only crash injection. It must not be used by
+        application callers. Any injected exception rolls back the entire transaction.
+        """
+        if not _valid_text(request_id):
+            raise LedgerReservationError("request_id_invalid")
+        if not _valid_text(mint):
+            raise LedgerReservationError("mint_invalid")
+        if not _valid_text(quote_mint):
+            raise LedgerReservationError("quote_mint_invalid")
+        if (not isinstance(route_program_ids, (list, tuple))
+                or not route_program_ids
+                or any(not _valid_text(item) for item in route_program_ids)
+                or len(set(route_program_ids)) != len(route_program_ids)):
+            raise LedgerReservationError("route_program_ids_invalid")
+        if not _exact_int(stake_lamports, minimum=1):
+            raise LedgerReservationError("stake_lamports_invalid")
+        if not _exact_int(now_ms) or not _exact_int(expires_at_ms):
+            raise LedgerReservationError("reservation_timestamp_invalid")
+        if expires_at_ms <= now_ms:
+            raise LedgerReservationError("reservation_expiry_not_future")
+        if not _exact_int(expected_version):
+            raise LedgerReservationError("expected_version_invalid")
+
+        payload = {
+            "portfolio_id": self.portfolio_id,
+            "request_id": request_id,
+            "mint": mint,
+            "quote_mint": quote_mint,
+            "route_program_ids": list(route_program_ids),
+            "stake_lamports": str(stake_lamports),
+            "created_at_ms": now_ms,
+            "expires_at_ms": expires_at_ms,
+        }
+        payload_json = _canonical_json(payload)
+        payload_sha256 = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        reservation_id = hashlib.sha256(
+            (self.portfolio_id + "\\0" + request_id).encode("utf-8")
+        ).hexdigest()
+        conn = self._connection
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            state = conn.execute(
+                "SELECT * FROM portfolio_state WHERE portfolio_id=?",
+                (self.portfolio_id,),
+            ).fetchone()
+            if state is None:
+                raise LedgerReservationError("portfolio_state_missing")
+
+            prior = conn.execute(
+                """SELECT * FROM reservations
+                   WHERE portfolio_id=? AND request_id=?""",
+                (self.portfolio_id, request_id),
+            ).fetchone()
+            if prior is not None:
+                if prior["request_payload_sha256"] != payload_sha256:
+                    raise LedgerReservationError("idempotency_payload_conflict")
+                conn.commit()
+                return {
+                    "status": "pass", "reason": "reservation_idempotent_retry",
+                    "reservation_id": prior["reservation_id"],
+                    "portfolio_version": state["portfolio_version"],
+                    "created_version": prior["created_version"],
+                    "idempotent": True,
+                }
+
+            if state["portfolio_version"] != expected_version:
+                raise LedgerReservationError("portfolio_version_conflict")
+
+            # Expiry is applied only to unused reservations, under this write lock.
+            conn.execute(
+                """UPDATE reservations SET status='expired'
+                   WHERE portfolio_id=? AND status='reserved' AND expires_at_ms<=?""",
+                (self.portfolio_id, now_ms),
+            )
+            if _fault_injector:
+                _fault_injector("after_expiry")
+
+            active = conn.execute(
+                """SELECT stake_lamports FROM reservations
+                   WHERE portfolio_id=? AND status='reserved'""",
+                (self.portfolio_id,),
+            ).fetchall()
+            positions = conn.execute(
+                """SELECT mint, stake_lamports FROM positions
+                   WHERE portfolio_id=? AND status IN ('open','quarantined')""",
+                (self.portfolio_id,),
+            ).fetchall()
+            active_mints = {
+                row["mint"] for row in conn.execute(
+                    """SELECT mint FROM reservations
+                       WHERE portfolio_id=? AND status='reserved'""",
+                    (self.portfolio_id,),
+                ).fetchall()
+            }
+            active_mints.update(row["mint"] for row in positions)
+            if mint in active_mints:
+                raise LedgerReservationError("mint_already_allocated")
+
+            active_count = len(active) + len(positions)
+            allocated = sum(int(row["stake_lamports"]) for row in active)
+            allocated += sum(int(row["stake_lamports"]) for row in positions)
+            if stake_lamports > int(state["max_position_stake_lamports"]):
+                raise LedgerReservationError("position_stake_limit_exceeded")
+            if active_count + 1 > state["max_open_positions"]:
+                raise LedgerReservationError("open_position_limit_exceeded")
+            if allocated + stake_lamports > int(state["max_total_stake_lamports"]):
+                raise LedgerReservationError("portfolio_stake_limit_exceeded")
+
+            next_version = state["portfolio_version"] + 1
+            conn.execute(
+                """INSERT INTO reservations
+                   (reservation_id,portfolio_id,request_id,mint,quote_mint,
+                    route_program_ids_json,stake_lamports,created_at_ms,expires_at_ms,
+                    created_version,status,request_payload_json,request_payload_sha256)
+                   VALUES(?,?,?,?,?,?,?,?,?,?, 'reserved',?,?)""",
+                (reservation_id, self.portfolio_id, request_id, mint, quote_mint,
+                 _canonical_json(list(route_program_ids)), str(stake_lamports),
+                 now_ms, expires_at_ms, next_version, payload_json, payload_sha256),
+            )
+            if _fault_injector:
+                _fault_injector("after_reservation_insert")
+            conn.execute(
+                """UPDATE portfolio_state SET portfolio_version=?
+                   WHERE portfolio_id=? AND portfolio_version=?""",
+                (next_version, self.portfolio_id, expected_version),
+            )
+            if conn.total_changes == 0:
+                raise LedgerReservationError("portfolio_version_update_failed")
+            if _fault_injector:
+                _fault_injector("after_version_update")
+            conn.commit()
+            return {
+                "status": "pass", "reason": "reservation_created",
+                "reservation_id": reservation_id,
+                "portfolio_version": next_version,
+                "created_version": next_version,
+                "idempotent": False,
+            }
+        except Exception as exc:
+            if conn.in_transaction:
+                conn.rollback()
+            if isinstance(exc, LedgerReservationError):
+                raise
+            if isinstance(exc, sqlite3.IntegrityError):
+                raise LedgerReservationError("reservation_integrity_conflict") from exc
             raise
 
     def integrity_check(self):
