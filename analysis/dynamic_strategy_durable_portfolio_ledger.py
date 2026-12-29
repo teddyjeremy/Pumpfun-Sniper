@@ -1370,6 +1370,7 @@ class DurablePortfolioLedger:
         event_orders_by_position = {}
         event_validations_by_position = {}
         valid_manifest_ids = set()
+        invalid_manifest_reasons = {}
         for row in events:
             identity = (row["provider_id"], row["provider_version"], row["event_id"])
             position = position_by_id.get(row["position_id"])
@@ -1468,14 +1469,16 @@ class DurablePortfolioLedger:
                     raise ValueError("manifest_watermark_before_event")
                 valid_manifest_ids.add(row["manifest_id"])
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
-                evidence_abstentions.append({
-                    "position_id": row["position_id"],
-                    "evidence": "position_manifest",
-                    "reason": str(exc) or "manifest_revalidation_failed",
-                })
+                # Historical manifests may be superseded by later accepted events.
+                # Only a manifest referenced by a closed position must remain the
+                # current complete identity set for that closure.
+                invalid_manifest_reasons[row["manifest_id"]] = (
+                    str(exc) or "manifest_revalidation_failed"
+                )
 
         valid_reconciliation_ids = set()
         valid_reconciliation_rows = {}
+        invalid_reconciliation_reasons = {}
         for row in reconciliations:
             try:
                 payload = json.loads(row["balance_proof_json"])
@@ -1524,11 +1527,11 @@ class DurablePortfolioLedger:
                 valid_reconciliation_ids.add(row["reconciliation_id"])
                 valid_reconciliation_rows[row["reconciliation_id"]] = (row, validation)
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
-                evidence_abstentions.append({
-                    "position_id": row["position_id"],
-                    "evidence": "balance_proof",
-                    "reason": str(exc) or "balance_proof_revalidation_failed",
-                })
+                # A later event can supersede an earlier balance snapshot. Retain
+                # the invalidation reason and enforce it if a closure references it.
+                invalid_reconciliation_reasons[row["reconciliation_id"]] = (
+                    str(exc) or "balance_proof_revalidation_failed"
+                )
 
         active_position_count = len(positions)
         # A closed status is not sufficient to release capacity. Recovery
@@ -1543,9 +1546,14 @@ class DurablePortfolioLedger:
                 manifest_id = position["closure_manifest_id"]
                 closed_at = position["closed_at_ms"]
                 if (not _valid_text(proof_id) or not _valid_text(manifest_id)
-                        or not _exact_int(closed_at)
-                        or proof_id not in valid_reconciliation_ids):
+                        or not _exact_int(closed_at)):
                     raise ValueError("closed_position_missing_valid_closure_evidence")
+                if proof_id not in valid_reconciliation_ids:
+                    raise ValueError(invalid_reconciliation_reasons.get(
+                        proof_id, "closed_position_balance_proof_missing_or_invalid"))
+                if manifest_id not in valid_manifest_ids:
+                    raise ValueError(invalid_manifest_reasons.get(
+                        manifest_id, "closed_position_manifest_missing_or_invalid"))
                 proof_row, proof_validation = valid_reconciliation_rows[proof_id]
                 proof_payload = json.loads(proof_row["balance_proof_json"])
                 if (proof_row["position_id"] != position["position_id"]
