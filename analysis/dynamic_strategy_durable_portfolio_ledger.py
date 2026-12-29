@@ -352,6 +352,11 @@ class DurablePortfolioLedger:
         reservation_id = hashlib.sha256(
             (self.portfolio_id + "\\0" + request_id).encode("utf-8")
         ).hexdigest()
+        # A forged or incomplete closed row must not silently free capacity.
+        recovery = self.recover()
+        if any(item.get("evidence") == "position_closure"
+               for item in recovery.get("evidence_abstentions", [])):
+            raise LedgerReservationError("closed_position_recovery_abstain")
         conn = self._connection
         try:
             conn.execute("BEGIN IMMEDIATE")
