@@ -123,7 +123,8 @@ def validate_market_state_snapshot(snapshot, *, mint, decision_as_of_ms,
         elif name in _SHARES:
             if not _finite(value) or not 0.0 <= float(value) <= 1.0:
                 errors.append("market_feature_share_invalid:" + name)
-        if quote_mint != SOL_MINT and name in _SOL_ONLY:
+        if (quote_mint != SOL_MINT and name in _SOL_ONLY
+                and (status == "complete" or value is not None)):
             errors.append("non_sol_quote_cannot_populate_sol_feature:" + name)
     usd_features_complete = any(
         coverage.get(name) == "complete"
