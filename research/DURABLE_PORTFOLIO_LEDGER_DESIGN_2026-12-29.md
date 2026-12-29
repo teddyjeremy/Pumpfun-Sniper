@@ -1,0 +1,188 @@
+# Durable portfolio ledger: transactional integration design (2026-12-29)
+
+## Status and scope
+
+This document specifies the next offline research implementation. It is not an implementation claim and does not authorize live execution. The existing `PortfolioReservationController` remains in-process only; `DurablePositionEventJournal` remains a separate append-only journal. Neither may be described as a durable portfolio ledger or used to release capacity after restart.
+
+The implementation target is a single SQLite database and a single transaction owner for:
+- portfolio configuration and monotonically increasing version;
+- idempotent reservation requests and reservation lifecycle;
+- committed position identity and conservative risk allocation;
+- provider-scoped event claims;
+- validated partial fill/close event payloads and execution coordinates;
+- the last accepted complete event manifest and reconciliation evidence.
+
+No chain calls, RPC, wallet signing, order submission, quote fetching, provider approval, or Session 6 access belongs in this module. Provider approval registries remain empty. Until an approved evidence source exists, state transitions that require provider evidence must abstain.
+
+## Why one database and one transaction owner
+
+The current reservation controller mutates Python dictionaries under an in-process lock. The event journal commits to SQLite independently. A sequence such as (1) append fill event, (2) commit reservation to open position is not atomic: process termination between the steps can leave a durable event with an uncommitted reservation, or vice versa.
+
+The new store must own one SQLite connection/transaction boundary for all state changes. It must not compose two independently committed stores, even if both use SQLite/WAL. The existing journal may be refactored into shared connection helpers, but it must not open a second connection and claim cross-store atomicity.
+
+File-backed mode should retain WAL, `synchronous=FULL`, foreign-key enforcement, and a bounded busy timeout. Every mutating operation uses `BEGIN IMMEDIATE`, validates the current state after acquiring the write lock, performs all writes, increments the portfolio version once, and commits. Any validation, uniqueness, or integrity failure rolls the entire operation back. In-memory mode is for tests only.
+
+## Proposed relational model
+
+### `portfolio_state`
+One row per portfolio:
+- `portfolio_id TEXT PRIMARY KEY`
+- `schema_version INTEGER NOT NULL`
+- `portfolio_version INTEGER NOT NULL CHECK(portfolio_version >= 0)`
+- `max_open_positions INTEGER NOT NULL CHECK(max_open_positions > 0)`
+- `max_total_stake_lamports TEXT NOT NULL`
+- `max_position_stake_lamports TEXT NOT NULL`
+- `created_at_ms INTEGER NOT NULL`
+
+Lamport/u64 quantities must be validated as exact Python integers and stored as canonical decimal text where SQLite signed INTEGER would be insufficient. No floats, booleans, numeric strings, or silent coercion. Configuration changes require a separate explicit migration/change operation and a version increment.
+
+### `reservations`
+- deterministic `reservation_id` primary key;
+- portfolio ID, request ID, mint, quote mint, ordered route-program JSON;
+- stake allocation, created/expiry timestamps, creation version;
+- status constrained to `reserved | committed | released | expired`;
+- canonical request-payload JSON and SHA-256.
+
+Unique `(portfolio_id, request_id)` makes retries idempotent. A retry with a changed canonical payload rejects. A reservation cannot be released after it has committed. Expiry only applies to an unused reservation and is processed inside the same write transaction as the operation observing expiry.
+
+### `positions`
+- position ID (same stable ID as its committed reservation);
+- portfolio ID, reservation ID, mint, quote mint, route;
+- original stake allocation;
+- opened timestamp and status `open | closed | quarantined`;
+- latest reconciled remaining token amount and last accepted event-manifest digest;
+- last verified reconciliation ID, if any.
+
+A position remains capacity-consuming while any token exposure is unresolved. Partial closes do not free a position slot. The conservative initial policy retains the full original stake allocation against the portfolio risk budget until independently verified zero exposure is established; do not proportionally release risk based only on event-derived token arithmetic.
+
+### `position_events`
+Append-only validated event rows:
+- provider ID/version/event ID;
+- position ID, mint, quote mint, ordered route;
+- execution coordinates: slot, transaction index, instruction index, inner-instruction index, event index;
+- canonical evidence JSON, SHA-256, accepted timestamp.
+
+Primary key: `(provider_id, provider_version, event_id)`.
+Unique execution coordinate: `(position_id, slot, transaction_index, instruction_index, inner_instruction_index, event_index)`.
+Store u64 execution coordinates as 20-digit zero-padded decimal TEXT so lexical ordering is numeric ordering across the complete u64 range. Preserve the existing fail-closed legacy migration rules.
+
+Exact payload retries are idempotent. Reusing an event identity with changed payload, or reusing an execution coordinate, aborts the whole transaction.
+
+### `event_claims`
+A durable single-use claim keyed by provider/version/event ID, referencing the event row and position. The unique key must be global to the database, not merely scoped to a position. It prevents the same provider event being claimed by two positions or lifecycle operations.
+
+### `position_manifests` and `reconciliations`
+Persist the exact expected event identity set supplied by the independent finalized-event source, including canonical manifest JSON, digest, provider/version, validation lineage, observed watermark/slot, and acceptance time. Persist reconciliation results and any independent balance proof separately.
+
+A manifest is not trustworthy merely because it is stored. The store must validate its source lineage and approval status at acceptance and re-check approval at recovery. A set-equality check alone cannot prove that an upstream provider returned every event. Until a provider exposes a validated completeness watermark/manifest contract, reconciliation must abstain.
+
+## Transactional state transitions
+
+### Reserve
+1. Validate all scalar and route fields without coercion.
+2. Begin immediate transaction; load portfolio row and check expected version.
+3. Check idempotency request key and canonical payload.
+4. Expire eligible stale reservations inside this transaction.
+5. Recompute active reservation + open-position count and allocated stake from database rows; never trust a caller-supplied snapshot total.
+6. Enforce mint uniqueness, position-count limit, per-position limit, and portfolio stake limit.
+7. Insert reservation and increment portfolio version once.
+8. Commit; return the committed version and reservation.
+
+### Commit first fill
+1. Begin immediate transaction and load the active reservation.
+2. Validate finalized fill evidence against the exact reservation, route, mint and stake binding.
+3. Re-check provider approval and evidence expiry/lineage.
+4. Claim provider event identity and insert canonical event row.
+5. Insert the open position and change reservation status to committed.
+6. Increment version once and commit.
+
+The event row, event claim, position row, and reservation transition must commit or roll back together. A duplicate exact request returns the original committed result; a changed payload abstains/rejects without mutation.
+
+### Append partial fill/close batch
+1. Validate the entire incoming batch before mutation.
+2. Begin immediate transaction and reload the position.
+3. Revalidate all provider evidence and all event coordinates.
+4. Insert every event and event claim, allowing only exact retries.
+5. Read the full stored event stream and compare it with a newly supplied complete finalized manifest.
+6. Reconcile token exposure using exact ordered coordinates and integer arithmetic.
+7. Store the manifest/reconciliation record and update position accounting only if all checks pass.
+8. Increment version once and commit.
+
+Any single bad event, missing event, duplicate identity, ordering conflict, or manifest mismatch rolls back the complete batch. Never return a partial success result from a mixed-validity batch.
+
+### Close and release capacity
+A zero remaining token amount calculated from journal events is necessary but not sufficient. Before marking a position closed and releasing its slot/risk allocation, require:
+- a complete independently validated finalized event manifest whose identity set exactly matches stored events;
+- all event evidence revalidated under a currently approved provider/version;
+- an independent finalized balance/reconciliation proof bound to the mint, owner/account set, token program, observation slot and position;
+- proof that the aggregate remaining position token balance is exactly zero, including all relevant token accounts and any supported token-program semantics;
+- no pending, ambiguous, or unmanifested event after the accepted watermark.
+
+All closure evidence, reconciliation record, position status change and capacity release must be one database transaction. If the balance proof is unavailable, stale, incomplete, or ambiguous, leave the position open/quarantined and keep capacity allocated. No timeout or elapsed-time rule may close a position.
+
+## Restart recovery
+
+Recovery is a read/validation operation first; it must not silently repair or free capacity.
+
+1. Run SQLite `PRAGMA integrity_check` and schema-version checks.
+2. Load all portfolio rows, reservations, positions, event claims, events, manifests and reconciliation records.
+3. Verify canonical JSON hashes, foreign keys, unique event claims, reservation/position relationships, and legal state transitions.
+4. Revalidate all evidence against the current provider approval registry and original acceptance timestamps.
+5. Recompute active capacity from persisted reservations and open/quarantined positions.
+6. For every open position, require a current complete event manifest and independently verified balance evidence before updating any reconciled exposure.
+7. If any invariant fails, mark the portfolio recovery result as abstain/quarantined; do not make capacity available from uncertain state.
+
+Recovery should return a diagnostic report with portfolio version, active reservation count, open/quarantined position count, allocated risk, event count, and per-position abstention reasons. It must not expose a misleading `pass` for a portfolio whose open positions cannot be reconciled.
+
+## Concurrency and crash invariants
+
+Tests must use two or more independent store instances pointed at the same file, not just threads sharing one Python object.
+
+Required properties:
+- simultaneous reservations cannot exceed position or stake limits;
+- simultaneous duplicate request IDs produce one durable reservation;
+- simultaneous duplicate event appends produce one durable event and an exact idempotent retry;
+- event identity or coordinate collision rolls back all writes in the batch;
+- stale expected version cannot mutate state;
+- process restart after each lifecycle transition reconstructs the same counts and risk totals;
+- injected failure between each logical SQL write leaves either the entire transition committed or none of it;
+- partial close never frees capacity; zero arithmetic without independent balance proof never closes;
+- missing/extra/duplicate manifest identities abstain;
+- provider revocation after acceptance causes recovery to abstain rather than trusting old approval;
+- database corruption, unsupported schema, and failed migration do not initialize an empty ledger over existing state;
+- u64 maximum execution coordinates preserve exact order and uniqueness;
+- non-SOL quote amounts never enter SOL risk/reserve calculations.
+
+## API boundary
+
+The durable store should expose narrow operations such as:
+- `snapshot(now_ms)`
+- `reserve(..., expected_version)`
+- `commit_fill(..., expected_version)`
+- `append_position_events(..., complete_manifest, expected_version)`
+- `reconcile_position(..., complete_manifest, independent_balance_proof, expected_version)`
+- `recover()`
+- `integrity_check()`
+
+Do not expose a public method that deletes a position, force-closes it, manually releases committed capacity, or accepts caller-supplied remaining exposure. A release operation may only apply to an unused reservation. Closing an open position is a separate evidence-gated reconciliation transition.
+
+The existing in-process controller can remain as a reference contract during implementation, but production-like adapters must not call it and then mirror writes into SQLite. There must be one source of truth.
+
+## Implementation sequence and acceptance gate
+
+1. Add schema and migration tests first, including preservation of existing journal rows and fail-closed unsupported schemas.
+2. Implement the transaction owner and read-only recovery; do not wire adapters yet.
+3. Add reserve/commit atomicity and multi-connection concurrency tests.
+4. Add event append/manifest/reconciliation transaction tests.
+5. Add independent balance-proof contract tests and ensure provider approval registry remains empty by default.
+6. Run the full repository suite and security evidence suite; inspect every triggered workflow to confirm no RPC capture or historical collection occurred.
+7. Only after those gates pass, consider a separate adapter integration. Provider approval, real balance evidence, and any live execution remain separate explicit review gates.
+
+## Explicit non-goals
+
+- No profitability claim or strategy change.
+- No fixed hold timer or max-hold exit.
+- No RPC, new historical collection, archive rewrite, or Session 6 access.
+- No provider auto-approval or synthetic provider use outside tests.
+- No live trading, wallet signing, transfers, or production deployment.
+- No claim of distributed replication or multi-host consensus; SQLite is a single-node durable store.
