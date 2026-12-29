@@ -1218,14 +1218,23 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
             ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
-            position_id = self.prepare_open_position(ledger)
+            mint = "So11111111111111111111111111111111111111112"
+            reserved = ledger.reserve(**self.reserve_args(mint=mint))
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            fill = self.fill_evidence(position_id)
+            fill["mint"] = mint
+            ledger.commit_first_fill(reservation_id=reserved["reservation_id"],
+                evidence=fill, now_ms=1100, expected_version=1)
             first_manifest = self.manifest_evidence(
                 position_id, [("ledger-test-fixture", "1", "fill-event-1")],
                 manifest_id="manifest-first", watermark_slot=10)
+            first_manifest["mint"] = mint
             ledger.accept_position_manifest(position_id=position_id,
                 evidence=first_manifest, now_ms=1150, expected_version=2)
             first_proof = self.balance_proof_evidence(
-                position_id, "mint-1", manifest_id="manifest-first")
+                position_id, mint, manifest_id="manifest-first")
             first_proof["proof_id"] = "balance-proof-first"
             ledger.accept_balance_proof(position_id=position_id,
                 evidence=first_proof, now_ms=1200, expected_version=3)
@@ -1233,6 +1242,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             close_event = self.accounting_event(
                 position_id, event_id="close-zero-later", event_type="close",
                 slot=11, token_amount_raw=5000, quote_amount_raw=900)
+            close_event["mint"] = mint
             ledger.append_position_event(position_id=position_id,
                 evidence=close_event, now_ms=1300, expected_version=4)
 
@@ -1241,11 +1251,12 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 [("ledger-test-fixture", "1", "fill-event-1"),
                  ("ledger-test-fixture", "1", "close-zero-later")],
                 manifest_id="manifest-final", watermark_slot=11)
+            final_manifest["mint"] = mint
             ledger.accept_position_manifest(position_id=position_id,
                 evidence=final_manifest, now_ms=1400, expected_version=5)
 
             final_proof = self.balance_proof_evidence(
-                position_id, "mint-1", manifest_id="manifest-final")
+                position_id, mint, manifest_id="manifest-final")
             final_proof.update(proof_id="balance-proof-final",
                 observed_at_ms=1400, expires_at_ms=2500, observation_slot=12,
                 account_count=0, aggregate_amount_raw=0, accounts=[])
