@@ -152,7 +152,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             result = journal.append_batch(
                 [changed], expected_position=self.expected, accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first))
         self.assertEqual(result["reason"], "event_identity_payload_conflict")
         self.assertEqual(recovered["filled_token_amount_raw"], 100)
 
@@ -164,7 +164,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 [first, conflicting], expected_position=self.expected,
                 accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first))
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, conflicting))
         self.assertEqual(result["reason"], "event_execution_coordinate_conflict")
         self.assertEqual(recovered["reason"], "events_missing")
 
@@ -177,7 +177,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 [first, second], expected_position=self.expected,
                 accepted_at_ms=100,
             )
-            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, conflicting))
+            recovered = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, second))
         self.assertEqual(result["reason"], "accounting_event_validation_failed")
         self.assertEqual(recovered["reason"], "events_missing")
 
@@ -191,7 +191,7 @@ class DurablePositionEventJournalTests(unittest.TestCase):
                 "UPDATE position_events SET payload_json=? WHERE event_id=?",
                 (json.dumps({"tampered": True}), "fill-a"),
             )
-            result = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(first, second))
+            result = journal.reconcile(expected_position=self.expected, expected_event_identities=self.manifest(event))
         self.assertEqual(result["reason"], "journal_payload_integrity_failure")
 
 
