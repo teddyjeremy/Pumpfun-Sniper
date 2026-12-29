@@ -83,3 +83,14 @@ binding, failed allocation, and release after a non-positive net-utility
 decision. Full source/reconstruction validation passed **443 tests** on PR
 workflow run 52464315463. Archived Run13 replay steps were skipped; no new RPC
 collection, Session6 access, signing, or live trading occurred.
+
+
+### Final adapter validation correction
+
+A new adversarial test initially found that the wrapper's controller-type guard had
+not been applied at its entry point; the test correctly failed because a forged
+controller object reached the cleanup path. The wrapper now requires the exact
+canonical `PortfolioReservationController` implementation before calling any
+controller methods. The corrected full repository validation passed **444 tests,
+5 skipped** on push run 52464571158. The failed intermediate run is not counted
+as passing validation. No collection/replay stage ran in this validation.
