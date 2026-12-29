@@ -82,10 +82,11 @@ class WalletSourceAdapterTests(unittest.TestCase):
         context = source_context()
         result = classify_source_wallet_intelligence(
             context, decision_id="d1", mint="mint1", decision_slot=100)
-        self.assertIsNone(
-            result["external_wallet_behaviour"]["top_indexed_wallet_other_mint_volume_share"]
-            if "top_indexed_wallet_other_mint_volume_share" not in context else None)
+        self.assertEqual(
+            result["external_wallet_behaviour"]["top_indexed_wallet_other_mint_volume_share"],
+            0.7)
         self.assertIn("creator_sell_pressure_ratio", result["unavailable_contract_features"])
+        self.assertNotIn("known_sniper_buy_share", result["external_wallet_behaviour"])
 
 
 if __name__ == "__main__":
