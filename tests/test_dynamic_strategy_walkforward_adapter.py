@@ -226,6 +226,31 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertIn("atomic_portfolio_reservation_not_verified", result["reason_codes"])
 
+    def test_custom_reservation_controller_cannot_self_assert_verification(self):
+        class ForgedController:
+            portfolio_id = "paper-portfolio"
+
+            def snapshot(self, **kwargs):
+                return {"status": "pass", "portfolio_version": 0}
+
+            def reserve(self, **kwargs):
+                return {"status": "pass", "reservation": {
+                    "reservation_id": "forged", "mint": "Mint111",
+                    "stake_lamports": 1_000_000, "portfolio_id": "paper-portfolio",
+                    "status": "reserved",
+                }}
+
+            def inspect_reservation(self, **kwargs):
+                return {"status": "pass", "portfolio_version": 1,
+                        "reservation": {"reservation_id": "forged"}}
+
+        result = evaluate_snapshot_entry_with_reservation(
+            self.row(), "organic_expansion", reservation_controller=ForgedController(),
+            request_id="forged", now_ms=10000, ttl_ms=1000,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("portfolio_controller_missing_or_untrusted", result["reason_codes"])
+
     def test_reservation_failure_abstains_without_entry(self):
         context = self.context()
         model_patch, gate_patch, cost_patch = self.approved_registries(context)
