@@ -311,3 +311,152 @@ A coin is `COMPLETE_30M` only when the full time span, event pagination, require
 **Every entry must justify its risk. Every exit must justify its timing. Every abstention must be audited for missed opportunity. Every loss must be attributed.**
 
 The next cohort is not a threshold-optimization contest. It is a controlled experiment designed to show which of the three trader behaviours—continuation, absorption or pullback/reclaim—actually produces positive net executable outcomes, which loses money, and which leaves money on the table.
+
+
+---
+
+## 16. Exact frozen thresholds — version 0.2 (supersedes vague wording above)
+
+This section is the executable parameter sheet. Where an earlier section uses words such as “meaningful”, “severe”, “positive” or “controlled”, use the numeric definitions below. These are deliberately permissive enough to generate a useful number of candidates; we will measure false positives and missed winners instead of silently tightening the filters until no trades occur.
+
+### 16.1 Universe and entry eligibility
+
+| Parameter | Frozen value |
+|---|---:|
+| Venue | Pump.fun bonding curve only |
+| First observation age | 0–600 seconds |
+| Latest permitted entry age | 300 seconds |
+| Market-cap band at entry | $5,000–$10,000 |
+| Rolling quote volume, preceding 30 sec | >= 0.50 SOL |
+| Rolling buy quote volume, preceding 10 sec | >= 0.15 SOL |
+| Distinct buyers, preceding 10 sec | >= 3 |
+| Maximum paper notional | $1.00 equivalent |
+| Maximum open positions | 3 |
+| Maximum positions per mint | 1 |
+| Maximum quote age at entry | 1 second |
+| Maximum estimated round-trip price impact | 6% |
+| Maximum estimated one-way price impact | 3% |
+| Minimum conservative net reward / net risk | 1.30 |
+| Entry families | A OR B OR C; do not require all three |
+
+Market cap must be calculated from the same timestamped price and supply source used in the replay. If the source cannot provide a defensible market cap, label it missing and exclude it from the $5k–$10k cohort rather than inventing a value. Volume is quote-asset volume, not token units.
+
+### 16.2 Family A — continuation: exact trigger
+
+Evaluate completed, non-overlapping 5-second windows over the most recent 10 seconds.
+
+All conditions:
+1. Price increase from the 10-second window start to current price >= 8%.
+2. At least 3 distinct non-creator buyers in the full 10-second window.
+3. At least 1 distinct non-creator buyer in each 5-second half.
+4. Buy quote volume / sell quote volume >= 1.35 over 10 seconds. If sell volume is zero, this condition passes only if buy quote volume >= 0.15 SOL.
+5. Largest buyer's quote volume share <= 60%.
+6. Current price is no more than 4% below the highest price reached in the 10-second window.
+7. No verified creator sell >= 0.25 SOL in the preceding 10 seconds.
+8. At least 0.15 SOL buy quote volume in the preceding 10 seconds.
+9. G0–G3 pass.
+
+Entry: first available quote after the second 5-second window closes and all conditions pass. Do not wait for another impulse candle. If the quote moves more than 3% against the signal price before the order decision, cancel that signal and log `LATE_ENTRY`.
+
+### 16.3 Family B — absorption: exact trigger
+
+A sell event is detected when either:
+- sell quote volume / buy quote volume >= 1.30 over a completed 5-second window; OR
+- at least 2 distinct sellers each sell >= 0.05 SOL within 5 seconds.
+
+Then wait at least 2 seconds and no more than 8 seconds. Enter when all are true:
+1. Price decline from the lowest price of the sell event to the current price is no worse than -4%.
+2. Price has not made a new low during the last 2 completed seconds.
+3. At least 2 distinct non-creator buyers have bought during the absorption window.
+4. Buy quote volume during the latest 5 seconds >= sell quote volume during those same 5 seconds.
+5. Latest 5-second price return >= 0%.
+6. No verified creator sell >= 0.25 SOL during the absorption window.
+7. G0–G3 pass.
+
+Do not require a 3:1 buy/sell ratio or five buyers for this family. If the absorption conditions do not trigger within 8 seconds, expire the setup. A creator sell >= 0.25 SOL invalidates this setup for the current sell event; it does not permanently blacklist the mint.
+
+### 16.4 Family C — pullback/reclaim: exact trigger
+
+1. Identify an impulse high at least 12% above the lowest price in the preceding 60 seconds.
+2. Pullback depth must be 8–45% of the impulse's absolute price gain:
+   `depth = (impulse_high - pullback_low) / (impulse_high - impulse_base)`.
+3. Pullback duration must be 3–45 seconds.
+4. Pullback low must remain at least 2% above the impulse base. A lower low invalidates the setup.
+5. Reclaim trigger is current price >= pullback pivot * 1.005, where pivot is the highest price reached during the pullback before its final downswing.
+6. At least 2 distinct non-creator buyers in the latest 5 seconds.
+7. Latest 5-second buy quote volume / sell quote volume >= 1.20. If sell volume is zero, buy volume must be >= 0.10 SOL.
+8. Largest buyer share <= 65% over the latest 5 seconds.
+9. No verified creator sell >= 0.25 SOL in the latest 10 seconds.
+10. G0–G3 pass.
+
+Enter on the first quote after a completed 1-second interval confirms the reclaim. If price is already more than 3% above the reclaim trigger when the quote is obtained, expire the setup rather than chase.
+
+### 16.5 Family overlap and priority
+
+When multiple families trigger on one mint:
+1. Prefer the family with the lowest estimated round-trip impact.
+2. Then prefer the highest conservative net reward/risk.
+3. Then prefer the highest distinct-buyer count.
+4. Then prefer the earliest signal.
+Do not open multiple positions in one mint. Keep all overlapping signals in the decision log so we can compare which family would have performed better.
+
+### 16.6 Exact exit thresholds
+
+Use net executable liquidation return after costs, not gross chart return.
+
+| Exit rule | Exact trigger |
+|---|---|
+| Hard loss | Exit when net executable liquidation return <= -12% |
+| Structural stop | Exit after a completed 1-sec price/curve observation is 6% below entry price |
+| Distribution stop | Exit when sell quote volume >= 1.5x buy quote volume in two consecutive 5-sec windows AND price return across those 10 sec <= -2% |
+| Buyer failure | Exit when there are zero distinct non-creator buyers across 10 sec AND price return over same period <= -1% |
+| Trail activation | Activate when maximum net executable open return >= +12% |
+| Trailing giveback | Exit when current net executable open return <= 65% of the maximum net executable open return achieved since entry |
+| Profit lock | Once maximum net open return >= +25%, do not allow a valid quoted exit below +8% net; if market gaps below it, use actual quote/fill and record slippage |
+| Time fallback | At 90 seconds, exit if none of the entry family's continuation conditions have passed in the preceding 15 seconds |
+| Maximum hold | 180 seconds; request exit at first valid quote at or after 180 sec |
+| Data/quote failure | Mark EXIT_PENDING; retry quote on next 1-sec observation for up to 5 sec, then UNRESOLVED if still unavailable |
+
+A stop trigger is an instruction to seek the next executable quote, not a guaranteed fill at the threshold. Record trigger price, quote price, simulated fill, delay and net result separately. If trail and hard-loss conditions trigger in the same interval, hard-loss reason takes precedence. If structural and distribution stops trigger together, record both.
+
+### 16.7 Exact wallet/creator thresholds
+
+- Creator sell >= 0.25 SOL in the last 10 sec: block Family A and C entry for 20 sec; invalidate current Family B absorption event.
+- Creator cumulative sells >= 0.50 SOL during the capture: mark `CREATOR_DISTRIBUTION`; no new entries for that mint for the remainder of the 30-minute capture.
+- Any one non-creator wallet >60% of buy quote volume in the family measurement window: fail that family signal.
+- Top 3 non-creator buyers >80% of buy quote volume: fail that family signal.
+- Known creator-linked cluster >=40% of buy quote volume: fail that family signal if cluster attribution confidence >=0.80; otherwise retain as a warning and record confidence.
+- A wallet label based on future transactions is prohibited. All wallet/cluster labels must be as-of the decision timestamp.
+
+### 16.8 Exact risk and portfolio limits for paper replay
+
+- Notional: $1.00 equivalent per trade.
+- Max simultaneous positions: 3.
+- Max aggregate entry debit: $3.00 equivalent.
+- No averaging down.
+- No same-mint re-entry after a hard loss, structural stop or creator-distribution invalidation.
+- One re-entry is allowed after a normal time/trailing exit only if a fresh independent family trigger occurs at least 30 seconds later and the mint still meets all universe gates.
+- If 3 positions are open, log the new signal as `PORTFOLIO_CAPACITY`; continue tracking its counterfactual outcome for missed-opportunity analysis.
+- Do not impose a minimum daily trade count or force a position to meet a quota.
+
+### 16.9 Fixed comparison baselines
+
+Run these baselines on the exact same 30-minute tapes:
+- **A-only:** Family A entries and common exit engine.
+- **B-only:** Family B entries and common exit engine.
+- **C-only:** Family C entries and common exit engine.
+- **Combined:** A/B/C arbitration and common exit engine.
+- **Old-strict comparator:** old 20% impulse, 10–40% pullback, 1% reclaim, three 2-second windows, >3:1 buy/sell, >=3 buyers/window, >=5 buyers overall, largest buyer <=72%, sellers <=50% of buyers.
+
+Do not compare results from different coins or different capture coverage as if they were paired. Report trades, net expectancy, total net PnL, profit factor, worst trade, CVaR10, drawdown, missed executable opportunities and trade count for each baseline.
+
+### 16.10 How we decide what to change
+
+- If a family has fewer than 10 valid signals in the cohort, report it as under-sampled; do not tune its thresholds from that sample.
+- If a family has >=10 trades and negative net expectancy, inspect all losses and missed opportunities before changing it.
+- If it has positive net expectancy but one extreme loss dominates, investigate tail-risk controls before tightening entry filters.
+- If a filter blocks >=30% of otherwise valid family signals, quantify how many blocked signals later had positive executable net PnL. Remove or relax the filter only when later-cohort evidence supports it.
+- Change one family or one exit mechanism per version. Keep old and new results side by side.
+- Do not use a threshold change to erase a loss or retrospectively redefine a missed opportunity.
+
+**Version 0.2 is now the authoritative numeric baseline for the next cohort.** Section 16 overrides conflicting descriptive thresholds in earlier sections. All values are frozen until the first cohort is replayed.
