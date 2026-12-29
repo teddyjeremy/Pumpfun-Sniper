@@ -207,3 +207,24 @@ The first foundation now:
 Ten dedicated ledger tests passed as part of the full repository suite: 487 passed, 5 skipped (workflow run 52483108305). The new tests cover fresh bootstrap, restart, unknown/incomplete/unsupported schemas, configuration mismatch, corrupt risk amounts, open-position abstention, exact u64 encoding, and invalid numeric inputs.
 
 This checkpoint intentionally does **not** yet implement reserve/commit mutations, event ingestion, manifest acceptance, balance-proof validation, or cross-connection transactional lifecycle transitions. It is not integrated with the existing in-process controller or separate event journal. Those are the next implementation phases.
+
+
+## Implementation checkpoint 2: atomic reservation lifecycle
+
+Implemented in:
+- `analysis/dynamic_strategy_durable_portfolio_ledger.py`
+- `tests/test_dynamic_strategy_durable_portfolio_ledger.py`
+
+The ledger now exposes a narrow `reserve(..., expected_version)` operation:
+- validates request, mint, quote mint, ordered route IDs, exact integer stake and timestamps without coercion;
+- uses `BEGIN IMMEDIATE` so independent SQLite connections serialize capacity decisions;
+- checks portfolio version for new requests and derives active reservation/open-position counts and stake from persisted rows;
+- enforces per-position stake, total stake, position count and mint uniqueness;
+- expires only unused reservations whose expiry has passed, in the same transaction;
+- fingerprints canonical request payloads with SHA-256; exact retries return the original reservation, while changed payload reuse rejects;
+- increments the portfolio version once for a successful new reservation;
+- rolls back expiry, reservation insert and version update together on injected failure.
+
+The reservation operation does not create a position, accept provider evidence, submit an order, or release committed capacity. Exact retries require the same canonical payload, including timestamps. The ledger remains a single-node SQLite store and is not integrated with the existing controller or event journal.
+
+Ten reservation tests were added, including two independent connections racing for one available slot and an injected exception after the reservation insert. The test suite must still be run in GitHub Actions before this checkpoint is considered validated.
