@@ -57,9 +57,21 @@ Using the first artifact's outputs and deducting 75.4 bps:
   - Baseline flow-exhaustion exit mean +2,465.3 bps; median +629.5 bps.
   - Mean paired difference (continuation minus baseline): −1,731.5 bps.
   - Median paired difference: −90.6 bps.
-  - Continuation exit was better on 47 mints and worse on 50.
+  - Continuation exit was better on 46 mints, worse on 50 and equal on 1.
 
 The mean comparison is dominated by large positive tail outcomes retained by the baseline. The continuation policy has a higher median and a less severe observed p10 in this matched cohort, but it gives up substantial upside and does not win more paired mints than it loses. This is a trade-off, not evidence of superiority. The comparison is retrospective on an already inspected archive, not an independent holdout.
+
+## Reproduction on 2026-12-29
+
+The paired workflow was rerun from the optimized main branch at commit `a1c9ae21faff260f8c98f8dc9d949a393e2f6cb3` (run [52569037290](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52569037290)). The continuation-value artifact reproduced the same cohort and headline results:
+
+- 103 Run13 candidate mints; 99 observed exits and 4 unresolved.
+- 6,106 training transitions from 41 Session5 training mints.
+- Market-only model: 103/103 first-transition predictions supported; 480.1 bps MAE; 93.2% prediction-sign accuracy; only 3 first-transition exit decisions and 100 continuation decisions.
+- Wallet-augmented model: 46/103 supported first-transition predictions; 692.8 bps MAE; 47.8% sign accuracy. It remains rejected as an exit input.
+- On 97 matched resolved mints, continuation exit mean was +733.8 bps versus +2,465.3 bps for the flow-exhaustion baseline; paired mean difference −1,731.5 bps. Continuation was better on 46, worse on 50 and equal on 1.
+
+The replay remains a deterministic empirical-neighbour diagnostic, not a rule-based strategy family or an approved trading model. Its 41-launch training base is too small, its next-event labels are reserve-quote proxies, and its matched mean outcome is substantially below the flow-exhaustion baseline. **Do not use it to authorize entries or exits, do not tune it on Run13, and do not add it to the production rule path.** The rerun is a reproducibility check, not independent validation.
 
 ## Interpretation
 

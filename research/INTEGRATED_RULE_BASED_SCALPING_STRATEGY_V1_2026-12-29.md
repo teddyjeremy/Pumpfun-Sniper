@@ -292,6 +292,7 @@ Eligible only when:
 - external net flow is positive relative to virtual SOL depth and persists across multiple supported windows;
 - causal confirmation requires positive net-buy-depth, buy-acceleration and price-impact z evidence, with non-positive sell-depth z; these are frozen research hypotheses, not validated predictors;
 - unique-buyer-rate and effective-buyer z-scores, raw buyer breadth and top-holder concentration are recorded as context/diagnostics, not universal positive gates. The paired pressure-candidate cohorts had typically negative breadth/effective-buyer z-scores, so requiring both to be positive would reject the entire inspected candidate set. Missing breadth context does not by itself veto this family; missing required flow/impact confirmation remains UNKNOWN;
+- important qualification on the exploratory normalized-flow pressure screen (>0.02): it is not buyer-breadth confirmation. In the paired archives, 97/103 Run13 candidates and 40/41 Session5 candidates had exactly one external buyer at the candidate observation; the pooled median top-buyer share was 1.0. Treat this as a large-initiating-buy/pressure candidate diagnostic only. It cannot independently authorize an impulse entry; require later persistent causal demand, price response, manipulation checks and executable utility evidence;
 - only verified common-control or recycled-flow evidence can become a hard manipulation veto;
 - price response is positive and not already excessively extended;
 - sell pressure and creator/early-wallet distribution do not dominate;
