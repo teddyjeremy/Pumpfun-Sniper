@@ -1,0 +1,77 @@
+name: Run Pump SDK Read-Only Quote
+
+on:
+  workflow_dispatch:
+    inputs:
+      mint:
+        description: "Pump bonding-curve mint address"
+        required: true
+        type: string
+      buy_lamports:
+        description: "Optional exact-in SOL budget in lamports (digits only)"
+        required: false
+        type: string
+      sell_token_units:
+        description: "Optional token amount in raw base units (digits only)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-quote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tools/pump-sdk-quote-harness
+    env:
+      SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+      MINT: ${{ inputs.mint }}
+      BUY_LAMPORTS: ${{ inputs.buy_lamports }}
+      SELL_TOKEN_UNITS: ${{ inputs.sell_token_units }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tools/pump-sdk-quote-harness/package.json
+      - name: Require configured read-only RPC endpoint
+        run: |
+          if [ -z "$SOLANA_RPC_URL" ]; then
+            echo "::error::Repository secret SOLANA_RPC_URL is not configured."
+            exit 1
+          fi
+      - name: Install pinned official SDK dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Validate quote inputs
+        run: |
+          if [ -z "$BUY_LAMPORTS" ] && [ -z "$SELL_TOKEN_UNITS" ]; then
+            echo "::error::Provide buy_lamports or sell_token_units."
+            exit 1
+          fi
+          if [ -n "$BUY_LAMPORTS" ] && ! [[ "$BUY_LAMPORTS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::buy_lamports must be a positive integer."
+            exit 1
+          fi
+          if [ -n "$SELL_TOKEN_UNITS" ] && ! [[ "$SELL_TOKEN_UNITS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::sell_token_units must be a positive integer."
+            exit 1
+          fi
+      - name: Run read-only official SDK quote
+        run: |
+          set -euo pipefail
+          ARGS=(--mint "$MINT")
+          if [ -n "$BUY_LAMPORTS" ]; then ARGS+=(--buy-lamports "$BUY_LAMPORTS"); fi
+          if [ -n "$SELL_TOKEN_UNITS" ]; then ARGS+=(--sell-token-units "$SELL_TOKEN_UNITS"); fi
+          npm run quote -- "${ARGS[@]}" | tee quote-observation.json
+      - name: Upload quote observation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pump-sdk-read-only-quote-${{ github.run_id }}
+          path: tools/pump-sdk-quote-harness/quote-observation.json
+          if-no-files-found: ignore
+          retention-days: 14
