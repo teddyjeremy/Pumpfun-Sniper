@@ -26,8 +26,13 @@ CONTEXT = {
 def fixture():
     sources = {
         field: {
-            "source_kind": "executable_quote" if "impact" in field or "slippage" in field
-                          or "fee_bps" in field else "fee_estimate",
+            "source_kind": (
+                "protocol_fee_schedule" if field == "protocol_fee_bps" else
+                "creator_fee_schedule" if field == "creator_fee_bps" else
+                "executable_quote" if "impact" in field or "slippage" in field else
+                "latency_model" if field == "delay_adverse_bps" else
+                "network_fee_quote"
+            ),
             "source_ref": f"source-{field}",
             "value": INPUTS[field],
             "observed_at": "2026-12-29T06:59:58+03:00",
