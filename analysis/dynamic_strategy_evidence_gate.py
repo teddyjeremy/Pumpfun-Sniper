@@ -9,6 +9,7 @@ import re
 
 from analysis.dynamic_strategy_contract import (
     evaluate_entry, evaluate_exit, validate_wallet_intelligence_snapshot,
+    validate_gate_evidence,
 )
 from analysis.dynamic_strategy_market_snapshot import screen_candidate
 
@@ -177,17 +178,18 @@ def evaluate_entry_with_evidence(*, utility_evidence, decision_as_of_ms,
 
 
 def evaluate_selective_entry(*, market_snapshot, wallet_intelligence_snapshot,
-                             mint, decision_as_of_ms, observed_slot,
+                             security_evidence, execution_evidence, portfolio_evidence,
+                             regime_state, mint, decision_as_of_ms, observed_slot,
                              minimum_volume_usd, utility_evidence,
                              minimum_holdout_mints,
                              min_market_cap_usd=5_000.0,
                              max_market_cap_usd=10_000.0,
-                             max_entry_age_ms=300_000, **entry_gates):
-    """Run launch/market screen, causal wallet validation, then net-edge gates.
+                             max_entry_age_ms=300_000):
+    """Run selective entry using provenance-bound gate evidence only.
 
-    This is the deterministic selective-entry path. A candidate screen pass is
-    not an entry; every security, sellability, regime, execution, capacity and
-    calibrated net-utility gate must also pass.
+    Raw security/sellability/cost/capacity status strings are deliberately not
+    accepted here. The values used by the decision are extracted from typed,
+    same-mint, same-decision-time evidence envelopes.
     """
     candidate = screen_candidate(
         market_snapshot, mint=mint, decision_as_of_ms=decision_as_of_ms,
@@ -205,15 +207,39 @@ def evaluate_selective_entry(*, market_snapshot, wallet_intelligence_snapshot,
     if wallet_errors:
         return {"action": "abstain",
                 "reason_codes": ["wallet_intelligence_snapshot_invalid", *wallet_errors]}
+    gate_record = {
+        "security": security_evidence,
+        "execution": execution_evidence,
+        "portfolio": portfolio_evidence,
+    }
+    gate_errors = validate_gate_evidence(
+        gate_record, mint=mint, observed_at_ms=decision_as_of_ms,
+        observed_slot=observed_slot,
+    )
+    if gate_errors:
+        return {"action": "abstain",
+                "reason_codes": ["gate_evidence_invalid", *gate_errors]}
     result = evaluate_entry_with_evidence(
         utility_evidence=utility_evidence,
         decision_as_of_ms=decision_as_of_ms,
         minimum_holdout_mints=minimum_holdout_mints,
-        **entry_gates,
+        security_decision=security_evidence["decision"],
+        sellability_status=execution_evidence["sellability_status"],
+        regime_state=regime_state,
+        execution_cost_status=execution_evidence["cost_status"],
+        capacity_available=portfolio_evidence["capacity_available"],
     )
     result["candidate_screen"] = candidate["details"]
     result["wallet_intelligence_recorded"] = True
+    result["gate_evidence_ids"] = {
+        "security": security_evidence["evidence_id"],
+        "execution": execution_evidence["evidence_id"],
+        "portfolio": portfolio_evidence["evidence_id"],
+    }
+    result["portfolio_version"] = portfolio_evidence["portfolio_version"]
+    result["execution_reference_id"] = execution_evidence["execution_reference_id"]
     return result
+
 
 def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
                                 minimum_holdout_mints, **exit_gates):
