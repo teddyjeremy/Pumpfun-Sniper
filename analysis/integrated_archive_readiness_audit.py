@@ -60,12 +60,14 @@ def _coverage(required, values):
             "status": "complete" if not missing else ("partial" if present else "unknown")}
 
 
-def audit_decision(decision, wallet):
+def audit_decision(decision, wallet, microstructure=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
     market = _coverage(MARKET_REQUIRED, features)
     wallet_v1 = _coverage(WALLET_V1_REQUIRED, wallet_features)
-    z = _coverage(Z_REQUIRED, decision.get("causal_z_features") or {})
+    micro = microstructure or {}
+    z_values = micro.get("causal_z_features") if isinstance(micro.get("causal_z_features"), dict) else {}
+    z = _coverage(Z_REQUIRED, z_values)
     gate_missing = [name for name in GATE_TYPES
                     if not isinstance(decision.get(name), dict)]
     utility_missing = [name for name in UTILITY_TYPES
@@ -88,6 +90,9 @@ def audit_decision(decision, wallet):
         "wallet_source_schema": wallet_features.get("schema_version"),
         "wallet_history_basis": wallet_features.get("history_basis"),
         "causal_z_features": z,
+        "causal_z_coverage": micro.get("coverage", {}),
+        "microstructure_source_schema": micro.get("schema_version"),
+        "microstructure_joined": microstructure is not None,
         "supplemental_entry_family_evidence": (
             "present" if not supplemental_missing else "missing"),
         "missing_typed_gate_envelopes": gate_missing,
@@ -110,8 +115,10 @@ def audit_decision(decision, wallet):
     }
 
 
-def run_audit(decisions_path, wallets_path, output_path, summary_path):
+def run_audit(decisions_path, wallets_path, output_path, summary_path,
+              microstructure_path=None):
     wallets = index_wallets(wallets_path)
+    microstructure = index_wallets(microstructure_path) if microstructure_path else {}
     counts = Counter()
     total = 0
     matched_wallets = 0
@@ -120,15 +127,20 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path):
             decision_id = decision.get("decision_id")
             wallet = wallets.get(decision_id)
             matched_wallets += wallet is not None
-            row = audit_decision(decision, wallet or {})
+            micro = microstructure.get(decision_id)
+            row = audit_decision(decision, wallet or {}, micro)
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
             counts.update(row["missing_required_evidence"])
     summary = {
-        "schema_version": "pumpfun-integrated-archive-readiness-summary-v1",
+        "schema_version": "pumpfun-integrated-archive-readiness-summary-v2",
         "decision_count": total,
         "wallet_context_match_count": matched_wallets,
+        "microstructure_match_count": sum(1 for row in microstructure.values()
+                                          if row.get("decision_id") in {
+                                              decision.get("decision_id")
+                                              for _, decision in read_jsonl(decisions_path)}),
         "wallet_context_missing_count": total - matched_wallets,
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
@@ -145,10 +157,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--decisions", required=True)
     parser.add_argument("--wallets", required=True)
+    parser.add_argument("--microstructure", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--summary", required=True)
     args = parser.parse_args()
-    print(json.dumps(run_audit(args.decisions, args.wallets, args.output, args.summary),
+    print(json.dumps(run_audit(args.decisions, args.wallets, args.output, args.summary,
+                               args.microstructure),
                      indent=2, sort_keys=True))
 
 
