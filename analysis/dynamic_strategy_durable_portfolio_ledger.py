@@ -1370,6 +1370,7 @@ class DurablePortfolioLedger:
         event_orders_by_position = {}
         event_validations_by_position = {}
         valid_manifest_ids = set()
+        valid_manifest_rows = {}
         invalid_manifest_reasons = {}
         for row in events:
             identity = (row["provider_id"], row["provider_version"], row["event_id"])
@@ -1468,6 +1469,7 @@ class DurablePortfolioLedger:
                        for order in event_orders_by_position.get(row["position_id"], [])):
                     raise ValueError("manifest_watermark_before_event")
                 valid_manifest_ids.add(row["manifest_id"])
+                valid_manifest_rows[row["manifest_id"]] = row
             except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 # Historical manifests may be superseded by later accepted events.
                 # Only a manifest referenced by a closed position must remain the
@@ -1569,13 +1571,41 @@ class DurablePortfolioLedger:
                     raise ValueError(invalid_manifest_reasons.get(
                         manifest_id, "closed_position_manifest_missing_or_invalid"))
                 proof_row, proof_validation = valid_reconciliation_rows[proof_id]
+                manifest_row = valid_manifest_rows[manifest_id]
                 proof_payload = json.loads(proof_row["balance_proof_json"])
+                manifest_payload = json.loads(manifest_row["manifest_json"])
+                expected_manifest = {
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "quote_mint": position["quote_mint"],
+                    "route_program_ids": json.loads(position["route_program_ids_json"]),
+                }
+                closure_manifest_validation = validate_position_manifest(
+                    manifest_payload, expected_manifest, now_ms=closed_at)
+                if closure_manifest_validation.get("status") != "pass":
+                    raise ValueError("closed_position_manifest_invalid_at_closure_"
+                                     + closure_manifest_validation.get("reason", "failed"))
+                expected_proof = {
+                    "manifest_id": manifest_id,
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "token_owner": position["token_owner"],
+                    "token_program_id": position["token_program_id"],
+                }
+                closure_proof_validation = validate_balance_proof(
+                    proof_payload, expected_proof, now_ms=closed_at)
+                if closure_proof_validation.get("status") != "pass":
+                    raise ValueError("closed_position_balance_proof_invalid_at_closure_"
+                                     + closure_proof_validation.get("reason", "failed"))
                 if (proof_row["position_id"] != position["position_id"]
                         or proof_row["manifest_id"] != manifest_id
+                        or closure_manifest_validation["manifest_id"] != manifest_id
+                        or closure_proof_validation["proof_id"] != proof_id
                         or proof_validation["aggregate_amount_raw"] != 0
+                        or closure_proof_validation["aggregate_amount_raw"] != 0
                         or position["remaining_token_amount_raw"] != "0"
-                        or closed_at < proof_payload.get("observed_at_ms", U64_MAX)
-                        or closed_at > proof_payload.get("expires_at_ms", -1)):
+                        or manifest_row["provider_id"] != closure_manifest_validation["provider_id"]
+                        or manifest_row["provider_version"] != closure_manifest_validation["provider_version"]):
                     raise ValueError("closed_position_closure_row_binding_mismatch")
                 event_stream = event_validations_by_position.get(position["position_id"], [])
                 accounting = reconcile_position_event_stream(
