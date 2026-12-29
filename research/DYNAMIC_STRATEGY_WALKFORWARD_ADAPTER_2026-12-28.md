@@ -60,3 +60,12 @@ Do not calibrate on Session 6 or infer profitability from the legacy TP/SL ledge
 The utility estimator now treats entry/exit network fees and stake as exact Solana lamport quantities: Python integers only, booleans and floats rejected, network fees non-negative, stake positive, and every amount bounded by the Solana `u64` maximum. Fractional lamports and out-of-range amounts abstain instead of being converted to floats. Numeric finiteness checks also catch overflow from extremely large integers rather than raising during validation.
 
 This validates units and numeric ranges only. It does not establish the provenance or correctness of network fee estimates, priority fees, impact, slippage, delay, gross-edge forecasts, or uncertainty. Those upstream values still require independent evidence and approval; the gate-provider registry remains empty.
+
+
+## Execution-cost provenance gate (2026-12-29)
+
+Added `analysis/dynamic_strategy_execution_cost_evidence.py` and integrated it into the walk-forward adapter. Every cost component used by the arithmetic estimator must now be accompanied by a field-level source record with a source kind, source reference, exact value, observation timestamp, and expiry. The envelope is bound to mint, quote mint, ordered route program IDs, stake size, and exact decision snapshot. Network-fee fields remain exact integer lamports; other cost fields must match the estimator inputs exactly. Missing, mismatched, stale, future-dated, malformed, or incomplete evidence abstains.
+
+The adapter additionally checks a code-controlled provider approval registry. `APPROVED_EXECUTION_COST_PROVIDERS` is intentionally empty. Therefore no caller-supplied envelope, even a structurally complete fixture, can authorize utility evaluation unless a provider/version and validation report are independently reviewed and explicitly registered in code. Synthetic unit tests temporarily patch the registry only to exercise the positive structural path; this is not production approval.
+
+This is a provenance contract, not a quote engine or proof that a cited source is truthful. The current repository does not yet produce these per-field cost records from actual executable quotes or independently measured transaction outcomes. In particular, network/priority fees, route impact, slippage, adverse delay, protocol/creator fees, and uncertainty still require source-specific measurement and independent validation. The gate remains fail-closed until those pipelines exist.
