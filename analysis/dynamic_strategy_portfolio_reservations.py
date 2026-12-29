@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import threading
 
+from analysis.dynamic_strategy_position_event_evidence import validate_position_event_evidence
+
 
 U64_MAX = (1 << 64) - 1
 
@@ -47,6 +49,7 @@ class PortfolioReservationController:
         self._version = 0
         self._reservations = {}
         self._positions = {}
+        self._closed_positions = {}
         self._requests = {}
 
     @property
@@ -93,7 +96,7 @@ class PortfolioReservationController:
             )
 
     def reserve(self, *, portfolio_id, request_id, mint, stake_lamports,
-                expected_version, now_ms, ttl_ms):
+                quote_mint, route_program_ids, expected_version, now_ms, ttl_ms):
         """Reserve capacity once; same request/payload retries are idempotent."""
         for name, value in (("portfolio_id", portfolio_id),
                             ("request_id", request_id), ("mint", mint)):
@@ -101,6 +104,11 @@ class PortfolioReservationController:
                 return _result("abstain", name + "_invalid")
         if not _is_exact_int(stake_lamports, minimum=1):
             return _result("abstain", "stake_lamports_invalid")
+        if not isinstance(quote_mint, str) or not quote_mint.strip():
+            return _result("abstain", "quote_mint_invalid")
+        if (not isinstance(route_program_ids, list) or not route_program_ids
+                or any(not isinstance(x, str) or not x.strip() for x in route_program_ids)):
+            return _result("abstain", "route_program_ids_invalid")
         if not _is_exact_int(expected_version):
             return _result("abstain", "expected_version_invalid")
         if not _is_exact_int(now_ms):
@@ -113,12 +121,13 @@ class PortfolioReservationController:
         if portfolio_id != self.portfolio_id:
             return _result("reject", "portfolio_identity_mismatch")
         request_key = (portfolio_id, request_id)
-        payload = (mint, stake_lamports)
+        payload = (mint, stake_lamports, quote_mint, tuple(route_program_ids))
         with self._lock:
             existing_id = self._requests.get(request_key)
             if existing_id is not None:
                 existing = self._reservations[existing_id]
-                if (existing["mint"], existing["stake_lamports"]) != payload:
+                if (existing["mint"], existing["stake_lamports"], existing["quote_mint"],
+                    tuple(existing["route_program_ids"])) != payload:
                     return _result("reject", "idempotency_payload_conflict")
                 self._expire(now_ms)
                 return _result(
@@ -153,6 +162,8 @@ class PortfolioReservationController:
                 "request_id": request_id,
                 "mint": mint,
                 "stake_lamports": stake_lamports,
+                "quote_mint": quote_mint,
+                "route_program_ids": list(route_program_ids),
                 "created_at_ms": now_ms,
                 "expires_at_ms": now_ms + ttl_ms,
                 "status": "reserved",
@@ -187,7 +198,7 @@ class PortfolioReservationController:
             return _result("pass", "reservation_verified",
                            reservation=dict(item), portfolio_version=self._version)
 
-    def commit(self, *, reservation_id, expected_version, now_ms):
+    def commit(self, *, reservation_id, fill_evidence, expected_version, now_ms):
         """Convert a live reservation into an open-position allocation."""
         if not isinstance(reservation_id, str) or not reservation_id:
             return _result("abstain", "reservation_id_invalid")
@@ -198,6 +209,14 @@ class PortfolioReservationController:
             item = self._reservations.get(reservation_id)
             if item is None:
                 return _result("abstain", "reservation_not_found")
+            if item["status"] == "committed":
+                position = self._positions.get(reservation_id)
+                if (position is not None and isinstance(fill_evidence, dict)
+                        and fill_evidence.get("event_id") == position.get("fill_event_id")):
+                    return _result("pass", "fill_commit_already_applied",
+                                   position=dict(position), portfolio_version=self._version)
+                return _result("abstain", "reservation_not_active",
+                               reservation_status=item["status"])
             if item["status"] != "reserved":
                 return _result("abstain", "reservation_not_active",
                                reservation_status=item["status"])
@@ -209,10 +228,26 @@ class PortfolioReservationController:
                 self._version += 1
                 return _result("abstain", "reservation_expired",
                                portfolio_version=self._version)
+            evidence_result = validate_position_event_evidence(
+                fill_evidence,
+                {"reservation_id": reservation_id, "mint": item["mint"],
+                 "stake_lamports": item["stake_lamports"],
+                 "quote_mint": item["quote_mint"],
+                 "route_program_ids": item["route_program_ids"]},
+                event_type="fill_confirmed", now_ms=now_ms,
+            )
+            if evidence_result.get("status") != "pass":
+                return _result("abstain", evidence_result.get("reason", "fill_evidence_invalid"))
             self._positions[reservation_id] = {
                 "position_id": reservation_id,
                 "mint": item["mint"],
                 "stake_lamports": item["stake_lamports"],
+                "quote_mint": item["quote_mint"],
+                "route_program_ids": list(item["route_program_ids"]),
+                "fill_event_id": evidence_result["event_id"],
+                "fill_signature": evidence_result["signature"],
+                "fill_slot": evidence_result["slot"],
+                "token_amount_raw": evidence_result["amount_raw"],
                 "opened_at_ms": now_ms,
             }
             item["status"] = "committed"
@@ -246,7 +281,7 @@ class PortfolioReservationController:
             return _result("pass", "reservation_released",
                            portfolio_version=self._version)
 
-    def close_position(self, *, position_id, expected_version, now_ms):
+    def close_position(self, *, position_id, close_evidence, expected_version, now_ms):
         """Release committed exposure after a separately verified close event."""
         if not isinstance(position_id, str) or not position_id:
             return _result("abstain", "position_id_invalid")
@@ -254,12 +289,37 @@ class PortfolioReservationController:
             return _result("abstain", "version_or_time_invalid")
         with self._lock:
             self._expire(now_ms)
+            if position_id in self._closed_positions:
+                closed = self._closed_positions[position_id]
+                if (isinstance(close_evidence, dict)
+                        and close_evidence.get("event_id") == closed.get("close_event_id")):
+                    return _result("pass", "position_close_already_applied",
+                                   position=dict(closed), portfolio_version=self._version)
+                return _result("abstain", "position_already_closed")
             if expected_version != self._version:
                 return _result("abstain", "stale_portfolio_snapshot",
                                portfolio_version=self._version)
-            position = self._positions.pop(position_id, None)
+            position = self._positions.get(position_id)
             if position is None:
                 return _result("abstain", "position_not_found")
+            evidence_result = validate_position_event_evidence(
+                close_evidence,
+                {"reservation_id": position_id, "mint": position["mint"],
+                 "stake_lamports": position["stake_lamports"],
+                 "quote_mint": position["quote_mint"],
+                 "route_program_ids": position["route_program_ids"]},
+                event_type="position_closed", now_ms=now_ms,
+            )
+            if evidence_result.get("status") != "pass":
+                return _result("abstain", evidence_result.get("reason", "close_evidence_invalid"))
+            position = self._positions.pop(position_id)
+            closed = dict(position)
+            closed["close_event_id"] = evidence_result["event_id"]
+            closed["close_signature"] = evidence_result["signature"]
+            closed["close_slot"] = evidence_result["slot"]
+            closed["output_amount_raw"] = evidence_result["amount_raw"]
+            closed["closed_at_ms"] = now_ms
+            self._closed_positions[position_id] = closed
             self._version += 1
             return _result("pass", "position_capacity_released",
-                           position=dict(position), portfolio_version=self._version)
+                           position=dict(closed), portfolio_version=self._version)
