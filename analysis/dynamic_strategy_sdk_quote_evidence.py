@@ -52,7 +52,8 @@ def validate_sdk_curve_quote(evidence, *, expected_context):
         return {"status": "unknown", "reason": "quote_mint_identity_mismatch",
                 "execution_cost_evidence_complete": False,
                 "strategy_authorization": False}
-    if (evidence["quote_mint"] not in SOL_QUOTE_MINTS\n            or expected_context.get("quote_mint") != evidence["quote_mint"]):
+    if (evidence["quote_mint"] not in SOL_QUOTE_MINTS
+            or expected_context.get("quote_mint") != evidence["quote_mint"]):
         return {"status": "unknown", "reason": "quote_asset_not_native_sol",
                 "execution_cost_evidence_complete": False,
                 "strategy_authorization": False}
