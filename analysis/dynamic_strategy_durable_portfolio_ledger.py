@@ -200,7 +200,12 @@ class DurablePortfolioLedger:
                 "portfolio_state", "reservations", "positions", "position_events",
                 "event_claims", "position_manifests", "reconciliations",
             }
-            if not required.issubset(tables | {s.split()[2] for s in _SCHEMA}):
+            actual_tables = {
+                row["name"] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            if not required.issubset(actual_tables):
                 raise LedgerSchemaError("ledger_schema_incomplete")
             existing = conn.execute(
                 "SELECT * FROM portfolio_state WHERE portfolio_id=?",
@@ -286,8 +291,22 @@ class DurablePortfolioLedger:
                 conn.rollback()
             return {"status": "abstain", "reason": "ledger_recovery_read_failed"}
 
-        reserved_stake = sum(int(row["stake_lamports"]) for row in reservations)
-        position_stake = sum(int(row["stake_lamports"]) for row in positions)
+        def parse_canonical_amount(raw):
+            if (not isinstance(raw, str) or not raw.isascii()
+                    or not raw.isdigit() or (len(raw) > 1 and raw.startswith("0"))):
+                raise ValueError("persisted_lamport_amount_invalid")
+            value = int(raw)
+            if value > U64_MAX:
+                raise ValueError("persisted_lamport_amount_overflow")
+            return value
+
+        try:
+            reserved_stake = sum(parse_canonical_amount(row["stake_lamports"])
+                                 for row in reservations)
+            position_stake = sum(parse_canonical_amount(row["stake_lamports"])
+                                 for row in positions)
+        except (TypeError, ValueError, OverflowError):
+            return {"status": "abstain", "reason": "persisted_risk_amount_invalid"}
         reasons = []
         for position in positions:
             reasons.append({
