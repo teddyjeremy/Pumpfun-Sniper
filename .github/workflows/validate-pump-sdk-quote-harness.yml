@@ -31,7 +31,7 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Verify official SDK quote exports
         run: |
-          node -e 'const sdk = require("@pump-fun/pump-sdk"); for (const name of ["OnlinePumpSdk", "getBuyTokenAmountFromSolAmount", "getBuySolAmountFromTokenAmount", "getSellSolAmountFromTokenAmount"]) { if (!(name in sdk)) throw new Error("missing_sdk_export:" + name); }'
+          node -e 'const sdk = require("@pump-fun/pump-sdk"); for (const name of ["PUMP_SDK", "bondingCurvePda", "GLOBAL_PDA", "PUMP_FEE_CONFIG_PDA", "getBuyTokenAmountFromSolAmount", "getBuySolAmountFromTokenAmount", "getSellSolAmountFromTokenAmount"]) { if (!(name in sdk)) throw new Error("missing_sdk_export:" + name); } for (const name of ["decodeBondingCurve", "decodeGlobal", "decodeFeeConfig"]) { if (typeof sdk.PUMP_SDK[name] !== "function") throw new Error("missing_sdk_decoder:" + name); }'
       - name: Check harness syntax
         run: node --check quote.mjs
       - name: Test quote observation semantics
