@@ -1154,29 +1154,29 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
 
 
     def prepare_zero_balance_position(self, ledger):
-        position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+        position_id = self.prepare_open_position(ledger)
+        mint = "mint-1"
         close_event = self.accounting_event(
             position_id, event_id="close-zero", event_type="close",
             slot=11, token_amount_raw=5000, quote_amount_raw=900)
         ledger.append_position_event(position_id=position_id, evidence=close_event,
-                                     now_ms=1400, expected_version=3)
+                                     now_ms=1200, expected_version=2)
         manifest = self.manifest_evidence(
             position_id,
             [("ledger-test-fixture", "1", "fill-event-1"),
              ("ledger-test-fixture", "1", "close-zero")],
             watermark_slot=11)
-        manifest["mint"] = mint
         ledger.accept_position_manifest(position_id=position_id, evidence=manifest,
-                                        now_ms=1500, expected_version=4)
+                                        now_ms=1300, expected_version=3)
         proof = self.balance_proof_evidence(position_id, mint)
         proof.update(proof_id="balance-proof-zero", manifest_id="manifest-1",
-                     observed_at_ms=1500, expires_at_ms=2500,
+                     observed_at_ms=1300, expires_at_ms=2500,
                      observation_slot=12, account_count=0,
                      aggregate_amount_raw=0, accounts=[])
         proof["account_set_sha256"] = hashlib.sha256(
             balance_contract.canonical_json([]).encode()).hexdigest()
         ledger.accept_balance_proof(position_id=position_id, evidence=proof,
-                                    now_ms=1600, expected_version=5)
+                                    now_ms=1400, expected_version=4)
         return position_id, proof
 
     def test_atomic_zero_balance_closure_releases_capacity_and_recovers(self):
@@ -1186,17 +1186,17 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             position_id, proof = self.prepare_zero_balance_position(ledger)
             result = ledger.close_position_with_balance_proof(
                 position_id=position_id, manifest_id="manifest-1",
-                reconciliation_id="balance-proof-zero", now_ms=1700,
-                expected_version=6)
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=5)
             self.assertEqual(result["position_status"], "closed")
             self.assertTrue(result["capacity_released"])
-            self.assertEqual(result["portfolio_version"], 7)
+            self.assertEqual(result["portfolio_version"], 6)
             self.assertEqual(ledger.recover()["status"], "pass")
             self.assertEqual(ledger.recover()["allocated_stake_lamports"], 0)
             retry = ledger.close_position_with_balance_proof(
                 position_id=position_id, manifest_id="manifest-1",
-                reconciliation_id="balance-proof-zero", now_ms=1700,
-                expected_version=7)
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=6)
             self.assertTrue(retry["idempotent"])
             ledger.close()
 
@@ -1228,14 +1228,14 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "injected_closure_crash"):
                 ledger.close_position_with_balance_proof(
                     position_id=position_id, manifest_id="manifest-1",
-                    reconciliation_id="balance-proof-zero", now_ms=1700,
-                    expected_version=6, _fault_injector=crash)
+                    reconciliation_id="balance-proof-zero", now_ms=1500,
+                    expected_version=5, _fault_injector=crash)
             row = ledger._connection.execute(
                 "SELECT status,closed_at_ms FROM positions WHERE position_id=?",
                 (position_id,)).fetchone()
             self.assertEqual(row["status"], "open")
             self.assertIsNone(row["closed_at_ms"])
-            self.assertEqual(ledger.recover()["portfolio_version"], 6)
+            self.assertEqual(ledger.recover()["portfolio_version"], 5)
             self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
             ledger.close()
 
@@ -1246,8 +1246,8 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             position_id, _ = self.prepare_zero_balance_position(ledger)
             ledger.close_position_with_balance_proof(
                 position_id=position_id, manifest_id="manifest-1",
-                reconciliation_id="balance-proof-zero", now_ms=1700,
-                expected_version=6)
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=5)
             ledger._connection.execute(
                 "UPDATE positions SET closure_reconciliation_id='missing-proof' WHERE position_id=?",
                 (position_id,))
@@ -1259,7 +1259,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 for item in recovered["evidence_abstentions"]))
             with self.assertRaisesRegex(Exception, "closed_position_recovery_abstain"):
                 ledger.reserve(**self.reserve_args(request_id="new-request", mint="mint-2",
-                                                   expected_version=7))
+                                                   expected_version=6))
             ledger.close()
 
 
