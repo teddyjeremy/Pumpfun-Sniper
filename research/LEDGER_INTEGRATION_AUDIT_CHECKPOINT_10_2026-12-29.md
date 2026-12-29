@@ -17,6 +17,8 @@ Recovery now revalidates the closure-referenced manifest and balance proof at th
 
 An idempotent closure retry now performs recovery validation before returning success for an already-closed row. A revoked provider or tampered closure evidence therefore cannot be masked by a same-ID retry.
 
+The reservation preflight was also tightened. A new reservation is rejected when recovery finds ledger-integrity failure, corrupt event/manifest/proof evidence, missing token-owner/program context, invalid closed-position evidence, or a capacity/risk invariant violation. A valid open position still counts toward capacity but does not prevent reserving remaining capacity; a test covers both the allowed and rejected cases.
+
 ## Additional tests
 
 - A position with an earlier accepted manifest and nonzero proof can later receive another event, a new complete manifest, and a final zero proof; recovery accepts the final closure without treating the superseded snapshots as fatal.
@@ -28,8 +30,8 @@ An idempotent closure retry now performs recovery validation before returning su
 
 ## Validation
 
-- Durable portfolio ledger workflow run `52506788650`: **76 tests passed**.
-- Full collector/source workflow run `52506788525`: **553 tests passed, 5 skipped**.
+- Durable portfolio ledger workflow run `52507171166`: **78 tests passed**.
+- Full collector/source workflow run `52507171181`: **555 tests passed, 5 skipped**.
 - Collector archive replay steps were skipped because their branch conditions target other research branches.
 - Bounded security/PumpSwap fixture workflows used existing fixtures; live RPC capture and account enumeration steps were skipped. Existing pool-history decode steps used previously captured files; no new RPC requests were made.
 - The paired Run13/Session5 dataset workflow remains manual-dispatch-only. No new paired replay was launched by this checkpoint.
