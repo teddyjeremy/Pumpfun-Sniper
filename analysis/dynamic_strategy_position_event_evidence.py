@@ -62,5 +62,7 @@ def validate_position_event_evidence(evidence, expected, *, event_type, now_ms):
         if evidence.get(key) != approval.get(key):
             return {"status": "abstain", "reason": "position_event_provider_validation_not_approved"}
     return {"status": "pass", "reason": "position_event_evidence_verified",
+            "provider_id": evidence["provider_id"],
+            "provider_version": evidence["provider_version"],
             "event_id": evidence["event_id"], "signature": evidence["signature"],
             "slot": evidence["slot"], "amount_raw": evidence[amount_key]}
