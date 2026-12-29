@@ -154,15 +154,86 @@ class DynamicStrategyContractTests(unittest.TestCase):
             "observed_slot": 5, "chain_component_id": "component-a",
             "chain_position": 2,
             "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
-            "security": {}, "market_state": self.market_snapshot(),
+            "security": {
+                "schema_version": "pumpfun-security-decision-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "sec-1",
+                "source_manifest_sha256": "c" * 64,
+                "decision": "eligible_for_strategy_screen",
+            },
+            "market_state": self.market_snapshot(),
             "wallet_intelligence": self.wallet_snapshot(),
-            "execution": {}, "portfolio": {},
+            "execution": {
+                "schema_version": "pumpfun-execution-evidence-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "exec-1",
+                "source_manifest_sha256": "e" * 64,
+                "sellability_status": "pass", "cost_status": "pass",
+                "quote_basis": "executable_quote_replay",
+            },
+            "portfolio": {
+                "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "port-1",
+                "source_manifest_sha256": "f" * 64,
+                "capacity_available": True, "portfolio_version": 7,
+            },
             "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
             "lineage": {"session": "S5"},
         }
         self.assertEqual(validate_decision_event(row), [])
         row["feature_snapshot"]["as_of_ms"] = 1001
         self.assertIn("feature_snapshot_not_point_in_time", validate_decision_event(row))
+
+    def test_decision_event_rejects_unbound_security_execution_and_portfolio(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_component_id": "component-a",
+            "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {}, "market_state": self.market_snapshot(),
+            "wallet_intelligence": self.wallet_snapshot(),
+            "execution": {}, "portfolio": {},
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        errors = validate_decision_event(row)
+        self.assertIn("security_evidence_schema_invalid", errors)
+        self.assertIn("execution_evidence_schema_invalid", errors)
+        self.assertIn("portfolio_evidence_schema_invalid", errors)
+
+    def test_decision_event_rejects_gate_evidence_from_another_mint_or_time(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_component_id": "component-a",
+            "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {
+                "schema_version": "pumpfun-security-decision-v1", "mint": "other-mint",
+                "as_of_ms": 999, "as_of_slot": 5, "evidence_id": "sec-1",
+                "source_manifest_sha256": "c" * 64,
+                "decision": "eligible_for_strategy_screen",
+            },
+            "market_state": self.market_snapshot(),
+            "wallet_intelligence": self.wallet_snapshot(),
+            "execution": {
+                "schema_version": "pumpfun-execution-evidence-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "exec-1",
+                "source_manifest_sha256": "e" * 64,
+                "sellability_status": "pass", "cost_status": "pass",
+                "quote_basis": "executable_quote_replay",
+            },
+            "portfolio": {
+                "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "port-1",
+                "source_manifest_sha256": "f" * 64,
+                "capacity_available": True, "portfolio_version": 7,
+            },
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        errors = validate_decision_event(row)
+        self.assertIn("security_evidence_mint_mismatch", errors)
+        self.assertIn("security_evidence_not_decision_time", errors)
 
     def test_wallet_intelligence_rejects_future_timestamp_or_slot(self):
         snapshot = self.wallet_snapshot(as_of_ms=1001)
@@ -226,9 +297,27 @@ class DynamicStrategyContractTests(unittest.TestCase):
             "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
             "observed_slot": 5, "chain_position": 2,
             "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
-            "security": {}, "market_state": self.market_snapshot(),
+            "security": {
+                "schema_version": "pumpfun-security-decision-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "sec-1",
+                "source_manifest_sha256": "c" * 64,
+                "decision": "eligible_for_strategy_screen",
+            },
+            "market_state": self.market_snapshot(),
             "wallet_intelligence": self.wallet_snapshot(),
-            "execution": {}, "portfolio": {},
+            "execution": {
+                "schema_version": "pumpfun-execution-evidence-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "exec-1",
+                "source_manifest_sha256": "e" * 64,
+                "sellability_status": "pass", "cost_status": "pass",
+                "quote_basis": "executable_quote_replay",
+            },
+            "portfolio": {
+                "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
+                "as_of_ms": 1000, "as_of_slot": 5, "evidence_id": "port-1",
+                "source_manifest_sha256": "f" * 64,
+                "capacity_available": True, "portfolio_version": 7,
+            },
             "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
             "lineage": {"session": "S5"},
         }
