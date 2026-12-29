@@ -168,6 +168,8 @@ class DynamicStrategyContractTests(unittest.TestCase):
                 "source_manifest_sha256": "e" * 64,
                 "sellability_status": "pass", "cost_status": "pass",
                 "quote_basis": "executable_quote_replay",
+                "execution_reference_id": "quote-replay-1",
+                "execution_reference_as_of_ms": 1000,
             },
             "portfolio": {
                 "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
@@ -221,6 +223,8 @@ class DynamicStrategyContractTests(unittest.TestCase):
                 "source_manifest_sha256": "e" * 64,
                 "sellability_status": "pass", "cost_status": "pass",
                 "quote_basis": "executable_quote_replay",
+                "execution_reference_id": "quote-replay-1",
+                "execution_reference_as_of_ms": 1000,
             },
             "portfolio": {
                 "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
@@ -311,6 +315,8 @@ class DynamicStrategyContractTests(unittest.TestCase):
                 "source_manifest_sha256": "e" * 64,
                 "sellability_status": "pass", "cost_status": "pass",
                 "quote_basis": "executable_quote_replay",
+                "execution_reference_id": "quote-replay-1",
+                "execution_reference_as_of_ms": 1000,
             },
             "portfolio": {
                 "schema_version": "pumpfun-portfolio-capacity-v1", "mint": "mint1",
