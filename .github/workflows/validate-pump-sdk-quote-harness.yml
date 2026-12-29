@@ -1,0 +1,38 @@
+name: Validate Pump SDK quote harness
+
+on:
+  pull_request:
+    paths:
+      - "tools/pump-sdk-quote-harness/**"
+      - ".github/workflows/validate-pump-sdk-quote-harness.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/pump-sdk-quote-harness/**"
+      - ".github/workflows/validate-pump-sdk-quote-harness.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sdk-quote-harness:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/pump-sdk-quote-harness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tools/pump-sdk-quote-harness/package.json
+      - name: Install pinned official SDK dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Verify official SDK quote exports
+        run: |
+          node --input-type=module -e 'import * as sdk from "@pump-fun/pump-sdk"; for (const name of ["OnlinePumpSdk", "getBuyTokenAmountFromSolAmount", "getBuySolAmountFromTokenAmount", "getSellSolAmountFromTokenAmount"]) { if (!(name in sdk)) throw new Error("missing_sdk_export:" + name); }'
+      - name: Check harness syntax
+        run: node --check quote.mjs
+      - name: Test quote observation semantics
+        run: npm test
