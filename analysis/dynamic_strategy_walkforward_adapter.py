@@ -244,6 +244,17 @@ def evaluate_snapshot_entry_with_reservation(
         return abstain(reservation.get("reason", "portfolio_reservation_failed"),
                        reservation)
     reserved = reservation["reservation"]
+    verified = reservation_controller.inspect_reservation(
+        reservation_id=reserved["reservation_id"], mint=mint,
+        stake_lamports=stake_lamports, now_ms=now_ms,
+    )
+    if verified.get("status") != "pass":
+        current = reservation_controller.snapshot(now_ms=now_ms)
+        reservation_controller.release(
+            reservation_id=reserved["reservation_id"],
+            expected_version=current["portfolio_version"], now_ms=now_ms,
+        )
+        return abstain("portfolio_reservation_verification_failed", verified)
 
     def release_reservation():
         current = reservation_controller.snapshot(now_ms=now_ms)
@@ -261,6 +272,7 @@ def evaluate_snapshot_entry_with_reservation(
     final_gates["portfolio_id"] = reservation_controller.portfolio_id
     final_gates["portfolio_reservation_id"] = reserved["reservation_id"]
     final_gates["portfolio_reservation_stake_lamports"] = stake_lamports
+    final_gates["portfolio_reservation_version"] = verified["portfolio_version"]
     final_gates["capacity_available"] = True
     # The adapter verifies the live reservation directly against the controller.
     decision = evaluate_snapshot_entry(
