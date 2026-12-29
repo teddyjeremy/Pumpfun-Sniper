@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeQuoteObservation, OBSERVATION_SCHEMA, WSOL_MINT } from "./quote-observation.mjs";
+import { makeQuoteObservation, OBSERVATION_SCHEMA, WSOL_MINT, NATIVE_SOL_MINT } from "./quote-observation.mjs";
 
 const base = {
   mint: "Mint111", quoteMint: WSOL_MINT,
@@ -44,4 +44,9 @@ test("rejects invalid account hash", () => {
 test("rejects floating point amounts", () => {
   assert.throws(() => makeQuoteObservation({ ...base, buyLamports: "0.1" }),
     /invalid_decimal_amount/);
+});
+
+test("accepts native SOL system-program quote mint used by Pump curves", () => {
+  const row = makeQuoteObservation({ ...base, quoteMint: NATIVE_SOL_MINT });
+  assert.equal(row.quote_mint, NATIVE_SOL_MINT);
 });
