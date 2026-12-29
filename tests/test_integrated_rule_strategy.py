@@ -79,6 +79,17 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
         self.assertEqual(result["post_sell_absorption"]["status"], "unknown")
         self.assertEqual(result["pullback_reclaim"]["status"], "unknown")
 
+    def test_impulse_does_not_hard_gate_raw_buyer_count_or_concentration(self):
+        market = market_snapshot()
+        market["features"]["unique_external_buyers"] = 1
+        market["features"]["top_buyer_share"] = 1.0
+        result = classify_entry_families(
+            market_snapshot=market, wallet_snapshot=wallet_snapshot(),
+            causal_z_features=z_features(), supplemental_evidence=family_evidence())
+        self.assertEqual(result["impulse_continuation"]["status"], "pass")
+        self.assertEqual(result["impulse_continuation"]["diagnostics"]["raw_unique_external_buyers"], 1)
+        self.assertEqual(result["impulse_continuation"]["diagnostics"]["top_buyer_share"], 1.0)
+
     def test_missing_impulse_feature_is_unknown_not_zero(self):
         z = z_features()
         del z["price_impact"]
