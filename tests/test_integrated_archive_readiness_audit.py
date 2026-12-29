@@ -148,5 +148,72 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
                 index_wallets(path)
 
 
+
+    def test_security_source_diagnostics_reject_future_record_in_audit(self):
+        from analysis.security_evidence_contract import REQUIRED_CHECKS
+        mint = "Mint111111111111111111111111111111111"
+        checks = {name: {"status": "pass", "observed_at": "2026-12-29T10:00:00Z",
+                         "observed_slot": 101,
+                         "source": {"provider": "fixture", "method": "fixture",
+                                    "account": "Account1111111111111111111111111111111",
+                                    "program_id": "Program111111111111111111111111111111"},
+                         "evidence": {"decoded": True}}
+                  for name in REQUIRED_CHECKS}
+        security = {"schema_version": "pumpfun-security-evidence-v1",
+                    "mint": mint, "observed_at": "2026-12-29T10:00:00Z",
+                    "observed_slot": 101, "policy_version": "test-v1",
+                    "checks": checks}
+        row = audit_decision({"decision_id": "d1", "mint": mint, "as_of_slot": 100},
+                             {}, security_records={mint: [security]})
+        self.assertEqual(row["security_source_diagnostics"]["status"], "rejected_future_evidence")
+        self.assertEqual(row["decision_authorization"], "not_evaluated")
+
+    def test_security_source_diagnostics_keep_prior_record_unknown(self):
+        from analysis.security_evidence_contract import REQUIRED_CHECKS
+        mint = "Mint111111111111111111111111111111111"
+        checks = {name: {"status": "pass", "observed_at": "2026-12-29T10:00:00Z",
+                         "observed_slot": 99,
+                         "source": {"provider": "fixture", "method": "fixture",
+                                    "account": "Account1111111111111111111111111111111",
+                                    "program_id": "Program111111111111111111111111111111"},
+                         "evidence": {"decoded": True}}
+                  for name in REQUIRED_CHECKS}
+        security = {"schema_version": "pumpfun-security-evidence-v1",
+                    "mint": mint, "observed_at": "2026-12-29T10:00:00Z",
+                    "observed_slot": 99, "policy_version": "test-v1",
+                    "checks": checks}
+        row = audit_decision({"decision_id": "d1", "mint": mint, "as_of_slot": 100},
+                             {}, security_records={mint: [security]})
+        self.assertEqual(row["security_source_diagnostics"]["status"], "unknown")
+        self.assertIn("security_freshness_policy_not_configured",
+                      row["security_source_diagnostics"]["reason_codes"])
+
+    def test_run_audit_loads_security_jsonl_and_counts_statuses(self):
+        from analysis.security_evidence_contract import REQUIRED_CHECKS
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mint = "Mint111111111111111111111111111111111"
+            decisions, wallets = root / "decisions.jsonl", root / "wallets.jsonl"
+            security, output, summary = root / "security.jsonl", root / "audit.jsonl", root / "summary.json"
+            decisions.write_text(json.dumps({"decision_id": "d1", "mint": mint,
+                                             "as_of_slot": 100, "features": {}}) + "\n")
+            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\n")
+            checks = {name: {"status": "pass", "observed_at": "2026-12-29T10:00:00Z",
+                             "observed_slot": 101,
+                             "source": {"provider": "fixture", "method": "fixture",
+                                        "account": "Account1111111111111111111111111111111",
+                                        "program_id": "Program111111111111111111111111111111"},
+                             "evidence": {"decoded": True}}
+                      for name in REQUIRED_CHECKS}
+            security.write_text(json.dumps({"schema_version": "pumpfun-security-evidence-v1",
+                                            "mint": mint, "observed_at": "2026-12-29T10:00:00Z",
+                                            "observed_slot": 101, "policy_version": "test-v1",
+                                            "checks": checks}) + "\n")
+            result = run_audit(decisions, wallets, output, summary, security_path=security)
+            row = json.loads(output.read_text().strip())
+            self.assertEqual(row["security_source_diagnostics"]["status"], "rejected_future_evidence")
+            self.assertEqual(result["security_source_diagnostics_status_counts"],
+                             {"rejected_future_evidence": 1})
+
 if __name__ == "__main__":
     unittest.main()

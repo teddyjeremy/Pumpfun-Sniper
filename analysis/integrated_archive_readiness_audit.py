@@ -15,6 +15,7 @@ from analysis.dynamic_strategy_wallet_source_adapter import (
 from analysis.dynamic_strategy_market_source_adapter import (
     classify_source_market_diagnostics,
 )
+from analysis.security_evidence_point_in_time import classify_security_evidence
 
 MARKET_REQUIRED = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
@@ -67,6 +68,35 @@ def _coverage(required, values):
             "status": "complete" if not missing else ("partial" if present else "unknown")}
 
 
+def index_security_records(path):
+    """Index security evidence by mint without collapsing repeated observations."""
+    rows = {}
+    for line_no, row in read_jsonl(path):
+        mint = row.get("mint")
+        if not isinstance(mint, str) or not mint:
+            raise ValueError(f"{path}:{line_no}: security row missing mint")
+        rows.setdefault(mint, []).append(row)
+    return rows
+
+
+def _select_security_record(records, decision_slot):
+    if not records:
+        return None
+    if type(decision_slot) is not int or decision_slot < 0:
+        return records[0]
+    prior = [row for row in records
+             if type(row.get("observed_slot")) is int
+             and row["observed_slot"] <= decision_slot]
+    if prior:
+        return max(prior, key=lambda row: row["observed_slot"])
+    future = [row for row in records
+              if type(row.get("observed_slot")) is int
+              and row["observed_slot"] > decision_slot]
+    if future:
+        return min(future, key=lambda row: row["observed_slot"])
+    return records[0]
+
+
 def audit_decision(decision, wallet, microstructure=None, security_records=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
@@ -93,6 +123,12 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
     market_source = classify_source_market_diagnostics(
         decision, decision_id=decision.get("decision_id"),
         mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
+    selected_security = _select_security_record(
+        (security_records or {}).get(decision.get("mint"), []),
+        decision.get("as_of_slot"))
+    security_source = classify_security_evidence(
+        selected_security, decision_id=decision.get("decision_id"),
+        mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
     return {
         "schema_version": "pumpfun-integrated-archive-readiness-v1",
         "decision_id": decision.get("decision_id"),
@@ -105,6 +141,7 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
         "source_feature_schema": decision.get("schema_version"),
         "market_source_schema": decision.get("schema_version"),
         "market_source_diagnostics": market_source,
+        "security_source_diagnostics": security_source,
         "available_source_features": sorted(
             name for name, value in features.items() if value is not None),
         "available_wallet_context_fields": sorted(
@@ -142,9 +179,10 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
 
 
 def run_audit(decisions_path, wallets_path, output_path, summary_path,
-              microstructure_path=None):
+              microstructure_path=None, security_path=None):
     wallets = index_wallets(wallets_path)
     microstructure = index_wallets(microstructure_path) if microstructure_path else {}
+    security_records = index_security_records(security_path) if security_path else {}
     counts = Counter()
     total = 0
     matched_wallets = 0
@@ -153,6 +191,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     wallet_context_field_counts = Counter()
     market_source_status_counts = Counter()
     wallet_source_status_counts = Counter()
+    security_source_status_counts = Counter()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
@@ -167,9 +206,10 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
             if wallet is not None:
                 wallet_context_field_counts.update(
                     name for name, value in wallet.items() if value is not None)
-            row = audit_decision(decision, wallet or {}, micro)
+            row = audit_decision(decision, wallet or {}, micro, security_records)
             market_source_status_counts.update([row["market_source_diagnostics"]["status"]])
             wallet_source_status_counts.update([row["wallet_source_diagnostics"]["status"]])
+            security_source_status_counts.update([row["security_source_diagnostics"]["status"]])
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
@@ -187,6 +227,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
         "wallet_context_field_counts": dict(sorted(wallet_context_field_counts.items())),
         "market_source_diagnostics_status_counts": dict(sorted(market_source_status_counts.items())),
         "wallet_source_diagnostics_status_counts": dict(sorted(wallet_source_status_counts.items())),
+        "security_source_diagnostics_status_counts": dict(sorted(security_source_status_counts.items())),
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
         "session6_accessed": False,
@@ -203,11 +244,12 @@ def main():
     parser.add_argument("--decisions", required=True)
     parser.add_argument("--wallets", required=True)
     parser.add_argument("--microstructure", required=True)
+    parser.add_argument("--security-evidence", help="Optional security evidence JSONL; prior records remain unknown without an approved freshness policy.")
     parser.add_argument("--output", required=True)
     parser.add_argument("--summary", required=True)
     args = parser.parse_args()
     print(json.dumps(run_audit(args.decisions, args.wallets, args.output, args.summary,
-                               args.microstructure),
+                               args.microstructure, args.security_evidence),
                      indent=2, sort_keys=True))
 
 
