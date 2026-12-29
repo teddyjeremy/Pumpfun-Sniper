@@ -317,3 +317,14 @@ Two tests were added for provider-approval revocation and persisted event-payloa
 **Validation status:** the prior checkpoint-5 workflow run executed 517 tests successfully, but it predates checkpoint 6. The two new recovery tests and the updated recovery implementation have not yet been confirmed by CI. Do not treat this checkpoint as validated until a workflow run against the new head completes.
 
 **Balance-proof blocker discovered:** the first-fill/accounting event evidence currently binds position, mint, quote mint, route and token amount, but does not persist an independently established token owner or token-program identity in the position row. A future balance proof must not supply its own unanchored owner and token-program context. Add and validate that position context before implementing aggregate token-account balance acceptance. No position closure or capacity release is implemented.
+
+
+## Implementation checkpoint 7: immutable token ownership context
+
+The ledger schema is now version 2. New positions persist `token_owner` (the wallet authority controlling the acquired token balance) and `token_program_id` (restricted to the canonical SPL Token or Token-2022 program IDs) from the first finalized fill evidence. The accounting-event validator requires both fields, validates the owner as a 32-byte base58 public key, and binds every subsequent event to the exact persisted values. A later event cannot change the position's owner or token program.
+
+The v1-to-v2 migration adds the two nullable columns in the existing bootstrap transaction and updates the schema version atomically. Existing position rows are preserved; their new fields remain NULL because historical ownership cannot safely be inferred. Recovery explicitly abstains on those open positions with `token_owner_or_program_context_missing`; it does not backfill guessed values or release capacity. New first-fill records persist the context with the position, event, event claim and reservation transition in the same transaction.
+
+The production event-provider approval registry remains empty. The owner/program values are only structurally validated and bound to the provider-approved first-fill evidence; this is not independent proof that a wallet owns every relevant token account. The future balance-proof contract must independently enumerate and verify the complete account set for this owner and token program, including relevant token-program semantics. No balance-proof acceptance, position closure, capacity release, adapter integration, RPC, or live execution is implemented.
+
+Tests added for new-position context persistence and v1 migration preservation/fail-closed recovery. CI validation against this checkpoint is pending.
