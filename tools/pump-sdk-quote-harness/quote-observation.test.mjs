@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeQuoteObservation, OBSERVATION_SCHEMA, WSOL_MINT, NATIVE_SOL_MINT } from "./quote-observation.mjs";
+import { makeQuoteObservation, OBSERVATION_SCHEMA, WSOL_MINT, NATIVE_SOL_MINT, isSupportedSolQuoteMint } from "./quote-observation.mjs";
 
 const base = {
   mint: "Mint111", quoteMint: WSOL_MINT,
@@ -49,4 +49,10 @@ test("rejects floating point amounts", () => {
 test("accepts native SOL system-program quote mint used by Pump curves", () => {
   const row = makeQuoteObservation({ ...base, quoteMint: NATIVE_SOL_MINT });
   assert.equal(row.quote_mint, NATIVE_SOL_MINT);
+});
+
+test("accepts only native-SOL quote mint encodings", () => {
+  assert.equal(isSupportedSolQuoteMint(NATIVE_SOL_MINT), true);
+  assert.equal(isSupportedSolQuoteMint(WSOL_MINT), true);
+  assert.equal(isSupportedSolQuoteMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), false);
 });
