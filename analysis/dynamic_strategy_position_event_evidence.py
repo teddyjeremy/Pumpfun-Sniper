@@ -66,3 +66,81 @@ def validate_position_event_evidence(evidence, expected, *, event_type, now_ms):
             "provider_version": evidence["provider_version"],
             "event_id": evidence["event_id"], "signature": evidence["signature"],
             "slot": evidence["slot"], "amount_raw": evidence[amount_key]}
+
+
+def validate_position_accounting_event(evidence, expected, *, now_ms):
+    """Validate one normalized partial fill/close event before accounting.
+
+    This contract is separate from the controller's legacy complete-fill /
+    complete-close lifecycle. Provider approval remains empty by default.
+    """
+    if not isinstance(evidence, dict) or not isinstance(expected, dict):
+        return {"status": "abstain", "reason": "accounting_event_evidence_missing"}
+    if evidence.get("schema_version") != "pumpfun-position-accounting-event-v1":
+        return {"status": "abstain", "reason": "accounting_event_schema_invalid"}
+    if evidence.get("event_type") not in {"fill", "close"}:
+        return {"status": "abstain", "reason": "accounting_event_type_invalid"}
+
+    text_fields = (
+        "provider_id", "provider_version", "validation_id",
+        "validation_report_sha256", "event_id", "signature",
+        "position_id", "mint", "quote_mint",
+    )
+    for key in text_fields:
+        if not isinstance(evidence.get(key), str) or not evidence[key].strip():
+            return {"status": "abstain", "reason": "accounting_event_lineage_incomplete"}
+    if re.fullmatch(r"[0-9a-f]{64}", evidence["validation_report_sha256"]) is None:
+        return {"status": "abstain", "reason": "accounting_event_report_hash_invalid"}
+
+    uint_fields = (
+        "slot", "transaction_index", "instruction_index",
+        "inner_instruction_index", "event_index", "observed_at_ms",
+        "expires_at_ms", "token_amount_raw", "quote_amount_raw",
+    )
+    for key in uint_fields:
+        if not _exact_uint(evidence.get(key)):
+            return {"status": "abstain", "reason": "accounting_event_numeric_binding_invalid"}
+    if evidence["token_amount_raw"] == 0 or evidence["quote_amount_raw"] == 0:
+        return {"status": "abstain", "reason": "accounting_event_amount_invalid"}
+    if not _exact_uint(now_ms):
+        return {"status": "abstain", "reason": "accounting_event_now_invalid"}
+    if (evidence["observed_at_ms"] > now_ms
+            or evidence["expires_at_ms"] < now_ms
+            or evidence["expires_at_ms"] < evidence["observed_at_ms"]):
+        return {"status": "abstain", "reason": "accounting_event_stale_or_future"}
+
+    for key in ("position_id", "mint", "quote_mint"):
+        if evidence.get(key) != expected.get(key):
+            return {"status": "abstain", "reason": "accounting_event_position_binding_mismatch"}
+    route = evidence.get("route_program_ids")
+    if (not isinstance(route, list) or not route
+            or any(not isinstance(item, str) or not item.strip() for item in route)
+            or route != expected.get("route_program_ids")):
+        return {"status": "abstain", "reason": "accounting_event_route_mismatch"}
+
+    approval = APPROVED_POSITION_EVENT_PROVIDERS.get(
+        (evidence["provider_id"], evidence["provider_version"])
+    )
+    if not isinstance(approval, dict):
+        return {"status": "abstain", "reason": "accounting_event_provider_not_approved"}
+    for key in ("validation_id", "validation_report_sha256"):
+        if evidence.get(key) != approval.get(key):
+            return {"status": "abstain", "reason": "accounting_event_provider_validation_not_approved"}
+
+    return {
+        "status": "pass",
+        "reason": "accounting_event_evidence_verified",
+        "position_id": evidence["position_id"],
+        "event_id": evidence["event_id"],
+        "event_type": evidence["event_type"],
+        "signature": evidence["signature"],
+        "slot": evidence["slot"],
+        "transaction_index": evidence["transaction_index"],
+        "instruction_index": evidence["instruction_index"],
+        "inner_instruction_index": evidence["inner_instruction_index"],
+        "event_index": evidence["event_index"],
+        "token_amount_raw": evidence["token_amount_raw"],
+        "quote_amount_raw": evidence["quote_amount_raw"],
+        "provider_id": evidence["provider_id"],
+        "provider_version": evidence["provider_version"],
+    }
