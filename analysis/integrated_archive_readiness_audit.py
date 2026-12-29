@@ -16,6 +16,7 @@ from analysis.dynamic_strategy_market_source_adapter import (
     classify_source_market_diagnostics,
 )
 from analysis.security_evidence_point_in_time import classify_security_evidence
+from analysis.dynamic_strategy_execution_source_adapter import classify_entry_transaction_fee
 
 MARKET_REQUIRED = {
     "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
@@ -97,7 +98,34 @@ def _select_security_record(records, decision_slot):
     return records[0]
 
 
-def audit_decision(decision, wallet, microstructure=None, security_records=None):
+def index_trade_events(path):
+    """Index exact trade-event identities; reject duplicate identity rows."""
+    rows = {}
+    for line_no, row in read_jsonl(path):
+        key = (row.get("mint"), row.get("signature"),
+               row.get("instruction_index"), row.get("inner_instruction_index"))
+        if not isinstance(key[0], str) or not key[0] or not isinstance(key[1], str) or not key[1]:
+            raise ValueError(f"{path}:{line_no}: trade event missing mint or signature")
+        if type(key[2]) is not int or key[2] < 0:
+            raise ValueError(f"{path}:{line_no}: trade event instruction_index invalid")
+        if key in rows:
+            raise ValueError(f"{path}:{line_no}: duplicate exact trade-event identity {key}")
+        rows[key] = row
+    return rows
+
+
+def _entry_trade_event(decision, trade_events):
+    key = (decision.get("mint"), decision.get("as_of_signature"),
+           decision.get("as_of_instruction_index"),
+           decision.get("as_of_inner_instruction_index"))
+    if not isinstance(key[0], str) or not isinstance(key[1], str):
+        return None
+    if type(key[2]) is not int or key[2] < 0:
+        return None
+    return trade_events.get(key)
+
+
+def audit_decision(decision, wallet, microstructure=None, security_records=None, trade_event=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
     market = _coverage(MARKET_REQUIRED, features)
@@ -129,6 +157,7 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
     security_source = classify_security_evidence(
         selected_security, decision_id=decision.get("decision_id"),
         mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
+    execution_source = classify_entry_transaction_fee(decision, trade_event)
     return {
         "schema_version": "pumpfun-integrated-archive-readiness-v1",
         "decision_id": decision.get("decision_id"),
@@ -142,6 +171,7 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
         "market_source_schema": decision.get("schema_version"),
         "market_source_diagnostics": market_source,
         "security_source_diagnostics": security_source,
+        "execution_source_diagnostics": execution_source,
         "available_source_features": sorted(
             name for name, value in features.items() if value is not None),
         "available_wallet_context_fields": sorted(
@@ -179,10 +209,11 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None)
 
 
 def run_audit(decisions_path, wallets_path, output_path, summary_path,
-              microstructure_path=None, security_path=None):
+              microstructure_path=None, security_path=None, trade_events_path=None):
     wallets = index_wallets(wallets_path)
     microstructure = index_wallets(microstructure_path) if microstructure_path else {}
     security_records = index_security_records(security_path) if security_path else {}
+    trade_events = index_trade_events(trade_events_path) if trade_events_path else {}
     counts = Counter()
     total = 0
     matched_wallets = 0
@@ -192,6 +223,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     market_source_status_counts = Counter()
     wallet_source_status_counts = Counter()
     security_source_status_counts = Counter()
+    execution_source_status_counts = Counter()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
@@ -206,10 +238,12 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
             if wallet is not None:
                 wallet_context_field_counts.update(
                     name for name, value in wallet.items() if value is not None)
-            row = audit_decision(decision, wallet or {}, micro, security_records)
+            trade_event = _entry_trade_event(decision, trade_events)
+            row = audit_decision(decision, wallet or {}, micro, security_records, trade_event)
             market_source_status_counts.update([row["market_source_diagnostics"]["status"]])
             wallet_source_status_counts.update([row["wallet_source_diagnostics"]["status"]])
             security_source_status_counts.update([row["security_source_diagnostics"]["status"]])
+            execution_source_status_counts.update([row["execution_source_diagnostics"]["status"]])
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
             total += 1
@@ -228,6 +262,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
         "market_source_diagnostics_status_counts": dict(sorted(market_source_status_counts.items())),
         "wallet_source_diagnostics_status_counts": dict(sorted(wallet_source_status_counts.items())),
         "security_source_diagnostics_status_counts": dict(sorted(security_source_status_counts.items())),
+        "execution_source_diagnostics_status_counts": dict(sorted(execution_source_status_counts.items())),
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
         "session6_accessed": False,
@@ -245,11 +280,13 @@ def main():
     parser.add_argument("--wallets", required=True)
     parser.add_argument("--microstructure", required=True)
     parser.add_argument("--security-evidence", help="Optional security evidence JSONL; prior records remain unknown without an approved freshness policy.")
+    parser.add_argument("--trade-events", help="Optional archived trade-event JSONL for exact entry transaction-fee diagnostics.")
     parser.add_argument("--output", required=True)
     parser.add_argument("--summary", required=True)
     args = parser.parse_args()
     print(json.dumps(run_audit(args.decisions, args.wallets, args.output, args.summary,
-                               args.microstructure, args.security_evidence),
+                               args.microstructure, args.security_evidence,
+                               args.trade_events),
                      indent=2, sort_keys=True))
 
 
