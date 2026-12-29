@@ -1,8 +1,7 @@
 """SQLite-backed offline portfolio ledger with atomic reservations and first-fill commitment.
 
 This remains a research-only persistence layer, not a trading adapter. Provider
-approval is required for lifecycle evidence. Final position closure and capacity
-release are not implemented; accepted balance proofs leave positions open.
+approval is required for lifecycle evidence. Position closure requires a separately accepted, fresh zero-balance proof.
 """
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ from analysis.dynamic_strategy_balance_proof_evidence import (
 )
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 U64_MAX = (1 << 64) - 1
 
 
@@ -102,6 +101,9 @@ _SCHEMA = (
         last_reconciliation_id TEXT,
         token_owner TEXT,
         token_program_id TEXT,
+        closed_at_ms INTEGER,
+        closure_manifest_id TEXT,
+        closure_reconciliation_id TEXT,
         UNIQUE(portfolio_id, mint)
     )""",
     """CREATE TABLE position_events (
@@ -227,7 +229,7 @@ class DurablePortfolioLedger:
             meta = conn.execute(
                 "SELECT schema_version FROM ledger_meta WHERE singleton=1"
             ).fetchone()
-            if meta is None or meta["schema_version"] not in (1, SCHEMA_VERSION):
+            if meta is None or meta["schema_version"] not in (1, 2, SCHEMA_VERSION):
                 raise LedgerSchemaError("unsupported_or_corrupt_schema_version")
             required = {
                 "portfolio_state", "reservations", "positions", "position_events",
@@ -253,6 +255,25 @@ class DurablePortfolioLedger:
                 if not has_owner:
                     conn.execute("ALTER TABLE positions ADD COLUMN token_owner TEXT")
                     conn.execute("ALTER TABLE positions ADD COLUMN token_program_id TEXT")
+                conn.execute(
+                    "UPDATE ledger_meta SET schema_version=2 WHERE singleton=1"
+                )
+                meta = {"schema_version": 2}
+            if meta["schema_version"] == 2:
+                position_columns = {
+                    row["name"] for row in conn.execute(
+                        "PRAGMA table_info(positions)"
+                    ).fetchall()
+                }
+                closure_columns = {"closed_at_ms", "closure_manifest_id",
+                                   "closure_reconciliation_id"}
+                present = closure_columns.intersection(position_columns)
+                if present and present != closure_columns:
+                    raise LedgerSchemaError("ledger_schema_partial_closure_migration")
+                if not present:
+                    conn.execute("ALTER TABLE positions ADD COLUMN closed_at_ms INTEGER")
+                    conn.execute("ALTER TABLE positions ADD COLUMN closure_manifest_id TEXT")
+                    conn.execute("ALTER TABLE positions ADD COLUMN closure_reconciliation_id TEXT")
                 conn.execute(
                     "UPDATE ledger_meta SET schema_version=? WHERE singleton=1",
                     (SCHEMA_VERSION,),
@@ -1089,6 +1110,177 @@ class DurablePortfolioLedger:
                     "details": values}
         except sqlite3.Error:
             return {"status": "abstain", "reason": "ledger_integrity_check_failed"}
+
+    def close_position_with_balance_proof(self, *, position_id, manifest_id,
+                                          reconciliation_id, now_ms,
+                                          expected_version, _fault_injector=None):
+        """Close only against a fresh, accepted finalized zero-balance proof.
+
+        All evidence is revalidated under the same write transaction as the
+        status/version update. This is a local ledger transition, not an RPC
+        verifier or execution adapter.
+        """
+        if (not _valid_text(position_id) or not _valid_text(manifest_id)
+                or not _valid_text(reconciliation_id)
+                or not _exact_int(now_ms) or not _exact_int(expected_version)):
+            raise LedgerReservationError("position_closure_input_invalid")
+        conn = self._connection
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            state = conn.execute(
+                "SELECT * FROM portfolio_state WHERE portfolio_id=?",
+                (self.portfolio_id,),
+            ).fetchone()
+            position = conn.execute(
+                "SELECT * FROM positions WHERE portfolio_id=? AND position_id=?",
+                (self.portfolio_id, position_id),
+            ).fetchone()
+            if state is None or position is None:
+                raise LedgerReservationError("position_not_found")
+            if position["status"] == "closed":
+                if (position["closure_manifest_id"] != manifest_id
+                        or position["closure_reconciliation_id"] != reconciliation_id):
+                    raise LedgerReservationError("position_closure_identity_conflict")
+                conn.commit()
+                return {"status": "pass", "reason": "position_closure_idempotent_retry",
+                        "position_id": position_id, "portfolio_version": state["portfolio_version"],
+                        "idempotent": True, "position_status": "closed",
+                        "capacity_released": True}
+            if position["status"] != "open":
+                raise LedgerReservationError("position_not_open")
+            if state["portfolio_version"] != expected_version:
+                raise LedgerReservationError("portfolio_version_conflict")
+            if not position["token_owner"] or not position["token_program_id"]:
+                raise LedgerReservationError("position_token_context_missing")
+
+            manifest_row = conn.execute(
+                "SELECT * FROM position_manifests WHERE manifest_id=? AND position_id=?",
+                (manifest_id, position_id),
+            ).fetchone()
+            proof_row = conn.execute(
+                "SELECT * FROM reconciliations WHERE reconciliation_id=? AND position_id=? AND manifest_id=?",
+                (reconciliation_id, position_id, manifest_id),
+            ).fetchone()
+            if manifest_row is None:
+                raise LedgerReservationError("position_closure_manifest_missing")
+            if proof_row is None:
+                raise LedgerReservationError("position_closure_balance_proof_missing")
+            manifest_payload = json.loads(manifest_row["manifest_json"])
+            manifest_json = _canonical_json(manifest_payload)
+            if (manifest_json != manifest_row["manifest_json"]
+                    or hashlib.sha256(manifest_json.encode()).hexdigest() != manifest_row["manifest_sha256"]):
+                raise LedgerReservationError("stored_manifest_payload_hash_mismatch")
+            manifest_expected = {"position_id": position_id, "mint": position["mint"],
+                "quote_mint": position["quote_mint"],
+                "route_program_ids": json.loads(position["route_program_ids_json"])}
+            mv = validate_position_manifest(manifest_payload, manifest_expected, now_ms=now_ms)
+            if mv.get("status") != "pass":
+                raise LedgerReservationError("position_closure_manifest_" + mv.get("reason", "invalid"))
+            if (manifest_row["provider_id"] != mv["provider_id"]
+                    or manifest_row["provider_version"] != mv["provider_version"]
+                    or manifest_row["manifest_id"] != mv["manifest_id"]
+                    or manifest_row["watermark_slot"] != _u64_text(mv["watermark"][0])):
+                raise LedgerReservationError("stored_manifest_row_binding_mismatch")
+
+            proof_payload = json.loads(proof_row["balance_proof_json"])
+            proof_json = _canonical_json(proof_payload)
+            if (proof_json != proof_row["balance_proof_json"]
+                    or hashlib.sha256(proof_json.encode()).hexdigest() != proof_row["balance_proof_sha256"]):
+                raise LedgerReservationError("balance_proof_payload_hash_mismatch")
+            proof_expected = {"manifest_id": manifest_id, "position_id": position_id,
+                "mint": position["mint"], "token_owner": position["token_owner"],
+                "token_program_id": position["token_program_id"]}
+            pv = validate_balance_proof(proof_payload, proof_expected, now_ms=now_ms)
+            if pv.get("status") != "pass":
+                raise LedgerReservationError("position_closure_balance_proof_" + pv.get("reason", "invalid"))
+            if (pv["proof_id"] != reconciliation_id
+                    or pv["aggregate_amount_raw"] != 0
+                    or proof_row["remaining_token_amount_raw"] != "0"
+                    or proof_row["observation_slot"] != _u64_text(pv["observation_slot"])):
+                raise LedgerReservationError("position_closure_requires_exact_zero_balance")
+
+            event_rows = conn.execute(
+                """SELECT * FROM position_events WHERE position_id=?
+                   ORDER BY slot,transaction_index,instruction_index,inner_instruction_index,event_index""",
+                (position_id,),
+            ).fetchall()
+            normalized, identities, orders = [], set(), []
+            for row in event_rows:
+                payload = json.loads(row["payload_json"])
+                canonical = _canonical_json(payload)
+                digest = hashlib.sha256(canonical.encode()).hexdigest()
+                if canonical != row["payload_json"] or digest != row["payload_sha256"]:
+                    raise LedgerReservationError("stored_position_event_payload_hash_mismatch")
+                expected_event = {"position_id": position_id, "mint": position["mint"],
+                    "quote_mint": position["quote_mint"],
+                    "route_program_ids": json.loads(position["route_program_ids_json"]),
+                    "token_owner": position["token_owner"],
+                    "token_program_id": position["token_program_id"]}
+                ev = validate_position_accounting_event(payload, expected_event,
+                                                        now_ms=row["accepted_at_ms"])
+                if ev.get("status") != "pass":
+                    raise LedgerReservationError("stored_position_event_revalidation_" + ev.get("reason", "failed"))
+                identity = (ev["provider_id"], ev["provider_version"], ev["event_id"])
+                if identity != (row["provider_id"], row["provider_version"], row["event_id"]):
+                    raise LedgerReservationError("stored_position_event_row_binding_mismatch")
+                claim = conn.execute(
+                    """SELECT position_id,event_sha256 FROM event_claims
+                       WHERE provider_id=? AND provider_version=? AND event_id=?""", identity).fetchone()
+                if claim is None or claim["position_id"] != position_id or claim["event_sha256"] != digest:
+                    raise LedgerReservationError("stored_position_event_claim_missing_or_mismatched")
+                order = tuple(int(row[k]) for k in ("slot","transaction_index","instruction_index",
+                                                    "inner_instruction_index","event_index"))
+                if order != tuple(ev[k] for k in ("slot","transaction_index","instruction_index",
+                                                  "inner_instruction_index","event_index")):
+                    raise LedgerReservationError("stored_position_event_coordinate_mismatch")
+                identities.add(identity); orders.append(order); normalized.append(ev)
+            claim_count = conn.execute(
+                "SELECT COUNT(*) FROM event_claims WHERE position_id=?", (position_id,)).fetchone()[0]
+            if not normalized or claim_count != len(event_rows):
+                raise LedgerReservationError("stored_position_event_claim_count_mismatch")
+            if identities != set(mv["event_identities"]):
+                raise LedgerReservationError("position_closure_manifest_event_identity_set_mismatch")
+            if any(order > mv["watermark"] for order in orders):
+                raise LedgerReservationError("position_closure_manifest_watermark_stale")
+            accounting = reconcile_position_event_stream(normalized, position_id=position_id)
+            if accounting.get("status") != "pass":
+                raise LedgerReservationError("position_closure_event_accounting_" + accounting.get("reason", "invalid"))
+            if accounting["remaining_token_amount_raw"] != 0:
+                raise LedgerReservationError("position_closure_event_exposure_nonzero")
+            if _fault_injector:
+                _fault_injector("after_closure_validation")
+            next_version = state["portfolio_version"] + 1
+            updated = conn.execute(
+                """UPDATE positions SET status='closed',remaining_token_amount_raw='0',
+                   closed_at_ms=?,closure_manifest_id=?,closure_reconciliation_id=?
+                   WHERE position_id=? AND portfolio_id=? AND status='open'""",
+                (now_ms, manifest_id, reconciliation_id, position_id, self.portfolio_id))
+            if updated.rowcount != 1:
+                raise LedgerReservationError("position_closure_status_update_failed")
+            if _fault_injector:
+                _fault_injector("after_position_status_update")
+            version_update = conn.execute(
+                """UPDATE portfolio_state SET portfolio_version=?
+                   WHERE portfolio_id=? AND portfolio_version=?""",
+                (next_version, self.portfolio_id, expected_version))
+            if version_update.rowcount != 1:
+                raise LedgerReservationError("portfolio_version_update_failed")
+            if _fault_injector:
+                _fault_injector("after_version_update")
+            conn.commit()
+            return {"status": "pass", "reason": "position_closed_zero_balance_proven",
+                    "position_id": position_id, "manifest_id": manifest_id,
+                    "reconciliation_id": reconciliation_id,
+                    "portfolio_version": next_version, "idempotent": False,
+                    "position_status": "closed", "capacity_released": True}
+        except Exception as exc:
+            if conn.in_transaction:
+                conn.rollback()
+            if isinstance(exc, LedgerReservationError):
+                raise
+            if isinstance(exc, sqlite3.IntegrityError):
+                raise LedgerReservationError("position_closure_integrity_conflict") from exc
+            raise
 
     def recover(self):
         """Revalidate durable evidence and recompute capacity without mutation."""
