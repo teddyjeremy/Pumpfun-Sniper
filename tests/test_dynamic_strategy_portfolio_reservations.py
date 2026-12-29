@@ -275,6 +275,38 @@ class PortfolioReservationTests(unittest.TestCase):
         self.assertEqual(conflict["reason"], "close_retry_payload_conflict")
         self.assertEqual(controller.snapshot(now_ms=106)["position_count"], 0)
 
+    def test_same_provider_event_cannot_be_allocated_to_two_positions(self):
+        controller = self.make_controller(max_open_positions=2)
+        first = self.reserve(controller, "r1", "mint-a")
+        second = self.reserve(controller, "r2", "mint-b",
+                              version=controller.version, now=101)
+        rid1 = first["reservation"]["reservation_id"]
+        rid2 = second["reservation"]["reservation_id"]
+        fill1 = self.lifecycle_evidence(
+            event_type="fill_confirmed", reservation_id=rid1,
+            event_id="provider-event-global",
+        )
+        fill2 = self.lifecycle_evidence(
+            event_type="fill_confirmed", reservation_id=rid2, mint="mint-b",
+            event_id="provider-event-global",
+        )
+        with self.approved_position_provider():
+            committed = controller.commit(
+                reservation_id=rid1, fill_evidence=fill1,
+                expected_version=controller.version, now_ms=102,
+            )
+            self.assertEqual(committed["status"], "pass")
+            duplicate = controller.commit(
+                reservation_id=rid2, fill_evidence=fill2,
+                expected_version=controller.version, now_ms=103,
+            )
+        self.assertEqual(duplicate["status"], "abstain")
+        self.assertEqual(duplicate["reason"], "position_event_already_claimed")
+        snapshot = controller.snapshot(now_ms=104)
+        self.assertEqual(snapshot["position_count"], 1)
+        self.assertEqual(snapshot["reserved_count"], 1)
+        self.assertEqual(snapshot["open_count"], 2)
+
     def test_commit_abstains_without_approved_fill_evidence(self):
         controller = self.make_controller()
         reserved = self.reserve(controller, "r1", "mint-a")
