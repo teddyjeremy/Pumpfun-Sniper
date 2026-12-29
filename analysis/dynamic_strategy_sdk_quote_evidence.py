@@ -8,6 +8,8 @@ import re
 
 SCHEMA_VERSION = "pumpfun-sdk-curve-quote-evidence-v1"
 SOL_MINT = "So11111111111111111111111111111111111111112"
+NATIVE_SOL_MINT = "11111111111111111111111111111111"
+SOL_QUOTE_MINTS = frozenset((SOL_MINT, NATIVE_SOL_MINT))
 PROVIDER_ID = "@pump-fun/pump-sdk"
 FEE_FIELDS = ("protocol", "creator", "lp", "block0")
 
@@ -50,7 +52,8 @@ def validate_sdk_curve_quote(evidence, *, expected_context):
         return {"status": "unknown", "reason": "quote_mint_identity_mismatch",
                 "execution_cost_evidence_complete": False,
                 "strategy_authorization": False}
-    if evidence["quote_mint"] != SOL_MINT or expected_context.get("quote_mint") != SOL_MINT:
+    if (evidence["quote_mint"] not in SOL_QUOTE_MINTS
+            or expected_context.get("quote_mint") != evidence["quote_mint"]):
         return {"status": "unknown", "reason": "quote_asset_not_native_sol",
                 "execution_cost_evidence_complete": False,
                 "strategy_authorization": False}

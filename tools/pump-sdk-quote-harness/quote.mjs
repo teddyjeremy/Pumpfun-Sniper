@@ -10,7 +10,7 @@ const {
   getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount,
   getSellSolAmountFromTokenAmount,
 } = require("@pump-fun/pump-sdk");
-import { makeQuoteObservation, WSOL_MINT } from "./quote-observation.mjs";
+import { makeQuoteObservation, isSupportedSolQuoteMint } from "./quote-observation.mjs";
 import { assertQuoteAccountOwners } from "./account-owners.mjs";
 
 function args(argv) {
@@ -66,7 +66,7 @@ async function main() {
   const global = PUMP_SDK.decodeGlobal(globalInfo);
   const feeConfig = feeConfigInfo ? PUMP_SDK.decodeFeeConfig(feeConfigInfo) : null;
 
-  if (curve.quoteMint.toBase58() !== WSOL_MINT) throw new Error("unsupported_non_sol_quote_mint");
+  if (!isSupportedSolQuoteMint(curve.quoteMint.toBase58())) throw new Error("unsupported_non_sol_quote_mint");
   if (curve.complete) throw new Error("curve_complete_migration_path_not_supported");
   if (curve.isCashbackCoin) throw new Error("cashback_coin_not_supported_by_this_harness");
   if (!curve.createdAtSlot || !BN.isBN(curve.createdAtSlot)) {
