@@ -173,8 +173,9 @@ def _validate_bound_evidence(snapshot, *, kind, mint, observed_at_ms, observed_s
             or as_of_ms != observed_at_ms):
         errors.append(kind + "_evidence_not_decision_time")
     if (not isinstance(as_of_slot, int) or isinstance(as_of_slot, bool)
+            or as_of_slot < 0
             or not isinstance(observed_slot, int) or isinstance(observed_slot, bool)
-            or as_of_slot > observed_slot):
+            or observed_slot < 0 or as_of_slot > observed_slot):
         errors.append(kind + "_evidence_slot_invalid")
     digest = snapshot.get("source_manifest_sha256")
     if (not isinstance(digest, str) or len(digest) != 64
@@ -192,6 +193,12 @@ def _validate_bound_evidence(snapshot, *, kind, mint, observed_at_ms, observed_s
             errors.append("execution_cost_status_invalid")
         if snapshot.get("quote_basis") not in ("executable_quote_replay", "paper_fill"):
             errors.append("execution_quote_basis_invalid")
+        if not isinstance(snapshot.get("execution_reference_id"), str) or not snapshot.get("execution_reference_id"):
+            errors.append("execution_reference_id_invalid")
+        reference_as_of = snapshot.get("execution_reference_as_of_ms")
+        if (not isinstance(reference_as_of, int) or isinstance(reference_as_of, bool)
+                or reference_as_of != observed_at_ms):
+            errors.append("execution_reference_not_decision_time")
     if kind == "portfolio":
         if not isinstance(snapshot.get("capacity_available"), bool):
             errors.append("portfolio_capacity_status_invalid")
@@ -200,6 +207,19 @@ def _validate_bound_evidence(snapshot, *, kind, mint, observed_at_ms, observed_s
             errors.append("portfolio_version_invalid")
     return errors
 
+
+
+def validate_gate_evidence(record, *, mint, observed_at_ms, observed_slot):
+    """Validate the three point-in-time gate envelopes used by selective entry."""
+    if not isinstance(record, dict):
+        return ["gate_evidence_record_invalid"]
+    errors = []
+    for kind in ("security", "execution", "portfolio"):
+        errors.extend(_validate_bound_evidence(
+            record.get(kind), kind=kind, mint=mint,
+            observed_at_ms=observed_at_ms, observed_slot=observed_slot,
+        ))
+    return errors
 
 def validate_decision_event(record):
     """Validate the minimum provenance and causal contract for one decision row."""
