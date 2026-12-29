@@ -4,6 +4,10 @@
 **Purpose:** consolidate prior Pump.fun/Solana launch research so experiments are not repeated and findings are not confused across repositories.  
 **Evidence standard:** distinguish observed on-chain data, decoded trade events, reserve/price proxies, hypothetical fills, executable quotes, and realized fills. A positive proxy is not a proven trading edge.
 
+## Canonical integrated strategy
+
+The consolidated findings in this register now feed the full [Integrated Rule-Based Pump.fun Scalping Strategy v1](INTEGRATED_RULE_BASED_SCALPING_STRATEGY_V1_2026-12-29.md). That specification combines reusable rules and data, rejected hypotheses, hard evidence gates, wallet/creator intelligence, regime-specific entry experts, event-driven exits, portfolio controls, new research dimensions, and a validation/promotion protocol. It remains research-only and is not a validated profitable strategy.
+
 ## Executive conclusion
 
 Across the four reviewed projects plus the current `Pumpfun-Sniper` research, there is **not yet a validated, execution-grade profitable strategy**. There are useful findings, a few promising hypotheses, and important negative results. They must not be blended into one headline PnL because the projects use different datasets, time windows, venues, selection methods, and fill assumptions.
