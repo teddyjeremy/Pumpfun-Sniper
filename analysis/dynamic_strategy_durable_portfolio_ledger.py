@@ -1,7 +1,7 @@
-"""SQLite schema and read-only recovery for the offline durable portfolio ledger.
+"""SQLite-backed offline portfolio ledger with atomic reservations and conservative recovery.
 
-This is deliberately a bootstrap/recovery foundation, not a trading adapter.
-It does not write reservations, accept provider evidence, or release capacity.
+This remains a research-only persistence layer, not a trading adapter. It does not
+accept provider evidence, commit fills, reconcile token balances, or release capacity.
 """
 from __future__ import annotations
 
