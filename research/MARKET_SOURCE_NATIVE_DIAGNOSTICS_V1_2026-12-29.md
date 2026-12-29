@@ -46,3 +46,11 @@ This adapter is diagnostic only. It does not populate or bypass
 `market_state_v1`, the selective market-cap/volume screen, security gates,
 execution gates, portfolio controls or the independent net-utility approval
 registry. It cannot authorize ENTER.
+
+## Readiness-audit integration
+
+The integrated archive readiness audit now emits
+`market_source_diagnostics` for every decision and counts available/unknown
+source diagnostics in its summary. This join is by the decision row's exact
+identity and slot. The strict `market_snapshot_v1` completeness calculation
+is unchanged: source-native diagnostics do not fill missing contract fields.
