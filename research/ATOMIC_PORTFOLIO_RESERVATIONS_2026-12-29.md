@@ -122,3 +122,29 @@ IDs and signatures are not treated as proof on their own.
   exact ordered route program IDs as well as mint and stake.
 - No lifecycle provider is approved, so commit/close abstain by default. This
   is intentional until real event sources are independently validated.
+
+
+## Capacity-allocation preflight hardening (2026-12-29)
+
+A follow-up concurrency review found that the adapter originally reserved capacity
+before validating the approved gate, forecast, and execution-cost evidence. It
+released the reservation after a failed decision, but an invalid candidate
+could temporarily occupy the final slot and cause a concurrent valid candidate
+to abstain.
+
+The wrapper now validates all non-capacity evidence first:
+- gate evidence schema, provider approval, snapshot binding, required lineage,
+  and status fields;
+- gross-edge forecast provenance and registered model approval;
+- execution-cost evidence provenance and registered provider approval; and
+- complete net-utility arithmetic, requiring a positive conservative lower
+  bound before reserving.
+
+Only after preflight passes does it take a fresh portfolio snapshot and attempt
+the atomic reservation. It still re-verifies the resulting reservation against
+the candidate before the final entry contract. A failed preflight creates no
+reservation and therefore cannot consume capacity, even temporarily.
+
+A regression test verifies that unapproved gate evidence leaves the reservation
+ledger unchanged. The approval registries remain empty in normal operation;
+tests temporarily patch synthetic fixture approvals only.
