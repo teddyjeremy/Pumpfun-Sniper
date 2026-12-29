@@ -364,6 +364,9 @@ class DurablePortfolioLedger:
             item.get("reason") == "token_owner_or_program_context_missing"
             for item in recovery.get("position_abstentions", [])
         )
+        if any(item.get("evidence") == "position_closure"
+               for item in recovery.get("evidence_abstentions", [])):
+            raise LedgerReservationError("closed_position_recovery_abstain")
         if (hard_recovery_failure or recovery.get("evidence_abstentions")
                 or missing_position_context):
             raise LedgerReservationError("ledger_recovery_abstain")
