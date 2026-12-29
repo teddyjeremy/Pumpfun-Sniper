@@ -67,7 +67,7 @@ def _coverage(required, values):
             "status": "complete" if not missing else ("partial" if present else "unknown")}
 
 
-def audit_decision(decision, wallet, microstructure=None):
+def audit_decision(decision, wallet, microstructure=None, security_records=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
     market = _coverage(MARKET_REQUIRED, features)
