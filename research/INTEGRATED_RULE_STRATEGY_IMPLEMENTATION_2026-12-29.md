@@ -93,6 +93,14 @@ The input envelope is intentionally explicit; the runner will not fabricate miss
 
 The main validation workflow now includes the new module in `py_compile` and automatically discovers the test file through `unittest discover -s tests`.
 
+## Archive readiness audit (2026-12-29)
+
+`analysis/integrated_archive_readiness_audit.py` now joins each paired causal decision to its strict-slot wallet context by decision ID and writes one evidence-availability record per decision. It measures whether the existing archive can satisfy the integrated policy's versioned market snapshot, wallet snapshot, causal z-feature, supplemental family, typed security/execution/portfolio and utility contracts.
+
+This is intentionally not an adapter that fabricates policy inputs. Paired reserve-chain features are not treated as USD market cap/volume or a complete market snapshot; strict-slot wallet context is not relabelled as the v1 wallet contract. Missing evidence remains missing. The output records `historical_policy_decisions_performed: false` and `decision_authorization: not_evaluated`.
+
+The paired Session5/Run13 workflow now runs this audit immediately after constructing each wallet context and includes the readiness files in the existing dataset artifacts. Tests cover missingness, wallet-context matching, schema mismatch and duplicate decision IDs. The general validation workflow compiles the new module and discovers its tests.
+
 ## Next execution step
 
 Run the repository validation workflow on this branch and fix any failures. Then connect the existing archived decision/market/wallet snapshots to this facade in a deterministic batch adapter, preserving Session6 sealed and reporting every candidate, reject, abstention and unresolved path. Do not tune family thresholds on the same archive used to report confirmation.
