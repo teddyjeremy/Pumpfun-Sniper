@@ -1,4 +1,5 @@
 """Tests for durable portfolio ledger schema and conservative recovery."""
+# This suite runs independently of archived market-data replay workflows.
 import sqlite3
 import hashlib
 import tempfile
