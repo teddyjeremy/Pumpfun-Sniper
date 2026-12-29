@@ -452,5 +452,147 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ledger.close()
 
 
+    def accounting_event(self, position_id, *, event_id, event_type="fill",
+                         slot=11, token_amount_raw=2000, quote_amount_raw=500):
+        evidence = self.fill_evidence(position_id)
+        evidence.update({
+            "event_id": event_id, "signature": "signature-" + event_id,
+            "event_type": event_type, "slot": slot,
+            "token_amount_raw": token_amount_raw,
+            "quote_amount_raw": quote_amount_raw,
+        })
+        return evidence
+
+    def prepare_open_position(self, ledger):
+        import hashlib
+        reserved = ledger.reserve(**self.reserve_args())
+        position_id = hashlib.sha256(
+            ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+        ).hexdigest()
+        ledger.commit_first_fill(
+            reservation_id=reserved["reservation_id"],
+            evidence=self.fill_evidence(position_id),
+            now_ms=1100, expected_version=1,
+        )
+        return position_id
+
+    def test_partial_fill_and_close_reconstruct_exposure_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            fill = self.accounting_event(position_id, event_id="fill-2", slot=11)
+            added = ledger.append_position_event(
+                position_id=position_id, evidence=fill, now_ms=1200,
+                expected_version=2)
+            self.assertEqual(added["remaining_token_amount_raw"], 7000)
+            close = self.accounting_event(
+                position_id, event_id="close-1", event_type="close",
+                slot=12, token_amount_raw=3000, quote_amount_raw=900)
+            closed_part = ledger.append_position_event(
+                position_id=position_id, evidence=close, now_ms=1300,
+                expected_version=3)
+            self.assertEqual(closed_part["remaining_token_amount_raw"], 4000)
+            self.assertEqual(closed_part["position_status"], "open")
+            self.assertFalse(closed_part["capacity_released"])
+            self.assertEqual(ledger.recover()["event_count"], 3)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_exact_partial_event_retry_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            event = self.accounting_event(position_id, event_id="fill-retry", slot=11)
+            first = ledger.append_position_event(
+                position_id=position_id, evidence=event, now_ms=1200,
+                expected_version=2)
+            retry = ledger.append_position_event(
+                position_id=position_id, evidence=event, now_ms=1200,
+                expected_version=2)
+            self.assertFalse(first["idempotent"])
+            self.assertTrue(retry["idempotent"])
+            self.assertEqual(ledger.recover()["portfolio_version"], 3)
+            self.assertEqual(ledger.recover()["event_count"], 2)
+            ledger.close()
+
+    def test_partial_close_cannot_oversell_and_rolls_back(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            oversell = self.accounting_event(
+                position_id, event_id="oversell", event_type="close",
+                slot=11, token_amount_raw=5001, quote_amount_raw=900)
+            with self.assertRaisesRegex(Exception, "close_exceeds_confirmed_exposure"):
+                ledger.append_position_event(
+                    position_id=position_id, evidence=oversell, now_ms=1200,
+                    expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger.recover()["event_count"], 1)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT remaining_token_amount_raw FROM positions WHERE position_id=?",
+                (position_id,),
+            ).fetchone()[0], "5000")
+            ledger.close()
+
+    def test_zero_reconstructed_exposure_does_not_close_or_release_capacity(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            full_close = self.accounting_event(
+                position_id, event_id="full-close", event_type="close",
+                slot=11, token_amount_raw=5000, quote_amount_raw=1500)
+            result = ledger.append_position_event(
+                position_id=position_id, evidence=full_close, now_ms=1200,
+                expected_version=2)
+            status = ledger._connection.execute(
+                "SELECT status FROM positions WHERE position_id=?", (position_id,)
+            ).fetchone()[0]
+            self.assertEqual(result["remaining_token_amount_raw"], 0)
+            self.assertEqual(status, "open")
+            self.assertFalse(result["capacity_released"])
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            ledger.close()
+
+    def test_partial_event_crash_rolls_back_event_claim_exposure_and_version(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            event = self.accounting_event(position_id, event_id="crash-fill", slot=11)
+            def crash(stage):
+                if stage == "after_event_claim":
+                    raise RuntimeError("injected_partial_event_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_partial_event_crash"):
+                ledger.append_position_event(
+                    position_id=position_id, evidence=event, now_ms=1200,
+                    expected_version=2, _fault_injector=crash)
+            recovered = ledger.recover()
+            self.assertEqual(recovered["portfolio_version"], 2)
+            self.assertEqual(recovered["event_count"], 1)
+            self.assertEqual(recovered["event_claim_count"], 1)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT remaining_token_amount_raw FROM positions WHERE position_id=?",
+                (position_id,),
+            ).fetchone()[0], "5000")
+            ledger.close()
+
+    def test_changed_payload_reusing_partial_event_identity_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            event = self.accounting_event(position_id, event_id="same-event", slot=11)
+            ledger.append_position_event(
+                position_id=position_id, evidence=event, now_ms=1200,
+                expected_version=2)
+            altered = dict(event)
+            altered["token_amount_raw"] = 2500
+            with self.assertRaisesRegex(Exception, "position_event_identity_conflict"):
+                ledger.append_position_event(
+                    position_id=position_id, evidence=altered, now_ms=1200,
+                    expected_version=3)
+            self.assertEqual(ledger.recover()["portfolio_version"], 3)
+            self.assertEqual(ledger.recover()["event_count"], 2)
+            ledger.close()
+
+
 if __name__ == "__main__":
     unittest.main()
