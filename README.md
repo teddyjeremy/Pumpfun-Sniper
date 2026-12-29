@@ -4,6 +4,8 @@
 
 The complete deterministic, selective, rule-based strategy specification combines prior repository findings with current causal market, wallet, creator, security, execution, portfolio and dynamic-exit research: [Integrated rule-based scalping strategy v1](research/INTEGRATED_RULE_BASED_SCALPING_STRATEGY_V1_2026-12-29.md). It is a research specification, not a validated profitable or live-approved strategy.
 
+The executable research facade is [analysis/integrated_rule_strategy.py](analysis/integrated_rule_strategy.py). It wires the existing market, wallet, regime, security, execution-cost, utility and portfolio evidence modules into one deterministic entry/exit decision path. Its new tests are in [tests/test_integrated_rule_strategy.py](tests/test_integrated_rule_strategy.py), and the wiring/evidence contract is documented in [the implementation note](research/INTEGRATED_RULE_STRATEGY_IMPLEMENTATION_2026-12-29.md). Research-only: independent estimator approval is still empty, so the facade cannot authorize entries.
+
 ## Consolidated research evidence
 
 The cross-project experiment register documents findings from `entry-and-exit`, `scalping-bot`, `pumpfun-paper-trader`, the current research history, and the no-repeat experiment matrix: [Cross-project experiment evidence register](research/CROSS_PROJECT_EXPERIMENT_EVIDENCE_REGISTER_2026-12-29.md).
