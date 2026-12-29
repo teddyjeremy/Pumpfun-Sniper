@@ -41,11 +41,6 @@ async function main() {
   const connection = new Connection(rpcUrl, { commitment: "confirmed" });
   const mint = new PublicKey(cli.mint);
   const curveAddress = bondingCurvePda(mint);
-  const [mintInfo, curveInfo, globalInfo, feeConfigInfo] =
-    (await connection.getMultipleAccountsInfoAndContext(
-      [mint, curveAddress, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA],
-      { commitment: "confirmed" },
-    )).value;
   const context = await connection.getMultipleAccountsInfoAndContext(
     [mint, curveAddress, GLOBAL_PDA, PUMP_FEE_CONFIG_PDA],
     { commitment: "confirmed" },
