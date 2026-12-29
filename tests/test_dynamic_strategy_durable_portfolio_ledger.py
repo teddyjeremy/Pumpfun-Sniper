@@ -1276,6 +1276,25 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(recovered["evidence_abstentions"], [])
             ledger.close()
 
+    def test_closed_position_idempotent_retry_revalidates_provider_approval(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=5)
+            balance_contract.APPROVED_BALANCE_PROOF_PROVIDERS.pop(
+                ("balance-test-fixture", "1"))
+            with self.assertRaisesRegex(Exception,
+                    "position_closure_recovery_revalidation_failed"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=1600,
+                    expected_version=6)
+            ledger.close()
+
     def test_closure_rejects_nonzero_accepted_balance_proof(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
