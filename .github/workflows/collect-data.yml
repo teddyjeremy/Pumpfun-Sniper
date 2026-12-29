@@ -37,7 +37,7 @@ jobs:
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       COLLECTION_MINUTES: ${{ github.event.inputs.duration_minutes || '15' }}
-      TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '0' }}
+      TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '1800' }}
       # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
       HELIUS_COMMITMENT: ${{ github.event.inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
       HELIUS_TX_COMMITMENT: confirmed
