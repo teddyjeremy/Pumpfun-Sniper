@@ -63,6 +63,14 @@ jobs:
             --wallets paired-causal-run13/wallet_intelligence.jsonl \
             --output paired-causal-run13/integrated_readiness.jsonl \
             --summary paired-causal-run13/integrated_readiness.summary.json
+      - name: Map Run13 archive evidence to integrated policy fields (no authorization)
+        run: |
+          python analysis/integrated_archive_policy_adapter.py \
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --wallets paired-causal-run13/wallet_intelligence.jsonl \
+            --chain-states paired-causal-run13/chain_states.jsonl \
+            --output paired-causal-run13/integrated_policy_evidence_map.jsonl \
+            --summary paired-causal-run13/integrated_policy_evidence_map.summary.json
       - name: Replay selective Run13 entries and event-driven exits
         run: |
           python analysis/dynamic_strategy_selective_replay.py \
@@ -143,6 +151,14 @@ jobs:
             --test-wallets paired-causal-run13/wallet_intelligence.jsonl \
             --baseline-replay paired-causal-run13/selective_dynamic_replay.jsonl \
             --output paired-causal-run13/continuation_value_replay.jsonl
+      - name: Map Session5 archive evidence to integrated policy fields (no authorization)
+        run: |
+          python analysis/integrated_archive_policy_adapter.py \
+            --decisions paired-causal-session5/decision_examples.jsonl \
+            --wallets paired-causal-session5/wallet_intelligence.jsonl \
+            --chain-states paired-causal-session5/chain_states.jsonl \
+            --output paired-causal-session5/integrated_policy_evidence_map.jsonl \
+            --summary paired-causal-session5/integrated_policy_evidence_map.summary.json
       - name: Replay selective Session5 entries and event-driven exits
         run: |
           python analysis/dynamic_strategy_selective_replay.py \
