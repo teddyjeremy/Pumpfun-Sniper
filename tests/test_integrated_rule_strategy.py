@@ -187,7 +187,7 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
                 "decision_id": "d1", "mint": "mint1",
                 "decision_type": "unknown",
                 "decision_as_of_ms": 1000, "observed_slot": 5,
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             result = run_batch(source, output, summary)
             rows = [json.loads(line) for line in output.read_text().splitlines()]
             self.assertEqual(result["total_records"], 1)
