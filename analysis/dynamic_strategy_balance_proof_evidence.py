@@ -62,7 +62,7 @@ def validate_balance_proof(evidence, expected, *, now_ms):
 
     text_fields = (
         "provider_id", "provider_version", "validation_id",
-        "validation_report_sha256", "proof_id", "position_id", "mint",
+        "validation_report_sha256", "proof_id", "manifest_id", "position_id", "mint",
         "token_owner", "token_program_id",
     )
     if any(not _text(evidence.get(key)) for key in text_fields):
@@ -83,7 +83,7 @@ def validate_balance_proof(evidence, expected, *, now_ms):
             or evidence["expires_at_ms"] < now_ms
             or evidence["expires_at_ms"] < evidence["observed_at_ms"]):
         return {"status": "abstain", "reason": "balance_proof_stale_or_future"}
-    for key in ("position_id", "mint", "token_owner", "token_program_id"):
+    for key in ("manifest_id", "position_id", "mint", "token_owner", "token_program_id"):
         if evidence.get(key) != expected.get(key):
             return {"status": "abstain", "reason": "balance_proof_position_binding_mismatch"}
 
