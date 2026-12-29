@@ -82,6 +82,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         return {
             "schema_version": "pumpfun-execution-cost-evidence-v1",
             "mint": "Mint111", "quote_mint": "So111",
+            "stake_lamports": inputs["stake_lamports"],
             "route_program_ids": ["Router111", "Pool111"],
             "snapshot_ms": 10000,
             "provider_id": "synthetic-cost-fixture", "provider_version": "1",
