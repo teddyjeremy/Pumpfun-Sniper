@@ -323,6 +323,14 @@ function recordNotification(message) {
       state.mayhemMode = false;
     }
     const elapsedMs = Date.parse(receivedAt) - state.startedAt;
+    if (state.mayhemMode === false && !state.decided && !state.decisionTimer && state.startedAt <= collectionDeadline.getTime()) {
+      state.decisionTimer = scheduleLaunchDecision(
+        state,
+        collectionFilter.entry_signal.decision_time_ms - elapsedMs,
+        evaluateLaunch,
+        50
+      );
+    }
     if (state.mayhemMode === true) {
       filterStats.mayhem_trade_events_skipped += 1;
       stats.mayhem_trade_events_skipped = filterStats.mayhem_trade_events_skipped;
