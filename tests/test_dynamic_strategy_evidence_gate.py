@@ -237,7 +237,8 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         self.assertEqual(result["action"], "monitor")
         old_launch = self.market_snapshot()
         old_launch["launch_time_ms"] = 1000
-        result = evaluate_selective_entry(market_snapshot=old_launch, **args)
+        result = evaluate_selective_entry(
+            market_snapshot=old_launch, max_entry_age_ms=500, **args)
         self.assertEqual(result["action"], "reject")
 
     def test_selective_entry_abstains_on_future_wallet_context(self):
