@@ -1,5 +1,7 @@
+import hashlib
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -235,6 +237,61 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             )
             result = journal.reconcile(expected_position=self.expected)
         self.assertEqual(result["reason"], "complete_event_manifest_required")
+
+    def test_migrates_legacy_signed_integer_coordinate_schema(self):
+        event = self.event("legacy-fill", "fill", slot=123)
+        payload = json.dumps(
+            event, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        )
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        connection = sqlite3.connect(self.path)
+        connection.execute("""
+            CREATE TABLE position_events (
+                provider_id TEXT NOT NULL,
+                provider_version TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                position_id TEXT NOT NULL,
+                slot INTEGER NOT NULL,
+                transaction_index INTEGER NOT NULL,
+                instruction_index INTEGER NOT NULL,
+                inner_instruction_index INTEGER NOT NULL,
+                event_index INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                payload_sha256 TEXT NOT NULL,
+                accepted_at_ms INTEGER NOT NULL,
+                PRIMARY KEY (provider_id, provider_version, event_id),
+                UNIQUE (
+                    position_id, slot, transaction_index, instruction_index,
+                    inner_instruction_index, event_index
+                )
+            )
+        """)
+        connection.execute(
+            """INSERT INTO position_events VALUES
+               (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                event["provider_id"], event["provider_version"], event["event_id"],
+                event["position_id"], event["slot"], event["transaction_index"],
+                event["instruction_index"], event["inner_instruction_index"],
+                event["event_index"], payload, digest, 100,
+            ),
+        )
+        connection.commit()
+        connection.close()
+
+        with self.approved(), DurablePositionEventJournal(self.path) as journal:
+            result = journal.reconcile(
+                expected_position=self.expected,
+                expected_event_identities=self.manifest(event),
+            )
+            columns = {
+                row["name"]: row["type"].upper()
+                for row in journal._connection.execute("PRAGMA table_info(position_events)")
+            }
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["filled_token_amount_raw"], 100)
+        self.assertEqual(columns["slot"], "TEXT")
 
     def test_provider_revocation_aborts_recovery(self):
         event = self.event("fill-a", "fill", slot=10)
