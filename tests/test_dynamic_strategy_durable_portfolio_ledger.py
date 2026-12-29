@@ -2,6 +2,7 @@
 # This suite runs independently of archived market-data replay workflows.
 import sqlite3
 import hashlib
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
