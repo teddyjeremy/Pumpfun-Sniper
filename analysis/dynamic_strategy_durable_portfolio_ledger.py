@@ -1215,6 +1215,10 @@ class DurablePortfolioLedger:
             pv = validate_balance_proof(proof_payload, proof_expected, now_ms=now_ms)
             if pv.get("status") != "pass":
                 raise LedgerReservationError("position_closure_balance_proof_" + pv.get("reason", "invalid"))
+            if (manifest_row["accepted_at_ms"] > now_ms
+                    or proof_row["accepted_at_ms"] > now_ms
+                    or proof_row["accepted_at_ms"] < manifest_row["accepted_at_ms"]):
+                raise LedgerReservationError("position_closure_evidence_acceptance_time_order_invalid")
             if (pv["proof_id"] != reconciliation_id
                     or pv["aggregate_amount_raw"] != 0
                     or proof_row["remaining_token_amount_raw"] != "0"
@@ -1614,6 +1618,10 @@ class DurablePortfolioLedger:
                 if closure_proof_validation.get("status") != "pass":
                     raise ValueError("closed_position_balance_proof_invalid_at_closure_"
                                      + closure_proof_validation.get("reason", "failed"))
+                if (manifest_row["accepted_at_ms"] > closed_at
+                        or proof_row["accepted_at_ms"] > closed_at
+                        or proof_row["accepted_at_ms"] < manifest_row["accepted_at_ms"]):
+                    raise ValueError("closed_position_evidence_acceptance_time_order_invalid")
                 if (proof_row["position_id"] != position["position_id"]
                         or proof_row["manifest_id"] != manifest_id
                         or closure_manifest_validation["manifest_id"] != manifest_id
