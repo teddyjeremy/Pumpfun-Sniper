@@ -84,7 +84,11 @@ def audit_decision(decision, wallet, microstructure=None):
         "as_of_chain_component_id": decision.get("as_of_chain_component_id"),
         "as_of_chain_position": decision.get("as_of_chain_position"),
         "source_feature_schema": decision.get("schema_version"),
-        "available_source_features": sorted(features),
+        "available_source_features": sorted(
+            name for name, value in features.items() if value is not None),
+        "available_wallet_context_fields": sorted(
+            name for name, value in wallet_features.items() if value is not None),
+        "wallet_context_status": wallet_features.get("status"),
         "market_snapshot_v1": market,
         "wallet_snapshot_v1": wallet_v1,
         "wallet_source_schema": wallet_features.get("schema_version"),
@@ -123,6 +127,8 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
     total = 0
     matched_wallets = 0
     decision_ids = set()
+    source_feature_counts = Counter()
+    wallet_context_field_counts = Counter()
     with Path(output_path).open("w", encoding="utf-8") as output:
         for line_no, decision in read_jsonl(decisions_path):
             decision_id = decision.get("decision_id")
@@ -130,6 +136,13 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
             wallet = wallets.get(decision_id)
             matched_wallets += wallet is not None
             micro = microstructure.get(decision_id)
+            features = decision.get("features")
+            if isinstance(features, dict):
+                source_feature_counts.update(
+                    name for name, value in features.items() if value is not None)
+            if wallet is not None:
+                wallet_context_field_counts.update(
+                    name for name, value in wallet.items() if value is not None)
             row = audit_decision(decision, wallet or {}, micro)
             row["input_line"] = line_no
             output.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
@@ -144,6 +157,8 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
             if row.get("decision_id") in decision_ids
         ),
         "wallet_context_missing_count": total - matched_wallets,
+        "source_feature_field_counts": dict(sorted(source_feature_counts.items())),
+        "wallet_context_field_counts": dict(sorted(wallet_context_field_counts.items())),
         "missing_evidence_decision_counts": dict(sorted(counts.items())),
         "historical_policy_decisions_performed": 0,
         "session6_accessed": False,
