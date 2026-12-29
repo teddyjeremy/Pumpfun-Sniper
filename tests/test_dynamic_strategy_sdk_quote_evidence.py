@@ -1,7 +1,7 @@
 import unittest
 
 from analysis.dynamic_strategy_sdk_quote_evidence import (
-    SOL_MINT, SCHEMA_VERSION, validate_sdk_curve_quote,
+    SOL_MINT, NATIVE_SOL_MINT, SCHEMA_VERSION, validate_sdk_curve_quote,
 )
 
 
@@ -49,6 +49,13 @@ class PumpSdkQuoteEvidenceTests(unittest.TestCase):
         self.evidence["quote_mint"] = "USDC"
         result = validate_sdk_curve_quote(self.evidence, expected_context=self.context)
         self.assertEqual(result["reason"], "quote_asset_not_native_sol")
+
+    def test_accepts_native_sol_system_program_quote_mint(self):
+        self.context["quote_mint"] = NATIVE_SOL_MINT
+        self.evidence["quote_mint"] = NATIVE_SOL_MINT
+        result = validate_sdk_curve_quote(self.evidence, expected_context=self.context)
+        self.assertEqual(result["status"], "pass")
+        self.assertFalse(result["strategy_authorization"])
 
     def test_rejects_future_or_wrong_snapshot(self):
         self.evidence["snapshot_slot"] = 124
