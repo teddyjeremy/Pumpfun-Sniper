@@ -4,9 +4,41 @@ from analysis.dynamic_strategy_contract import (
     SCHEMA_VERSION, POLICY_VERSION, evaluate_entry, evaluate_exit,
     validate_decision_event, validate_wallet_intelligence_snapshot,
 )
+from analysis.dynamic_strategy_market_snapshot import MARKET_STATE_SCHEMA, SOL_MINT, _REQUIRED
 
 
 class DynamicStrategyContractTests(unittest.TestCase):
+    def market_snapshot(self, **overrides):
+        features = {
+            "market_cap_usd": 7500.0,
+            "volume_since_launch_usd": 1500.0,
+            "volume_last_30s_usd": 300.0,
+            "quote_reserve_raw": "10000000000",
+            "token_reserve_raw": "100000000000",
+            "external_net_sol_flow_lamports": 200000000,
+            "recent_5_external_net_sol_flow_lamports": -100000000,
+            "creator_net_sell_lamports": -50000000,
+            "normalized_external_net_sol_flow": 0.02,
+            "normalized_recent_5_net_flow": -0.01,
+            "recent_5_buy_count": 3, "recent_5_sell_count": 2,
+            "unique_external_buyers": 5, "top_buyer_share": 0.3,
+            "curve_progress": 0.2, "price_change_30s": 0.1,
+            "realized_volatility_30s": 0.2,
+        }
+        row = {
+            "schema_version": MARKET_STATE_SCHEMA, "mint": "mint1",
+            "launch_time_ms": 4000, "as_of_ms": 1000, "as_of_slot": 4,
+            "quote_asset_mint": SOL_MINT, "quote_asset_decimals": 9,
+            "source_manifest_sha256": "d" * 64,
+            "usd_conversion_source": "point-in-time-price-index",
+            "usd_conversion_as_of_ms": 990,
+            "features": features,
+            "coverage": {key: "complete" for key in _REQUIRED},
+        }
+        row["launch_time_ms"] = 800
+        row.update(overrides)
+        return row
+
     def wallet_snapshot(self, **overrides):
         features = {
             "creator_prior_launch_count": 0,
@@ -122,7 +154,7 @@ class DynamicStrategyContractTests(unittest.TestCase):
             "observed_slot": 5, "chain_component_id": "component-a",
             "chain_position": 2,
             "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
-            "security": {}, "market_state": {},
+            "security": {}, "market_state": self.market_snapshot(),
             "wallet_intelligence": self.wallet_snapshot(),
             "execution": {}, "portfolio": {},
             "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
@@ -158,6 +190,21 @@ class DynamicStrategyContractTests(unittest.TestCase):
         errors = validate_wallet_intelligence_snapshot(
             snapshot, mint="mint1", observed_at_ms=1000, observed_slot=5)
         self.assertEqual(errors, [])
+
+    def test_decision_event_rejects_future_market_snapshot(self):
+        row = {
+            "schema_version": SCHEMA_VERSION, "event_id": "e1", "mint": "mint1",
+            "policy_version": POLICY_VERSION, "observed_at_ms": 1000,
+            "observed_slot": 5, "chain_component_id": "component-a",
+            "chain_position": 2,
+            "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
+            "security": {}, "market_state": self.market_snapshot(as_of_ms=1001),
+            "wallet_intelligence": self.wallet_snapshot(),
+            "execution": {}, "portfolio": {},
+            "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
+            "lineage": {"session": "S5"},
+        }
+        self.assertIn("market_state_not_current_as_of", validate_decision_event(row))
 
     def test_decision_event_requires_wallet_intelligence_snapshot(self):
         row = {
