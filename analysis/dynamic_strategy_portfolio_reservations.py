@@ -165,6 +165,28 @@ class PortfolioReservationController:
                            reservation=dict(reservation),
                            portfolio_version=self._version)
 
+    def inspect_reservation(self, *, reservation_id, mint, stake_lamports, now_ms):
+        """Return a live reservation only when all candidate bindings match."""
+        if not isinstance(reservation_id, str) or not reservation_id:
+            return _result("abstain", "reservation_id_invalid")
+        if not isinstance(mint, str) or not mint.strip():
+            return _result("abstain", "mint_invalid")
+        if not _is_exact_int(stake_lamports, minimum=1) or not _is_exact_int(now_ms):
+            return _result("abstain", "stake_or_time_invalid")
+        with self._lock:
+            self._expire(now_ms)
+            item = self._reservations.get(reservation_id)
+            if item is None:
+                return _result("abstain", "reservation_not_found")
+            if item["status"] != "reserved":
+                return _result("abstain", "reservation_not_active")
+            if item["mint"] != mint or item["stake_lamports"] != stake_lamports:
+                return _result("reject", "reservation_candidate_binding_mismatch")
+            if item["portfolio_id"] != self.portfolio_id:
+                return _result("reject", "reservation_portfolio_binding_mismatch")
+            return _result("pass", "reservation_verified",
+                           reservation=dict(item), portfolio_version=self._version)
+
     def commit(self, *, reservation_id, expected_version, now_ms):
         """Convert a live reservation into an open-position allocation."""
         if not isinstance(reservation_id, str) or not reservation_id:
