@@ -253,8 +253,8 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
                 "decision_id": "d1", "mint": mint, "as_of_slot": 100,
                 "as_of_signature": "sig-current", "as_of_instruction_index": 2,
                 "as_of_inner_instruction_index": 0, "stake_lamports": 1_000_000,
-                "features": {}}) + "\\n")
-            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\\n")
+                "features": {}}) + "\n")
+            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\n")
             prior = [
                 {"mint": "other-mint-" + str(i), "signature": "sig-" + str(i),
                  "instruction_index": 1, "inner_instruction_index": 0,
@@ -266,7 +266,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
                 "inner_instruction_index": 0, "slot": 100,
                 "transaction_fee_lamports": 5000,
             }
-            trades.write_text("".join(json.dumps(row) + "\\n" for row in prior + [current]))
+            trades.write_text("".join(json.dumps(row) + "\n" for row in prior + [current]))
             result = run_audit(decisions, wallets, output, summary, trade_events_path=trades)
             row = json.loads(output.read_text().strip())
             diagnostics = row["prior_fee_environment_diagnostics"]
