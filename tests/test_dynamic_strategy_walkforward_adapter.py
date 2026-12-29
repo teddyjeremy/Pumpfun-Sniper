@@ -2,7 +2,10 @@ import unittest
 from unittest.mock import patch
 
 from analysis import dynamic_strategy_walkforward_adapter as adapter
-from analysis.dynamic_strategy_walkforward_adapter import evaluate_snapshot_entry
+from analysis.dynamic_strategy_walkforward_adapter import (
+    evaluate_snapshot_entry, evaluate_snapshot_entry_with_reservation,
+)
+from analysis.dynamic_strategy_portfolio_reservations import PortfolioReservationController
 
 
 class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
@@ -192,9 +195,52 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         model_patch, gate_patch, cost_patch = self.approved_registries(context)
         with model_patch, gate_patch, cost_patch:
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
-        self.assertEqual(result["action"], "enter")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("atomic_portfolio_reservation_not_verified", result["reason_codes"])
         self.assertEqual(result["utility"]["status"], "pass")
         self.assertGreater(result["utility"]["net_utility_lcb_bps"], 0)
+
+    def test_atomic_reservation_is_required_and_bound_to_candidate(self):
+        context = self.context()
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        controller = PortfolioReservationController(
+            portfolio_id="paper-portfolio", max_open_positions=2,
+            max_total_stake_lamports=2_000_000, max_position_stake_lamports=1_500_000,
+        )
+        with model_patch, gate_patch, cost_patch:
+            result = evaluate_snapshot_entry_with_reservation(
+                self.row(context), "organic_expansion",
+                reservation_controller=controller, request_id="candidate-1",
+                now_ms=10000, ttl_ms=1000,
+            )
+        self.assertEqual(result["action"], "enter")
+        self.assertEqual(result["reservation_status"], "reserved_not_committed")
+        self.assertEqual(result["reservation"]["mint"], "Mint111")
+        self.assertEqual(controller.snapshot(now_ms=10000)["reserved_count"], 1)
+
+    def test_arbitrary_caller_reservation_id_cannot_authorize_entry(self):
+        context = self.context()
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        with model_patch, gate_patch, cost_patch:
+            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("atomic_portfolio_reservation_not_verified", result["reason_codes"])
+
+    def test_reservation_failure_abstains_without_entry(self):
+        context = self.context()
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        controller = PortfolioReservationController(
+            portfolio_id="paper-portfolio", max_open_positions=1,
+            max_total_stake_lamports=1, max_position_stake_lamports=1,
+        )
+        with model_patch, gate_patch, cost_patch:
+            result = evaluate_snapshot_entry_with_reservation(
+                self.row(context), "organic_expansion",
+                reservation_controller=controller, request_id="too-large",
+                now_ms=10000, ttl_ms=1000,
+            )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("per_position_risk_limit_exceeded", result["reason_codes"])
 
     def test_registry_mismatch_abstains(self):
         context = self.context()
@@ -281,9 +327,18 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         context["utility_inputs"]["expected_gross_edge_bps"] = 250.0
         context["gross_edge_forecast"]["estimate_bps"] = 250.0
         model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        controller = PortfolioReservationController(
+            portfolio_id="paper-portfolio", max_open_positions=2,
+            max_total_stake_lamports=2_000_000, max_position_stake_lamports=1_500_000,
+        )
         with model_patch, gate_patch, cost_patch:
-            result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
+            result = evaluate_snapshot_entry_with_reservation(
+                self.row(context), "organic_expansion",
+                reservation_controller=controller, request_id="negative-net",
+                now_ms=10000, ttl_ms=1000,
+            )
         self.assertEqual(result["action"], "monitor")
+        self.assertEqual(controller.snapshot(now_ms=10000)["reserved_count"], 0)
         self.assertLess(result["utility"]["net_utility_lcb_bps"], 0)
 
     def test_missing_utility_component_abstains(self):
