@@ -2,6 +2,9 @@
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from analysis import dynamic_strategy_position_event_evidence as evidence_contract
 from pathlib import Path
 
 from analysis.dynamic_strategy_durable_portfolio_ledger import (
@@ -296,6 +299,137 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                     ledger.reserve(**self.reserve_args(**overrides))
                 self.assertFalse(ledger._connection.in_transaction)
             self.assertEqual(ledger.recover()["portfolio_version"], 0)
+            ledger.close()
+
+
+    def fill_evidence(self, position_id):
+        return {
+            "schema_version": "pumpfun-position-accounting-event-v1",
+            "event_type": "fill", "status": "confirmed", "commitment": "finalized",
+            "provider_id": "ledger-test-fixture", "provider_version": "1",
+            "validation_id": "validation-fixture",
+            "validation_report_sha256": "b" * 64,
+            "event_id": "fill-event-1", "signature": "signature-1",
+            "position_id": position_id, "mint": "mint-1", "quote_mint": "So111",
+            "route_program_ids": ["program-a", "program-b"],
+            "slot": 10, "transaction_index": 0, "instruction_index": 1,
+            "inner_instruction_index": 0, "event_index": 0,
+            "observed_at_ms": 1000, "expires_at_ms": 3000,
+            "token_amount_raw": 5000, "quote_amount_raw": 1000,
+            "stake_lamports": 1000,
+        }
+
+    def fill_approval(self):
+        return patch.dict(
+            evidence_contract.APPROVED_POSITION_EVENT_PROVIDERS,
+            {("ledger-test-fixture", "1"): {
+                "validation_id": "validation-fixture",
+                "validation_report_sha256": "b" * 64,
+            }},
+        )
+
+    def test_first_fill_commit_is_atomic_and_persists_event_claim(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            result = ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"],
+                evidence=self.fill_evidence(position_id),
+                now_ms=1100, expected_version=1,
+            )
+            self.assertEqual(result["status"], "pass")
+            self.assertEqual(result["portfolio_version"], 2)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            self.assertEqual(ledger.recover()["event_count"], 1)
+            self.assertEqual(ledger.recover()["event_claim_count"], 1)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT status FROM reservations WHERE reservation_id=?",
+                (reserved["reservation_id"],)
+            ).fetchone()[0], "committed")
+            ledger.close()
+
+    def test_first_fill_exact_retry_does_not_increment_version(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            evidence = self.fill_evidence(position_id)
+            first = ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"], evidence=evidence,
+                now_ms=1100, expected_version=1)
+            retry = ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"], evidence=evidence,
+                now_ms=1100, expected_version=1)
+            self.assertFalse(first["idempotent"])
+            self.assertTrue(retry["idempotent"])
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger.recover()["event_count"], 1)
+            ledger.close()
+
+    def test_unapproved_fill_provider_cannot_create_position(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            with self.assertRaisesRegex(Exception, "provider_not_approved"):
+                ledger.commit_first_fill(
+                    reservation_id=reserved["reservation_id"],
+                    evidence=self.fill_evidence(position_id),
+                    now_ms=1100, expected_version=1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            self.assertEqual(ledger.recover()["open_position_count"], 0)
+            ledger.close()
+
+    def test_first_fill_crash_rolls_back_every_lifecycle_write(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            def crash(stage):
+                if stage == "after_event_claim":
+                    raise RuntimeError("injected_fill_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_fill_crash"):
+                ledger.commit_first_fill(
+                    reservation_id=reserved["reservation_id"],
+                    evidence=self.fill_evidence(position_id),
+                    now_ms=1100, expected_version=1, _fault_injector=crash)
+            recovered = ledger.recover()
+            self.assertEqual(recovered["reserved_count"], 1)
+            self.assertEqual(recovered["open_position_count"], 0)
+            self.assertEqual(recovered["event_count"], 0)
+            self.assertEqual(recovered["event_claim_count"], 0)
+            self.assertEqual(recovered["portfolio_version"], 1)
+            ledger.close()
+
+    def test_first_fill_rejects_stake_mismatch_without_mutation(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            evidence = self.fill_evidence(position_id)
+            evidence["stake_lamports"] = 999
+            with self.assertRaisesRegex(Exception, "fill_stake_binding_mismatch"):
+                ledger.commit_first_fill(
+                    reservation_id=reserved["reservation_id"], evidence=evidence,
+                    now_ms=1100, expected_version=1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            self.assertEqual(ledger.recover()["open_position_count"], 0)
             ledger.close()
 
 
