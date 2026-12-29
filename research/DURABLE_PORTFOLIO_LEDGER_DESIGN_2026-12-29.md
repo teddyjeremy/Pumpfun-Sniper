@@ -296,3 +296,24 @@ The ledger operation uses BEGIN IMMEDIATE, validates the manifest, compares its 
 Six focused tests cover approved acceptance, unapproved provider rejection, identity-set mismatch, insufficient watermark, exact retry/altered reuse, and crash rollback. Test approval is patched only inside isolated fixtures.
 
 This is a completeness-evidence acceptance foundation, not independent proof of completeness: trust still depends on future explicit review and approval of a provider's manifest/watermark contract. It does not verify token balances, close positions, release capacity, or alter risk allocation. No production manifest provider is approved. The latest manifest and event-ingestion tests have not yet been confirmed by GitHub Actions; CI validation remains pending.
+
+
+## Implementation checkpoint 6: recovery-time evidence revalidation
+
+Implemented in `analysis/dynamic_strategy_durable_portfolio_ledger.py`.
+
+Recovery remains read-only and now additionally:
+- loads all persisted position events, event claims, and manifests for the portfolio;
+- recomputes canonical event and manifest payload hashes and rejects altered/noncanonical stored JSON;
+- revalidates each persisted event against the current event-provider approval registry using its original acceptance timestamp;
+- checks event row identity, position/mint/quote/route binding, and all five fixed-width execution coordinates against the validated payload;
+- verifies each event has the matching durable claim and detects missing, extra, or mismatched claims;
+- revalidates each stored manifest against the current manifest-provider approval registry and its original acceptance timestamp;
+- verifies manifest row bindings, canonical digest, exact current event-identity set, and watermark coverage;
+- reports evidence-specific abstentions and never frees capacity.
+
+Two tests were added for provider-approval revocation and persisted event-payload tampering. Approval registries remain empty by default; fixture approval is isolated to tests.
+
+**Validation status:** the prior checkpoint-5 workflow run executed 517 tests successfully, but it predates checkpoint 6. The two new recovery tests and the updated recovery implementation have not yet been confirmed by CI. Do not treat this checkpoint as validated until a workflow run against the new head completes.
+
+**Balance-proof blocker discovered:** the first-fill/accounting event evidence currently binds position, mint, quote mint, route and token amount, but does not persist an independently established token owner or token-program identity in the position row. A future balance proof must not supply its own unanchored owner and token-program context. Add and validate that position context before implementing aggregate token-account balance acceptance. No position closure or capacity release is implemented.
