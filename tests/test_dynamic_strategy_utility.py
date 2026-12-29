@@ -56,6 +56,36 @@ class DynamicStrategyUtilityTests(unittest.TestCase):
         self.assertGreater(result["expected_gross_edge_bps"], 0)
         self.assertLess(result["net_utility_lcb_bps"], 0)
 
+    def test_lamport_fields_require_exact_u64_integers(self):
+        invalid_cases = (
+            ("network_fee_entry_lamports", 1.5),
+            ("network_fee_entry_lamports", True),
+            ("network_fee_exit_lamports", "5000"),
+            ("network_fee_exit_lamports", -1),
+            ("stake_lamports", 1.5),
+            ("stake_lamports", False),
+            ("stake_lamports", 0),
+            ("stake_lamports", 1 << 64),
+        )
+        for field, value in invalid_cases:
+            with self.subTest(field=field, value=value):
+                inputs = self.inputs()
+                inputs[field] = value
+                result = estimate_entry_net_utility(inputs)
+                self.assertEqual(result["status"], "abstain")
+                self.assertIn(field, result["invalid_fields"])
+
+    def test_zero_integer_network_fees_are_valid(self):
+        inputs = self.inputs()
+        inputs["network_fee_entry_lamports"] = 0
+        inputs["network_fee_exit_lamports"] = 0
+        self.assertEqual(estimate_entry_net_utility(inputs)["status"], "pass")
+
+    def test_extremely_large_numeric_input_abstains_without_overflow(self):
+        inputs = self.inputs()
+        inputs["expected_gross_edge_bps"] = 10 ** 10000
+        self.assertEqual(estimate_entry_net_utility(inputs)["status"], "abstain")
+
 
 if __name__ == "__main__":
     unittest.main()
