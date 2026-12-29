@@ -13,6 +13,9 @@ from analysis.dynamic_strategy_contract import (
 from analysis.dynamic_strategy_market_snapshot import screen_candidate
 
 EVIDENCE_SCHEMA = "pumpfun-net-utility-evidence-v1"
+# Production remains disabled until an independent reviewer approves an exact
+# estimator/version + report + dataset + frozen policy tuple.
+APPROVED_NET_UTILITY_ESTIMATORS = {}
 ENTRY_PURPOSE = "entry_utility"
 CONTINUATION_PURPOSE = "continuation_utility"
 
@@ -117,6 +120,28 @@ def validate_net_utility_evidence(evidence, *, purpose, decision_as_of_ms,
     lower_bound = evidence.get("lower_bound_bps")
     if not _finite(lower_bound):
         errors.append("lower_bound_bps_invalid")
+    if not errors:
+        estimator_key = (evidence["estimator_id"], evidence["estimator_version"])
+        approval = APPROVED_NET_UTILITY_ESTIMATORS.get(estimator_key)
+        if not isinstance(approval, dict) or approval.get("status") != "approved":
+            errors.append("estimator_not_independently_approved")
+        else:
+            if (not _text(approval.get("approval_id"))
+                    or approval.get("approval_id") != evidence.get("approval_id")):
+                errors.append("estimator_approval_identity_mismatch")
+            for field in ("calibration_report_sha256", "dataset_manifest_sha256",
+                          "policy_spec_sha256", "decision_mode", "estimator_family"):
+                if approval.get(field) != evidence.get(field):
+                    errors.append("estimator_approval_binding_mismatch:" + field)
+            if (not _uint(approval.get("minimum_holdout_mints"))
+                    or evidence.get("holdout_mint_count", 0) < approval.get("minimum_holdout_mints", 1)
+                    or evidence.get("resolved_holdout_mint_count", 0) < approval.get("minimum_holdout_mints", 1)):
+                errors.append("approved_holdout_minimum_not_met")
+            if (not _uint(approval.get("approved_at_ms"))
+                    or approval.get("approved_at_ms", decision_as_of_ms + 1) > decision_as_of_ms):
+                errors.append("estimator_approval_not_effective_as_of")
+            if not _text(approval.get("reviewer_id")):
+                errors.append("independent_reviewer_missing")
     if errors:
         return {"status": "abstain", "reason_codes": errors}
     return {
