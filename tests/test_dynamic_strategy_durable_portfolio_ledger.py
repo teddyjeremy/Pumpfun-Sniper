@@ -1178,6 +1178,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             [("ledger-test-fixture", "1", "fill-event-1"),
              ("ledger-test-fixture", "1", "close-zero")],
             watermark_slot=11)
+        manifest["mint"] = mint
         ledger.accept_position_manifest(position_id=position_id, evidence=manifest,
                                         now_ms=1300, expected_version=3)
         proof = self.balance_proof_evidence(position_id, mint)
