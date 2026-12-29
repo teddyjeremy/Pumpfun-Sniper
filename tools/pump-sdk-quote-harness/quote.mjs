@@ -1,12 +1,14 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { Connection, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
-import {
+const require = createRequire(import.meta.url);
+const {
   OnlinePumpSdk,
   getBuyTokenAmountFromSolAmount,
   getBuySolAmountFromTokenAmount,
   getSellSolAmountFromTokenAmount,
-} from "@pump-fun/pump-sdk";
+} = require("@pump-fun/pump-sdk");
 import { makeQuoteObservation, WSOL_MINT } from "./quote-observation.mjs";
 
 function args(argv) {
