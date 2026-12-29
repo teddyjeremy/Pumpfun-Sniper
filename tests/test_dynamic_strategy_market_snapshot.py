@@ -52,9 +52,10 @@ class DynamicStrategyMarketSnapshotTests(unittest.TestCase):
         self.assertEqual(result["details"]["launch_age_ms"], 1000)
 
     def test_candidate_screen_rejects_launch_older_than_five_minutes(self):
-        row = self.snapshot(launch_time_ms=1000)
+        row = self.snapshot(launch_time_ms=1000, as_of_ms=400000,
+                             usd_conversion_as_of_ms=399990)
         result = screen_candidate(
-            row, mint="mint1", decision_as_of_ms=5000, observed_slot=100,
+            row, mint="mint1", decision_as_of_ms=400000, observed_slot=100,
             minimum_volume_usd=1000.0)
         self.assertEqual(result["action"], "reject")
         self.assertIn("launch_older_than_entry_window", result["reason_codes"])
