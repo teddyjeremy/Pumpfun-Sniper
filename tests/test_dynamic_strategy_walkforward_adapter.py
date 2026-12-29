@@ -74,7 +74,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
                     "network_fee_quote"
                 ),
                 "source_ref": "fixture-" + field,
-                "value": inputs[field],
+                "value": inputs.get(field, 0),
                 "observed_at": "2026-12-29T06:59:58+03:00",
                 "expires_at": "2026-12-29T07:00:05+03:00",
             } for field in fields
@@ -88,7 +88,7 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             "validation_id": "cost-fixture-validation",
             "validation_report_sha256": "c" * 64,
             "quote_or_measurement_id": "fixture-quote-1",
-            "values": {field: inputs[field] for field in fields},
+            "values": {field: inputs.get(field, 0) for field in fields},
             "sources": sources,
         }
 
