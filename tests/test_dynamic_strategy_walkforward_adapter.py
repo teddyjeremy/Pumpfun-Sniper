@@ -251,6 +251,24 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertIn("portfolio_controller_missing_or_untrusted", result["reason_codes"])
 
+    def test_unapproved_gate_evidence_cannot_temporarily_consume_capacity(self):
+        context = self.context()
+        model_patch, _, cost_patch = self.approved_registries(context)
+        controller = PortfolioReservationController(
+            portfolio_id="paper-portfolio", max_open_positions=1,
+            max_total_stake_lamports=2_000_000, max_position_stake_lamports=1_500_000,
+        )
+        with model_patch, cost_patch:
+            result = evaluate_snapshot_entry_with_reservation(
+                self.row(context), "organic_expansion",
+                reservation_controller=controller, request_id="unapproved-gate",
+                now_ms=10000, ttl_ms=1000,
+            )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("strategy_gate_provider_not_in_approved_registry",
+                      result["reason_codes"])
+        self.assertEqual(controller.snapshot(now_ms=10000)["reserved_count"], 0)
+
     def test_reservation_failure_abstains_without_entry(self):
         context = self.context()
         model_patch, gate_patch, cost_patch = self.approved_registries(context)
