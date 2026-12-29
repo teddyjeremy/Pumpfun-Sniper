@@ -162,3 +162,27 @@ A regression test creates a second reservation after the first candidate's snaps
 ## Strict lifecycle-event retry idempotency (2026-12-29)
 
 Review of fill/close retry handling found that matching only `event_id` was insufficient: a retry could reuse an event ID while changing its signature or amount and still be reported as already applied. The controller now stores a SHA-256 fingerprint of the complete canonical JSON evidence payload after the first event has passed the approved-provider and candidate-binding validator. A repeated fill or close is idempotent only when its complete payload has the same fingerprint. Reuse of an event ID with any changed field abstains with a payload-conflict reason and cannot mutate portfolio exposure. Exact retries remain idempotent even if the original evidence later ages past its observation expiry, because the original validated payload—not a fresh event—is being replayed. Added regression tests for exact retries and altered-signature / altered-output retries. The approved position-event provider registry remains empty outside synthetic test fixtures.
+
+
+## Lifecycle event identity reconciliation (2026-12-29)
+
+The in-process controller now maintains a provider-scoped event claim index keyed by
+`(provider_id, provider_version, event_id)`. A validated fill or close event claims
+that identity before the corresponding position-state mutation. Reuse of that
+provider event ID by another reservation or event type abstains with
+`position_event_already_claimed`; it cannot allocate one confirmed event to two
+positions. Exact retries remain handled by the existing complete-payload SHA-256
+idempotency checks before the claim-conflict path.
+
+A close confirmation arriving before a fill has created a position returns
+`position_not_found` and leaves the reservation/capacity intact. Regression tests
+cover cross-position duplicate fill allocation and this out-of-order close case.
+
+**Boundaries still unresolved:** event claims are in-memory and disappear if the
+process restarts; this is not durable reconciliation or a distributed uniqueness
+constraint. The current evidence contract represents one complete fill and one
+complete close, not partial fills or partial closes. It does not buffer delayed
+events or establish canonical ordering from chain slot alone. Until durable event
+identity, transaction/log indices, and cumulative fill accounting are independently
+specified and validated, missing, contradictory, or partial events must continue
+to abstain rather than release exposure. No event provider is approved by default.
