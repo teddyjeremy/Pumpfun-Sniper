@@ -3,20 +3,7 @@ name: Build paired causal Run13 and Session5 datasets
 # Research-only artifact processing; no RPC or external data collection.
 
 on:
-  push:
-    branches:
-      - "research/integrated-dynamic-intelligence-pipeline"
-    paths:
-      - "analysis/dynamic_strategy_paired_dataset.py"
-      - "tests/test_dynamic_strategy_paired_dataset.py"
-      - "analysis/dynamic_strategy_wallet_asof.py"
-      - "tests/test_dynamic_strategy_wallet_asof.py"
-  pull_request:
-    paths:
-      - "analysis/dynamic_strategy_paired_dataset.py"
-      - "tests/test_dynamic_strategy_paired_dataset.py"
-      - "analysis/dynamic_strategy_wallet_asof.py"
-      - "tests/test_dynamic_strategy_wallet_asof.py"
+  workflow_dispatch:
 
 permissions:
   contents: read
