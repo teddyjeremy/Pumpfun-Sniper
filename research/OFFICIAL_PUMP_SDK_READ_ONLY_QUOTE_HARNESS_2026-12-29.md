@@ -30,12 +30,12 @@ No private key, signer, transaction builder, simulation submission, or send meth
 This harness is deliberately a live quote observation tool, not a trading quote service:
 - It supports only active, native-SOL-quoted, non-cashback bonding curves. Native SOL is represented on Pump curves by the System Program quote-mint address (`11111111111111111111111111111111`); wrapped SOL (`So11111111111111111111111111111111111111112`) is also accepted. Other quote mints remain unsupported.
 - It rejects completed curves rather than trying to quote migration or PumpSwap.
-- Mint, curve, Global and FeeConfig are read in one context-pinned account batch; raw account SHA-256 hashes and the context slot are recorded.
+- Mint, curve, Global and FeeConfig are read in one context-pinned account batch; raw account bytes (base64), owners, SHA-256 hashes and the context slot are recorded. The workflow also attempts to fetch the blockhash for that exact slot; if the RPC cannot provide it, the output records an explicit unavailable status.
 - Account owner checks run before SDK decoding. The quote-mint gate accepts both Pump native-SOL encodings (System Program and wrapped SOL), rather than rejecting the System Program mint used by the historical archive.
 - A curve whose creation slot equals the snapshot slot is rejected because Block0 treatment depends on the actual transaction slot and signer exemption. Older curves with a known creation slot can be quoted without this same-slot tax ambiguity.
 - A sell amount is quoted independently against the current curve state. It is not represented as the exit quote for tokens acquired by the buy in the same output.
 - SDK quote math does not establish inclusion, simulation success, account rent, priority fees, realized slippage or fill.
-- The output always has `execution_cost_evidence_complete=false` and `strategy_authorization=false`.
+- The output always has `execution_cost_evidence_complete=false` and `strategy_authorization=false`. The four raw account records make the quote math reproducible offline; they do not supply historical pre-trade state, actual fill evidence or complete execution costs.
 
 Therefore the output is not accepted by the strict quote-evidence validator and cannot open the integrated strategy's execution-cost gate.
 
