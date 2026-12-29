@@ -124,7 +124,9 @@ def _valid_strategy_gate_evidence(evidence, row, reservation_verification=None):
             or verified.get("mint") != execution.get("mint")
             or verified.get("stake_lamports") != execution.get("stake_lamports")
             or verified.get("status") != "reserved"
-            or verified.get("portfolio_id") != verified.get("portfolio_id")):
+            or evidence.get("portfolio_id") != verified.get("portfolio_id")
+            or evidence.get("portfolio_reservation_stake_lamports") != verified.get("stake_lamports")
+            or evidence.get("portfolio_reservation_version") != reservation_verification.get("portfolio_version")):
         return False, "atomic_portfolio_reservation_binding_mismatch"
     return True, None
 
@@ -272,6 +274,7 @@ def evaluate_snapshot_entry_with_reservation(
         )
         return {"action": "abstain", "reason_codes": ["strategy_gate_evidence_missing"],
                 "details": None, "utility": preflight.get("utility")}
+    final_gates["portfolio_id"] = reservation_controller.portfolio_id
     final_gates["portfolio_reservation_id"] = reserved["reservation_id"]
     final_gates["portfolio_reservation_version"] = verified["portfolio_version"]
     final_gates["portfolio_reservation_stake_lamports"] = stake_lamports
