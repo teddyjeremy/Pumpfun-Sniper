@@ -433,5 +433,24 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ledger.close()
 
 
+    def test_first_fill_rejects_boolean_stake_even_when_integer_value_matches(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args(stake_lamports=1))
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            evidence = self.fill_evidence(position_id)
+            evidence["stake_lamports"] = True
+            with self.assertRaisesRegex(Exception, "fill_stake_binding_mismatch"):
+                ledger.commit_first_fill(
+                    reservation_id=reserved["reservation_id"], evidence=evidence,
+                    now_ms=1100, expected_version=1)
+            self.assertEqual(ledger.recover()["reserved_count"], 1)
+            self.assertEqual(ledger.recover()["open_position_count"], 0)
+            ledger.close()
+
+
 if __name__ == "__main__":
     unittest.main()
