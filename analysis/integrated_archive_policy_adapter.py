@@ -33,6 +33,25 @@ WALLET_FIELDS = (
 )
 Z_FIELDS = ("net_buy_depth", "buy_acceleration", "unique_buyer_rate",
             "effective_buyers", "price_impact", "sell_depth")
+WALLET_SOURCE_DIAGNOSTIC_FIELDS = (
+    "external_wallet_count", "indexed_external_wallet_count",
+    "wallets_with_prior_archive_history", "wallets_without_prior_archive_history",
+    "wallet_prior_history_coverage", "wallets_with_prior_other_mint_history",
+    "wallet_prior_other_mint_history_coverage", "wallets_with_prior_same_mint_history",
+    "mean_prior_trade_events_per_indexed_external_wallet",
+    "mean_prior_distinct_mints_per_indexed_external_wallet",
+    "mean_prior_other_mint_trade_events_per_indexed_external_wallet",
+    "mean_prior_distinct_other_mints_per_indexed_external_wallet",
+    "share_prior_multi_other_mint_among_indexed_wallets",
+    "mean_prior_other_mint_trade_events_per_history_wallet",
+    "mean_prior_distinct_other_mints_per_history_wallet",
+    "share_prior_multi_other_mint_among_history_wallets",
+    "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets",
+    "share_prior_other_mint_creator_role_among_cross_mint_history_wallets",
+    "top_indexed_wallet_prior_other_mint_volume_share",
+    "launch_creator_prior_launch_count", "launch_creator_prior_launch_mints",
+    "launch_creator_prior_other_mint_trade_events",
+)
 
 
 def read_jsonl(path):
@@ -156,6 +175,17 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
     wallet_features["top_buyer_share"] = field(
         features.get("top_buyer_share"), source_names["decisions"], line,
         "features.top_buyer_share")
+    wallet_source_diagnostics = {
+        name: field(wallet.get(name), source_names["wallets"], wallet_line, name)
+        for name in WALLET_SOURCE_DIAGNOSTIC_FIELDS
+    }
+    wallet_source_metadata = {
+        "schema_version": wallet.get("schema_version"),
+        "status": wallet.get("status"),
+        "history_basis": wallet.get("history_basis"),
+        "same_slot_activity": wallet.get("same_slot_activity"),
+        "limitations": wallet.get("limitations", []),
+    } if wallet_pair else None
 
     decision_ms = timestamp_ms(trade.get("received_at")) if trade_pair else None
     launch_ms = timestamp_ms(launch.get("notification_received_at")) if launch_pair else None
@@ -190,6 +220,8 @@ def build_record(decision, line, wallet_pair, chain_pair, trade_pair,
         "launch_timestamp_basis": launch.get("timestamp_basis") if launch_pair else None,
         "source_schema": decision.get("schema_version"), "source_decision_line": line,
         "market_features": market, "wallet_features": wallet_features,
+        "wallet_source_diagnostics": wallet_source_diagnostics,
+        "wallet_source_metadata": wallet_source_metadata,
         "causal_z_features": causal_z_features,
         "causal_z_coverage": micro.get("coverage", {}) if micro_pair else {},
         "research_diagnostics": {
@@ -258,6 +290,8 @@ def build(decisions_path, wallets_path, chain_states_path, trade_events_path,
                 counts[label] += int(value is not None)
             counts["market_fields_populated"] += sum(x["coverage"] == "complete" for x in row["market_features"].values())
             counts["wallet_fields_populated"] += sum(x["coverage"] == "complete" for x in row["wallet_features"].values())
+            counts["wallet_source_diagnostic_fields_populated"] += sum(
+                x["coverage"] == "complete" for x in row["wallet_source_diagnostics"].values())
             z_present = sum(x["coverage"] == "complete" for x in row["causal_z_features"].values())
             counts["causal_z_fields_populated"] += z_present
             counts["complete_causal_z_vectors"] += int(z_present == len(Z_FIELDS))
