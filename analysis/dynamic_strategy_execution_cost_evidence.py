@@ -14,6 +14,7 @@ COST_FIELDS = (
     "delay_adverse_bps",
     "network_fee_entry_lamports", "network_fee_exit_lamports",
 )
+EVIDENCE_FIELDS = COST_FIELDS + ("uncertainty_sd_bps",)
 LAMPORT_FIELDS = {
     "network_fee_entry_lamports", "network_fee_exit_lamports",
 }
@@ -28,6 +29,7 @@ ALLOWED_SOURCE_KINDS = {
     "delay_adverse_bps": {"latency_model", "measured_execution"},
     "network_fee_entry_lamports": {"network_fee_quote", "fee_market_estimate"},
     "network_fee_exit_lamports": {"network_fee_quote", "fee_market_estimate"},
+    "uncertainty_sd_bps": {"uncertainty_calibration"},
 }
 
 
@@ -98,10 +100,10 @@ def validate_execution_cost_evidence(evidence, utility_inputs, expected_context)
     sources = evidence.get("sources")
     if not isinstance(values, dict) or not isinstance(sources, dict):
         return {"status": "unknown", "reason": "execution_cost_values_or_sources_missing"}
-    if set(values) != set(COST_FIELDS) or set(sources) != set(COST_FIELDS):
+    if set(values) != set(EVIDENCE_FIELDS) or set(sources) != set(EVIDENCE_FIELDS):
         return {"status": "unknown", "reason": "execution_cost_field_coverage_incomplete"}
 
-    for field in COST_FIELDS:
+    for field in EVIDENCE_FIELDS:
         expected = utility_inputs.get(field)
         actual = values.get(field)
         if field in LAMPORT_FIELDS:
@@ -133,6 +135,6 @@ def validate_execution_cost_evidence(evidence, utility_inputs, expected_context)
         "validation_report_sha256": evidence["validation_report_sha256"],
         "quote_or_measurement_id": evidence["quote_or_measurement_id"],
         "snapshot_ms": snapshot,
-        "field_count": len(COST_FIELDS),
+        "field_count": len(EVIDENCE_FIELDS),
         "interpretation": "Structurally bound source lineage only; provider approval and source truth remain separate requirements.",
     }
