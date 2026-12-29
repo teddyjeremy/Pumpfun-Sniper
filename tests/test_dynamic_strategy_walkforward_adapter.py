@@ -56,8 +56,51 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             },
         }
 
+    def cost_evidence(self, context):
+        inputs = context["utility_inputs"]
+        fields = (
+            "protocol_fee_bps", "creator_fee_bps", "entry_impact_bps",
+            "exit_impact_bps", "entry_slippage_bps", "exit_slippage_bps",
+            "delay_adverse_bps", "network_fee_entry_lamports",
+            "network_fee_exit_lamports",
+        )
+        sources = {
+            field: {
+                "source_kind": "executable_quote" if "impact" in field or "slippage" in field
+                              or "fee_bps" in field else "fee_estimate",
+                "source_ref": "fixture-" + field,
+                "value": inputs[field],
+                "observed_at": "2026-12-29T06:59:58+03:00",
+                "expires_at": "2026-12-29T07:00:05+03:00",
+            } for field in fields
+        }
+        return {
+            "schema_version": "pumpfun-execution-cost-evidence-v1",
+            "mint": "Mint111", "quote_mint": "So111",
+            "route_program_ids": ["Router111", "Pool111"],
+            "snapshot_ms": 10000,
+            "provider_id": "synthetic-cost-fixture", "provider_version": "1",
+            "validation_id": "cost-fixture-validation",
+            "validation_report_sha256": "c" * 64,
+            "quote_or_measurement_id": "fixture-quote-1",
+            "values": {field: inputs[field] for field in fields},
+            "sources": sources,
+        }
+
     def row(self, context=None):
-        return {"snapshot_ms": 10000, "strategy_context": self.context() if context is None else context}
+        actual_context = self.context() if context is None else context
+        actual_context.setdefault("execution_cost_evidence", self.cost_evidence(actual_context))
+        return {
+            "snapshot_ms": 10000,
+            "execution_context": {
+                "mint": "Mint111", "quote_mint": "So111",
+                "stake_lamports": actual_context["utility_inputs"]["stake_lamports"],
+                "route_program_ids": ["Router111", "Pool111"],
+                "snapshot_ms": 10000,
+                "evaluated_at": "2026-12-29T07:00:00+03:00",
+            },
+            "strategy_context": actual_context,
+        }
 
     def model_approval(self, forecast):
         return {
@@ -75,7 +118,16 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             "validation_report_sha256": evidence["validation_report_sha256"],
         }
 
+    def cost_approval(self, evidence):
+        return {
+            "validation_id": evidence["validation_id"],
+            "validation_report_sha256": evidence["validation_report_sha256"],
+        }
+
     def approved_registries(self, context):
+        cost_evidence = context.get("execution_cost_evidence")
+        if cost_evidence is None:
+            cost_evidence = self.cost_evidence(context)
         return (
             patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS, {
                 ("synthetic-contract-fixture", "1"):
@@ -84,6 +136,10 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
             patch.dict(adapter.APPROVED_STRATEGY_GATE_PROVIDERS, {
                 ("synthetic-gate-fixture", "1"):
                     self.gate_approval(context["gate_evidence"])
+            }),
+            patch.dict(adapter.APPROVED_EXECUTION_COST_PROVIDERS, {
+                ("synthetic-cost-fixture", "1"):
+                    self.cost_approval(cost_evidence)
             }),
         )
 
@@ -117,6 +173,8 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         # cannot substitute for a reviewed gate-evidence provider.
         with patch.dict(adapter.APPROVED_GROSS_EDGE_MODELS, {
             ("synthetic-contract-fixture", "1"): self.model_approval(context["gross_edge_forecast"])
+        }), patch.dict(adapter.APPROVED_EXECUTION_COST_PROVIDERS, {
+            ("synthetic-cost-fixture", "1"): self.cost_approval(self.cost_evidence(context))
         }):
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "abstain")
@@ -124,8 +182,8 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
 
     def test_registry_approved_forecast_and_gate_bundle_flow_through_contract(self):
         context = self.context()
-        model_patch, gate_patch = self.approved_registries(context)
-        with model_patch, gate_patch:
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        with model_patch, gate_patch, cost_patch:
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "enter")
         self.assertEqual(result["utility"]["status"], "pass")
@@ -215,8 +273,8 @@ class DynamicStrategyWalkforwardAdapterTests(unittest.TestCase):
         context = self.context()
         context["utility_inputs"]["expected_gross_edge_bps"] = 250.0
         context["gross_edge_forecast"]["estimate_bps"] = 250.0
-        model_patch, gate_patch = self.approved_registries(context)
-        with model_patch, gate_patch:
+        model_patch, gate_patch, cost_patch = self.approved_registries(context)
+        with model_patch, gate_patch, cost_patch:
             result = evaluate_snapshot_entry(self.row(context), "organic_expansion")
         self.assertEqual(result["action"], "monitor")
         self.assertLess(result["utility"]["net_utility_lcb_bps"], 0)
