@@ -1099,7 +1099,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             row = migrated._connection.execute(
                 "SELECT position_id,token_owner,token_program_id FROM positions WHERE position_id='p1'"
             ).fetchone()
-            self.assertEqual(version, 2)
+            self.assertEqual(version, 3)
             self.assertEqual(row["position_id"], "p1")
             self.assertIsNone(row["token_owner"])
             self.assertIsNone(row["token_program_id"])
@@ -1150,6 +1150,117 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                 self.assertEqual(ledger.recover()["portfolio_version"], 1)
                 self.assertEqual(ledger.recover()["open_position_count"], 0)
                 ledger.close()
+
+
+    def prepare_zero_balance_position(self, ledger):
+        position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+        close_event = self.accounting_event(
+            position_id, event_id="close-zero", event_type="close",
+            slot=11, token_amount_raw=5000, quote_amount_raw=900)
+        ledger.append_position_event(position_id=position_id, evidence=close_event,
+                                     now_ms=1400, expected_version=4)
+        manifest = self.manifest_evidence(
+            position_id,
+            [("ledger-test-fixture", "1", "fill-event-1"),
+             ("ledger-test-fixture", "1", "close-zero")],
+            watermark_slot=11)
+        manifest["mint"] = mint
+        ledger.accept_position_manifest(position_id=position_id, evidence=manifest,
+                                        now_ms=1500, expected_version=5)
+        proof = self.balance_proof_evidence(position_id, mint)
+        proof.update(proof_id="balance-proof-zero", manifest_id="manifest-1",
+                     observed_at_ms=1500, expires_at_ms=2500,
+                     observation_slot=12, account_count=0,
+                     aggregate_amount_raw=0, accounts=[])
+        proof["account_set_sha256"] = hashlib.sha256(
+            balance_contract.canonical_json([]).encode()).hexdigest()
+        ledger.accept_balance_proof(position_id=position_id, evidence=proof,
+                                    now_ms=1600, expected_version=6)
+        return position_id, proof
+
+    def test_atomic_zero_balance_closure_releases_capacity_and_recovers(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, proof = self.prepare_zero_balance_position(ledger)
+            result = ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1700,
+                expected_version=7)
+            self.assertEqual(result["position_status"], "closed")
+            self.assertTrue(result["capacity_released"])
+            self.assertEqual(result["portfolio_version"], 8)
+            self.assertEqual(ledger.recover()["status"], "pass")
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 0)
+            retry = ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1700,
+                expected_version=7)
+            self.assertTrue(retry["idempotent"])
+            ledger.close()
+
+    def test_closure_rejects_nonzero_accepted_balance_proof(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, "So11111111111111111111111111111111111111112")
+            ledger.accept_balance_proof(position_id=position_id, evidence=proof,
+                                         now_ms=1300, expected_version=3)
+            with self.assertRaisesRegex(Exception, "position_closure_requires_exact_zero_balance"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-1", now_ms=1400,
+                    expected_version=4)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_closure_crash_after_status_update_rolls_back_status_and_version(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            def crash(stage):
+                if stage == "after_position_status_update":
+                    raise RuntimeError("injected_closure_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_closure_crash"):
+                ledger.close_position_with_balance_proof(
+                    position_id=position_id, manifest_id="manifest-1",
+                    reconciliation_id="balance-proof-zero", now_ms=1700,
+                    expected_version=7, _fault_injector=crash)
+            row = ledger._connection.execute(
+                "SELECT status,closed_at_ms FROM positions WHERE position_id=?",
+                (position_id,)).fetchone()
+            self.assertEqual(row["status"], "open")
+            self.assertIsNone(row["closed_at_ms"])
+            self.assertEqual(ledger.recover()["portfolio_version"], 7)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_recovery_keeps_stake_allocated_for_tampered_closed_row(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1700,
+                expected_version=7)
+            ledger._connection.execute(
+                "UPDATE positions SET closure_reconciliation_id='missing-proof' WHERE position_id=?",
+                (position_id,))
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            self.assertTrue(any(
+                item["evidence"] == "position_closure"
+                for item in recovered["evidence_abstentions"]))
+            with self.assertRaisesRegex(Exception, "closed_position_recovery_abstain"):
+                ledger.reserve(**self.reserve_args(request_id="new-request", mint="mint-2",
+                                                   expected_version=8))
+            ledger.close()
+
 
 if __name__ == "__main__":
     unittest.main()
