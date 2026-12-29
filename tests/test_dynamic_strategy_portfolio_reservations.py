@@ -155,13 +155,15 @@ class PortfolioReservationTests(unittest.TestCase):
         self.assertEqual(second["status"], "pass")
 
     def test_cleanup_release_is_atomic_without_a_capacity_snapshot(self):
-        controller = self.make_controller(max_open_positions=1)
+        controller = self.make_controller(max_open_positions=2)
         first = self.reserve(controller, "r1", "mint-a")
         rid = first["reservation"]["reservation_id"]
         # Simulate another candidate mutating the portfolio between the
         # caller's previous snapshot and cleanup.
         snap = controller.snapshot(now_ms=101)
-        self.reserve(controller, "r2", "mint-b", version=snap["portfolio_version"], now=101)
+        second = self.reserve(controller, "r2", "mint-b",
+                               version=snap["portfolio_version"], now=101)
+        self.assertEqual(second["status"], "pass")
         released = controller.release(
             reservation_id=rid, expected_version=None, now_ms=102,
         )
