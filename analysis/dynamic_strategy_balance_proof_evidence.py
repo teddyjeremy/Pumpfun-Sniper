@@ -35,7 +35,7 @@ def _pubkey(value):
         if digit < 0:
             return False
         number = number * 58 + digit
-    decoded = (b"\\x00" * (len(value) - len(value.lstrip("1")))
+    decoded = (b"\x00" * (len(value) - len(value.lstrip("1")))
                + (number.to_bytes((number.bit_length() + 7) // 8, "big")
                   if number else b""))
     return len(decoded) == 32
