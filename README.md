@@ -726,3 +726,8 @@ Transaction mode uses exact signature fees or nearest-rank p90 from at least fiv
 PR [#23](https://github.com/teddyjeremy/Pumpfun-Sniper/pull/23) fixes a replay execution issue: multiple same-mint TradeEvents from one Solana transaction are now treated as one executable reserve state, using the transaction's final state. This applies to entry quotes, stop/target observations, and successor exit fills. The original entry candidate source line is retained separately for auditability.
 
 Validation [52140598323](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/52140598323) passed, including the full Python test discovery and Node parser tests. This is a correctness fix, not evidence of improved strategy profitability. No historical replay was reinterpreted or promoted as a result.
+
+
+## Cross-repository audit and complete trader system — 2026-12-30
+
+The consolidated research audit, repository-history inventory, cross-project experiment findings, deterministic dynamic strategy, hard evidence gates, exit framework and next 30-minute-per-coin paper data protocol are documented in [CROSS_REPO_FORENSIC_AUDIT_AND_DYNAMIC_TRADER_SYSTEM_2026-12-30.md](research/CROSS_REPO_FORENSIC_AUDIT_AND_DYNAMIC_TRADER_SYSTEM_2026-12-30.md). This is a research synthesis, not a profitability claim or live-trading authorization. The existing fail-closed estimator approval boundary remains in force.
