@@ -9,6 +9,29 @@ import re
 POSITION_EVENT_SCHEMA = "pumpfun-position-event-evidence-v1"
 APPROVED_POSITION_EVENT_PROVIDERS = {}
 
+# Balance reconciliation supports the canonical SPL Token and Token-2022
+# programs. Provider approval remains a separate explicit gate.
+SUPPORTED_TOKEN_PROGRAM_IDS = {
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+}
+_BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _valid_pubkey(value):
+    if not isinstance(value, str) or not value or len(value) > 44:
+        return False
+    number = 0
+    for char in value:
+        digit = _BASE58_ALPHABET.find(char)
+        if digit < 0:
+            return False
+        number = number * 58 + digit
+    decoded = (b"\\x00" * (len(value) - len(value.lstrip("1")))
+               + (number.to_bytes((number.bit_length() + 7) // 8, "big")
+                  if number else b""))
+    return len(decoded) == 32
+
 
 def _exact_uint(value, *, positive=False):
     return (isinstance(value, int) and not isinstance(value, bool)
@@ -89,6 +112,7 @@ def validate_position_accounting_event(evidence, expected, *, now_ms):
         "provider_id", "provider_version", "validation_id",
         "validation_report_sha256", "event_id", "signature",
         "position_id", "mint", "quote_mint", "commitment",
+        "token_owner", "token_program_id",
     )
     for key in text_fields:
         if not isinstance(evidence.get(key), str) or not evidence[key].strip():
@@ -114,9 +138,13 @@ def validate_position_accounting_event(evidence, expected, *, now_ms):
             or evidence["expires_at_ms"] < evidence["observed_at_ms"]):
         return {"status": "abstain", "reason": "accounting_event_stale_or_future"}
 
-    for key in ("position_id", "mint", "quote_mint"):
+    for key in ("position_id", "mint", "quote_mint", "token_owner", "token_program_id"):
         if evidence.get(key) != expected.get(key):
             return {"status": "abstain", "reason": "accounting_event_position_binding_mismatch"}
+    if not _valid_pubkey(evidence["token_owner"]):
+        return {"status": "abstain", "reason": "accounting_event_token_owner_invalid"}
+    if evidence["token_program_id"] not in SUPPORTED_TOKEN_PROGRAM_IDS:
+        return {"status": "abstain", "reason": "accounting_event_token_program_unsupported"}
     route = evidence.get("route_program_ids")
     if (not isinstance(route, list) or not route
             or any(not isinstance(item, str) or not item.strip() for item in route)
