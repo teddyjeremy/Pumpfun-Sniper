@@ -7,8 +7,8 @@ fail-closed integrity gates plus explicit utility comparisons.
 
 import math
 
-SCHEMA_VERSION = "pumpfun-dynamic-decision-v1"
-POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v1"
+SCHEMA_VERSION = "pumpfun-dynamic-decision-v2"
+POLICY_VERSION = "pumpfun-dynamic-policy-skeleton-v2"
 
 ENTRY_ACTIONS = {"enter", "monitor", "abstain", "reject"}
 EXIT_ACTIONS = {"exit", "hold", "abstain", "no_position"}
@@ -84,6 +84,72 @@ def evaluate_exit(*, position_open, emergency_invalidation,
                             "continuation_utility_lcb": continuation})
 
 
+def validate_wallet_intelligence_snapshot(snapshot, *, mint,
+                                         observed_at_ms, observed_slot):
+    """Validate causal wallet context while preserving unknowns as null, never zero."""
+    errors = []
+    if not isinstance(snapshot, dict):
+        return ["wallet_intelligence_snapshot_invalid"]
+    if snapshot.get("schema_version") != "pumpfun-wallet-intelligence-v1":
+        errors.append("wallet_intelligence_schema_invalid")
+    if snapshot.get("mint") != mint:
+        errors.append("wallet_intelligence_mint_mismatch")
+    as_of_ms = snapshot.get("as_of_ms")
+    as_of_slot = snapshot.get("as_of_slot")
+    if (not isinstance(as_of_ms, int) or isinstance(as_of_ms, bool)
+            or not isinstance(observed_at_ms, int) or isinstance(observed_at_ms, bool)
+            or as_of_ms < 0 or as_of_ms > observed_at_ms):
+        errors.append("wallet_intelligence_not_point_in_time")
+    if (not isinstance(as_of_slot, int) or isinstance(as_of_slot, bool)
+            or not isinstance(observed_slot, int) or isinstance(observed_slot, bool)
+            or as_of_slot < 0 or as_of_slot > observed_slot):
+        errors.append("wallet_intelligence_slot_not_point_in_time")
+    for field in ("source_manifest_sha256", "wallet_set_sha256"):
+        value = snapshot.get(field)
+        if (not isinstance(value, str) or len(value) != 64
+                or any(char not in "0123456789abcdef" for char in value)):
+            errors.append("wallet_intelligence_" + field + "_invalid")
+    features = snapshot.get("features")
+    coverage = snapshot.get("coverage")
+    if not isinstance(features, dict):
+        errors.append("wallet_intelligence_features_invalid")
+        features = {}
+    if not isinstance(coverage, dict):
+        errors.append("wallet_intelligence_coverage_invalid")
+        coverage = {}
+    count_features = {
+        "creator_prior_launch_count", "linked_creator_wallet_count",
+        "wallet_graph_cluster_count",
+    }
+    share_features = {
+        "creator_sell_pressure_ratio", "early_wallet_concentration",
+        "top_buyer_share", "known_sniper_buy_share", "fresh_wallet_buy_share",
+        "repeat_wallet_buy_share", "cross_mint_history_coverage",
+    }
+    required = count_features | share_features | {"creator_net_sell_sol"}
+    for name in sorted(required):
+        if name not in features or name not in coverage:
+            errors.append("wallet_intelligence_feature_or_coverage_missing:" + name)
+            continue
+        status = coverage[name]
+        value = features[name]
+        if status not in ("complete", "partial", "unknown"):
+            errors.append("wallet_intelligence_coverage_status_invalid:" + name)
+        elif status != "complete":
+            if value is not None:
+                errors.append("unverified_wallet_feature_must_be_null:" + name)
+            continue
+        elif name in count_features:
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                errors.append("wallet_intelligence_count_invalid:" + name)
+        elif name in share_features:
+            if not _number(value) or not 0.0 <= float(value) <= 1.0:
+                errors.append("wallet_intelligence_share_invalid:" + name)
+        elif name == "creator_net_sell_sol" and not _number(value):
+            errors.append("wallet_intelligence_net_sell_invalid")
+    return errors
+
+
 def validate_decision_event(record):
     """Validate the minimum provenance and causal contract for one decision row."""
     errors = []
@@ -94,7 +160,7 @@ def validate_decision_event(record):
     for field in ("event_id", "mint", "policy_version", "observed_at_ms",
                   "observed_slot", "chain_component_id", "chain_position",
                   "decision", "feature_snapshot", "security", "market_state",
-                  "execution", "portfolio", "lineage"):
+                  "wallet_intelligence", "execution", "portfolio", "lineage"):
         if field not in record:
             errors.append(f"{field}_missing")
     if not isinstance(record.get("event_id"), str) or not record.get("event_id"):
@@ -121,10 +187,15 @@ def validate_decision_event(record):
             errors.append("feature_values_invalid")
         if not isinstance(feature.get("coverage"), dict):
             errors.append("feature_coverage_invalid")
-    for field in ("security", "market_state", "execution", "portfolio",
-                  "decision", "lineage"):
+    for field in ("security", "market_state", "wallet_intelligence",
+                  "execution", "portfolio", "decision", "lineage"):
         if not isinstance(record.get(field), dict):
             errors.append(f"{field}_invalid")
+    errors.extend(validate_wallet_intelligence_snapshot(
+        record.get("wallet_intelligence"), mint=record.get("mint"),
+        observed_at_ms=record.get("observed_at_ms"),
+        observed_slot=record.get("observed_slot"),
+    ))
     decision = record.get("decision")
     if isinstance(decision, dict):
         action = decision.get("action")
