@@ -1295,6 +1295,34 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
                     expected_version=6)
             ledger.close()
 
+    def test_recovery_rejects_manifest_expired_before_closure_time(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, _ = self.prepare_zero_balance_position(ledger)
+            ledger.close_position_with_balance_proof(
+                position_id=position_id, manifest_id="manifest-1",
+                reconciliation_id="balance-proof-zero", now_ms=1500,
+                expected_version=5)
+            row = ledger._connection.execute(
+                "SELECT manifest_json FROM position_manifests WHERE manifest_id=?",
+                ("manifest-1",)).fetchone()
+            payload = json.loads(row["manifest_json"])
+            payload["expires_at_ms"] = 1400
+            canonical = manifest_contract.canonical_json(payload)
+            digest = hashlib.sha256(canonical.encode()).hexdigest()
+            ledger._connection.execute(
+                "UPDATE position_manifests SET manifest_json=?,manifest_sha256=? WHERE manifest_id=?",
+                (canonical, digest, "manifest-1"))
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertTrue(any(
+                item["evidence"] == "position_closure"
+                and "manifest_invalid_at_closure" in item["reason"]
+                for item in recovered["evidence_abstentions"]))
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            ledger.close()
+
     def test_closure_rejects_nonzero_accepted_balance_proof(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
