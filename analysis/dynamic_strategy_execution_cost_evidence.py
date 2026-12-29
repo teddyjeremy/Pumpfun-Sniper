@@ -18,6 +18,17 @@ LAMPORT_FIELDS = {
     "network_fee_entry_lamports", "network_fee_exit_lamports",
 }
 MAX_U64 = (1 << 64) - 1
+ALLOWED_SOURCE_KINDS = {
+    "protocol_fee_bps": {"protocol_fee_schedule"},
+    "creator_fee_bps": {"creator_fee_schedule"},
+    "entry_impact_bps": {"executable_quote"},
+    "exit_impact_bps": {"executable_quote"},
+    "entry_slippage_bps": {"executable_quote"},
+    "exit_slippage_bps": {"executable_quote"},
+    "delay_adverse_bps": {"latency_model", "measured_execution"},
+    "network_fee_entry_lamports": {"network_fee_quote", "fee_market_estimate"},
+    "network_fee_exit_lamports": {"network_fee_quote", "fee_market_estimate"},
+}
 
 
 def _aware(value):
@@ -99,7 +110,7 @@ def validate_execution_cost_evidence(evidence, utility_inputs, expected_context)
         source = sources[field]
         if not isinstance(source, dict):
             return {"status": "unknown", "reason": "execution_cost_source_record_missing"}
-        if (not isinstance(source.get("source_kind"), str) or not source["source_kind"]
+        if (source.get("source_kind") not in ALLOWED_SOURCE_KINDS[field]
                 or not isinstance(source.get("source_ref"), str) or not source["source_ref"]
                 or source.get("value") != actual):
             return {"status": "unknown", "reason": "execution_cost_source_record_invalid"}
