@@ -240,7 +240,7 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(row["decision_event_fee_diagnostics"]["decision_event_transaction_fee_lamports"],
                              5000)
             self.assertIsNone(row["decision_event_fee_diagnostics"]["round_trip_network_fee_lamports"])
-            self.assertEqual(result["decision_event_fee_diagnostics_status_counts"],
+            self.assertEqual(result["decision_event_fee_status_counts"],
                              {"decision_event_fee_available": 1})
 
     def test_run_audit_does_not_join_nearby_or_mismatched_trade_event(self):
