@@ -54,3 +54,32 @@ idempotent retries and payload conflicts, portfolio identity isolation,
 duplicate mint protection, per-position and aggregate stake limits, expiry,
 release, commit, and close transitions. The tests are offline and use no RPC,
 wallet signing, or external data collection.
+
+
+## Walk-forward adapter integration (2026-12-29)
+
+The adapter now exposes `evaluate_snapshot_entry_with_reservation`. It obtains
+a fresh controller snapshot, atomically reserves the candidate's exact mint and
+stake, and then evaluates the entry contract. The caller's reservation ID is
+never trusted: the adapter writes the ID returned by the controller and the
+gate validator independently calls `inspect_reservation` to verify the live
+record, portfolio identity, mint, stake, status, and current portfolio version.
+
+The ordinary `evaluate_snapshot_entry` path now abstains unless a controller
+is supplied and the evidence references a live reservation verified by that
+controller. This closes the former gap where a non-empty caller-supplied
+`portfolio_reservation_id` plus `capacity_available=true` could pass the
+adapter's structural checks.
+
+If the candidate fails any later gate, the adapter releases the reservation.
+If the decision is `enter`, it returns `reserved_not_committed`; it does not
+pretend a position was opened. A separate verified fill/position event must
+call `commit`, and a verified close event must call `close_position`.
+The gate-provider registry remains empty, so real candidates still abstain
+until all independent providers are reviewed and explicitly approved.
+
+Adapter tests now cover arbitrary reservation IDs, verified reservation
+binding, failed allocation, and release after a non-positive net-utility
+decision. Full source/reconstruction validation passed **443 tests** on PR
+workflow run 52464315463. Archived Run13 replay steps were skipped; no new RPC
+collection, Session6 access, signing, or live trading occurred.
