@@ -239,6 +239,8 @@ def evaluate_snapshot_entry_with_reservation(
     reservation = reservation_controller.reserve(
         portfolio_id=reservation_controller.portfolio_id,
         request_id=request_id, mint=mint, stake_lamports=stake_lamports,
+        quote_mint=execution.get("quote_mint"),
+        route_program_ids=execution.get("route_program_ids"),
         expected_version=snapshot["portfolio_version"],
         now_ms=now_ms, ttl_ms=ttl_ms,
     )
