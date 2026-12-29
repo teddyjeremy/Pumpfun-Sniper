@@ -1,6 +1,8 @@
 import concurrent.futures
 import unittest
+from unittest.mock import patch
 
+from analysis import dynamic_strategy_position_event_evidence as event_evidence
 from analysis.dynamic_strategy_portfolio_reservations import (
     PortfolioReservationController,
 )
@@ -22,8 +24,32 @@ class PortfolioReservationTests(unittest.TestCase):
             version = controller.snapshot(now_ms=now)["portfolio_version"]
         return controller.reserve(
             portfolio_id="paper-portfolio", request_id=request_id, mint=mint,
-            stake_lamports=stake, expected_version=version, now_ms=now, ttl_ms=50,
+            stake_lamports=stake, quote_mint="So111", route_program_ids=["Router111", "Pool111"],
+            expected_version=version, now_ms=now, ttl_ms=50,
         )
+
+    def lifecycle_evidence(self, *, event_type, reservation_id, mint="mint-a",
+                           stake=40, event_id="event-1", now=102):
+        return {
+            "schema_version": "pumpfun-position-event-evidence-v1",
+            "event_type": event_type, "status": "confirmed",
+            "provider_id": "fixture-position-provider", "provider_version": "1",
+            "validation_id": "position-validation", "validation_report_sha256": "d" * 64,
+            "event_id": event_id, "signature": "Signature111",
+            "reservation_id": reservation_id, "mint": mint, "stake_lamports": stake,
+            "quote_mint": "So111", "route_program_ids": ["Router111", "Pool111"],
+            "slot": 123, "observed_at_ms": now - 1, "expires_at_ms": now + 100,
+            "token_amount_raw": 900 if event_type == "fill_confirmed" else None,
+            "output_amount_raw": 800 if event_type == "position_closed" else None,
+        }
+
+    def approved_position_provider(self):
+        return patch.dict(event_evidence.APPROVED_POSITION_EVENT_PROVIDERS, {
+            ("fixture-position-provider", "1"): {
+                "validation_id": "position-validation",
+                "validation_report_sha256": "d" * 64,
+            }
+        })
 
     def test_reservation_consumes_capacity_and_commit_moves_it_to_position(self):
         controller = self.make_controller()
@@ -32,10 +58,13 @@ class PortfolioReservationTests(unittest.TestCase):
         reservation_id = result["reservation"]["reservation_id"]
         snap = controller.snapshot(now_ms=101)
         self.assertEqual(snap["reserved_count"], 1)
-        committed = controller.commit(
-            reservation_id=reservation_id,
-            expected_version=snap["portfolio_version"], now_ms=102,
-        )
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                        reservation_id=reservation_id)
+        with self.approved_position_provider():
+            committed = controller.commit(
+                reservation_id=reservation_id, fill_evidence=fill,
+                expected_version=snap["portfolio_version"], now_ms=102,
+            )
         self.assertEqual(committed["status"], "pass")
         snap = controller.snapshot(now_ms=103)
         self.assertEqual(snap["reserved_count"], 0)
@@ -55,7 +84,8 @@ class PortfolioReservationTests(unittest.TestCase):
         controller = self.make_controller()
         result = controller.reserve(
             portfolio_id="different-portfolio", request_id="r1", mint="mint-a",
-            stake_lamports=10, expected_version=0, now_ms=100, ttl_ms=50,
+            stake_lamports=10, quote_mint="So111", route_program_ids=["Router111"],
+            expected_version=0, now_ms=100, ttl_ms=50,
         )
         self.assertEqual(result["reason"], "portfolio_identity_mismatch")
 
@@ -85,7 +115,8 @@ class PortfolioReservationTests(unittest.TestCase):
         def attempt(i):
             return controller.reserve(
                 portfolio_id="paper-portfolio", request_id=f"r{i}",
-                mint=f"mint-{i}", stake_lamports=40,
+                mint=f"mint-{i}", stake_lamports=40, quote_mint="So111",
+                route_program_ids=["Router111", "Pool111"],
                 expected_version=version, now_ms=100, ttl_ms=50,
             )
 
@@ -149,14 +180,54 @@ class PortfolioReservationTests(unittest.TestCase):
         first = self.reserve(controller, "r1", "mint-a")
         rid = first["reservation"]["reservation_id"]
         snap = controller.snapshot(now_ms=101)
-        controller.commit(reservation_id=rid,
-                          expected_version=snap["portfolio_version"], now_ms=102)
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                        reservation_id=rid, now=102)
+        with self.approved_position_provider():
+            controller.commit(reservation_id=rid, fill_evidence=fill,
+                              expected_version=snap["portfolio_version"], now_ms=102)
         snap = controller.snapshot(now_ms=103)
-        closed = controller.close_position(
-            position_id=rid, expected_version=snap["portfolio_version"], now_ms=104,
-        )
+        close = self.lifecycle_evidence(event_type="position_closed",
+                                        reservation_id=rid, event_id="close-1", now=104)
+        with self.approved_position_provider():
+            closed = controller.close_position(
+                position_id=rid, close_evidence=close,
+                expected_version=snap["portfolio_version"], now_ms=104,
+            )
         self.assertEqual(closed["status"], "pass")
         self.assertEqual(controller.snapshot(now_ms=105)["open_count"], 0)
+
+    def test_commit_abstains_without_approved_fill_evidence(self):
+        controller = self.make_controller()
+        reserved = self.reserve(controller, "r1", "mint-a")
+        rid = reserved["reservation"]["reservation_id"]
+        snap = controller.snapshot(now_ms=101)
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                        reservation_id=rid, now=102)
+        result = controller.commit(reservation_id=rid, fill_evidence=fill,
+                                   expected_version=snap["portfolio_version"], now_ms=102)
+        self.assertEqual(result["reason"], "position_event_provider_not_approved")
+        self.assertEqual(controller.snapshot(now_ms=102)["reserved_count"], 1)
+        self.assertEqual(controller.snapshot(now_ms=102)["position_count"], 0)
+
+    def test_close_abstains_without_approved_close_evidence(self):
+        controller = self.make_controller()
+        reserved = self.reserve(controller, "r1", "mint-a")
+        rid = reserved["reservation"]["reservation_id"]
+        snap = controller.snapshot(now_ms=101)
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                        reservation_id=rid, now=102)
+        with self.approved_position_provider():
+            controller.commit(reservation_id=rid, fill_evidence=fill,
+                              expected_version=snap["portfolio_version"], now_ms=102)
+        snap = controller.snapshot(now_ms=103)
+        close = self.lifecycle_evidence(event_type="position_closed",
+                                        reservation_id=rid, now=104)
+        result = controller.close_position(
+            position_id=rid, close_evidence=close,
+            expected_version=snap["portfolio_version"], now_ms=104,
+        )
+        self.assertEqual(result["reason"], "position_event_provider_not_approved")
+        self.assertEqual(controller.snapshot(now_ms=104)["position_count"], 1)
 
     def test_invalid_numeric_inputs_reject_bool_float_and_negative(self):
         for bad in (True, 1.0, -1, "1"):
