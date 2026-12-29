@@ -138,13 +138,16 @@ def compute_raw_features(decision, history):
             wallet_buys[row["user"]] += row["amount_lamports"]
     total_buy = sum(wallet_buys.values(), Decimal(0))
     effective = (float(total_buy * total_buy /
-                       sum((amount * amount for amount in wallet_buys.values()), Decimal(1)))
+                       sum((amount * amount for amount in wallet_buys.values()), Decimal(0)))
                  if total_buy > 0 else None)
     price_rows = [row for row in prefix
                   if as_of_ms - 5000 < row["time_ms"] <= as_of_ms
                   and row["position"] < current["position"]]
-    price_impact = (float(current["price"] / price_rows[0]["price"] - Decimal(1))
-                    if price_rows else None)
+    current_price = as_decimal(current["price"])
+    baseline_price = as_decimal(price_rows[0]["price"]) if price_rows else None
+    price_impact = (float(current_price / baseline_price - Decimal(1))
+                    if current_price is not None and baseline_price is not None
+                    and baseline_price > 0 else None)
     values = {
         "net_buy_depth": float((buy5 - sell5) / reserve),
         "buy_acceleration": float((buy2 - buy_prev2) / reserve / Decimal(2)),
