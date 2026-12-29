@@ -215,5 +215,53 @@ class IntegratedArchiveReadinessAuditTests(unittest.TestCase):
             self.assertEqual(result["security_source_diagnostics_status_counts"],
                              {"rejected_future_evidence": 1})
 
+
+    def test_run_audit_joins_exact_entry_trade_fee_and_counts_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mint = "Mint111111111111111111111111111111111"
+            decisions, wallets = root / "decisions.jsonl", root / "wallets.jsonl"
+            trades, output, summary = root / "trades.jsonl", root / "audit.jsonl", root / "summary.json"
+            decisions.write_text(json.dumps({
+                "decision_id": "d1", "mint": mint, "as_of_slot": 100,
+                "as_of_signature": "sig1", "as_of_instruction_index": 2,
+                "as_of_inner_instruction_index": 0, "features": {}}) + "\n")
+            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\n")
+            trades.write_text(json.dumps({
+                "mint": mint, "signature": "sig1", "instruction_index": 2,
+                "inner_instruction_index": 0, "slot": 100,
+                "transaction_fee_lamports": 5000,
+                "schema_version": "pumpfun-trade-event-v1"}) + "\n")
+            result = run_audit(decisions, wallets, output, summary,
+                               trade_events_path=trades)
+            row = json.loads(output.read_text().strip())
+            self.assertEqual(row["execution_source_diagnostics"]["status"],
+                             "entry_fee_available")
+            self.assertEqual(row["execution_source_diagnostics"]["entry_transaction_fee_lamports"],
+                             5000)
+            self.assertIsNone(row["execution_source_diagnostics"]["round_trip_network_fee_lamports"])
+            self.assertEqual(result["execution_source_diagnostics_status_counts"],
+                             {"entry_fee_available": 1})
+
+    def test_run_audit_does_not_join_nearby_or_mismatched_trade_event(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mint = "Mint111111111111111111111111111111111"
+            decisions, wallets = root / "decisions.jsonl", root / "wallets.jsonl"
+            trades, output, summary = root / "trades.jsonl", root / "audit.jsonl", root / "summary.json"
+            decisions.write_text(json.dumps({
+                "decision_id": "d1", "mint": mint, "as_of_slot": 100,
+                "as_of_signature": "sig1", "as_of_instruction_index": 2,
+                "as_of_inner_instruction_index": 0, "features": {}}) + "\n")
+            wallets.write_text(json.dumps({"decision_id": "d1"}) + "\n")
+            trades.write_text(json.dumps({
+                "mint": mint, "signature": "sig1", "instruction_index": 2,
+                "inner_instruction_index": 1, "slot": 100,
+                "transaction_fee_lamports": 5000}) + "\n")
+            run_audit(decisions, wallets, output, summary, trade_events_path=trades)
+            row = json.loads(output.read_text().strip())
+            self.assertEqual(row["execution_source_diagnostics"]["reason_codes"],
+                             ["exact_entry_trade_event_missing"])
+
 if __name__ == "__main__":
     unittest.main()
