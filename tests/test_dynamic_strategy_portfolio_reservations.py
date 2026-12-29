@@ -215,6 +215,66 @@ class PortfolioReservationTests(unittest.TestCase):
         self.assertEqual(closed["status"], "pass")
         self.assertEqual(controller.snapshot(now_ms=105)["open_count"], 0)
 
+    def test_fill_retry_requires_identical_complete_event_payload(self):
+        controller = self.make_controller()
+        reserved = self.reserve(controller, "r1", "mint-a")
+        rid = reserved["reservation"]["reservation_id"]
+        snap = controller.snapshot(now_ms=101)
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                       reservation_id=rid, event_id="fill-exact")
+        with self.approved_position_provider():
+            committed = controller.commit(
+                reservation_id=rid, fill_evidence=fill,
+                expected_version=snap["portfolio_version"], now_ms=102,
+            )
+            self.assertEqual(committed["status"], "pass")
+            exact_retry = controller.commit(
+                reservation_id=rid, fill_evidence=dict(fill),
+                expected_version=controller.version, now_ms=103,
+            )
+            self.assertEqual(exact_retry["reason"], "fill_commit_already_applied")
+            altered = dict(fill, signature="DifferentSignature111")
+            conflict = controller.commit(
+                reservation_id=rid, fill_evidence=altered,
+                expected_version=controller.version, now_ms=103,
+            )
+        self.assertEqual(conflict["status"], "abstain")
+        self.assertEqual(conflict["reason"], "fill_retry_payload_conflict")
+        self.assertEqual(controller.snapshot(now_ms=104)["position_count"], 1)
+
+    def test_close_retry_requires_identical_complete_event_payload(self):
+        controller = self.make_controller()
+        reserved = self.reserve(controller, "r1", "mint-a")
+        rid = reserved["reservation"]["reservation_id"]
+        snap = controller.snapshot(now_ms=101)
+        fill = self.lifecycle_evidence(event_type="fill_confirmed",
+                                       reservation_id=rid, event_id="fill-close-test")
+        with self.approved_position_provider():
+            controller.commit(reservation_id=rid, fill_evidence=fill,
+                              expected_version=snap["portfolio_version"], now_ms=102)
+        snap = controller.snapshot(now_ms=103)
+        close = self.lifecycle_evidence(event_type="position_closed",
+                                        reservation_id=rid, event_id="close-exact", now=104)
+        with self.approved_position_provider():
+            closed = controller.close_position(
+                position_id=rid, close_evidence=close,
+                expected_version=snap["portfolio_version"], now_ms=104,
+            )
+            self.assertEqual(closed["status"], "pass")
+            exact_retry = controller.close_position(
+                position_id=rid, close_evidence=dict(close),
+                expected_version=controller.version, now_ms=105,
+            )
+            self.assertEqual(exact_retry["reason"], "position_close_already_applied")
+            altered = dict(close, output_amount_raw=801)
+            conflict = controller.close_position(
+                position_id=rid, close_evidence=altered,
+                expected_version=controller.version, now_ms=105,
+            )
+        self.assertEqual(conflict["status"], "abstain")
+        self.assertEqual(conflict["reason"], "close_retry_payload_conflict")
+        self.assertEqual(controller.snapshot(now_ms=106)["position_count"], 0)
+
     def test_commit_abstains_without_approved_fill_evidence(self):
         controller = self.make_controller()
         reserved = self.reserve(controller, "r1", "mint-a")
