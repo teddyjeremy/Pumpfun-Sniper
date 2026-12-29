@@ -21,6 +21,8 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             "position_id": "position-a",
             "mint": "mint-a",
             "quote_mint": "So111",
+            "token_owner": "11111111111111111111111111111111",
+            "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
             "route_program_ids": ["Router111", "Pool111"],
         }
         self.approval = {
@@ -70,6 +72,8 @@ class DurablePositionEventJournalTests(unittest.TestCase):
             "position_id": "position-a",
             "mint": "mint-a",
             "quote_mint": "So111",
+            "token_owner": "11111111111111111111111111111111",
+            "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
             "route_program_ids": ["Router111", "Pool111"],
             "slot": slot,
             "transaction_index": 0,
