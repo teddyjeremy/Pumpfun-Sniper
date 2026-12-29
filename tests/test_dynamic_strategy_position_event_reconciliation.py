@@ -157,6 +157,8 @@ class PositionEventReconciliationTests(unittest.TestCase):
     def test_evidence_wrapper_aborts_entire_batch_on_unapproved_event(self):
         expected = {"position_id": "position-a", "mint": "mint-a",
                     "quote_mint": "So111",
+                    "token_owner": "11111111111111111111111111111111",
+                    "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
                     "route_program_ids": ["Router111", "Pool111"]}
         events = [
             self.accounting_evidence("fill-a", "fill", slot=10),
@@ -172,6 +174,8 @@ class PositionEventReconciliationTests(unittest.TestCase):
     def test_evidence_wrapper_rejects_noncanonical_coordinate_type(self):
         expected = {"position_id": "position-a", "mint": "mint-a",
                     "quote_mint": "So111",
+                    "token_owner": "11111111111111111111111111111111",
+                    "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
                     "route_program_ids": ["Router111", "Pool111"]}
         event = self.accounting_evidence("fill-a", "fill", slot=10)
         event["transaction_index"] = True
@@ -186,6 +190,8 @@ class PositionEventReconciliationTests(unittest.TestCase):
     def test_evidence_wrapper_rejects_nonfinalized_commitment(self):
         expected = {"position_id": "position-a", "mint": "mint-a",
                     "quote_mint": "So111",
+                    "token_owner": "11111111111111111111111111111111",
+                    "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
                     "route_program_ids": ["Router111", "Pool111"]}
         event = self.accounting_evidence("fill-a", "fill", slot=10)
         event["commitment"] = "confirmed"
