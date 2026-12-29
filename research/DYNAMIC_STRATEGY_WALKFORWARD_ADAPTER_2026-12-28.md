@@ -69,3 +69,8 @@ Added `analysis/dynamic_strategy_execution_cost_evidence.py` and integrated it i
 The adapter additionally checks a code-controlled provider approval registry. `APPROVED_EXECUTION_COST_PROVIDERS` is intentionally empty. Therefore no caller-supplied envelope, even a structurally complete fixture, can authorize utility evaluation unless a provider/version and validation report are independently reviewed and explicitly registered in code. Synthetic unit tests temporarily patch the registry only to exercise the positive structural path; this is not production approval.
 
 This is a provenance contract, not a quote engine or proof that a cited source is truthful. The current repository does not yet produce these per-field cost records from actual executable quotes or independently measured transaction outcomes. In particular, network/priority fees, route impact, slippage, adverse delay, protocol/creator fees, and uncertainty still require source-specific measurement and independent validation. The gate remains fail-closed until those pipelines exist.
+
+
+### Uncertainty provenance is included in the same gate
+
+The field-level evidence contract also covers `uncertainty_sd_bps`, not just fees and execution frictions. It requires an explicit `uncertainty_calibration` source record bound to the exact numeric uncertainty input. This prevents an arbitrary caller-supplied uncertainty value from being treated as a calibrated standard deviation. The current model's uncertainty is not calibrated, and no provider is approved; this field therefore remains a hard abstention until independently validated.
