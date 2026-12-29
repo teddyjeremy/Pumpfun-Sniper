@@ -61,6 +61,29 @@ class IntegratedArchivePolicyAdapterTests(unittest.TestCase):
             self.assertEqual(mapped["market_features"]["quote_reserve_raw"]["value"],"222")
             self.assertEqual(result["counts"]["chain_state_joined"],1)
 
+    def test_wallet_source_diagnostics_preserve_raw_fields_and_nulls(self):
+        decision={"decision_id":"d-wallet","mint":"m","features":{}}
+        wallet={"schema_version":"pumpfun-wallet-asof-context-v1",
+                "status":"pass","history_basis":"strictly_lower_slot_only",
+                "same_slot_activity":"excluded_order_ambiguous",
+                "external_wallet_count":4,"indexed_external_wallet_count":3,
+                "wallet_prior_history_coverage":0.5,
+                "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets":None,
+                "launch_creator_prior_launch_count":2,
+                "limitations":["no history is not proof of new wallet"]}
+        names={"decisions":"decisions.jsonl","wallets":"wallets.jsonl",
+               "chain_states":"states.jsonl","trade_events":"trades.jsonl",
+               "launches":"launches.jsonl","microstructure":"micro.jsonl"}
+        row=build_record(decision,1,(7,wallet),None,None,None,None,names)
+        diagnostics=row["wallet_source_diagnostics"]
+        self.assertEqual(diagnostics["external_wallet_count"]["value"],4)
+        self.assertEqual(diagnostics["indexed_external_wallet_count"]["value"],3)
+        self.assertIsNone(diagnostics[
+            "share_prior_other_mint_sell_heavy_among_cross_mint_history_wallets"]["value"])
+        self.assertEqual(row["wallet_source_metadata"]["history_basis"],
+                         "strictly_lower_slot_only")
+        self.assertEqual(row["wallet_features"]["creator_prior_launch_count"]["value"],2)
+
     def test_missing_join_rows_remain_unknown(self):
         row=build_record({"decision_id":"d2","mint":"m","features":{}},1,
                          None,None,None,None,None,
