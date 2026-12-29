@@ -140,6 +140,23 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         values.update(overrides)
         return values
 
+
+    def exit_quote_kwargs(self, **quote_overrides):
+        quote = {
+            "schema_version": "pumpfun-exit-quote-evidence-v1",
+            "mint": "mint1", "position_id": "position-1",
+            "as_of_ms": 5000, "as_of_slot": 100,
+            "quote_id": "exit-quote-1",
+            "source_manifest_sha256": "f" * 64,
+            "quote_basis": "executable_quote_replay",
+            "exit_now_net_value_bps": 10.0,
+        }
+        quote.update(quote_overrides)
+        return {
+            "mint": "mint1", "position_id": "position-1",
+            "observed_slot": 100, "exit_quote_evidence": quote,
+        }
+
     def test_estimator_registry_is_empty_by_default_and_unapproved_estimator_abstains(self):
         with patch.dict(APPROVED_NET_UTILITY_ESTIMATORS, {}, clear=True):
             result = validate_net_utility_evidence(
@@ -262,6 +279,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             decision_as_of_ms=5000, minimum_holdout_mints=30,
             position_open=True, emergency_invalidation=False,
             executable_exit_status="pass", exit_now_net_value=0.001,
+            **self.exit_quote_kwargs(),
         )
         self.assertEqual(result["action"], "exit")
 
@@ -272,6 +290,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             decision_as_of_ms=5000, minimum_holdout_mints=30,
             position_open=True, emergency_invalidation=False,
             executable_exit_status="pass", exit_now_net_value=0.001,
+            **self.exit_quote_kwargs(),
         )
         self.assertEqual(result["action"], "abstain")
 
@@ -354,6 +373,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             minimum_holdout_mints=30,
             position_open=True, emergency_invalidation=True,
             executable_exit_status="pass", exit_now_net_value=None,
+            **self.exit_quote_kwargs(),
         )
         self.assertEqual(result["action"], "exit")
         result = evaluate_exit_with_evidence(
@@ -361,6 +381,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             minimum_holdout_mints=30,
             position_open=True, emergency_invalidation=True,
             executable_exit_status="missing", exit_now_net_value=None,
+            **self.exit_quote_kwargs(as_of_ms=4999),
         )
         self.assertEqual(result["action"], "abstain")
 
@@ -371,6 +392,7 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
             decision_as_of_ms=5000, minimum_holdout_mints=30,
             position_open=True, emergency_invalidation=False,
             executable_exit_status="pass", exit_now_net_value=0.001,
+            **self.exit_quote_kwargs(),
         )
         self.assertEqual(result["action"], "hold")
 
