@@ -32,6 +32,7 @@ def fixture():
                 "creator_fee_schedule" if field == "creator_fee_bps" else
                 "executable_quote" if "impact" in field or "slippage" in field else
                 "latency_model" if field == "delay_adverse_bps" else
+                "uncertainty_calibration" if field == "uncertainty_sd_bps" else
                 "network_fee_quote"
             ),
             "source_ref": f"source-{field}",
