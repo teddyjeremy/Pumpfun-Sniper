@@ -223,7 +223,7 @@ The partial accounting prototype now has a separate evidence validator,
 `validate_position_accounting_event`, and a batch entry point,
 `reconcile_position_accounting_evidence`. Each normalized partial fill/close
 must carry approved provider/version and validation lineage, exact position/mint/
-quote/route bindings, a signature, nonnegative u64 execution coordinates
+quote/route bindings, a signature, explicit finalized commitment, nonnegative u64 execution coordinates
 (slot, transaction index, instruction index, inner-instruction index, event
 index), positive u64 token and quote amounts, and a current observation window.
 The batch aborts on the first invalid or unapproved event; it never returns a
