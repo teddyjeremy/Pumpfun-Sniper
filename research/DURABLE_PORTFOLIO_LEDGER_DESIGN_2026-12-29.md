@@ -186,3 +186,24 @@ The existing in-process controller can remain as a reference contract during imp
 - No provider auto-approval or synthetic provider use outside tests.
 - No live trading, wallet signing, transfers, or production deployment.
 - No claim of distributed replication or multi-host consensus; SQLite is a single-node durable store.
+
+
+## Implementation checkpoint 1: schema and read-only recovery
+
+Implemented in:
+- `analysis/dynamic_strategy_durable_portfolio_ledger.py`
+- `tests/test_dynamic_strategy_durable_portfolio_ledger.py`
+
+The first foundation now:
+- creates a versioned SQLite schema for portfolio state, reservations, positions, provider-scoped event claims, position events, manifests and reconciliations;
+- enables foreign keys, WAL and FULL synchronous mode for file-backed databases;
+- rejects unknown databases, missing schema tables, unsupported schema versions and configuration drift rather than overwriting or silently reinitializing them;
+- persists portfolio version/configuration across reopen;
+- provides SQLite integrity checks and read-only capacity reconstruction;
+- rejects non-canonical/corrupt persisted risk amounts during recovery;
+- reports open positions as abstentions requiring independently validated complete manifests and balance proofs; it never releases capacity;
+- includes fixed-width u64 coordinate encoding helper for the eventual event store.
+
+Ten dedicated ledger tests passed as part of the full repository suite: 487 passed, 5 skipped (workflow run 52483108305). The new tests cover fresh bootstrap, restart, unknown/incomplete/unsupported schemas, configuration mismatch, corrupt risk amounts, open-position abstention, exact u64 encoding, and invalid numeric inputs.
+
+This checkpoint intentionally does **not** yet implement reserve/commit mutations, event ingestion, manifest acceptance, balance-proof validation, or cross-connection transactional lifecycle transitions. It is not integrated with the existing in-process controller or separate event journal. Those are the next implementation phases.
