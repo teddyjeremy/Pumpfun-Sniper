@@ -76,6 +76,13 @@ jobs:
             --chain-states paired-causal-run13/chain_states.jsonl \
             --minimum-recent-external-sells 2 \
             --output paired-causal-run13/selective_dynamic_replay_2sells.jsonl
+      - name: Build Run13 per-launch pressure and wallet intelligence report
+        run: |
+          python analysis/dynamic_strategy_wallet_intelligence_report.py \
+            --decisions paired-causal-run13/decision_examples.jsonl \
+            --wallets paired-causal-run13/wallet_intelligence.jsonl \
+            --replay paired-causal-run13/selective_dynamic_replay.jsonl \
+            --output paired-causal-run13/wallet_intelligence_outcomes.json
       - name: Upload paired Run13 dataset
         if: always()
         uses: actions/upload-artifact@v4
@@ -149,6 +156,13 @@ jobs:
             --chain-states paired-causal-session5/chain_states.jsonl \
             --minimum-recent-external-sells 2 \
             --output paired-causal-session5/selective_dynamic_replay_2sells.jsonl
+      - name: Build Session5 per-launch pressure and wallet intelligence report
+        run: |
+          python analysis/dynamic_strategy_wallet_intelligence_report.py \
+            --decisions paired-causal-session5/decision_examples.jsonl \
+            --wallets paired-causal-session5/wallet_intelligence.jsonl \
+            --replay paired-causal-session5/selective_dynamic_replay.jsonl \
+            --output paired-causal-session5/wallet_intelligence_outcomes.json
       - name: Upload paired Session5 dataset
         if: always()
         uses: actions/upload-artifact@v4
