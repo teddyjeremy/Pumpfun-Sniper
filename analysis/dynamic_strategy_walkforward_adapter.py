@@ -11,6 +11,7 @@ import copy
 from analysis.dynamic_strategy_contract import evaluate_entry
 from analysis.dynamic_strategy_utility import estimate_entry_net_utility
 from analysis.dynamic_strategy_execution_cost_evidence import validate_execution_cost_evidence
+from analysis.dynamic_strategy_portfolio_reservations import PortfolioReservationController
 
 GROSS_EDGE_FORECAST_SCHEMA = "pumpfun-gross-edge-forecast-v1"
 STRATEGY_GATE_EVIDENCE_SCHEMA = "pumpfun-strategy-gate-evidence-v1"
@@ -115,7 +116,8 @@ def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None):
     if type(evidence.get("capacity_available")) is not bool:
         return False, "strategy_gate_capacity_status_invalid"
     execution = row.get("execution_context")
-    if not isinstance(execution, dict) or reservation_controller is None:
+    if (not isinstance(execution, dict)
+            or type(reservation_controller) is not PortfolioReservationController):
         return False, "atomic_portfolio_reservation_not_verified"
     verified_result = reservation_controller.inspect_reservation(
         reservation_id=evidence.get("portfolio_reservation_id"),
