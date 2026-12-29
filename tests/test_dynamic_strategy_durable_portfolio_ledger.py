@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from analysis import dynamic_strategy_position_event_evidence as evidence_contract
+from analysis import dynamic_strategy_balance_proof_evidence as balance_contract
 from analysis import dynamic_strategy_position_manifest_evidence as manifest_contract
 from pathlib import Path
 
@@ -775,6 +776,176 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.recover()["open_position_count"], 1)
             ledger.close()
 
+
+
+    def prepare_manifested_balance_position(self, ledger):
+        import hashlib
+        mint = "So11111111111111111111111111111111111111112"
+        reserved = ledger.reserve(**self.reserve_args(mint=mint))
+        position_id = hashlib.sha256(
+            ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+        ).hexdigest()
+        fill = self.fill_evidence(position_id)
+        fill["mint"] = mint
+        ledger.commit_first_fill(
+            reservation_id=reserved["reservation_id"], evidence=fill,
+            now_ms=1100, expected_version=1,
+        )
+        manifest = self.manifest_evidence(
+            position_id, [("ledger-test-fixture", "1", "fill-event-1")])
+        manifest["mint"] = mint
+        ledger.accept_position_manifest(
+            position_id=position_id, evidence=manifest, now_ms=1200,
+            expected_version=2,
+        )
+        return position_id, mint, manifest
+
+    def balance_proof_evidence(self, position_id, mint, manifest_id="manifest-1"):
+        import hashlib
+        owner = "11111111111111111111111111111111"
+        token_program = "TokenkegQfeZyiNwAJbNbKFXCWuBvf9Ss623VQ5DA"
+        account = {
+            "token_account": "11111111111111111111111111111111",
+            "mint": mint, "owner": owner, "token_program_id": token_program,
+            "state": "initialized", "amount_raw": 5000, "extension_ids": [],
+        }
+        normalized = [{
+            "token_account": account["token_account"], "mint": mint,
+            "owner": owner, "token_program_id": token_program,
+            "state": "initialized", "amount_raw": 5000, "extension_ids": [],
+        }]
+        digest = hashlib.sha256(
+            balance_contract.canonical_json(normalized).encode()
+        ).hexdigest()
+        return {
+            "schema_version": balance_contract.BALANCE_PROOF_SCHEMA,
+            "status": "complete", "commitment": "finalized",
+            "provider_id": "balance-test-fixture", "provider_version": "1",
+            "validation_id": "balance-validation",
+            "validation_report_sha256": "d" * 64,
+            "proof_id": "balance-proof-1", "manifest_id": manifest_id,
+            "position_id": position_id, "mint": mint, "token_owner": owner,
+            "token_program_id": token_program,
+            "observed_at_ms": 1000, "expires_at_ms": 3000,
+            "observation_slot": 11, "account_count": 1,
+            "aggregate_amount_raw": 5000, "enumeration_complete": True,
+            "all_pages_complete": True, "next_cursor": None,
+            "extensions_review_status": "complete", "unsupported_extensions": [],
+            "accounts": [account], "account_set_sha256": digest,
+        }
+
+    def balance_approval(self):
+        return patch.dict(
+            balance_contract.APPROVED_BALANCE_PROOF_PROVIDERS,
+            {("balance-test-fixture", "1"): {
+                "validation_id": "balance-validation",
+                "validation_report_sha256": "d" * 64,
+            }},
+        )
+
+    def test_balance_proof_is_atomically_accepted_only_after_manifest(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            result = ledger.accept_balance_proof(
+                position_id=position_id, evidence=proof, now_ms=1300,
+                expected_version=3,
+            )
+            self.assertEqual(result["status"], "pass")
+            self.assertEqual(result["portfolio_version"], 4)
+            self.assertEqual(result["remaining_token_amount_raw"], 5000)
+            self.assertEqual(result["position_status"], "open")
+            self.assertFalse(result["capacity_released"])
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM reconciliations").fetchone()[0], 1)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
+    def test_balance_proof_requires_an_accepted_manifest(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            mint = "So11111111111111111111111111111111111111112"
+            reserved = ledger.reserve(**self.reserve_args(mint=mint))
+            import hashlib
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            fill = self.fill_evidence(position_id); fill["mint"] = mint
+            ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"], evidence=fill,
+                now_ms=1100, expected_version=1)
+            proof = self.balance_proof_evidence(position_id, mint)
+            with self.assertRaisesRegex(Exception, "balance_proof_manifest_not_accepted"):
+                ledger.accept_balance_proof(
+                    position_id=position_id, evidence=proof, now_ms=1200,
+                    expected_version=2)
+            self.assertEqual(ledger.recover()["portfolio_version"], 2)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM reconciliations").fetchone()[0], 0)
+            ledger.close()
+
+    def test_balance_proof_must_match_reconstructed_event_exposure(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            proof["aggregate_amount_raw"] = 4999
+            with self.assertRaisesRegex(Exception, "balance_proof_aggregate_mismatch"):
+                ledger.accept_balance_proof(
+                    position_id=position_id, evidence=proof, now_ms=1300,
+                    expected_version=3)
+            self.assertEqual(ledger.recover()["portfolio_version"], 3)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM reconciliations").fetchone()[0], 0)
+            ledger.close()
+
+    def test_balance_proof_exact_retry_is_idempotent_and_changed_reuse_rejects(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            first = ledger.accept_balance_proof(
+                position_id=position_id, evidence=proof, now_ms=1300,
+                expected_version=3)
+            retry = ledger.accept_balance_proof(
+                position_id=position_id, evidence=proof, now_ms=1300,
+                expected_version=3)
+            self.assertFalse(first["idempotent"])
+            self.assertTrue(retry["idempotent"])
+            changed = dict(proof); changed["observation_slot"] = 12
+            with self.assertRaisesRegex(Exception, "balance_proof_identity_conflict"):
+                ledger.accept_balance_proof(
+                    position_id=position_id, evidence=changed, now_ms=1300,
+                    expected_version=4)
+            self.assertEqual(ledger.recover()["portfolio_version"], 4)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM reconciliations").fetchone()[0], 1)
+            ledger.close()
+
+    def test_balance_proof_insert_crash_rolls_back_proof_and_version(self):
+        with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
+              self.manifest_approval(), self.balance_approval()):
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id, mint, _ = self.prepare_manifested_balance_position(ledger)
+            proof = self.balance_proof_evidence(position_id, mint)
+            def crash(stage):
+                if stage == "after_balance_proof_insert":
+                    raise RuntimeError("injected_balance_proof_crash")
+            with self.assertRaisesRegex(RuntimeError, "injected_balance_proof_crash"):
+                ledger.accept_balance_proof(
+                    position_id=position_id, evidence=proof, now_ms=1300,
+                    expected_version=3, _fault_injector=crash)
+            self.assertEqual(ledger.recover()["portfolio_version"], 3)
+            self.assertEqual(ledger._connection.execute(
+                "SELECT COUNT(*) FROM reconciliations").fetchone()[0], 0)
+            self.assertEqual(ledger.recover()["open_position_count"], 1)
+            ledger.close()
 
     def test_recovery_revalidates_event_provider_approval_after_revocation(self):
         import hashlib
