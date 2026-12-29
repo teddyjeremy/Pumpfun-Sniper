@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run paired dataset and wallet as-of unit tests
-        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof tests.test_dynamic_strategy_selective_replay tests.test_dynamic_strategy_continuation_value tests.test_dynamic_strategy_durable_portfolio_ledger tests.test_integrated_archive_readiness_audit tests.test_security_evidence_point_in_time tests.test_integrated_rule_strategy tests.test_dynamic_strategy_wallet_intelligence_report tests.test_causal_microstructure_features -v
+        run: python -m unittest tests.test_dynamic_strategy_paired_dataset tests.test_dynamic_strategy_wallet_asof tests.test_dynamic_strategy_selective_replay tests.test_dynamic_strategy_continuation_value tests.test_dynamic_strategy_durable_portfolio_ledger tests.test_integrated_archive_readiness_audit tests.test_security_evidence_point_in_time tests.test_integrated_rule_strategy tests.test_dynamic_strategy_wallet_intelligence_report tests.test_causal_microstructure_features tests.test_dynamic_strategy_fee_environment_diagnostics -v
       - name: Download immutable Run13 archive (no RPC)
         uses: actions/download-artifact@v4
         with:
