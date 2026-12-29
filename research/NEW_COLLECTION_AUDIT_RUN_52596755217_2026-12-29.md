@@ -28,7 +28,7 @@
 | Subscription errors | 0 |
 | Helius notifications | 169,284 |
 
-The 159 non-Mayhem launches without a decision comprise 99 launches with no retained TradeEvent and 60 with TradeEvents. All 60 latter mints stopped producing observed trade events before 1.4 seconds after launch. One of those 60 had five buys, five distinct buyers and no sells in the observed sub-two-second window, so it would have passed the configured rule if the decision had been emitted. The current event-driven decision logic did not emit it.
+The 159 non-Mayhem launches without a decision comprise 99 launches with no retained TradeEvent and 60 with TradeEvents. All 60 latter mints stopped producing observed TradeEvents before 1.4 seconds after launch. One had five decoded TradeEvent buys from five users and no decoded TradeEvent sells within roughly 0.6 seconds. However, only 38 of the 82 unique TradeEvent signatures across these 60 mints join to retained raw transactions, and the available raw transfer records do not confirm five filter-qualified buys for that mint. It is therefore **not a verified missed pass**; the decision omission leaves those launches unclassified and the available raw evidence is incomplete.
 
 ## 2. Per-mint observation coverage
 
