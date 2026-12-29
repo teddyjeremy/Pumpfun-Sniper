@@ -774,5 +774,65 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             ledger.close()
 
 
+    def test_recovery_revalidates_event_provider_approval_after_revocation(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"],
+                evidence=self.fill_evidence(position_id),
+                now_ms=1100, expected_version=1,
+            )
+            evidence_contract.APPROVED_POSITION_EVENT_PROVIDERS.clear()
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertTrue(any(
+                item["evidence"] == "position_event"
+                and "provider_not_approved" in item["reason"]
+                for item in recovered["evidence_abstentions"]
+            ))
+            self.assertEqual(recovered["allocated_stake_lamports"], 1000)
+            self.assertFalse(recovered["capacity_released"])
+            ledger.close()
+
+    def test_recovery_detects_tampered_persisted_event_payload(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            reserved = ledger.reserve(**self.reserve_args())
+            position_id = hashlib.sha256(
+                ("paper-main\\0position\\0" + reserved["reservation_id"]).encode()
+            ).hexdigest()
+            ledger.commit_first_fill(
+                reservation_id=reserved["reservation_id"],
+                evidence=self.fill_evidence(position_id),
+                now_ms=1100, expected_version=1,
+            )
+            row = ledger._connection.execute(
+                "SELECT provider_id,provider_version,event_id,payload_json "
+                "FROM position_events"
+            ).fetchone()
+            altered = row["payload_json"].replace('"quote_amount_raw":1000',
+                                                   '"quote_amount_raw":1001')
+            ledger._connection.execute(
+                """UPDATE position_events SET payload_json=?
+                   WHERE provider_id=? AND provider_version=? AND event_id=?""",
+                (altered, row["provider_id"], row["provider_version"], row["event_id"]),
+            )
+            recovered = ledger.recover()
+            self.assertEqual(recovered["status"], "abstain")
+            self.assertTrue(any(
+                item["evidence"] == "position_event"
+                and "payload_hash_mismatch" in item["reason"]
+                for item in recovered["evidence_abstentions"]
+            ))
+            self.assertFalse(recovered["capacity_released"])
+            ledger.close()
+
+
 if __name__ == "__main__":
     unittest.main()
