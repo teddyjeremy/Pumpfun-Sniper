@@ -167,7 +167,6 @@ class DynamicStrategyContractTests(unittest.TestCase):
             "chain_position": 2,
             "feature_snapshot": {"as_of_ms": 900, "values": {}, "coverage": {}},
             "security": {}, "market_state": {},
-            "wallet_intelligence": self.wallet_snapshot(),
             "execution": {}, "portfolio": {},
             "decision": {"action": "monitor", "reason_codes": ["not_ready"]},
             "lineage": {"session": "S5"},
