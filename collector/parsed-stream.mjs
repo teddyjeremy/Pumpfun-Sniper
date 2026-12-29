@@ -690,7 +690,7 @@ stopTimer = setTimeout(() => {
     at: now(),
     message: "The launch cohort is closed. Continue observing until the last eligible mint's capture window ends, then retain a 10-second completion tail."
   });
-  console.log("Collection deadline reached; retaining the 10-second completion tail.");
+  console.log("Collection deadline reached; continuing through the last eligible mint capture deadline plus the 10-second completion tail.");
   tailTimer = setTimeout(() => {
     acceptingNotifications = false;
     void shutdown("duration_complete_with_capture_tail");
