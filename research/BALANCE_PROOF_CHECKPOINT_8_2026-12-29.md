@@ -10,7 +10,7 @@ The new contract requires a provider-reviewed proof to bind to the persisted pos
 
 The contract sums every enumerated raw token amount using exact bounded integers and compares the sum with the declared aggregate. It hashes a canonical, sorted representation of the full account set. A zero aggregate is only structurally acceptable when the provider declares a complete zero-account enumeration; an incomplete or paginated account list is rejected. Token-2022 extension review must be explicitly complete and report no unsupported extensions.
 
-The balance-proof provider approval registry is empty by default. Tests patch approval only within isolated test cases. The implementation does not query RPC, enumerate live accounts, approve a provider, close a position, release capacity, or enable execution.
+The balance-proof provider approval registry is empty by default. Tests patch approval only within isolated test cases. The implementation does not query RPC, enumerate live accounts, approve a provider, close a position, release capacity, or enable execution. The ledger acceptance path requires a previously accepted complete finalized manifest, revalidates its stored provider lineage and expiry, reloads and revalidates all persisted events and event claims, checks the manifest identity set and watermark, reconstructs event exposure, and requires exact equality with the proof aggregate. Proof JSON and its SHA-256 are persisted with a portfolio-version increment in one transaction. Exact retries are idempotent; changed proof-ID reuse rejects; injected failures roll back. Proof acceptance leaves the position open and allocated. Recovery now revalidates stored proof hashes, provider approval, manifest linkage, owner/program binding, and exposure equality; revoked providers or tampered payloads produce an abstention.
 
 ## Important trust boundary
 
@@ -23,7 +23,7 @@ This is an evidence contract, not an independent on-chain verifier. The account-
 - Comparison of the accepted aggregate with exposure reconstructed from a currently accepted complete finalized event manifest.
 - Atomic reconciliation, position closure, and capacity release.
 
-No closure or capacity release is permitted in this checkpoint. The next ledger step must require an accepted complete manifest first, revalidate the entire stored event stream and manifest, validate the balance proof against the immutable position owner/program, and persist the proof plus portfolio-version update in one transaction. It must not close the position or release capacity. A later separate transition may consider closure only when all independent evidence gates pass.
+No closure or capacity release is permitted in this checkpoint. The next ledger step must independently prove that the accepted manifest and provider reports establish complete on-chain account coverage; current contracts only validate provider-attested structure and cannot establish that completeness themselves. A separate closure transition must require an accepted valid manifest and balance proof, a fresh enough finalized observation, and zero reconstructed exposure, then atomically close the position and release capacity.
 
 ## Scope controls
 
