@@ -1452,6 +1452,29 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
             ledger.close()
 
+    def test_reserve_allows_remaining_capacity_with_valid_open_position(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            self.prepare_open_position(ledger)
+            result = ledger.reserve(**self.reserve_args(
+                request_id="request-2", mint="mint-2", expected_version=2))
+            self.assertEqual(result["status"], "pass")
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 2000)
+            ledger.close()
+
+    def test_reserve_abstains_when_open_position_event_evidence_is_tampered(self):
+        with tempfile.TemporaryDirectory() as tmp, self.fill_approval():
+            ledger = self.make_ledger(str(Path(tmp) / "ledger.sqlite"))
+            position_id = self.prepare_open_position(ledger)
+            ledger._connection.execute(
+                "UPDATE position_events SET payload_json='{}' WHERE position_id=?",
+                (position_id,))
+            with self.assertRaisesRegex(Exception, "ledger_recovery_abstain"):
+                ledger.reserve(**self.reserve_args(
+                    request_id="request-2", mint="mint-2", expected_version=2))
+            self.assertEqual(ledger.recover()["allocated_stake_lamports"], 1000)
+            ledger.close()
+
     def test_recovery_keeps_stake_allocated_for_tampered_closed_row(self):
         with (tempfile.TemporaryDirectory() as tmp, self.fill_approval(),
               self.manifest_approval(), self.balance_approval()):
