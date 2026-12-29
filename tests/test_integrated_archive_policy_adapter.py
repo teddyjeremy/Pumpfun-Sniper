@@ -74,7 +74,7 @@ class IntegratedArchivePolicyAdapterTests(unittest.TestCase):
         names={"decisions":"decisions.jsonl","wallets":"wallets.jsonl",
                "chain_states":"states.jsonl","trade_events":"trades.jsonl",
                "launches":"launches.jsonl","microstructure":"micro.jsonl"}
-        row=build_record(decision,1,(7,wallet),None,None,None,None,None,names)
+        row=build_record(decision,1,(7,wallet),None,None,None,None,names)
         diagnostics=row["wallet_source_diagnostics"]
         self.assertEqual(diagnostics["external_wallet_count"]["value"],4)
         self.assertEqual(diagnostics["indexed_external_wallet_count"]["value"],3)
