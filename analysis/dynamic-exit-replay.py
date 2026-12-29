@@ -364,7 +364,7 @@ def build_entries(raw_path, chain_path, stake_usd, sol_usd, fixed_fee,
             continue
         entry_transaction_fee = None
         expected_exit_transaction_fee = None
-        if network_fee_mode == "transaction":
+        if network_fee_mode == "event_fee_proxy":
             entry_fee_observation = hypothetical_network_fee_observation(entry_candidate, fee_records, network_fee_mode)
             exit_fee_estimate = FEE_ESTIMATOR.estimate_prior_slot_fee(fee_records, entry["_slot"], percentile=90)
             if entry_fee_observation["fee_lamports"] is None:
@@ -510,7 +510,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     previous_observed_ms = entry.get("_ms")
     previous_observed_net_pct = None
     previous_observed_policy_pct = None
-    if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90"):
+    if network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90"):
         entry_network_fee = position["entry_transaction_fee_lamports"]
         expected_exit_network_fee = position["expected_exit_transaction_fee_lamports"]
         fee_share_pct = ((entry_network_fee + expected_exit_network_fee) / stake * 100.0 if stake > 0 else 0.0)
@@ -521,7 +521,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
     launch_creator_flow_policy = policy == "adaptive_combined_v6_launch_creator_aware"
     if entry_proceeds is not None:
         entry_mark = FEE_ESTIMATOR.round_trip_net_pct(entry_proceeds, stake, entry_network_fee, expected_exit_network_fee)
-        if network_fee_mode not in ("transaction", "prior_slot_p50", "prior_slot_p90"):
+        if network_fee_mode not in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90"):
             entry_mark = ((entry_proceeds - 2 * network_fee) / stake - 1) * 100
         previous_observed_net_pct = entry_mark
         previous_observed_policy_pct = entry_mark + fee_share_pct if fee_independent_policy else entry_mark
@@ -548,7 +548,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             skipped_missing_fee += 1
             continue
         exit_transaction_fee = None
-        if network_fee_mode == "transaction":
+        if network_fee_mode == "event_fee_proxy":
             transaction_fee = FEE_ESTIMATOR.fee_for_event(event, position["fee_records"])
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
@@ -568,7 +568,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = (FEE_ESTIMATOR.round_trip_net_pct(proceeds, stake, entry_network_fee, exit_transaction_fee)
-                   if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
+                   if network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
         prior_observed_slot = previous_observed_slot
         prior_observed_ms = previous_observed_ms
         prior_observed_net_pct = previous_observed_net_pct
@@ -849,7 +849,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             skipped_missing_fee += 1
             continue
         exit_transaction_fee = None
-        if network_fee_mode == "transaction":
+        if network_fee_mode == "event_fee_proxy":
             transaction_fee = FEE_ESTIMATOR.fee_for_event(event, position["fee_records"])
             if transaction_fee["fee_lamports"] is None:
                 skipped_missing_fee += 1
@@ -870,7 +870,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
         if proceeds is None:
             continue
         net_pct = (FEE_ESTIMATOR.round_trip_net_pct(proceeds, stake, entry_network_fee, exit_transaction_fee)
-                   if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
+                   if network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90") else ((proceeds - 2 * network_fee) / stake - 1) * 100)
         if eligible_successors_skipped < exit_delay_states:
             eligible_successors_skipped += 1
             last_observed_slot, last_observed_ms, last_mark_net_pct = slot, event_ms, net_pct
@@ -884,7 +884,7 @@ def execute_policy(position, policy, network_fee, fixed_fee, slippage_bps,
             "eligible_successors_skipped": eligible_successors_skipped,
             "exit_slot": slot, "exit_ms": event_ms,
             "exit_net_pct": net_pct, "exit_fee_bps": fee,
-            "entry_transaction_fee_lamports": entry_network_fee if network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") else None,
+            "entry_transaction_fee_lamports": entry_network_fee if network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90") else None,
             "exit_transaction_fee_lamports": exit_transaction_fee, "network_fee_mode": network_fee_mode,
             "peak_net_pct": peak,
             "final_trailing_boundary_pct": trailing_boundary if policy in ("adaptive_trailing_stop", "adaptive_trailing_stop_v2", "adaptive_combined_v3", "adaptive_combined_v4_precise_depth", "adaptive_combined_v5_fee_independent", "adaptive_combined_v6_launch_creator_aware") else None,
@@ -1113,7 +1113,7 @@ def run(args):
                     "fixed network fee; no priority fee, ATA/rent or all instruction-specific costs"
                     if args.network_fee_mode == "fixed" else
                     "exact observed signature fee used as a proxy, not the hypothetical bot's own fee"
-                    if args.network_fee_mode == "transaction" else
+                    if args.network_fee_mode == "event_fee_proxy" else
                     f"strictly prior-slot p{50 if args.network_fee_mode == 'prior_slot_p50' else 90} fee estimate for hypothetical transactions; ATA/rent and other instruction-specific costs may remain absent"
                 ),
                 "receipt-time and missing transaction-index limitations remain",
@@ -1188,7 +1188,7 @@ def run(args):
                 sizing_failed = False
                 for entry_index in batch:
                     entry = entries[entry_index]
-                    if args.network_fee_mode in ("transaction", "prior_slot_p50", "prior_slot_p90") and args.max_fixed_fee_share_pct is not None:
+                    if args.network_fee_mode in ("event_fee_proxy", "prior_slot_p50", "prior_slot_p90") and args.max_fixed_fee_share_pct is not None:
                         fee_floor = int(math.ceil(
                             (entry["entry_transaction_fee_lamports"]
                              + entry["expected_exit_transaction_fee_lamports"]) * 100.0
@@ -1322,7 +1322,7 @@ def main():
                         help="Maximum immediate curve liquidation impact for depth_cap sizing")
     parser.add_argument("--sol-usd", type=float, default=58.0)
     parser.add_argument("--network-fee-lamports", type=int, default=65000)
-    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction", "prior_slot_p50", "prior_slot_p90"), default="fixed", help="Fixed comparison fee, observed exact-signature fee proxy, or strictly prior-slot p50/p90 fee estimates for hypothetical transactions")
+    parser.add_argument("--network-fee-mode", choices=("fixed", "transaction", "event_fee_proxy", "prior_slot_p50", "prior_slot_p90"), default="fixed", help="Fixed comparison fee; event_fee_proxy (legacy alias: transaction) uses exact historical participant fees only as proxies; prior-slot p50/p90 are market-fee environment proxies")
     parser.add_argument("--max-fixed-fee-share-pct", type=float, default=None,
                         help="Abstain when round-trip fixed network fees exceed this percent of stake")
     parser.add_argument("--fee-bps", type=int, default=95)
