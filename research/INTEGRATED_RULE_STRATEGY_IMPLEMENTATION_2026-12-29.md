@@ -104,3 +104,21 @@ The paired Session5/Run13 workflow now runs this audit immediately after constru
 ## Next execution step
 
 Run the repository validation workflow on this branch and fix any failures. Then connect the existing archived decision/market/wallet snapshots to this facade in a deterministic batch adapter, preserving Session6 sealed and reporting every candidate, reject, abstention and unresolved path. Do not tune family thresholds on the same archive used to report confirmation.
+
+
+## Per-launch wallet intelligence outcome report
+
+Added `analysis/dynamic_strategy_wallet_intelligence_report.py` and wired it into the paired Session5 and Run13 archive workflow. It joins the frozen earliest-position pressure cohort to strict-lower-slot wallet context and the existing event-driven exit replay, then writes a single JSON report with per-mint records and cohort summaries.
+
+The report exposes, side by side:
+- reserve-normalized cumulative external net SOL flow and the frozen >0.02 exploratory candidate label;
+- buyer count, top-buyer share, recent five-event flow and reserve price response;
+- wallet prior-history coverage, cross-mint prior-history coverage, multi-mint participation, sell-heavy prior cross-mint activity, and concentration of indexed prior wallet volume;
+- creator prior-launch count and prior other-mint activity;
+- first-successor and dynamic-exit proxy outcomes, resolution status and states-to-exit.
+
+It deliberately does **not** convert these wallet descriptors into a good-wallet score or hard entry filter. The historical experiments have not established that wallet-history cohorts improve net expectancy. Missing history remains unknown; no archive observation is not proof a wallet is new. The report is descriptive and preserves the known reserve-quote / network-fee limitations.
+
+The prior readiness-audit CI failure was a contradictory test assertion: its fixture explicitly supplied `market_cap_usd`, while the test expected that field to be missing. The assertion is corrected to require the supplied field to be present. This is a fixture correction, not evidence that the integrated policy has been replayed.
+
+**Execution status:** the report is now wired into the workflow, but no new Session5/Run13 report artifact has been generated in this continuation. The workflow is `workflow_dispatch` only; the available GitHub connection here can read and commit repository files but does not expose a workflow-dispatch action. Do not treat the new report as run or its outputs as known until the workflow is manually dispatched and its artifacts inspected.
