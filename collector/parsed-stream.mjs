@@ -289,7 +289,7 @@ function recordNotification(message) {
     // Evaluate at the fixed decision boundary even if no later transaction arrives.
     // A short grace lets notifications received at the 2-second boundary finish processing;
     // events received after the configured window are still excluded by the elapsed check below.
-    if (Date.parse(receivedAt) <= collectionDeadline.getTime()) {
+    if (mayhemMode === false && Date.parse(receivedAt) <= collectionDeadline.getTime()) {
       launchState.decisionTimer = scheduleLaunchDecision(
         launchState,
         collectionFilter.entry_signal.decision_time_ms,
