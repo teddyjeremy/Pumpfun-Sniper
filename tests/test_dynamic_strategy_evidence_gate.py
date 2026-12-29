@@ -385,6 +385,29 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         )
         self.assertEqual(result["action"], "abstain")
 
+
+    def test_dynamic_exit_rejects_quote_for_another_position(self):
+        quote = self.exit_quote_kwargs()["exit_quote_evidence"]
+        quote["position_id"] = "different-position"
+        result = evaluate_exit_with_evidence(
+            utility_evidence=self.evidence(purpose=CONTINUATION_PURPOSE),
+            decision_as_of_ms=5000, minimum_holdout_mints=30,
+            position_open=True, emergency_invalidation=False,
+            executable_exit_status="pass", exit_now_net_value=999.0,
+            mint="mint1", position_id="position-1", observed_slot=100,
+            exit_quote_evidence=quote,
+        )
+        self.assertEqual(result["action"], "abstain")
+        self.assertIn("exit_quote_position_mismatch", result["reason_codes"])
+
+    def test_no_position_does_not_require_quote_or_continuation_evidence(self):
+        result = evaluate_exit_with_evidence(
+            utility_evidence=None, decision_as_of_ms=5000,
+            minimum_holdout_mints=30, position_open=False,
+            emergency_invalidation=False,
+        )
+        self.assertEqual(result["action"], "no_position")
+
     def test_dynamic_exit_has_no_maximum_hold_or_minimum_hold_parameter(self):
         result = evaluate_exit_with_evidence(
             utility_evidence=self.evidence(
