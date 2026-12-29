@@ -60,7 +60,7 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             c.execute(
                 """INSERT INTO positions VALUES
                    ('p1','paper-main','r1','mint1','sol','["route"]','1000',
-                    150,'open',NULL,NULL,NULL)"""
+                    150,'open',NULL,NULL,NULL,NULL,NULL)"""
             )
             c.commit()
             result = ledger.recover()
@@ -312,6 +312,8 @@ class DurablePortfolioLedgerTests(unittest.TestCase):
             "validation_report_sha256": "b" * 64,
             "event_id": "fill-event-1", "signature": "signature-1",
             "position_id": position_id, "mint": "mint-1", "quote_mint": "So111",
+            "token_owner": "11111111111111111111111111111111",
+            "token_program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
             "route_program_ids": ["program-a", "program-b"],
             "slot": 10, "transaction_index": 0, "instruction_index": 1,
             "inner_instruction_index": 0, "event_index": 0,
