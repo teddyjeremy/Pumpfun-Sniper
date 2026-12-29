@@ -287,6 +287,8 @@ def evaluate_exit_with_evidence(*, utility_evidence, decision_as_of_ms,
     provenance. No-position decisions do not need an exit quote or estimator.
     """
     if exit_gates.get("position_open") is not True:
+        exit_gates.setdefault("executable_exit_status", "missing")
+        exit_gates.setdefault("exit_now_net_value", None)
         return evaluate_exit(**exit_gates, continuation_utility_lcb=None)
     quote = validate_exit_quote_evidence(
         exit_quote_evidence, mint=mint, position_id=position_id,
