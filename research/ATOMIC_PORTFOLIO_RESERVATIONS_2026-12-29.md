@@ -308,3 +308,17 @@ validated, finalized completeness manifest (including a trustworthy finalized
 watermark or equivalent proof). Until that exists, even a manifest-matched
 reconciliation is research evidence only and cannot release portfolio
 capacity.
+
+
+### Journal schema migration safety (2026-12-29)
+
+The original journal prototype stored execution coordinates in SQLite signed
+`INTEGER` columns. The u64 hardening changed new databases to fixed-width
+decimal `TEXT`, but `CREATE TABLE IF NOT EXISTS` alone would leave an existing
+prototype database on the old schema. Added a transactional migration that
+checks all legacy coordinate values are nonnegative SQLite integers, rebuilds
+the table with `TEXT` coordinates, copies values using fixed-width decimal
+formatting, preserves evidence payloads/digests/acceptance times, and rolls
+back on migration failure. Unsupported or corrupt legacy coordinate types
+cause initialization to fail rather than silently reinterpret values. A
+regression test creates a legacy database and verifies recovery after migration.
