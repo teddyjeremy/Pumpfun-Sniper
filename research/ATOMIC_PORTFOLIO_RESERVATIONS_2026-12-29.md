@@ -186,3 +186,32 @@ events or establish canonical ordering from chain slot alone. Until durable even
 identity, transaction/log indices, and cumulative fill accounting are independently
 specified and validated, missing, contradictory, or partial events must continue
 to abstain rather than release exposure. No event provider is approved by default.
+
+
+## Partial-position event accounting prototype (2026-12-29)
+
+Added `analysis/dynamic_strategy_position_event_reconciliation.py` as a pure,
+offline accounting contract over an already validated event set. It accepts
+multiple partial fills and partial closes, sorts them by explicit execution
+coordinates (slot, transaction index, instruction index, inner-instruction
+index, event index), and computes cumulative filled tokens, closed tokens,
+remaining token exposure, quote spend and quote proceeds. It rejects duplicate
+event IDs, ambiguous execution coordinates, missing ordering fields, mismatched
+position IDs, invalid integer types, arithmetic overflow, and any close that
+would exceed exposure confirmed earlier in execution order.
+
+The corresponding tests cover multiple partial fills/closes, partial-close
+remaining exposure, out-of-order event arrival, close-before-fill execution,
+duplicate IDs, ambiguous ordering, missing coordinates, wrong position binding,
+and bool-as-integer rejection.
+
+**Not wired into the reservation controller.** This is deliberately a separate
+accounting prototype, not evidence validation and not a capacity-release path.
+The existing controller still supports only one complete fill and one complete
+close. No provider supplies or is approved to supply these event coordinates
+yet. A production integration must validate that the provider's transaction
+index and instruction/inner-instruction/event indices are canonical for the
+relevant chain data, bind each event to a transaction/signature and position,
+and reconcile against the complete event set. Slot alone or receipt order is
+not accepted as sufficient ordering. Until that adapter and durable event store
+exist, partial or incomplete lifecycle data must not change portfolio capacity.
