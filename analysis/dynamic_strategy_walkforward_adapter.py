@@ -123,6 +123,8 @@ def _valid_strategy_gate_evidence(evidence, row, reservation_controller=None):
         reservation_id=evidence.get("portfolio_reservation_id"),
         mint=execution.get("mint"),
         stake_lamports=execution.get("stake_lamports"),
+        quote_mint=execution.get("quote_mint"),
+        route_program_ids=execution.get("route_program_ids"),
         now_ms=row.get("snapshot_ms"),
     )
     verified = (verified_result.get("reservation")
@@ -250,7 +252,8 @@ def evaluate_snapshot_entry_with_reservation(
     reserved = reservation["reservation"]
     verified = reservation_controller.inspect_reservation(
         reservation_id=reserved["reservation_id"], mint=mint,
-        stake_lamports=stake_lamports, now_ms=now_ms,
+        stake_lamports=stake_lamports, quote_mint=execution.get("quote_mint"),
+        route_program_ids=execution.get("route_program_ids"), now_ms=now_ms,
     )
     if verified.get("status") != "pass":
         current = reservation_controller.snapshot(now_ms=now_ms)
