@@ -78,7 +78,7 @@ class IntegratedArchivePolicyAdapterTests(unittest.TestCase):
             }) + "\n")
             result = build(decisions, wallets, states, output, summary)
             self.assertEqual(result["decision_count"], 1)
-            self.assertEqual(result["counts"]["market_fields_populated"], 1)
+            self.assertEqual(result["counts"]["market_fields_populated"], 3)
             self.assertEqual(result["counts"]["wallet_fields_populated"], 3)
             self.assertEqual(result["counts"]["chain_state_joined"], 1)
             mapped = json.loads(output.read_text().strip())
