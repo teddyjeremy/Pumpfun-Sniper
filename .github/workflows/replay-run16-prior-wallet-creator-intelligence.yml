@@ -54,17 +54,17 @@ jobs:
           test -s "${{ steps.inputs.outputs.run16_trades }}" || true
       - name: Build historical Session5 training dataset
         run: |
-          python analysis/dynamic_strategy_paired_dataset.py \\
-            --session-id session5 --session-index 5 \\
-            --trade-events "${{ steps.inputs.outputs.session5_trades }}" \\
-            --launches "${{ steps.inputs.outputs.session5_launches }}" \\
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --session-id session5 --session-index 5 \
+            --trade-events "${{ steps.inputs.outputs.session5_trades }}" \
+            --launches "${{ steps.inputs.outputs.session5_launches }}" \
             --output-dir training-session5
-          python analysis/dynamic_strategy_wallet_asof.py \\
-            --decisions training-session5/decision_examples.jsonl \\
-            --trade-events "${{ steps.inputs.outputs.run13_trades }}" \\
-            --trade-events "${{ steps.inputs.outputs.session5_trades }}" \\
-            --launches "${{ steps.inputs.outputs.run13_launches }}" \\
-            --launches "${{ steps.inputs.outputs.session5_launches }}" \\
+          python analysis/dynamic_strategy_wallet_asof.py \
+            --decisions training-session5/decision_examples.jsonl \
+            --trade-events "${{ steps.inputs.outputs.run13_trades }}" \
+            --trade-events "${{ steps.inputs.outputs.session5_trades }}" \
+            --launches "${{ steps.inputs.outputs.run13_launches }}" \
+            --launches "${{ steps.inputs.outputs.session5_launches }}" \
             --output training-session5/wallet_intelligence.jsonl
       - name: Validate files and build Run16 causal decision dataset
         shell: bash
