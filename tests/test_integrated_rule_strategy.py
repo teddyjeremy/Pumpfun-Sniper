@@ -16,7 +16,7 @@ def market_snapshot():
         "external_net_sol_flow_lamports": 200000000,
         "recent_5_external_net_sol_flow_lamports": 100000000,
         "creator_net_sell_lamports": 0,
-        "normalized_external_net_sol_flow": 0.03,
+        "normalized_external_net_sol_flow": 0.11,
         "normalized_recent_5_net_flow": 0.02,
         "recent_5_buy_count": 5, "recent_5_sell_count": 1,
         "unique_external_buyers": 6, "top_buyer_share": 0.4,
@@ -150,7 +150,7 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
             "chain_component_id": "component1",
             "entry_chain_component_id": "component1",
             "chain_position": 8, "entry_chain_position": 2,
-            "window_event_count": 5, "event_order_verified": True,
+            "window_event_count": 5, "window_external_sell_count": 2, "event_order_verified": True,
             "creator_attribution_complete": True,
             "reserve_chain_continuity": True,
             "external_net_sol_flow_lamports": -1,
@@ -160,6 +160,43 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
             evidence=evidence, mint="mint1", position_id="position1",
             decision_as_of_ms=6000, observed_slot=101)
         self.assertEqual(result["status"], "exit_candidate")
+
+
+    def test_pressure_route_exposes_strict_and_broad_evidence_tiers(self):
+        market = market_snapshot()
+        result = classify_entry_families(
+            market_snapshot=market, wallet_snapshot=wallet_snapshot(),
+            causal_z_features=z_features(), supplemental_evidence=family_evidence())
+        self.assertEqual(result["impulse_continuation"]["pressure_tier"], "strict")
+        market["features"]["normalized_external_net_sol_flow"] = 0.09
+        result = classify_entry_families(
+            market_snapshot=market, wallet_snapshot=wallet_snapshot(),
+            causal_z_features=z_features(), supplemental_evidence=family_evidence())
+        self.assertEqual(result["impulse_continuation"]["pressure_tier"], "broad")
+        market["features"]["normalized_external_net_sol_flow"] = 0.07
+        result = classify_entry_families(
+            market_snapshot=market, wallet_snapshot=wallet_snapshot(),
+            causal_z_features=z_features(), supplemental_evidence=family_evidence())
+        self.assertNotEqual(result["impulse_continuation"]["status"], "pass")
+
+    def test_flow_exit_requires_two_external_sells(self):
+        evidence = {
+            "schema_version": FLOW_EXIT_SCHEMA, "mint": "mint1",
+            "position_id": "position1", "as_of_ms": 6000, "as_of_slot": 101,
+            "chain_component_id": "component1",
+            "entry_chain_component_id": "component1",
+            "chain_position": 8, "entry_chain_position": 2,
+            "window_event_count": 5, "window_external_sell_count": 1,
+            "event_order_verified": True, "creator_attribution_complete": True,
+            "reserve_chain_continuity": True,
+            "external_net_sol_flow_lamports": -1,
+            "source_manifest_sha256": "e" * 64,
+        }
+        result = evaluate_flow_exhaustion(
+            evidence=evidence, mint="mint1", position_id="position1",
+            decision_as_of_ms=6000, observed_slot=101)
+        self.assertEqual(result["status"], "abstain")
+        self.assertIn("flow_exit_requires_two_external_sells", result["reason_codes"])
 
     def test_five_event_flow_exit_abstains_on_unverified_creator_attribution(self):
         evidence = {
