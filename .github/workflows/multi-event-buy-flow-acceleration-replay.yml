@@ -95,7 +95,7 @@ jobs:
       - name: Install test dependency
         run: python -m pip install --disable-pip-version-check pytest
       - name: Run existing execution replay tests
-        run: python -m pytest -q tests/test_full_execution_replay.py
+        run: python -m pytest -q tests/test_full_execution_replay.py tests/test_multi_event_buy_flow_acceleration.py
       - name: Run multi-event predictive replay
         env:
           PRESSURE: ${{ inputs.pressure_threshold }}
