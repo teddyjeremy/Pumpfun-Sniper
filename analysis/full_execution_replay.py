@@ -163,11 +163,10 @@ def load_inputs(decisions_path, states_path, threshold):
 def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_events,
                entry_failed_attempts, exit_failed_attempts, slippage_bps,
                stake_lamports, network_fee_entry_lamports,
-               network_fee_exit_lamports, max_hold_events):
+               network_fee_exit_lamports, max_hold_events, signal_position=1):
     component = entry["as_of_chain_component_id"]
     chain_states = states[component]
     chain_decisions = decisions[component]
-    signal_position = 1
     fill_position = signal_position + entry_delay_events + entry_failed_attempts
     fill_state = chain_states.get(fill_position)
     base = {
