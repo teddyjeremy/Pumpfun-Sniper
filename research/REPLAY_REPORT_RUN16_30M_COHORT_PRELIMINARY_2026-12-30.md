@@ -347,3 +347,36 @@ The selection universe should be narrowed in stages rather than deep-collecting 
 - Report how many candidates were screened, shortlisted, rejected, and later proved to contain a valid >=50% executable move. This measures whether the shortlist is finding the right coins without pretending every launch is tradable.
 
 The first shortlist experiment should compare C-led pullback/reclaim candidates, B candidates with verified post-sell absorption, and a small A diagnostic group. The existing Run #16 preliminary family results are not evidence that five such >=50% opportunities exist per 30 minutes; they only show C had the best preliminary average among the three families. The next replay must measure the >=50% tail explicitly, including how many signals reached +20%, +30%, +40% and +50% net executable return, time-to-target, maximum adverse excursion before target, and whether the exit path remained sellable.
+
+
+## Fast 50% opportunity replay — first shortlist scan
+
+A fast reserve-path scan was run directly against Run #16 trade_events.jsonl, restricted to the 974 normal-mode launches inside the discovery cohort and the 437 mints with direct native-SOL quote events. It used elapsed_ms as the collector-relative clock and reserve-implied price virtual_quote_reserves / virtual_token_reserves. Candidate entry observations were restricted to launch age 5–300 seconds; the scan then looked forward within the observed capture for the first +50% price-path touch.
+
+Results:
+- 437 direct-SOL mints were in the replay universe.
+- 68 had at least one first-entry-after-5s path that subsequently touched +50% within the remaining observed tape.
+- 36 reached +50% within 30 seconds of that candidate observation.
+- 28 reached +50% within 30 seconds while the observed price path did not first draw down more than 10% before the target.
+- These 28 are chart-path shortlist candidates only, not strategy trades or proven executable opportunities. The replay does not establish that any A/B/C entry rule would have triggered at the selected timestamp, and it does not model exact-size curve quotes, fee/impact, sellability, latency, or same-slot transaction ordering. Very fast price jumps may reflect event batching or unresolved ordering.
+
+### Five fast candidates for immediate signal-level review
+
+| Mint | Candidate observation age | +50% touch age | Time to +50% | Maximum observed drawdown before touch | Observations |
+|---|---:|---:|---:|---:|---:|
+| 6AJQmhZ5wkTfGCGGbpiPmchLw1JJaTN1jJTWhkojpump | 5.48s | 6.66s | 1.18s | 0.0% | 71 |
+| 2LVn32Da3kyP75ogfjw8Mn6wZFiXV9Ye7Z7vsATpump | 5.07s | 6.47s | 1.40s | -0.8% | 675 |
+| 4oNgtuVerEcBqqKFcySBCSBTTWhffgKZHCURGkgmpump | 5.24s | 6.66s | 1.43s | 0.0% | 85 |
+| 6sS9YvcLhWDRSHjHq96L3q9RaYTWUkU9ZPq5PoBapump | 26.61s | 29.16s | 2.55s | 0.0% | 248 |
+| 3vqEZhWEHyRUNMcHqCDSignmemHBgLSZgPC7VgVxpump | 5.18s | 8.43s | 3.25s | -3.1% | 638 |
+
+The scan's entry observation is simply the first eligible observed event for that mint that later had a +50% path touch; it is not a causal signal. The table is a lead list to test whether unified setup logic could have recognized the move without hindsight.
+
+### Immediate interpretation
+
+The data supports narrowing the research to a shortlist. It does not support entering all five automatically, nor does it yet prove a 50% portfolio return. The next combined replay should:
+1. Run one unified candidate engine with A/B/C retained as setup tags, not three independent strategies.
+2. Require all hard safety/data/execution gates first.
+3. Rank passing candidates by a unified evidence score and take only the best available candidates, with a maximum shortlist of five per 30-minute cohort and maximum three concurrent paper positions.
+4. Log all 50% path candidates that were rejected, including the exact rule that rejected them, so we can see whether the combined strategy misses winners.
+5. Keep the +50% target as a measured opportunity label; calculate net portfolio PnL separately from executable quotes and actual exit rules.
