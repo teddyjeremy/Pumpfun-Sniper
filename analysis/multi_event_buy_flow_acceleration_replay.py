@@ -9,6 +9,12 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
+import sys
+
+# Make sibling analysis modules importable both as a script and under pytest/importlib.
+ANALYSIS_DIR = str(Path(__file__).resolve().parent)
+if ANALYSIS_DIR not in sys.path:
+    sys.path.insert(0, ANALYSIS_DIR)
 
 from full_execution_replay import (
     LAMPORTS, _summarize, apply_capacity, as_int, read_jsonl, replay_one,
