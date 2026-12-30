@@ -211,7 +211,7 @@ def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_event
         sells = as_int(features.get("recent_5_event_external_sell_count"))
         if count == 5 and isinstance(net, (int, float)) and net <= 0 and sells is not None and sells >= 2:
             exit_trigger_position = pos
-            exit_fill_position = pos + exit_delay_events
+            exit_fill_position = pos + exit_delay_events + exit_failed_attempts
             break
     if exit_trigger_position is None:
         return {**base, "reason": "exit_signal_not_observed_before_capture_or_horizon"}
