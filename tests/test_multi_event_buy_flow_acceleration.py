@@ -53,3 +53,24 @@ def test_non_accelerating_flow_is_rejected():
         decisions, states, pressure_threshold=0.02,
         acceleration_min=1.25, second_event_sell_fraction_max=1.0)
     assert candidates == []
+
+def test_zero_first_event_buy_is_not_artificial_acceleration():
+    component = "mint-zero:1"
+    decisions = {component: {
+        0: {"mint": "mint-zero", "as_of_slot": 100, "features": {
+            "external_buy_sol": 0.0, "external_sell_sol": 0.0,
+            "external_net_sol": 0.0}},
+        1: {"mint": "mint-zero", "as_of_slot": 101,
+            "as_of_chain_component_id": component,
+            "features": {
+                "external_buy_sol": 0.04, "external_sell_sol": 0.0,
+                "external_net_sol": 0.04},
+            "entry_state_post_reserves": [1_000_000_000, 10_000_000_000]},
+    }}
+    states = {component: {2: {"chain_component_id": component, "chain_position": 2}}}
+    candidates, diagnostics = multi.build_candidates(
+        decisions, states, pressure_threshold=0.02,
+        acceleration_min=1.25, second_event_sell_fraction_max=1.0)
+    assert candidates == []
+    assert diagnostics[0]["buy_acceleration_ratio"] is None
+    assert diagnostics[0]["valid_positive_buy_in_both_events"] is False
