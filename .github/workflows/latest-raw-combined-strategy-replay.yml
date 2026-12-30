@@ -75,7 +75,7 @@ jobs:
           import json, os
           from pathlib import Path
           root = Path("latest-paired-dataset")
-          summary = json.loads((root / "summary.json").read_text()) if (root / "dataset_summary.json").exists() else {}
+          summary = json.loads((root / "summary.json").read_text()) if (root / "summary.json").exists() else {}
           manifest = {
             "source_artifact_id": os.environ["ARTIFACT_ID"],
             "launches_file": os.environ["LAUNCHES"],
