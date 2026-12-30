@@ -58,3 +58,46 @@ def test_unresolved_position_consumes_capacity():
     accepted, blocked = replay.apply_capacity(trades, 3)
     assert len(accepted) == 3
     assert blocked[0]["mint"] == "d"
+
+
+
+def test_failed_attempts_delay_fills_and_charge_extra_network_fees():
+    component = "mint-a:1"
+    states = {component: {
+        pos: {
+            "chain_component_id": component,
+            "chain_position": pos,
+            "slot": 100 + pos,
+            "post_virtual_sol_reserves": 30_000_000_000,
+            "post_virtual_token_reserves": 1_000_000_000_000,
+            "fee_bps": 125,
+        }
+        for pos in range(0, 9)
+    }}
+    decisions = {component: {
+        1: {"features": {}},
+        6: {"features": {
+            "recent_5_event_external_count": 5,
+            "recent_5_event_external_net_sol": -0.01,
+            "recent_5_event_external_sell_count": 2,
+        }},
+    }}
+    entry = {
+        "mint": "mint-a",
+        "as_of_chain_component_id": component,
+        "as_of_slot": 101,
+    }
+    trade = replay.replay_one(
+        entry, decisions, states,
+        entry_delay_events=0, exit_delay_events=0,
+        entry_failed_attempts=1, exit_failed_attempts=1,
+        slippage_bps=0, stake_lamports=17_241_379,
+        network_fee_entry_lamports=65_000,
+        network_fee_exit_lamports=65_000,
+        max_hold_events=0,
+    )
+    assert trade["status"] == "resolved"
+    assert trade["entry_fill_position"] == 2
+    assert trade["exit_fill_position"] == 7
+    assert trade["network_fee_entry_total_lamports"] == 130_000
+    assert trade["network_fee_exit_total_lamports"] == 130_000
