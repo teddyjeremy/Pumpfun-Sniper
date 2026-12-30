@@ -1,0 +1,54 @@
+name: Run16 Entry Quality Ranking Diagnostic
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: GitHub Actions artifact containing Run16 decision and chain-state JSONL files
+        required: true
+        default: "18227716841"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download archived Run16 source artifact
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > run16-source.zip
+          mkdir run16-source
+          unzip -q run16-source.zip -d run16-source
+          test -s run16-source/decision_examples.jsonl
+          test -s run16-source/chain_states.jsonl
+      - name: Run entry-quality ranking diagnostic
+        run: |
+          python -m py_compile analysis/run16_entry_quality_ranking.py
+          python analysis/run16_entry_quality_ranking.py \
+            --decisions run16-source/decision_examples.jsonl \
+            --states run16-source/chain_states.jsonl \
+            --out run16-entry-quality-ranking.json
+          python - <<'PY'
+          import json
+          r = json.load(open("run16-entry-quality-ranking.json", encoding="utf-8"))
+          assert r["all_strict_pressure"]["signals"] == 47
+          assert r["all_strict_pressure"]["wins"] == 34
+          assert r["all_strict_pressure"]["losses"] == 11
+          assert r["chronological_max3"]["signals"] == 44
+          assert r["chronological_max3"]["wins"] == 31
+          assert r["chronological_max3"]["losses"] == 11
+          print("Run16 ranking replay assertions passed.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run16-entry-quality-ranking
+          path: run16-entry-quality-ranking.json
+          if-no-files-found: error
