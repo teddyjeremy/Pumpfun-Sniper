@@ -230,7 +230,7 @@ Every replay must publish:
 ## 11. Implementation status (2026-12-30)
 
 ### Implemented in repository
-- `analysis/full_execution_replay.py`: strict-pressure candidate extraction, one earliest component per mint, exact-size constant-product buy and sell calculations using the reserve state at the assumed fill position, per-fill fee schedule, explicit adverse output haircut on both sides, event-count entry/exit delay scenarios, round-trip network fees, max-three slot-level admission, unresolved/no-quote accounting, and +20/+30/+40/+50% reporting.
+- `analysis/full_execution_replay.py`: strict-pressure candidate extraction, one earliest component per mint, exact-size constant-product buy and sell calculations using the reserve state at the assumed fill position, per-fill fee schedule, explicit adverse output haircut on both sides, event-count entry/exit delay scenarios, deterministic failed-attempt retry delays and extra network-fee charges, max-three slot-level admission, unresolved/no-quote accounting, and +20/+30/+40/+50% reporting.
 - `tests/test_full_execution_replay.py`: tests for size-dependent quotes, fee effects, slippage haircut, network-fee deduction, capacity, and unresolved positions.
 - `.github/workflows/full-strategy-execution-replay.yml`: manual workflow that downloads a raw artifact, builds the causal paired dataset, tests the replay, and runs the scenario grid.
 - `.github/workflows/validate-full-execution-replay.yml`: CI test workflow.
