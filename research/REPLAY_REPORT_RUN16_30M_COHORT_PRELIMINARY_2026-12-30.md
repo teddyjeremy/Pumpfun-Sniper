@@ -325,3 +325,25 @@ The next replay must fix these measurement issues before A2/B2/C2 are judged:
 7. For A, test whether lower buyer counts, lower entry extension, or lower price acceleration exhaustion predict better outcomes. Do not promote a more restrictive buyer-count or top-three threshold based on the aggregate cohort statistics alone.
 
 **Current decision:** no strategy threshold is changed by this forensic pass. The evidence is strong enough to change the replay's feature model and data-quality handling first. Only then should challenger thresholds be evaluated against the frozen baseline.
+
+
+## Portfolio objective clarification — selective high-magnitude opportunities
+
+The research objective is not to trade every launch or maximize trade count. The intended hypothesis is to identify a small shortlist (initially around five candidates per 30-minute research window, not a quota) where the coin has a plausible, executable opportunity for a roughly +50% move from entry. The strategy must remain free to select fewer than five or zero when evidence is poor.
+
+A +50% coin-price move is not the same as +50% portfolio growth. Portfolio return depends on allocation, compounding, overlap, losses, fees and whether the move is executable at the intended size. For example, five non-overlapping trades each using 20% of the starting portfolio and each returning +50% on the deployed amount would contribute approximately +50% before costs only if all five win, all capital is redeployed as assumed, and there are no losses. This is an arithmetic illustration, not a forecast. Five full-portfolio sequential +50% wins would compound very differently and should not be used as the target assumption.
+
+Accordingly, evaluate two distinct outcomes:
+1. **Opportunity capture:** did the selected coin offer a >=+50% executable net move from a realistic entry quote before invalidation, and for how long / at what liquidity?
+2. **Portfolio result:** what did the actual selection and position-sizing policy produce after fees, losses, overlapping positions, max-three concurrency and capital allocation?
+
+Do not rank candidates by raw chart MFE alone. A +50% reserve-price spike that cannot be bought and sold at the paper notional is not a qualifying opportunity.
+
+The selection universe should be narrowed in stages rather than deep-collecting all launches:
+- Keep lightweight discovery/compact event monitoring broad enough to avoid selection bias.
+- Deeply investigate only a small number of candidates selected by predeclared evidence criteria, plus a small control sample of rejected candidates.
+- Keep direct-SOL and non-SOL quote routes separate until their quote values and exact execution paths are reconstructed.
+- Select on information available at decision time only. Do not select a coin because its later 30-minute outcome is already known.
+- Report how many candidates were screened, shortlisted, rejected, and later proved to contain a valid >=50% executable move. This measures whether the shortlist is finding the right coins without pretending every launch is tradable.
+
+The first shortlist experiment should compare C-led pullback/reclaim candidates, B candidates with verified post-sell absorption, and a small A diagnostic group. The existing Run #16 preliminary family results are not evidence that five such >=50% opportunities exist per 30 minutes; they only show C had the best preliminary average among the three families. The next replay must measure the >=50% tail explicitly, including how many signals reached +20%, +30%, +40% and +50% net executable return, time-to-target, maximum adverse excursion before target, and whether the exit path remained sellable.
