@@ -185,3 +185,143 @@ Do not overwrite the frozen v0.1 baseline. Run A vs A2, B vs B2 and C vs C2 on i
 - profitable signals filtered out and valid missed opportunities.
 
 The leading hypothesis is not “make all thresholds stricter.” It is: **replace raw buyer-count/flow checks with fresh independent demand, concentration, creator-distribution and price-response checks; preserve C as the leading candidate until its tail risk is understood.**
+
+
+---
+
+# Deep forensic pass 2 — cohort semantics, route coverage, event batching and A-family sensitivity
+
+## 1. Important collector-semantics clarification
+
+The launch field `eligible_for_session_cohort` means **the launch notification arrived before the 30-minute discovery deadline**. It does not mean the mint passed the initial 2-second detailed-payload filter.
+
+The 3,256 launch rows split as follows:
+
+| Launch group | Count |
+|---|---:|
+| Normal-mode launches inside discovery window | 974 |
+| Mayhem launches inside discovery window | 768 |
+| Normal-mode launches observed in completion tail | 677 |
+| Mayhem launches observed in completion tail | 837 |
+
+There are 1,510 launch-filter decision records: 974 for the actual normal-mode discovery cohort and 536 for normal-mode launches observed in the tail. In the actual 974-mint cohort, only 75 passed the 2-second detailed-payload filter and 899 failed it. The 127 collector-level passes in the session status therefore include 52 tail launches as well as those 75 cohort launches.
+
+This does **not** mean only 75 coins have compact trade data. The collector writes compact TradeEvents for all known normal-mode mints in their configured capture window, independently of the detailed-payload decision. Do not use the 2-second storage filter as a strategy universe filter.
+
+The 677 normal-mode tail launches were detected after the discovery deadline and do not have the same guaranteed 30-minute per-mint observation horizon. Keep them out of the main 30-minute cohort comparison; they can be used as a separate partial-tail cohort.
+
+## 2. Route coverage: the direct-SOL replay is only one part of the cohort
+
+Of the 974 normal-mode discovery-cohort mints:
+
+| Coverage | Mints | TradeEvent rows |
+|---|---:|---:|
+| At least one compact TradeEvent | 834 | — |
+| Direct native-SOL quote sentinel (`11111111111111111111111111111111`) | 437 | 46,650 |
+| Non-SOL quote mint only | 397 | 39,724 |
+| No compact TradeEvent | 140 | 0 |
+
+The 39,724 non-SOL rows use 71 distinct quote mints. Their instruction mix is 19,782 `multi_hop_swap`, 10,819 `buy_exact_quote_in`, 8,680 `sell` and 443 `buy`.
+
+The previous family path replay deliberately used the 437 direct-SOL mints because their quote amounts and virtual SOL reserves can be interpreted in SOL. The other 397 mints are not proven inactive or bad. They are a separate route/quote cohort. Their quote-token amounts cannot be compared directly with SOL without reconstructing the route and the quote token's SOL value at the same time. They must not be silently discarded from the research ledger, but they must not be mixed into the direct-SOL strategy results either.
+
+This is a substantial coverage gap: the present direct-SOL family results describe 437 of 974 discovery-cohort mints, not the whole cohort.
+
+## 3. Event density and observation clock
+
+For the 437 direct-SOL mints, the correct collector-relative time field is `elapsed_ms`: it is milliseconds since that mint's launch notification, based on local confirmed-notification receipt. The decoded TradeEvent `timestamp` is second-resolution and should not replace the collector-relative clock when reconstructing the configured launch window.
+
+| Horizon after launch | Mints with >=1 SOL event | Median events per mint | Mints with >=10 events |
+|---|---:|---:|---:|
+| 10 sec | 432 | 10 | 225 |
+| 30 sec | 435 | 14 | 248 |
+| 60 sec | 436 | 16 | 257 |
+| 120 sec | 436 | 16 | 263 |
+| 300 sec | 437 | 17 | 272 |
+| 1,800 sec | 437 | 18 | 278 |
+
+The median direct-SOL mint has only 18 compact events over the entire 30-minute capture. The signal engine must therefore distinguish a genuinely quiet market from a missing/ambiguous observation, and should not interpolate unobserved price or flow between events as if it were a continuous feed.
+
+## 4. Wallet concentration is extreme from the first seconds
+
+Recomputed from the direct-SOL subset using `elapsed_ms`, wallet identity `user`, and quote volume:
+
+| Horizon | Median top-one buyer share | Median top-three buyer share | Mints with top-three share >=80% |
+|---|---:|---:|---:|
+| 10 sec | 87.7% | 98.3% | 70.8% |
+| 30 sec | 83.2% | 97.5% | 69.7% |
+| 60 sec | 82.1% | 96.8% | 67.4% |
+| 120 sec | 81.5% | 96.5% | 66.7% |
+| 300 sec | 80.6% | 96.1% | 65.7% |
+
+Median distinct buyer count is 6 in the first 10 seconds and 8 over the first five minutes. The combination of multiple wallets and extreme quote-volume concentration shows why buyer count alone is not a reliable demand-strength metric.
+
+## 5. Original creator selling starts early
+
+Using the original launch `creator_arg` and direct-SOL sell events:
+
+| Horizon | Mints with creator sells | Creator sell events | Total creator sell volume |
+|---|---:|---:|---:|
+| 10 sec | 225 | 514 | 1,062.99 SOL |
+| 30 sec | 263 | 701 | 1,357.39 SOL |
+| 60 sec | 298 | 809 | 1,580.40 SOL |
+| 120 sec | 324 | 983 | 1,815.68 SOL |
+| 300 sec | 350 | 1,133 | 2,015.12 SOL |
+| 1,800 sec | 375 | 1,171 | 2,064.63 SOL |
+
+In the first five minutes, 314 mints had at least 0.25 SOL of cumulative original-creator sells and 304 had at least 0.50 SOL. The original creator is not the only possible insider wallet, but creator sell activity is far too common to treat it as a rare edge case.
+
+## 6. Atomic multi-TradeEvent transactions: wallet breadth and seller counts need a second dimension
+
+The 46,650 direct-SOL rows represent 44,854 unique signatures. There are 44,858 mint/signature groups because a single transaction can touch more than one mint.
+
+- 271 mint/signature groups contain multiple TradeEvent rows.
+- Those groups contain 2,063 TradeEvent rows and affect 59 mints.
+- 116 groups contain 12 events, 46 contain 6 events, 39 contain 4 events, 31 contain 2 events and 14 contain 3 events.
+- The 116 twelve-event groups are all sell batches; the 46 six-event groups are also sell batches. Many of the multi-event groups have a different `user` on each instruction, all inside the same transaction signature.
+
+One observed signature contains 12 separate sell instructions for the same mint, 12 distinct user wallets and 12 different top-level instruction indexes in one transaction. These are real wallet-level sells, but they are not 12 independent transaction arrivals. Counting only wallets can make a single atomic batch look like a broad, sequential seller wave; counting only signatures would hide the number of wallets distributing.
+
+**Required event model:** retain both `distinct_wallet_count` and `distinct_signature_count` for every buy/sell window. Add `atomic_batch_wallet_count`, `max_wallets_in_one_signature`, and `batch_quote_volume_share`. A/B/C signals must record whether their breadth threshold is satisfied by multiple independent signatures or mostly by one atomic transaction. Do not discard the actual wallet identities or volume.
+
+This is particularly important for Family B: a 12-wallet sell batch may be meaningful coordinated distribution, but it is not the same event structure as 12 independent sellers arriving over five seconds.
+
+## 7. A-family sensitivity check: more buyers did not mean better continuation
+
+A separate diagnostic scan of the same direct-SOL cohort, using the frozen A thresholds and collector-relative `elapsed_ms`, produced 252 de-duplicated A candidates; 251 had a later observed price path. This is a sensitivity check, not a replacement official replay: the window boundary and event ordering implementation differ from the earlier preliminary scan.
+
+Using the same reserve-implied price path and illustrative 3.2% round-trip haircut, this diagnostic had mean -4.58%, median -9.77%, with 170 structural-stop classifications, 72 trailing-giveback classifications and 9 max-hold classifications. This broadly corroborates that A is weak, but exact signal counts should be reconciled in the production replay rather than mixed.
+
+The most useful segmentation result was buyer count:
+
+| Distinct buyers in A's 10-second signal window | Signals | Mean net path return | Median | Positive |
+|---|---:|---:|---:|---:|
+| 4 | 9 | -7.54% | -10.13% | 1 |
+| 5–6 | 27 | +1.77% | +2.45% | 15 |
+| 7+ | 213 | -5.37% | -9.95% | 59 |
+
+The 5–6 group is small and overlapping, so this is not a deployable threshold. But it directly warns against the simplistic A2 proposal to keep increasing the buyer minimum. In this cohort, the 7+ buyer group was materially worse than the 5–6 group. A plausible explanation is that a larger number of buyers often occurs later in a crowded/extended burst, but this must be tested against entry age, impulse size, batch structure, wallet concentration and time-to-reversal.
+
+Top-three share was also not monotonically related to A outcome in this small diagnostic: the lowest-concentration bucket was still negative, and the most concentrated bucket was less negative than the 60–80% bucket. Therefore, the previously proposed hard top-three <=80% A2 rule is **not accepted as an improvement**. It remains a candidate to test only alongside the number of profitable signals it removes.
+
+The diagnostic's path behaviour is more revealing:
+- Median maximum favourable excursion was about +7.15% gross.
+- Median maximum adverse excursion was about -6.57% gross.
+- 170/251 paths reached the -6% structural-stop threshold.
+- The median observed exit-trigger time was about 7.1 seconds after signal.
+
+This indicates that A's common failure is rapid post-entry reversal before enough favourable movement develops to pay costs and activate the trailing logic. The next A experiment should test *entry timing and price extension* as well as wallet breadth. It should not just demand more buyers.
+
+## 8. What this changes in the research plan — no threshold promotion yet
+
+The next replay must fix these measurement issues before A2/B2/C2 are judged:
+
+1. Use `elapsed_ms` as the launch-relative observation clock and preserve slot/instruction indexes.
+2. Aggregate multiple TradeEvents in one signature as one atomic transaction for arrival/breadth timing, while retaining all per-wallet volume and identities.
+3. Add wallet breadth and signature breadth as separate features.
+4. Keep the 397 non-SOL quote mints in a separate route cohort and explicitly report them as unresolved for SOL-valued strategy testing until quote-token conversion is reconstructed.
+5. Split the 974 launch cohort from the 677 completion-tail launches; never mix partial-tail observations into 30-minute performance.
+6. Reconcile the A signal-count difference (225 in the first scan versus 252 in this independent sensitivity scan) by freezing exact window inclusivity, event ordering, signal deduplication and exit semantics in one tested implementation.
+7. For A, test whether lower buyer counts, lower entry extension, or lower price acceleration exhaustion predict better outcomes. Do not promote a more restrictive buyer-count or top-three threshold based on the aggregate cohort statistics alone.
+
+**Current decision:** no strategy threshold is changed by this forensic pass. The evidence is strong enough to change the replay's feature model and data-quality handling first. Only then should challenger thresholds be evaluated against the frozen baseline.
