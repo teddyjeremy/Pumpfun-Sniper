@@ -90,3 +90,98 @@ Do not change the numeric thresholds based on this preliminary pass alone. The n
 ## Evidence boundary
 
 This report is based on the downloaded GitHub Actions artifact and a first-pass local analysis of its JSONL data. The preliminary signal/outcome scan is not the final validated paper-trading engine. The next pass must use executable curve calculations and complete evidence gates before calling any outcome a paper trade.
+
+
+---
+
+# Run 16 — Deeper Loss Forensics and Improvement Hypotheses
+
+## A. Cohort-level behaviour: concentration is the dominant warning
+
+The SOL-quoted subset for the 974 eligible normal-mode launches contains 46,650 TradeEvent rows across 437 mints and 44,854 unique signatures. The first 10 seconds alone contain 9,590 rows across 432 mints; the first 30 seconds contain 17,170 rows across 435 mints.
+
+Wallet quote-volume concentration is extreme:
+
+| Observation window | Median top-three buyer share | Mints with top-three share >=80% |
+|---|---:|---:|
+| First 10 seconds | 98.3% | 70.8% |
+| First 30 seconds | 97.5% | 69.7% |
+| First 60 seconds | 96.8% | 67.4% |
+| First 120 seconds | 96.5% | 66.7% |
+| First 300 seconds | 96.1% | 65.7% |
+
+Across the first five minutes, median largest-buyer share is 80.6%. Median buy/sell quote-volume ratio is approximately 1.00. This means buyer count can look healthy while the actual quote volume is dominated by a few wallets and aggregate buying is barely ahead of selling. These are observed concentration statistics, not proof of coordinated or malicious wallets.
+
+## B. Creator distribution is frequent and identity must be immutable
+
+The original launch creator is available as `creator_arg` in the launch records. Comparing each trader wallet with that identity:
+
+- The mutable TradeEvent creator field differs from the original launch creator on 17,761/46,650 SOL-quoted rows (38.1%).
+- During the first five minutes, original launch creators made 1,133 sell events across 350 mints, totalling approximately 2,015.12 SOL of quote volume.
+- Across the observed 30-minute SOL-quoted tape, 375 mints had at least one original-creator sell; 328 reached at least 0.25 SOL cumulative creator sells and 314 reached at least 0.50 SOL.
+
+Do not use the TradeEvent creator field as canonical launch creator. Preserve original launch creator, current event creator, fee recipient, transaction signer and fee payer as separate identities. The counts are based only on captured SOL-quoted events and do not identify every creator-linked wallet.
+
+## C. Why each family is losing
+
+### Family A — continuation
+
+The preliminary replay has 225 signals across 72 mints, 67 positive outcomes (29.8%), mean -4.76%, median -9.77%. Exit classifications: 155 structural stops (68.9%), 62 trailing givebacks (27.6%), 8 max-hold exits (3.6%).
+
+Most likely failure modes to test:
+1. The strategy buys after a short burst has already moved the curve, so remaining upside is small relative to reversal risk.
+2. A small number of buyers can create a strong 10-second buy/sell ratio without broad, fresh demand.
+3. Demand may be exhausting: buy volume continues but each SOL of buying produces less price progress.
+4. Creator or early-holder distribution can hit after the continuation signal.
+5. Structural-stop frequency suggests the entry location or signal invalidation may be wrong; it does not by itself prove the stop is too tight.
+
+**A2 challenger (keep A baseline unchanged):** require >=4 distinct non-creator buyers in the latest 5 seconds, >=2 in each 2.5-second half, and >=2 buyers in the confirmation window who were not among the largest-volume buyers in the preceding 10 seconds. Require top-one share <=50% and top-three share <=80% in the signal window. Require positive curve-price response in both consecutive 5-second halves. Add a chase cap: reject if the exact-size entry quote is >5% above the 10-second median curve price. Measure losses avoided and profitable A signals filtered out separately.
+
+### Family B — absorption
+
+The preliminary replay has 584 evaluated signals across 132 mints, 174 positive outcomes (29.8%), mean -0.56%, median -9.67%. Exit classifications: 368 structural stops (63.0%), 147 trailing givebacks (25.2%), 69 max-hold exits (11.8%).
+
+Likely failure modes:
+1. The current sell event trigger may detect routine two-sided flow, not a meaningful completed sell wave.
+2. Two returning buyers can be the same wallets that were already active; that is weaker evidence than fresh buyers.
+3. A short non-negative price response can be a temporary bounce while sellers continue to arrive.
+4. The detector needs to prove that lower lows stopped and that buy volume absorbed the sell pressure.
+
+**B2 challenger:** require sell/buy quote volume >=1.5 over 5 seconds or >=3 distinct sellers each selling >=0.05 SOL. Confirm over 3–10 seconds. Require >=3 distinct non-creator buyers, including >=2 not present in the sell-event window; latest 5-second buy quote volume >=1.25x sell quote volume; no new curve-price low for 3 completed 1-second intervals; top-three buyer share <=80%; and no original-creator cumulative sell >=0.25 SOL during the event/confirmation window. Keep baseline B alongside B2.
+
+### Family C — pullback/reclaim
+
+The preliminary replay has 90 signals across 40 mints, 46 positive outcomes (51.1%), mean +3.35%, median +2.31%. Exit classifications: 43 structural stops (47.8%), 40 trailing givebacks (44.4%), 7 max-hold exits (7.8%).
+
+The better result is consistent with improved entry location, but 43 structural stops remain a substantial failure count. C needs segmentation, not immediate promotion.
+
+**C2 challenger:** segment outcomes by pullback depth (8–20%, 20–35%, 35–45%) and duration (3–10s, 10–25s, 25–45s). Require >=2 reclaim buyers not present during the impulse and top-three reclaim buyer share <=80%. Compare 1-second versus 2-second reclaim confirmation. Record entry distance from pivot and net liquidation values at +5/+10/+20/+30 seconds. Do not alter stop rules until MAE/MFE reveals whether losses come from bad entries or exit timing.
+
+## D. Costs and why the 3.2% haircut is only provisional
+
+On the 46,650 SOL-quoted rows, the recorded common fee schedule is 95 protocol bps + 30 creator bps = 125 bps on 46,005 rows. Another 643 rows show 225 bps and two show 95 bps. Where 125 bps applies on both buy and sell, the fee component alone is about 2.5% round trip before network/priority costs and price impact. A fixed 3.2% haircut is therefore not a substitute for per-trade fee reconstruction. It may understate or overstate costs on individual trades.
+
+The replay must use the fee schedule recorded at each side, calculate exact-size curve output for the $1-equivalent input, include the exit-side fee, and convert transaction/network costs using timestamped SOL/USD. If exact quote or cost evidence is absent, classify the result as an indicative reserve-path outcome or unresolved—not an executable fill.
+
+## E. Data-ordering limitations
+
+- `elapsed_ms` is local confirmed-notification receipt time, not chain execution time.
+- `block_time`, `transaction_index` and compute-unit consumption are absent in the parsed metadata.
+- 275 signatures contain multiple TradeEvent rows (2,071 rows in total across those signatures).
+- 2,182 mint/receipt-timestamp groups contain more than one distinct signature. Sorting different signatures lexically is not a valid causal chain order; these groups must be marked ambiguous for precise fills.
+- Full raw transactions are retained for 39,134 transactions, while the SOL-quoted set represents 44,854 unique signatures. Signer/fee-payer reconstruction is incomplete for the whole tape.
+- Timestamped USD market cap and SOL/USD are not established by this artifact. The $5k–$10k USD market-cap gate cannot be claimed as passed from these rows alone.
+
+## F. Next comparison
+
+Do not overwrite the frozen v0.1 baseline. Run A vs A2, B vs B2 and C vs C2 on identical tapes, then combined portfolio arbitration. For every signal report:
+- top-one/top-three buyer concentration and fresh-buyer count;
+- original creator sells and identity evidence;
+- price response per unit of buy quote volume;
+- exact signal-to-entry delay and chase distance;
+- entry/exit quote, fee, impact and network-cost breakdown where evidenced;
+- MAE/MFE and time to each;
+- structural-stop and trailing giveback amounts;
+- profitable signals filtered out and valid missed opportunities.
+
+The leading hypothesis is not “make all thresholds stricter.” It is: **replace raw buyer-count/flow checks with fresh independent demand, concentration, creator-distribution and price-response checks; preserve C as the leading candidate until its tail risk is understood.**
