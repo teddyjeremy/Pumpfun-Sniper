@@ -22,6 +22,16 @@ on:
         required: true
         default: "0,1,2"
         type: string
+      entry_failed_attempts:
+        description: Failed buy attempts before retry, comma separated
+        required: true
+        default: "0,1"
+        type: string
+      exit_failed_attempts:
+        description: Failed sell attempts before retry, comma separated
+        required: true
+        default: "0,1"
+        type: string
       slippage_bps:
         description: Additional adverse haircut per side, comma separated bps
         required: true
@@ -55,6 +65,8 @@ jobs:
           STAKE: ${{ inputs.stake_lamports }}
           ENTRY_DELAYS: ${{ inputs.entry_delays }}
           EXIT_DELAYS: ${{ inputs.exit_delays }}
+          ENTRY_FAILURES: ${{ inputs.entry_failed_attempts }}
+          EXIT_FAILURES: ${{ inputs.exit_failed_attempts }}
           SLIPPAGE: ${{ inputs.slippage_bps }}
           NETWORK_FEE: ${{ inputs.network_fee_lamports }}
         run: |
@@ -63,6 +75,8 @@ jobs:
           [[ "$NETWORK_FEE" =~ ^[0-9]+$ ]]
           [[ "$ENTRY_DELAYS" =~ ^[0-9]+(,[0-9]+)*$ ]]
           [[ "$EXIT_DELAYS" =~ ^[0-9]+(,[0-9]+)*$ ]]
+          [[ "$ENTRY_FAILURES" =~ ^[0-9]+(,[0-9]+)*$ ]]
+          [[ "$EXIT_FAILURES" =~ ^[0-9]+(,[0-9]+)*$ ]]
           [[ "$SLIPPAGE" =~ ^[0-9]+(,[0-9]+)*$ ]]
       - name: Download raw collector artifact
         env:
@@ -103,6 +117,8 @@ jobs:
             --stake-lamports "$STAKE" \
             --entry-delays "$ENTRY_DELAYS" \
             --exit-delays "$EXIT_DELAYS" \
+            --entry-failed-attempts "$ENTRY_FAILURES" \
+            --exit-failed-attempts "$EXIT_FAILURES" \
             --slippage-bps "$SLIPPAGE" \
             --network-fee-entry-lamports "$NETWORK_FEE" \
             --network-fee-exit-lamports "$NETWORK_FEE" \
