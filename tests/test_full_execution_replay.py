@@ -101,3 +101,38 @@ def test_failed_attempts_delay_fills_and_charge_extra_network_fees():
     assert trade["exit_fill_position"] == 7
     assert trade["network_fee_entry_total_lamports"] == 130_000
     assert trade["network_fee_exit_total_lamports"] == 130_000
+
+def test_replay_can_signal_at_position_zero_and_fill_at_position_one():
+    component = "mint-early:1"
+    states = {component: {
+        pos: {
+            "chain_component_id": component,
+            "chain_position": pos,
+            "slot": 200 + pos,
+            "post_virtual_sol_reserves": 30_000_000_000,
+            "post_virtual_token_reserves": 1_000_000_000_000,
+            "fee_bps": 125,
+        }
+        for pos in range(0, 8)
+    }}
+    decisions = {component: {
+        1: {"features": {}},
+        5: {"features": {
+            "recent_5_event_external_count": 5,
+            "recent_5_event_external_net_sol": -0.01,
+            "recent_5_event_external_sell_count": 2,
+        }},
+    }}
+    entry = {"mint": "mint-early", "as_of_chain_component_id": component, "as_of_slot": 200}
+    trade = replay.replay_one(
+        entry, decisions, states,
+        entry_delay_events=1, exit_delay_events=0,
+        entry_failed_attempts=0, exit_failed_attempts=0,
+        slippage_bps=0, stake_lamports=17_241_379,
+        network_fee_entry_lamports=65_000,
+        network_fee_exit_lamports=65_000,
+        max_hold_events=0, signal_position=0,
+    )
+    assert trade["signal_position"] == 0
+    assert trade["entry_fill_position"] == 1
+    assert trade["status"] == "resolved"
