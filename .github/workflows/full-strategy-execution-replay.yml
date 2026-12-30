@@ -1,0 +1,135 @@
+name: Full Strategy Execution Replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Raw collector artifact ID containing launches.jsonl and trade_events.jsonl
+        required: true
+        type: string
+      stake_lamports:
+        description: Fixed entry stake in lamports for this replay
+        required: true
+        default: "17241379"
+        type: string
+      entry_delays:
+        description: Event-count entry delay scenarios, comma separated
+        required: true
+        default: "0,1,2"
+        type: string
+      exit_delays:
+        description: Event-count exit delay scenarios, comma separated
+        required: true
+        default: "0,1,2"
+        type: string
+      slippage_bps:
+        description: Additional adverse haircut per side, comma separated bps
+        required: true
+        default: "0,50,100,200"
+        type: string
+      network_fee_lamports:
+        description: Assumed network plus priority fee per side in lamports
+        required: true
+        default: "65000"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: full-strategy-execution-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate replay configuration
+        env:
+          STAKE: ${{ inputs.stake_lamports }}
+          ENTRY_DELAYS: ${{ inputs.entry_delays }}
+          EXIT_DELAYS: ${{ inputs.exit_delays }}
+          SLIPPAGE: ${{ inputs.slippage_bps }}
+          NETWORK_FEE: ${{ inputs.network_fee_lamports }}
+        run: |
+          set -euo pipefail
+          [[ "$STAKE" =~ ^[1-9][0-9]*$ ]]
+          [[ "$NETWORK_FEE" =~ ^[0-9]+$ ]]
+          [[ "$ENTRY_DELAYS" =~ ^[0-9]+(,[0-9]+)*$ ]]
+          [[ "$EXIT_DELAYS" =~ ^[0-9]+(,[0-9]+)*$ ]]
+          [[ "$SLIPPAGE" =~ ^[0-9]+(,[0-9]+)*$ ]]
+      - name: Download raw collector artifact
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > raw.zip
+          mkdir -p raw
+          unzip -q raw.zip -d raw
+          launches="$(find raw -name launches.jsonl -print -quit)"
+          trades="$(find raw -name trade_events.jsonl -print -quit)"
+          test -s "$launches"
+          test -s "$trades"
+          echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
+          echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
+      - name: Build causal paired dataset
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --launches "$LAUNCHES" \
+            --trade-events "$TRADE_EVENTS" \
+            --output-dir paired
+      - name: Run execution replay unit tests
+        run: python -m pytest -q tests/test_full_execution_replay.py
+      - name: Run full execution scenario grid
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          STAKE: ${{ inputs.stake_lamports }}
+          ENTRY_DELAYS: ${{ inputs.entry_delays }}
+          EXIT_DELAYS: ${{ inputs.exit_delays }}
+          SLIPPAGE: ${{ inputs.slippage_bps }}
+          NETWORK_FEE: ${{ inputs.network_fee_lamports }}
+        run: |
+          python analysis/full_execution_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output full-execution-replay.json \
+            --stake-lamports "$STAKE" \
+            --entry-delays "$ENTRY_DELAYS" \
+            --exit-delays "$EXIT_DELAYS" \
+            --slippage-bps "$SLIPPAGE" \
+            --network-fee-entry-lamports "$NETWORK_FEE" \
+            --network-fee-exit-lamports "$NETWORK_FEE" \
+            --max-positions 3
+      - name: Write replay manifest
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          summary = json.loads(Path("paired/summary.json").read_text()) if Path("paired/summary.json").exists() else {}
+          manifest = {
+            "source_raw_artifact_id": os.environ["ARTIFACT_ID"],
+            "paired_dataset_summary": summary,
+            "execution_replay": "full-execution-replay.json",
+            "note": "Reserve-state execution reconstruction with event-delay and explicit adverse slippage scenarios; not historical signed fills."
+          }
+          Path("full-execution-replay-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+      - name: Upload full replay outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-strategy-execution-replay-${{ github.run_id }}
+          path: |
+            full-execution-replay.json
+            full-execution-replay-manifest.json
+            paired/summary.json
+          if-no-files-found: error
+          retention-days: 30
