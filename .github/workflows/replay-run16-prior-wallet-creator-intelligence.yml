@@ -1,0 +1,118 @@
+name: Run16 prior creator and wallet intelligence replay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replay-run16-prior-wallet-creator-intelligence.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download latest Run16 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52637027253-1
+          run-id: 52637027253
+          github-token: ${{ github.token }}
+          path: artifacts/run16
+      - name: Download prior Session5 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-51939600353-1
+          run-id: 51939600353
+          github-token: ${{ github.token }}
+          path: artifacts/session5
+      - name: Download prior Run13 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: pumpfun-raw-52148521337-1
+          run-id: 52148521337
+          github-token: ${{ github.token }}
+          path: artifacts/run13
+      - name: Locate immutable inputs
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for s in run16 session5 run13; do
+            root="artifacts/$s"
+            echo "${s}_trades=$(find "$root" -name trade_events.jsonl -print -quit)" >> "$GITHUB_OUTPUT"
+            echo "${s}_launches=$(find "$root" -name launches.jsonl -print -quit)" >> "$GITHUB_OUTPUT"
+          done
+          test -s "${{ steps.inputs.outputs.run16_trades }}" || true
+      - name: Validate files and build Run16 causal decision dataset
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "${{ steps.inputs.outputs.run16_trades }}"
+          test -s "${{ steps.inputs.outputs.run16_launches }}"
+          test -s "${{ steps.inputs.outputs.session5_trades }}"
+          test -s "${{ steps.inputs.outputs.run13_trades }}"
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --session-id run16 --session-index 16 \
+            --trade-events "${{ steps.inputs.outputs.run16_trades }}" \
+            --launches "${{ steps.inputs.outputs.run16_launches }}" \
+            --output-dir replay16
+      - name: Build strictly prior creator and wallet context from Session5, Run13 and earlier Run16 slots
+        run: |
+          python analysis/dynamic_strategy_wallet_asof.py \
+            --decisions replay16/decision_examples.jsonl \
+            --trade-events "${{ steps.inputs.outputs.session5_trades }}" \
+            --trade-events "${{ steps.inputs.outputs.run13_trades }}" \
+            --trade-events "${{ steps.inputs.outputs.run16_trades }}" \
+            --launches "${{ steps.inputs.outputs.session5_launches }}" \
+            --launches "${{ steps.inputs.outputs.run13_launches }}" \
+            --launches "${{ steps.inputs.outputs.run16_launches }}" \
+            --output replay16/wallet_intelligence.jsonl
+      - name: Build causal microstructure features
+        run: |
+          python analysis/causal_microstructure_features.py \
+            --decisions replay16/decision_examples.jsonl \
+            --chain-states replay16/chain_states.jsonl \
+            --trade-events "${{ steps.inputs.outputs.run16_trades }}" \
+            --output replay16/causal_microstructure.jsonl \
+            --summary replay16/causal_microstructure.summary.json
+      - name: Run baseline event-driven pressure replay
+        run: |
+          python analysis/dynamic_strategy_selective_replay.py \
+            --decisions replay16/decision_examples.jsonl \
+            --chain-states replay16/chain_states.jsonl \
+            --output replay16/baseline_pressure_replay.jsonl
+      - name: Run existing prior-only continuation-value model (market-only versus market plus wallet)
+        run: |
+          python analysis/dynamic_strategy_continuation_value.py \
+            --train-decisions replay16/decision_examples.jsonl \
+            --train-chain-states replay16/chain_states.jsonl \
+            --train-wallets replay16/wallet_intelligence.jsonl \
+            --test-decisions replay16/decision_examples.jsonl \
+            --test-chain-states replay16/chain_states.jsonl \
+            --test-wallets replay16/wallet_intelligence.jsonl \
+            --baseline-replay replay16/baseline_pressure_replay.jsonl \
+            --output replay16/continuation_value_replay.jsonl \
+            --k 40 --min-neighbors 30
+      - name: Build per-trade wallet and creator intelligence outcome report
+        run: |
+          python analysis/dynamic_strategy_wallet_intelligence_report.py \
+            --decisions replay16/decision_examples.jsonl \
+            --wallets replay16/wallet_intelligence.jsonl \
+            --replay replay16/baseline_pressure_replay.jsonl \
+            --output replay16/wallet_intelligence_outcomes.json
+      - name: Upload complete Run16 replay and intelligence ledgers
+        uses: actions/upload-artifact@v4
+        with:
+          name: run16-prior-intelligence-replay-${{ github.run_id }}
+          path: replay16/
+          if-no-files-found: error
+          retention-days: 30
