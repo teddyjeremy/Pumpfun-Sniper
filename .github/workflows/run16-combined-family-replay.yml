@@ -1,0 +1,43 @@
+name: Run16 Combined Family Replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: GitHub Actions artifact ID containing decision_examples.jsonl and chain_states.jsonl
+        required: true
+        default: "18227716841"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download archived Run16 source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > run16-source.zip
+          mkdir run16-source
+          unzip -q run16-source.zip -d run16-source
+          test -s run16-source/decision_examples.jsonl
+          test -s run16-source/chain_states.jsonl
+      - name: Replay pressure and pullback families
+        run: |
+          python analysis/run16_combined_family_replay.py \
+            --decisions run16-source/decision_examples.jsonl \
+            --states run16-source/chain_states.jsonl \
+            --out combined_family_replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run16-combined-family-replay
+          path: combined_family_replay.json
+          if-no-files-found: error
