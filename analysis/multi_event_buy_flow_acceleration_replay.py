@@ -72,15 +72,22 @@ def build_candidates(decisions, states, pressure_threshold, acceleration_min,
         if None in (b0, b1, s0, s1, net1) or sol_res is None or sol_res <= 0:
             continue
         first_buy = b0
-        second_buy = max(0.0, b1 - b0)
+        second_buy = b1 - b0
         second_sell = max(0.0, s1 - s0)
         pressure = net1 / (sol_res / LAMPORTS)
-        acceleration = second_buy / max(first_buy, 1e-12)
-        sell_fraction = second_sell / max(second_buy, 1e-12)
+
+        # Acceleration is only defined when both event-level buy increments
+        # are strictly positive. Never turn a zero first-event buy into an
+        # artificial enormous ratio through an epsilon denominator.
+        valid_acceleration = first_buy > 0.0 and second_buy > 0.0
+        acceleration = second_buy / first_buy if valid_acceleration else None
+        sell_fraction = second_sell / second_buy if second_buy > 0.0 else None
         passed = (
             pressure > pressure_threshold
-            and second_buy > first_buy
+            and valid_acceleration
+            and acceleration is not None
             and acceleration >= acceleration_min
+            and sell_fraction is not None
             and sell_fraction <= second_event_sell_fraction_max
         )
         diagnostics.append({
@@ -90,6 +97,7 @@ def build_candidates(decisions, states, pressure_threshold, acceleration_min,
             "second_event_sell_sol": second_sell,
             "buy_acceleration_ratio": acceleration,
             "second_event_sell_to_buy_ratio": sell_fraction,
+            "valid_positive_buy_in_both_events": valid_acceleration,
             "selected": passed,
         })
         if passed:
@@ -142,9 +150,11 @@ def run(decisions_path, states_path, *, pressure_threshold=0.02,
         "schema_version": "multi-event-buy-flow-acceleration-v1",
         "definition": (
             "At position 1, derive per-event buy/sell SOL increments by differencing "
-            "causal cumulative features at positions 0 and 1. Require positive buy "
-            "acceleration, cumulative net pressure above threshold, and bounded "
-            "second-event sell/buy ratio. Fill at position 2. No future event is used."
+            "causal cumulative features at positions 0 and 1. Both event-level buy "
+            "increments must be strictly positive before acceleration is calculated; "
+            "zero-buy first events are rejected, never epsilon-divided. Require "
+            "cumulative net pressure above threshold and bounded second-event "
+            "sell/buy ratio. Fill at position 2. No future event is used."
         ),
         "input": {
             "decision_rows": sum(1 for _ in read_jsonl(decisions_path)),
