@@ -99,6 +99,8 @@ jobs:
             --launches "$LAUNCHES" \
             --trade-events "$TRADE_EVENTS" \
             --output-dir paired
+      - name: Install replay test dependency
+        run: python -m pip install --disable-pip-version-check pytest
       - name: Run execution replay unit tests
         run: python -m pytest -q tests/test_full_execution_replay.py
       - name: Run full execution scenario grid
