@@ -161,19 +161,20 @@ def load_inputs(decisions_path, states_path, threshold):
 
 
 def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_events,
-               slippage_bps, stake_lamports, network_fee_entry_lamports,
+               entry_failed_attempts, exit_failed_attempts, slippage_bps,
+               stake_lamports, network_fee_entry_lamports,
                network_fee_exit_lamports, max_hold_events):
     component = entry["as_of_chain_component_id"]
     chain_states = states[component]
     chain_decisions = decisions[component]
     signal_position = 1
-    fill_position = signal_position + entry_delay_events
+    fill_position = signal_position + entry_delay_events + entry_failed_attempts
     fill_state = chain_states.get(fill_position)
     base = {
         "mint": entry["mint"], "component": component,
         "signal_slot": entry.get("as_of_slot"), "signal_position": signal_position,
         "entry_fill_position": fill_position,
-        "entry_delay_events": entry_delay_events,
+        "entry_delay_events": entry_delay_events,\n        "entry_failed_attempts": entry_failed_attempts,\n        "exit_failed_attempts": exit_failed_attempts,
         "exit_delay_events": exit_delay_events,
         "slippage_haircut_bps_each_side": slippage_bps,
         "status": "unresolved",
@@ -226,8 +227,7 @@ def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_event
     if proceeds is None:
         return {**base, "reason": "exit_quote_unavailable",
                 "exit_trigger_position": exit_trigger_position}
-    net_bps = net_return_bps(proceeds, stake_lamports,
-                             network_fee_entry_lamports, network_fee_exit_lamports)
+    net_entry_fees = network_fee_entry_lamports * (1 + entry_failed_attempts)\n    net_exit_fees = network_fee_exit_lamports * (1 + exit_failed_attempts)\n    net_bps = net_return_bps(proceeds, stake_lamports, net_entry_fees, net_exit_fees)
     if net_bps is None:
         return {**base, "reason": "net_return_unavailable"}
     return {
@@ -239,8 +239,7 @@ def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_event
         "exit_reserve_sol_lamports": exit_sol,
         "exit_reserve_token_units": exit_token,
         "sol_proceeds_lamports": proceeds,
-        "network_fee_entry_lamports": network_fee_entry_lamports,
-        "network_fee_exit_lamports": network_fee_exit_lamports,
+        "network_fee_entry_lamports_per_attempt": network_fee_entry_lamports,\n        "network_fee_exit_lamports_per_attempt": network_fee_exit_lamports,\n        "network_fee_entry_total_lamports": net_entry_fees,\n        "network_fee_exit_total_lamports": net_exit_fees,
         "net_return_bps": net_bps,
         "net_return_pct": net_bps / 100,
         "hold_events_after_fill": exit_fill_position - fill_position,
@@ -272,28 +271,17 @@ def apply_capacity(trades, max_positions):
 
 
 def run(decisions_path, states_path, *, threshold=0.10, stake_lamports=17_241_379,
-        entry_delay_events=(0, 1, 2), exit_delay_events=(0, 1, 2),
-        slippage_bps_grid=(0, 50, 100, 200), network_fee_entry_lamports=65_000,
+        entry_delay_events=(0, 1, 2), exit_delay_events=(0, 1, 2),\n        entry_failed_attempts_grid=(0, 1), exit_failed_attempts_grid=(0, 1),\n        slippage_bps_grid=(0, 50, 100, 200), network_fee_entry_lamports=65_000,
         network_fee_exit_lamports=65_000, max_positions=3, max_hold_events=0):
     candidates, decisions, states = load_inputs(decisions_path, states_path, threshold)
     scenarios = []
     for entry_delay in entry_delay_events:
-        for exit_delay in exit_delay_events:
-            for slippage in slippage_bps_grid:
-                trades = [replay_one(
-                    entry, decisions, states,
-                    entry_delay_events=entry_delay, exit_delay_events=exit_delay,
-                    slippage_bps=slippage, stake_lamports=stake_lamports,
+        for exit_delay in exit_delay_events:\n            for entry_failures in entry_failed_attempts_grid:\n                for exit_failures in exit_failed_attempts_grid:\n                    for slippage in slippage_bps_grid:\n                        trades = [replay_one(\n                            entry, decisions, states,\n                            entry_delay_events=entry_delay, exit_delay_events=exit_delay,\n                            entry_failed_attempts=entry_failures, exit_failed_attempts=exit_failures,\n                            slippage_bps=slippage, stake_lamports=stake_lamports,
                     network_fee_entry_lamports=network_fee_entry_lamports,
-                    network_fee_exit_lamports=network_fee_exit_lamports,
-                    max_hold_events=max_hold_events,
-                ) for entry in candidates]
-                accepted, blocked = apply_capacity(trades, max_positions)
-                scenarios.append({
+                    network_fee_exit_lamports=network_fee_exit_lamports,\n                            max_hold_events=max_hold_events,\n                        ) for entry in candidates]\n                        accepted, blocked = apply_capacity(trades, max_positions)\n                        scenarios.append({
                     "scenario": {
                         "entry_delay_events": entry_delay,
-                        "exit_delay_events": exit_delay,
-                        "slippage_haircut_bps_each_side": slippage,
+                        "exit_delay_events": exit_delay,\n                        "entry_failed_attempts": entry_failures,\n                        "exit_failed_attempts": exit_failures,\n                        "slippage_haircut_bps_each_side": slippage,
                         "stake_lamports": stake_lamports,
                         "network_fee_entry_lamports": network_fee_entry_lamports,
                         "network_fee_exit_lamports": network_fee_exit_lamports,
@@ -305,9 +293,7 @@ def run(decisions_path, states_path, *, threshold=0.10, stake_lamports=17_241_37
                     "capacity_blocked": len(blocked),
                     "accepted_summary": _summarize(accepted),
                     "blocked_summary": _summarize(blocked),
-                    "trades": accepted,
-                    "blocked_trades": blocked,
-                })
+                    "trades": accepted,\n                        "blocked_trades": blocked,\n                    })
     return {
         "schema_version": "pumpfun-full-execution-replay-v1",
         "strategy": {
@@ -324,7 +310,7 @@ def run(decisions_path, states_path, *, threshold=0.10, stake_lamports=17_241_37
             "slippage": "explicit adverse output haircut on both sides; sensitivity scenarios, not measured historical slippage",
             "latency": "event-count delay after signal/exit trigger; not wall-clock or transaction-inclusion latency",
             "network_fees": "explicit entry and exit lamports",
-            "failed_transactions": "not sampled; report is conditional on successful fills. Failure/no-fill rates require bot telemetry or an explicit separately reported probability stress.",
+            "failed_transactions": "deterministic failure-injection scenarios: each configured failed attempt delays the fill by one observed chain event and incurs another network-fee charge; retry timing is an explicit proxy, not measured bot telemetry.",
             "priority_fees": "not separately observed; configured network fee input is a scenario assumption",
             "historical_official_sdk_quote": False,
             "actual_signed_fill": False,
@@ -343,7 +329,7 @@ def main():
     parser.add_argument("--stake-lamports", type=int, default=17_241_379)
     parser.add_argument("--entry-delays", default="0,1,2")
     parser.add_argument("--exit-delays", default="0,1,2")
-    parser.add_argument("--slippage-bps", default="0,50,100,200")
+    parser.add_argument("--entry-failed-attempts", default="0,1")\n    parser.add_argument("--exit-failed-attempts", default="0,1")\n    parser.add_argument("--slippage-bps", default="0,50,100,200")
     parser.add_argument("--network-fee-entry-lamports", type=int, default=65_000)
     parser.add_argument("--network-fee-exit-lamports", type=int, default=65_000)
     parser.add_argument("--max-positions", type=int, default=3)
@@ -352,8 +338,7 @@ def main():
     result = run(
         args.decisions, args.states, threshold=args.threshold,
         stake_lamports=args.stake_lamports,
-        entry_delay_events=tuple(int(x) for x in args.entry_delays.split(",")),
-        exit_delay_events=tuple(int(x) for x in args.exit_delays.split(",")),
+        entry_delay_events=tuple(int(x) for x in args.entry_delays.split(",")),\n        exit_delay_events=tuple(int(x) for x in args.exit_delays.split(",")),\n        entry_failed_attempts_grid=tuple(int(x) for x in args.entry_failed_attempts.split(",")),\n        exit_failed_attempts_grid=tuple(int(x) for x in args.exit_failed_attempts.split(",")),
         slippage_bps_grid=tuple(int(x) for x in args.slippage_bps.split(",")),
         network_fee_entry_lamports=args.network_fee_entry_lamports,
         network_fee_exit_lamports=args.network_fee_exit_lamports,
