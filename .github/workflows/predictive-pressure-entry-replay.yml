@@ -1,0 +1,127 @@
+name: Predictive Pressure Entry Replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Raw collector artifact ID containing launches.jsonl and trade_events.jsonl
+        required: true
+        type: string
+      thresholds:
+        description: Position-zero reserve-relative pressure thresholds
+        required: true
+        default: "0.005,0.01,0.02,0.05,0.10"
+        type: string
+      slippage_bps:
+        description: Additional adverse haircut per side in basis points
+        required: true
+        default: "100"
+        type: string
+      stake_lamports:
+        description: Fixed entry stake in lamports
+        required: true
+        default: "17241379"
+        type: string
+      network_fee_lamports:
+        description: Assumed network plus priority fee per side in lamports
+        required: true
+        default: "65000"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: predictive-pressure-entry-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate replay configuration
+        env:
+          THRESHOLDS: ${{ inputs.thresholds }}
+          SLIPPAGE: ${{ inputs.slippage_bps }}
+          STAKE: ${{ inputs.stake_lamports }}
+          NETWORK_FEE: ${{ inputs.network_fee_lamports }}
+        run: |
+          set -euo pipefail
+          [[ "$THRESHOLDS" =~ ^[0-9]+([.][0-9]+)?(,[0-9]+([.][0-9]+)?)*$ ]]
+          [[ "$SLIPPAGE" =~ ^[0-9]+$ ]]
+          [[ "$STAKE" =~ ^[1-9][0-9]*$ ]]
+          [[ "$NETWORK_FEE" =~ ^[0-9]+$ ]]
+      - name: Download raw collector artifact
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > raw.zip
+          mkdir -p raw
+          unzip -q raw.zip -d raw
+          launches="$(find raw -name launches.jsonl -print -quit)"
+          trades="$(find raw -name trade_events.jsonl -print -quit)"
+          test -s "$launches"
+          test -s "$trades"
+          echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
+          echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
+      - name: Build causal paired dataset
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --launches "$LAUNCHES" \
+            --trade-events "$TRADE_EVENTS" \
+            --output-dir paired
+      - name: Install test dependency
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Run execution replay tests
+        run: python -m pytest -q tests/test_full_execution_replay.py
+      - name: Run predictive entry replay
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          THRESHOLDS: ${{ inputs.thresholds }}
+          SLIPPAGE: ${{ inputs.slippage_bps }}
+          STAKE: ${{ inputs.stake_lamports }}
+          NETWORK_FEE: ${{ inputs.network_fee_lamports }}
+        run: |
+          python analysis/predictive_pressure_entry_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output predictive-pressure-entry-replay.json \
+            --thresholds "$THRESHOLDS" \
+            --slippage-bps "$SLIPPAGE" \
+            --stake-lamports "$STAKE" \
+            --network-fee-lamports "$NETWORK_FEE" \
+            --max-positions 3
+      - name: Write manifest
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          summary = json.loads(Path("paired/summary.json").read_text())
+          manifest = {
+            "source_raw_artifact_id": os.environ["ARTIFACT_ID"],
+            "paired_dataset_summary": summary,
+            "replay": "predictive-pressure-entry-replay.json",
+            "note": "Position-zero causal signal with position-one simulated entry; reserve reconstruction, not signed fills."
+          }
+          Path("predictive-pressure-entry-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+      - name: Upload predictive replay outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: predictive-pressure-entry-replay-${{ github.run_id }}
+          path: |
+            predictive-pressure-entry-replay.json
+            predictive-pressure-entry-manifest.json
+            paired/summary.json
+          if-no-files-found: error
+          retention-days: 30
