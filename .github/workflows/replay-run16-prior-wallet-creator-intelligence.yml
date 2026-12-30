@@ -125,6 +125,14 @@ jobs:
             --wallets replay16/wallet_intelligence.jsonl \
             --replay replay16/baseline_pressure_replay.jsonl \
             --output replay16/wallet_intelligence_outcomes.json
+      - name: Sweep pressure thresholds and exit sell confirmation
+        run: |
+          python analysis/run16_pressure_sensitivity.py \
+            --decisions replay16/decision_examples.jsonl \
+            --chain-states replay16/chain_states.jsonl \
+            --output-dir replay16/pressure_sensitivity \
+            --thresholds "0.02,0.03,0.04,0.05,0.06,0.08,0.10" \
+            --minimum-sells "0,1,2,3"
       - name: Upload complete Run16 replay and intelligence ledgers
         uses: actions/upload-artifact@v4
         with:
