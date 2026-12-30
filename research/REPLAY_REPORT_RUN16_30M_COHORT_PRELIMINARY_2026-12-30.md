@@ -380,3 +380,24 @@ The data supports narrowing the research to a shortlist. It does not support ent
 3. Rank passing candidates by a unified evidence score and take only the best available candidates, with a maximum shortlist of five per 30-minute cohort and maximum three concurrent paper positions.
 4. Log all 50% path candidates that were rejected, including the exact rule that rejected them, so we can see whether the combined strategy misses winners.
 5. Keep the +50% target as a measured opportunity label; calculate net portfolio PnL separately from executable quotes and actual exit rules.
+
+
+### Five-candidate pre-entry flow check
+
+At each candidate observation, the preceding 10-second direct-SOL tape was inspected using wallet identity and original launch creator:
+
+| Mint (short) | Buy SOL | Sell SOL | Buyers | Top buyer share | Creator sell SOL | Price response over observed window |
+|---|---:|---:|---:|---:|---:|---:|
+| 6AJQmh… | 6.039 | 0.457 | 4 | 95.6% | 0.205 | -1.1% |
+| 2LVn32… | 46.431 | 23.675 | 71 | 6.2% | 0.000 | +199.3% |
+| 4oNgtu… | 5.077 | 0.176 | 2 | 99.8% | 0.176 | -0.9% |
+| 6sS9Yv… | 0.948 | 16.114 | 5 | 52.1% | 15.926 | -53.0% |
+| 3vqEZ… | 28.332 | 5.554 | 37 | 31.0% | 2.905 | +190.1% |
+
+This check is exactly why we must not promote raw +50% path hits into entries:
+- 6AJQmh… and 4oNgtu… have extreme buyer concentration and creator selling.
+- 6sS9Yv… has overwhelming creator distribution and severe negative price response.
+- 3vqEZ… has strong apparent buying but also 2.905 SOL of original-creator sells in the preceding window.
+- 2LVn32… has broad buying and no observed creator sells, but the price had already moved about +199% over the observed preceding window. It is a likely chase/late-entry case and must pass the exact quote/chase and structure tests before any entry.
+
+Therefore, the five are **diagnostic leads, not five recommended trades**. This is a first direct example of the combined strategy doing useful work: the candidate path scan finds large moves, while the shared flow/creator/extension gates reject or defer most of them. The next full combined replay must test whether it can identify earlier, less-extended entries on these same mints and whether it finds other valid candidates.
