@@ -29,6 +29,11 @@ POLICY_ID = "pumpfun-integrated-rule-policy-v1"
 ENTRY_FAMILY_SCHEMA = "pumpfun-entry-family-evidence-v1"
 FLOW_EXIT_SCHEMA = "pumpfun-flow-exhaustion-evidence-v1"
 
+# Run16 sensitivity candidates; research tiers, not validated live thresholds.
+PRESSURE_STRICT_THRESHOLD = 0.10
+PRESSURE_BROAD_THRESHOLD = 0.08
+MIN_EXIT_EXTERNAL_SELLS = 2
+
 # Each family is deliberately separate. These are minimum causal conditions,
 # not fitted coefficients or proof of positive expectancy.
 _IMPULSE_REQUIRED_Z = (
@@ -116,8 +121,14 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
         result["impulse_continuation"] = {
             "status": "unknown", "reason_codes": ["impulse_features_incomplete"]}
     else:
+        pressure = market["normalized_external_net_sol_flow"]
+        pressure_tier = (
+            "strict" if pressure > PRESSURE_STRICT_THRESHOLD
+            else "broad" if pressure > PRESSURE_BROAD_THRESHOLD
+            else None
+        )
         positive_market = (
-            market["normalized_external_net_sol_flow"] > 0
+            pressure_tier is not None
             and market["price_change_30s"] > 0
             and market["recent_5_buy_count"] > market["recent_5_sell_count"]
         )
@@ -132,7 +143,11 @@ def classify_entry_families(*, market_snapshot, wallet_snapshot,
             "reason_codes": (["impulse_demand_and_price_confirmed"]
                              if positive_market and structural
                              else ["impulse_demand_or_price_confirmation_failed"]),
+            "pressure_tier": pressure_tier if positive_market and structural else None,
             "diagnostics": {
+                "normalized_external_net_sol_flow": pressure,
+                "strict_pressure_threshold": PRESSURE_STRICT_THRESHOLD,
+                "broad_pressure_threshold": PRESSURE_BROAD_THRESHOLD,
                 "raw_unique_external_buyers": market.get("unique_external_buyers"),
                 "top_buyer_share": market.get("top_buyer_share"),
                 "unique_buyer_rate_z": z.get("unique_buyer_rate"),
@@ -314,6 +329,12 @@ def evaluate_flow_exhaustion(*, evidence, mint, position_id,
         errors.append("flow_exit_not_after_entry")
     if evidence.get("window_event_count") != 5:
         errors.append("flow_exit_requires_exact_five_external_events")
+    sell_count = evidence.get("window_external_sell_count")
+    if (not isinstance(sell_count, int) or isinstance(sell_count, bool)
+            or sell_count < 0 or sell_count > 5):
+        errors.append("flow_exit_external_sell_count_invalid")
+    elif sell_count < MIN_EXIT_EXTERNAL_SELLS:
+        errors.append("flow_exit_requires_two_external_sells")
     if evidence.get("event_order_verified") is not True:
         errors.append("flow_exit_event_order_unverified")
     if evidence.get("creator_attribution_complete") is not True:
@@ -333,8 +354,10 @@ def evaluate_flow_exhaustion(*, evidence, mint, position_id,
         return {"status": "hold_candidate",
                 "reason_codes": ["five_event_external_net_flow_still_positive"]}
     return {"status": "exit_candidate",
-            "reason_codes": ["five_event_external_net_flow_non_positive"],
+            "reason_codes": ["five_event_external_net_flow_non_positive",
+                             "two_or_more_external_sells_confirmed"],
             "net_flow_lamports": net_flow,
+            "external_sell_count": sell_count,
             "note": "Trigger only; requires a fresh position-bound sell quote and separate fill evidence."}
 
 
