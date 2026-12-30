@@ -227,14 +227,23 @@ Every replay must publish:
 - sensitivity by size, latency, fee and adverse movement;
 - exact data coverage, timestamp/ordering limitations, and unresolved reasons.
 
-## 11. Current status and next implementation order
+## 11. Implementation status (2026-12-30)
 
-1. **Do not call the $5k–$10k band, five-minute age limit, volume threshold, or liquidity cutoff validated.**
-2. Keep the strict pressure entry and five-event flow exit frozen as the baseline candidate.
-3. Add point-in-time coin-screen replay with market-cap bands and activity features.
-4. Add exact-size Pump.fun buy/sell quote reconstruction and cost accounting.
-5. Add latency, failed-transaction, stale-quote, and no-fill scenario replay.
-6. Add chronological max-three portfolio simulation.
-7. Run the complete system on a genuinely new untouched cohort.
+### Implemented in repository
+- `analysis/full_execution_replay.py`: strict-pressure candidate extraction, one earliest component per mint, exact-size constant-product buy and sell calculations using the reserve state at the assumed fill position, per-fill fee schedule, explicit adverse output haircut on both sides, event-count entry/exit delay scenarios, round-trip network fees, max-three slot-level admission, unresolved/no-quote accounting, and +20/+30/+40/+50% reporting.
+- `tests/test_full_execution_replay.py`: tests for size-dependent quotes, fee effects, slippage haircut, network-fee deduction, capacity, and unresolved positions.
+- `.github/workflows/full-strategy-execution-replay.yml`: manual workflow that downloads a raw artifact, builds the causal paired dataset, tests the replay, and runs the scenario grid.
+- `.github/workflows/validate-full-execution-replay.yml`: CI test workflow.
 
-The strategy is not ready for live execution until the full replay passes the target with realistic costs and the data-quality gaps above are addressed.
+### Important realism boundary
+The replay is materially more realistic than the old reserve-mark result, but it is still not a historical actual-fill replay. It reconstructs a size-dependent constant-product quote from the next observed reserve state and applies explicit slippage haircuts. Event-count delay is not measured wall-clock inclusion latency. The historical archive cannot establish hypothetical bot transaction failures, priority-fee inclusion, exact same-slot cross-mint order, or signed fills. Those remain explicit limitations, not silently assumed facts.
+
+### Next implementation order
+1. Run CI and fix any test or syntax failures.
+2. Run the execution replay on both already identified independent raw cohorts (artifact IDs `18183172109` and `18179381228`) and compare the no-delay/zero-haircut baseline with delay and slippage grids.
+3. Add archival exact-slot Pump SDK quote observations for candidate states, with account bytes and quote context, then reconcile the reconstructed curve math against the official SDK. Current live read-only quote harness cannot retroactively quote every old slot.
+4. Add measured bot submission/inclusion/failure telemetry or a clearly labelled failure-probability sensitivity model. Do not claim failed-transaction rates are historical when no hypothetical bot transaction existed.
+5. Implement point-in-time market-cap, age, volume and security screen replay. The $5k–$10k band, five-minute age limit, volume threshold and liquidity cutoff remain unvalidated.
+6. Only after those components are joined should we call it a full realistic strategy replay or consider live execution.
+
+The strategy is not ready for live execution until the complete replay passes the target with realistic costs and the data-quality gaps above are addressed.
