@@ -1,0 +1,102 @@
+name: Replay combined strategy on latest raw cohort
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Raw collector artifact ID (contains launches.jsonl and trade_events.jsonl)
+        required: true
+        default: "18197965634"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: latest-raw-combined-strategy-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download selected raw collector artifact
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > latest-raw.zip
+          mkdir -p artifacts/latest-raw
+          unzip -q latest-raw.zip -d artifacts/latest-raw
+          launches="$(find artifacts/latest-raw -name launches.jsonl -print -quit)"
+          trades="$(find artifacts/latest-raw -name trade_events.jsonl -print -quit)"
+          test -s "$launches"
+          test -s "$trades"
+          echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
+          echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
+
+      - name: Build causal paired dataset from raw launch and trade events
+        run: |
+          set -euo pipefail
+          python -m py_compile analysis/dynamic_strategy_paired_dataset.py
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --launches "$LAUNCHES" \
+            --trade-events "$TRADE_EVENTS" \
+            --output-dir latest-paired-dataset
+
+      - name: Replay all established entry families on this cohort
+        run: |
+          set -euo pipefail
+          python -m py_compile analysis/run16_combined_family_replay.py
+          python analysis/run16_combined_family_replay.py \
+            --decisions latest-paired-dataset/decision_examples.jsonl \
+            --states latest-paired-dataset/chain_states.jsonl \
+            --out latest-combined-family-replay.json
+
+      - name: Run entry-quality diagnostics on the same cohort
+        run: |
+          set -euo pipefail
+          python -m py_compile analysis/run16_entry_quality_ranking.py
+          python analysis/run16_entry_quality_ranking.py \
+            --decisions latest-paired-dataset/decision_examples.jsonl \
+            --states latest-paired-dataset/chain_states.jsonl \
+            --out latest-entry-quality-ranking.json
+
+      - name: Write cohort manifest
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path("latest-paired-dataset")
+          summary = json.loads((root / "dataset_summary.json").read_text()) if (root / "dataset_summary.json").exists() else {}
+          manifest = {
+            "source_artifact_id": os.environ["ARTIFACT_ID"],
+            "launches_file": os.environ["LAUNCHES"],
+            "trade_events_file": os.environ["TRADE_EVENTS"],
+            "dataset_summary": summary,
+            "decision_rows": sum(1 for _ in (root / "decision_examples.jsonl").open()),
+            "chain_state_rows": sum(1 for _ in (root / "chain_states.jsonl").open())
+          }
+          Path("latest-cohort-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+        env:
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+
+      - name: Upload replay outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-raw-combined-strategy-replay-${{ github.run_id }}
+          path: |
+            latest-paired-dataset/
+            latest-combined-family-replay.json
+            latest-entry-quality-ranking.json
+            latest-cohort-manifest.json
+          if-no-files-found: error
+          retention-days: 30
