@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 
-MODULE = Path(__file__).with_name("full_execution_replay.py")
+MODULE = Path(__file__).resolve().parents[1] / "analysis" / "full_execution_replay.py"
 spec = importlib.util.spec_from_file_location("full_execution_replay", MODULE)
 replay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(replay)
