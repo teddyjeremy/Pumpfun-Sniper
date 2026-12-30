@@ -107,9 +107,9 @@ jobs:
       - name: Run existing prior-only continuation-value model (market-only versus market plus wallet)
         run: |
           python analysis/dynamic_strategy_continuation_value.py \
-            --train-decisions replay16/decision_examples.jsonl \
-            --train-chain-states replay16/chain_states.jsonl \
-            --train-wallets replay16/wallet_intelligence.jsonl \
+            --train-decisions training-session5/decision_examples.jsonl \
+            --train-chain-states training-session5/chain_states.jsonl \
+            --train-wallets training-session5/wallet_intelligence.jsonl \
             --test-decisions replay16/decision_examples.jsonl \
             --test-chain-states replay16/chain_states.jsonl \
             --test-wallets replay16/wallet_intelligence.jsonl \
