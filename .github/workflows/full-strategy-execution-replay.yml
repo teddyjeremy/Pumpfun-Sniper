@@ -107,6 +107,8 @@ jobs:
           STAKE: ${{ inputs.stake_lamports }}
           ENTRY_DELAYS: ${{ inputs.entry_delays }}
           EXIT_DELAYS: ${{ inputs.exit_delays }}
+          ENTRY_FAILURES: ${{ inputs.entry_failed_attempts }}
+          EXIT_FAILURES: ${{ inputs.exit_failed_attempts }}
           SLIPPAGE: ${{ inputs.slippage_bps }}
           NETWORK_FEE: ${{ inputs.network_fee_lamports }}
         run: |
