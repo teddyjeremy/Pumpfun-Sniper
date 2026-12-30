@@ -365,7 +365,7 @@ Results:
 | Mint | Candidate observation age | +50% touch age | Time to +50% | Maximum observed drawdown before touch | Observations |
 |---|---:|---:|---:|---:|---:|
 | 6AJQmhZ5wkTfGCGGbpiPmchLw1JJaTN1jJTWhkojpump | 5.48s | 6.66s | 1.18s | 0.0% | 71 |
-| 2LVn32Da3kyP75ogfjw8Mn6wZFiXV9Ye7Z7vsATpump | 5.07s | 6.47s | 1.40s | -0.8% | 675 |
+| 2LVn32Da3kyP75ogfjw8Mn6wZFiXV9Ye7wZ7vsATpump | 5.07s | 6.47s | 1.40s | -0.8% | 675 |
 | 4oNgtuVerEcBqqKFcySBCSBTTWhffgKZHCURGkgmpump | 5.24s | 6.66s | 1.43s | 0.0% | 85 |
 | 6sS9YvcLhWDRSHjHq96L3q9RaYTWUkU9ZPq5PoBapump | 26.61s | 29.16s | 2.55s | 0.0% | 248 |
 | 3vqEZhWEHyRUNMcHqCDSignmemHBgLSZgPC7VgVxpump | 5.18s | 8.43s | 3.25s | -3.1% | 638 |
