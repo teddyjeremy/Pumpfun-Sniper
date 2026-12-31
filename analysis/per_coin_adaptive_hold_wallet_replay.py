@@ -19,8 +19,13 @@ def dynamic_trade_size(equity_lamports):
 
 
 def wallet_replay(candidates, decisions, states, replay_fn, *,
-                  slippage_bps, entry_delay_events=1, exit_delay_events=1,
+                  slippage_bps, entry_slippage_bps=None,
+                  decision_slippage_bps=None, exit_slippage_bps=None,
+                  entry_delay_events=1, exit_delay_events=1,
                   network_fee_lamports=65_000):
+    entry_slippage_bps = slippage_bps if entry_slippage_bps is None else entry_slippage_bps
+    decision_slippage_bps = slippage_bps if decision_slippage_bps is None else decision_slippage_bps
+    exit_slippage_bps = slippage_bps if exit_slippage_bps is None else exit_slippage_bps
     cash = 100_000_000
     open_positions, closed, blocked = [], [], []
     peak_equity, maximum_drawdown = cash, 0
@@ -50,6 +55,9 @@ def wallet_replay(candidates, decisions, states, replay_fn, *,
             entry_delay_events=entry_delay_events,
             exit_delay_events=exit_delay_events,
             slippage_bps=slippage_bps,
+            entry_slippage_bps=entry_slippage_bps,
+            decision_slippage_bps=decision_slippage_bps,
+            exit_slippage_bps=exit_slippage_bps,
             stake_lamports=15_000_000,
             network_fee_lamports=network_fee_lamports,
         )
@@ -75,6 +83,9 @@ def wallet_replay(candidates, decisions, states, replay_fn, *,
             entry_delay_events=entry_delay_events,
             exit_delay_events=exit_delay_events,
             slippage_bps=slippage_bps,
+            entry_slippage_bps=entry_slippage_bps,
+            decision_slippage_bps=decision_slippage_bps,
+            exit_slippage_bps=exit_slippage_bps,
             stake_lamports=stake,
             network_fee_lamports=network_fee_lamports,
         )
@@ -141,6 +152,9 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--threshold", type=float, default=0.02)
     parser.add_argument("--slippage-bps", type=int, default=100)
+    parser.add_argument("--entry-slippage-bps", type=int)
+    parser.add_argument("--decision-slippage-bps", type=int)
+    parser.add_argument("--exit-slippage-bps", type=int)
     parser.add_argument("--entry-delay-events", type=int, default=1)
     parser.add_argument("--exit-delay-events", type=int, default=1)
     parser.add_argument("--network-fee-lamports", type=int, default=65_000)
@@ -156,6 +170,9 @@ def main():
             "entry_delay_events": args.entry_delay_events,
             "exit_delay_events": args.exit_delay_events,
             "slippage_bps_each_side": args.slippage_bps,
+            "entry_slippage_bps_each_side": args.entry_slippage_bps if args.entry_slippage_bps is not None else args.slippage_bps,
+            "decision_slippage_bps_each_side": args.decision_slippage_bps if args.decision_slippage_bps is not None else args.slippage_bps,
+            "exit_slippage_bps_each_side": args.exit_slippage_bps if args.exit_slippage_bps is not None else args.slippage_bps,
             "network_fee_lamports_each_side": args.network_fee_lamports,
             "starting_wallet_sol": 0.1, "initial_trade_sol": 0.015,
             "maximum_trade_sol": 0.1, "fee_reserve_sol": 0.005,
@@ -166,6 +183,9 @@ def main():
         "baseline": wallet_replay(
             candidates, decisions, states, replay_baseline,
             slippage_bps=args.slippage_bps,
+            entry_slippage_bps=args.entry_slippage_bps,
+            decision_slippage_bps=args.decision_slippage_bps,
+            exit_slippage_bps=args.exit_slippage_bps,
             entry_delay_events=args.entry_delay_events,
             exit_delay_events=args.exit_delay_events,
             network_fee_lamports=args.network_fee_lamports,
