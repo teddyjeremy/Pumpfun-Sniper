@@ -163,9 +163,14 @@ def adaptive_class(position, current_net_pct, decisions, states):
 
 def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
                     exit_delay_events=1, slippage_bps=100,
+                    entry_slippage_bps=None, decision_slippage_bps=None,
+                    exit_slippage_bps=None,
                     stake_lamports=15_000_000, network_fee_lamports=65_000,
                     hard_stop_pct=8.0, trail_activation_pct=10.0,
                     max_total_hold_events=40):
+    entry_slippage_bps = slippage_bps if entry_slippage_bps is None else entry_slippage_bps
+    decision_slippage_bps = slippage_bps if decision_slippage_bps is None else decision_slippage_bps
+    exit_slippage_bps = slippage_bps if exit_slippage_bps is None else exit_slippage_bps
     component = entry["as_of_chain_component_id"]
     chain_decisions = decisions[component]
     chain_states = states[component]
@@ -182,7 +187,7 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
     entry_token = as_int(entry_state.get("post_virtual_token_reserves"))
     if entry_fee is None:
         return {**base, "reason": "entry_fee_missing"}
-    tokens = buy_tokens(stake_lamports, entry_sol, entry_token, entry_fee, slippage_bps)
+    tokens = buy_tokens(stake_lamports, entry_sol, entry_token, entry_fee, entry_slippage_bps)
     if not tokens:
         return {**base, "reason": "entry_quote_missing"}
     base["entry_fill_slot"] = as_int(entry_state.get("slot"))
@@ -195,6 +200,9 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
     tier_counts = {"weak": 0, "moderate": 0, "strong": 0}
     last_tier = None
     last_metrics = {}
+    tier_history = []
+    trigger_mark_net_pct = None
+    trigger_boundary_pct = None
 
     for position in sorted(pos for pos in chain_decisions if pos > entry_position):
         age = position - entry_position
@@ -206,7 +214,7 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
         token = as_int(state.get("post_virtual_token_reserves"))
         if fee is None:
             continue
-        mark_proceeds = sell_tokens(tokens, sol, token, fee, slippage_bps)
+        mark_proceeds = sell_tokens(tokens, sol, token, fee, decision_slippage_bps)
         if mark_proceeds is None:
             continue
         current_net_pct = (
@@ -220,6 +228,7 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
         tier = metrics["tier"]
         tier_counts[tier] += 1
         last_tier = tier
+        tier_history.append({"position": position, "tier": tier})
         bad_flow_streak = bad_flow_streak + 1 if metrics["flow_bad"] else 0
 
         protective_boundary = -abs(hard_stop_pct)
@@ -232,21 +241,25 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
 
         if current_net_pct <= protective_boundary:
             trigger_position, trigger_reason = position, "adaptive_protective_or_trailing_exit"
+            trigger_mark_net_pct, trigger_boundary_pct = current_net_pct, protective_boundary
             break
         if (
             age >= metrics["allowance"] and tier == "weak"
             and peak_net_pct < 8 and current_net_pct <= 5
         ):
             trigger_position, trigger_reason = position, "coin_specific_weakness_time_exit"
+            trigger_mark_net_pct, trigger_boundary_pct = current_net_pct, protective_boundary
             break
         if (
             bad_flow_streak >= 2 and tier == "weak"
             and peak_net_pct < trail_activation_pct
         ):
             trigger_position, trigger_reason = position, "confirmed_flow_exhaustion_weak_coin"
+            trigger_mark_net_pct, trigger_boundary_pct = current_net_pct, protective_boundary
             break
         if age >= max_total_hold_events:
             trigger_position, trigger_reason = position, "absolute_safety_horizon"
+            trigger_mark_net_pct, trigger_boundary_pct = current_net_pct, protective_boundary
             break
 
     if trigger_position is None:
@@ -268,7 +281,7 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
     exit_token = as_int(exit_state.get("post_virtual_token_reserves"))
     if exit_fee is None:
         return {**base, "reason": "exit_fee_missing", "exit_trigger_position": trigger_position}
-    proceeds = sell_tokens(tokens, exit_sol, exit_token, exit_fee, slippage_bps)
+    proceeds = sell_tokens(tokens, exit_sol, exit_token, exit_fee, exit_slippage_bps)
     if proceeds is None:
         return {**base, "reason": "exit_quote_missing", "exit_trigger_position": trigger_position}
     net_return_pct = (
@@ -286,7 +299,14 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
         "giveback_from_peak_pct_points": peak_net_pct - net_return_pct,
         "hold_events_after_fill": fill_position - entry_position,
         "exit_tier": last_tier, "tier_counts": tier_counts,
-        "exit_features": last_metrics, "entry_fee_bps": entry_fee,
+        "exit_features": last_metrics, "tier_history": tier_history,
+        "trigger_mark_net_pct": trigger_mark_net_pct,
+        "trigger_protective_boundary_pct": trigger_boundary_pct,
+        "gap_loss_from_trigger_pct_points": trigger_mark_net_pct - net_return_pct if trigger_mark_net_pct is not None else None,
+        "entry_slippage_bps": entry_slippage_bps,
+        "decision_slippage_bps": decision_slippage_bps,
+        "exit_slippage_bps": exit_slippage_bps,
+        "entry_fee_bps": entry_fee,
         "exit_fee_bps": exit_fee,
         "network_fee_entry_total_lamports": network_fee_lamports,
         "network_fee_exit_total_lamports": network_fee_lamports,
@@ -295,7 +315,11 @@ def replay_adaptive(entry, decisions, states, *, entry_delay_events=1,
 
 def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
                     exit_delay_events=1, slippage_bps=100,
+                    entry_slippage_bps=None, decision_slippage_bps=None,
+                    exit_slippage_bps=None,
                     stake_lamports=15_000_000, network_fee_lamports=65_000):
+    entry_slippage_bps = slippage_bps if entry_slippage_bps is None else entry_slippage_bps
+    exit_slippage_bps = slippage_bps if exit_slippage_bps is None else exit_slippage_bps
     component = entry["as_of_chain_component_id"]
     chain_decisions, chain_states = decisions[component], states[component]
     entry_position = 1 + entry_delay_events
@@ -311,7 +335,7 @@ def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
     entry_token = as_int(entry_state.get("post_virtual_token_reserves"))
     if entry_fee is None:
         return {**base, "reason": "entry_fee_missing"}
-    tokens = buy_tokens(stake_lamports, entry_sol, entry_token, entry_fee, slippage_bps)
+    tokens = buy_tokens(stake_lamports, entry_sol, entry_token, entry_fee, entry_slippage_bps)
     if not tokens:
         return {**base, "reason": "entry_quote_missing"}
     base["entry_fill_slot"] = as_int(entry_state.get("slot"))
@@ -335,7 +359,7 @@ def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
     exit_token = as_int(exit_state.get("post_virtual_token_reserves"))
     if exit_fee is None:
         return {**base, "reason": "exit_fee_missing"}
-    proceeds = sell_tokens(tokens, exit_sol, exit_token, exit_fee, slippage_bps)
+    proceeds = sell_tokens(tokens, exit_sol, exit_token, exit_fee, exit_slippage_bps)
     if proceeds is None:
         return {**base, "reason": "exit_quote_missing"}
     net_return_pct = (
@@ -349,6 +373,8 @@ def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
         "net_return_pct": net_return_pct, "peak_net_pct": None,
         "hold_events_after_fill": fill_position - entry_position,
         "reason": "first_flow_exhaustion_window",
+        "entry_slippage_bps": entry_slippage_bps,
+        "exit_slippage_bps": exit_slippage_bps,
     }
 
 
@@ -423,12 +449,18 @@ def main():
     parser.add_argument("--entry-delay-events", type=int, default=1)
     parser.add_argument("--exit-delay-events", type=int, default=1)
     parser.add_argument("--slippage-bps", type=int, default=100)
+    parser.add_argument("--entry-slippage-bps", type=int)
+    parser.add_argument("--decision-slippage-bps", type=int)
+    parser.add_argument("--exit-slippage-bps", type=int)
     args = parser.parse_args()
     result = run(
         args.decisions, args.states, threshold=args.threshold,
         entry_delay_events=args.entry_delay_events,
         exit_delay_events=args.exit_delay_events,
         slippage_bps=args.slippage_bps,
+        entry_slippage_bps=args.entry_slippage_bps,
+        decision_slippage_bps=args.decision_slippage_bps,
+        exit_slippage_bps=args.exit_slippage_bps,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
