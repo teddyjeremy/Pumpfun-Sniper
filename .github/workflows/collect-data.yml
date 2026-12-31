@@ -160,7 +160,7 @@ jobs:
           shopt -s nullglob
           for dir in data/*; do
             [ -s "$dir/account_snapshots.jsonl" ] || continue
-            python analysis/decode_live_account_snapshots.py \
+            python -m analysis.decode_live_account_snapshots \
               --snapshots "$dir/account_snapshots.jsonl" \
               --output "$dir/security_decoded_snapshots.jsonl"
           done
