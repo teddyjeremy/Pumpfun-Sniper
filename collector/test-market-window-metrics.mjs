@@ -35,7 +35,7 @@ const snapshot = createCurveReserveSnapshot({
   realTokenReserves: "250000000000000",
   tokenDecimals: 6, isBuy: true
 });
-assert.equal(snapshot.schema_version, "pumpfun-curve-reserve-snapshot-v1");
+assert.equal(snapshot.schema_version, "pumpfun-curve-reserve-snapshot-v2");
 assert.equal(snapshot.slot, 12);
 assert.equal(snapshot.as_of_chain_timestamp_seconds, 131);
 assert.equal(snapshot.virtual_sol_reserves_lamports, "30000000000");
