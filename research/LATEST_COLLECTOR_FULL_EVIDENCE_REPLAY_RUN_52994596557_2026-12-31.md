@@ -241,3 +241,61 @@ The complete artifact contains:
 - the reproducibility manifest.
 
 Artifact ID: `18341710659`. Retention expires 2027-01-30.
+
+
+## 7. Progressive wallet result — decision outcome
+
+The 0.1 SOL wallet replay is the controlling portfolio result, not the uninvested signal statistics.
+
+| Measure | Result |
+|---|---:|
+| Candidates | 17 |
+| Positions accepted | 16 |
+| Closed trades | 16 |
+| Unresolved positions | 0 |
+| Entries blocked by concurrency | 1 |
+| Wins / losses | 4 / 12 |
+| Win/loss ratio | 0.33:1 |
+| Starting wallet | 0.100000000 SOL |
+| Ending available cash / cost-basis equity | 0.076629122 SOL |
+| Realized net PnL | **-0.023370878 SOL** |
+| Maximum drawdown at cost basis | 0.027854987 SOL |
+| Peak cost-basis equity | 0.101660001 SOL |
+| Entry and exit network fees | 0.002080000 SOL |
+
+Sizing was max(0.015 SOL, 15% of cost-basis equity rounded down to 0.001 SOL), capped at 0.1 SOL. The concurrency rule was one position below 0.2 SOL equity, two at or above 0.2 SOL, and three at or above 0.3 SOL. The wallet never reached the thresholds to scale concurrency or size. The result is a loss of 23.37% of starting capital. The wallet replay had 100 bps synthetic slippage per side and one observed-event delay on entry and exit. It did not use signed fills or measured transaction inclusion latency.
+
+**Portfolio decision: reject this strategy configuration.** Do not turn it on with real funds. A high signal-only mean from a different selective-exit experiment does not override this negative, fee- and slippage-adjusted wallet result.
+
+## 8. Fresh collector run 52994182246 — zero usable observations
+
+A separate 15-minute Parsed Streams collection was started after the collector updates. Its workflow completed successfully, but the uploaded artifact was only 5,606 bytes and contained no actual launch or trade observations:
+
+| Collector measure | Result |
+|---|---:|
+| WebSocket connection attempts | 35 |
+| Reconnects | 35 |
+| Parsed notifications | **0** |
+| Delivered events | **0** |
+| Unique signatures | **0** |
+| Launches detected | **0** |
+| Trade events retained | **0** |
+| Subscription acknowledgements | **0** |
+| Account snapshots | **0** |
+| Account updates | **0** |
+
+Every observed close was abnormal code 1006 before the connection opened; there was no subscription acknowledgement and no last-delivered slot. The audit correctly marked all market, security and execution evidence missing. This run is a failed collection, despite the GitHub Actions job itself reporting success. It must not be counted as a zero-activity market sample or merged into the trading dataset.
+
+The primary Parsed Streams endpoint remains `wss://beta.helius-rpc.com`, as specified by Helius's current Parsed Streams documentation. The account-state subscription uses the standard mainnet RPC WebSocket endpoint. The collector now records the underlying WebSocket error message, name, code, endpoint host and API-key slot instead of recording only a generic error; this diagnostic change was committed after run 52994182246 and has passed syntax/collector validation. A fresh collection is still required to identify why the previous handshake failed and to prove account updates are arriving.
+
+## 9. Final decision and next experimental gate
+
+1. **Do not deploy this strategy.** The funded wallet replay lost 0.023370878 SOL.
+2. Keep the strict-pressure configuration rejected; even its immediate/no-slippage case has a negative median and severe tail losses.
+3. Do not promote the 2% pressure + flow-exhaustion exit based on this same Run13 cohort. It has not passed an independent cohort and its extreme positive mean comes from a reserve-quote proxy with no measured slippage or execution latency.
+4. Treat the new collector run as failed data acquisition. Fix and verify the WebSocket handshake before spending time collecting more strategy data.
+5. The next valid strategy experiment must change the entry/exit logic, then run the complete funded wallet simulation across independent chronological cohorts, including the same size-dependent reserve quotes, fees, delays, failed attempts, slippage, concurrency and wallet conservation checks.
+
+### Execution-model limitations
+
+The complete replay is a disciplined reconstruction, not an exact historical execution replay. It uses constant-product reserve quotes, protocol/creator fee fields, synthetic slippage and event-count delays. It does not have historical official SDK quotes, signed strategy fills, measured priority fees, true transaction inclusion latency or exact same-slot cross-mint ordering. Unknown market cap, USD volume, current sellability and executable-quote evidence remain unknown. No live signing or execution occurred.
