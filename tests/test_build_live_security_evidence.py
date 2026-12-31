@@ -11,7 +11,7 @@ class BuildLiveSecurityEvidenceTests(unittest.TestCase):
         return {
             "schema_version": "pumpfun-raw-account-state-snapshot-v1",
             "capture_id": "capture-1",
-            "mint": "mint-1",
+            "mint": "Mint111111111111111111111111111111111",
             "snapshot_kind": "post_first_stage_launch",
             "triggering_signature": "launch-signature",
             "triggering_slot": 100,
@@ -29,14 +29,14 @@ class BuildLiveSecurityEvidenceTests(unittest.TestCase):
         self.assertEqual(record["source_decision_slot"], 100)
         self.assertEqual(record["source_snapshot_status"], "unknown")
         diagnostic = classify_security_evidence(
-            record, decision_id="decision-1", mint="mint-1", decision_slot=100)
+            record, decision_id="decision-1", mint="Mint111111111111111111111111111111111", decision_slot=100)
         self.assertEqual(diagnostic["status"], "rejected_future_evidence")
         self.assertIn("security_observed_after_decision", diagnostic["reason_codes"])
 
     def test_prior_record_remains_unknown_without_freshness_policy(self):
         record = build_records(self.snapshot(context_slot=95))[0]
         diagnostic = classify_security_evidence(
-            record, decision_id="decision-2", mint="mint-1", decision_slot=100)
+            record, decision_id="decision-2", mint="Mint111111111111111111111111111111111", decision_slot=100)
         self.assertEqual(diagnostic["status"], "unknown")
         self.assertIn("security_freshness_policy_not_configured", diagnostic["reason_codes"])
 
