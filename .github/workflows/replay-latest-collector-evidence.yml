@@ -71,10 +71,13 @@ jobs:
           unzip -q raw-collector.zip -d raw-collector
           launches="$(find raw-collector -type f -name launches.jsonl -print -quit)"
           trades="$(find raw-collector -type f -name trade_events.jsonl -print -quit)"
+          snapshots="$(find raw-collector -type f -name account_snapshots.jsonl -print -quit)"
           test -s "$launches"
           test -s "$trades"
+          test -f "$snapshots"
           echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
           echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
+          echo "ACCOUNT_SNAPSHOTS=$snapshots" >> "$GITHUB_ENV"
           export LAUNCHES="$launches" TRADE_EVENTS="$trades"
           python - <<'PY'
           import json, os
@@ -98,6 +101,7 @@ jobs:
             tests.test_dynamic_strategy_continuation_value \
             tests.test_dynamic_strategy_durable_portfolio_ledger \
             tests.test_security_evidence_point_in_time \
+            tests.test_build_live_security_evidence \
             tests.test_integrated_rule_strategy \
             tests.test_dynamic_strategy_evidence_gate \
             tests.test_full_execution_replay \
@@ -127,12 +131,20 @@ jobs:
             --output paired/causal_microstructure.jsonl \
             --summary paired/causal_microstructure.summary.json
 
+      - name: Build source-attributed security evidence from raw account snapshots
+        run: |
+          python analysis/build_live_security_evidence.py \
+            --snapshots "$ACCOUNT_SNAPSHOTS" \
+            --output paired/security_evidence.jsonl \
+            --summary paired/security_evidence.summary.json
+
       - name: Audit integrated strategy evidence readiness
         run: |
           python analysis/integrated_archive_readiness_audit.py \
             --decisions paired/decision_examples.jsonl \
             --wallets paired/wallet_intelligence.jsonl \
             --microstructure paired/causal_microstructure.jsonl \
+            --security-evidence paired/security_evidence.jsonl \
             --trade-events "$TRADE_EVENTS" \
             --output paired/integrated_readiness.jsonl \
             --summary paired/integrated_readiness.summary.json
@@ -212,12 +224,14 @@ jobs:
           from pathlib import Path
           summary = json.loads(Path("paired/summary.json").read_text())
           readiness = json.loads(Path("paired/integrated_readiness.summary.json").read_text())
+          security = json.loads(Path("paired/security_evidence.summary.json").read_text())
           manifest = {
               "schema_version": "pumpfun-latest-collector-full-replay-manifest-v1",
               "source_raw_artifact_id": os.environ["ARTIFACT_ID"],
               "source_workflow_run_id": os.environ["SOURCE_RUN_ID"],
               "paired_dataset_summary": summary,
               "integrated_readiness_summary": readiness,
+              "security_evidence_summary": security,
               "outputs": [
                   "paired/decision_examples.jsonl",
                   "paired/chain_states.jsonl",
