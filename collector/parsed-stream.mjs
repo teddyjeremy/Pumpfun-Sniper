@@ -66,6 +66,7 @@ function evaluateLaunch(state) {
       snapshotKind: "post_first_stage_launch",
       signature: state.launchSignature,
       launchSlot: state.launchSlot,
+      decisionSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : null,
       minimumContextSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : state.launchSlot,
       observedAt: now(),
       apiKeys
