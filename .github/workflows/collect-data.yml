@@ -146,6 +146,7 @@ jobs:
               --launches "$dir/launches.jsonl" \
               --snapshots "$dir/account_snapshots.jsonl" \
               --trade-events "$dir/trade_events.jsonl" \
+              --pool-events "$dir/pool_events.jsonl" \
               --output "$dir/real_world_replay_evidence_audit.json"
           done
 
