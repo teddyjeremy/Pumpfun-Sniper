@@ -86,6 +86,28 @@ The readiness audit processed all **71,445** decisions successfully. It did not 
 
 Important distinction: source market and wallet diagnostics being available does **not** mean the complete versioned market and wallet policy snapshots exist. Reserve-derived features are not USD market cap, USD volume, or a complete market snapshot. Descriptive wallet history is not the versioned wallet-intelligence contract. Observed participant transaction fees are not an executable quote for the strategy's hypothetical transaction.
 
+### Raw security account-state diagnostics
+
+The new live-security builder decoded 71 raw account snapshots covering 66 unique mints:
+
+| Check | Pass | Fail | Unknown / not applicable |
+|---|---:|---:|---:|
+| Mint authority | 64 | 0 | 7 |
+| Freeze authority | 64 | 0 | 7 |
+| Metadata authority | 64 | 0 | 7 |
+| Token program | 64 | 0 | 7 |
+| Token extensions | 64 | 0 | 7 |
+| Bonding curve | 57 | 8 | 6 |
+| Migration | 61 | 0 | 10 |
+| Liquidity | 0 | 0 | 61 not applicable / 10 unknown |
+| Sellability | 0 | 0 | 71 |
+
+Snapshot status was 64 captured, 5 partial and 2 unknown. Eight snapshot records failed the bonding-curve reserve check, across five unique mints. Those are verified negative observations in the captured account state, not proof of a rug; the check reason was that the decoded bonding curve had no positive SOL or token reserves.
+
+The point-in-time freshness policy is not configured. Therefore, even checks that passed at capture time remain diagnostic and cannot authorize entry. The readiness audit rejected 674 decision rows where the selected security snapshot was observed after that decision slot; the other 70,771 security joins remained unknown because no approved freshness policy exists. The older raw artifact also predates the `decision_slot` field in the account-snapshot schema, so the source snapshot's own launch-decision slot was missing for all 71 rows. The newer collector now writes that field.
+
+**Security outcome: zero authorizations.** This is fail-closed behavior, not a claim that every observed mint is unsafe.
+
 **Correct result: zero entry authorizations.** The evidence map deliberately leaves unknown market-cap, USD-volume, security, sellability, executable-quote, portfolio and utility evidence unknown. Session 6 was not accessed, and live execution remained disabled.
 
 ## 4. Selective pressure and flow-exhaustion exit replay
