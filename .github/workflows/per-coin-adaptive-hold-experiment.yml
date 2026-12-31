@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "analysis/per_coin_adaptive_hold_replay.py"
+      - "analysis/per_coin_adaptive_hold_wallet_replay.py"
       - "tests/test_per_coin_adaptive_hold_replay.py"
       - ".github/workflows/per-coin-adaptive-hold-experiment.yml"
 
@@ -85,6 +86,30 @@ jobs:
             --output adaptive-hold-200bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
 
+      - name: Run funded-wallet comparison at zero synthetic slippage
+        run: |
+          python analysis/per_coin_adaptive_hold_wallet_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-wallet-0bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+
+      - name: Run funded-wallet comparison at 100 bps each side
+        run: |
+          python analysis/per_coin_adaptive_hold_wallet_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-wallet-100bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+
+      - name: Run funded-wallet comparison at 200 bps each side
+        run: |
+          python analysis/per_coin_adaptive_hold_wallet_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-wallet-200bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+
       - name: Publish comparison summary
         run: |
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -100,6 +125,14 @@ jobs:
                   s=result["summary"]
                   print(f"- **{name}** — accepted {result['accepted']}, blocked {result['blocked']}, resolved {s['resolved']}, W/L {s['wins']}/{s['losses']}, mean {s['mean_net_pct']:.2f}%, median {s['median_net_pct']:.2f}%, worst {s['worst_net_pct']:.2f}%, CVaR10 {s['cvar10_net_pct']:.2f}%")
               print()
+          for path in sorted(Path(".").glob("adaptive-wallet-*bps.json")):
+              data=json.loads(path.read_text())
+              print(f"## {path.name} — funded wallet")
+              print()
+              for name in ("baseline", "adaptive"):
+                  s=data[name]
+                  print(f"- **{name}** — accepted {s['accepted_positions']}, closed {s['closed_trades']}, unresolved {s['unresolved_positions']}, W/L {s['wins']}/{s['losses']}, realized PnL {s['realized_net_pnl_sol']:.6f} SOL, ending cost-basis equity {s['ending_equity_at_cost_basis_sol']:.6f} SOL, max drawdown {s['maximum_drawdown_at_cost_basis_sol']:.6f} SOL, worst trade {s['worst_closed_trade_net_pct']:.2f}%, CVaR10 {s['cvar10_closed_trade_net_pct']:.2f}%")
+              print()
           PY
 
       - name: Upload adaptive holding results
@@ -110,6 +143,9 @@ jobs:
             adaptive-hold-0bps.json
             adaptive-hold-100bps.json
             adaptive-hold-200bps.json
+            adaptive-wallet-0bps.json
+            adaptive-wallet-100bps.json
+            adaptive-wallet-200bps.json
             artifact-metadata.json
           if-no-files-found: error
           retention-days: 30
