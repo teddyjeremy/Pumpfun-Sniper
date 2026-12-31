@@ -66,7 +66,7 @@ export function quoteToFillSlippageBps({ side, quotedPrice, fillPrice }) {
   const adverse = side === "buy"
     ? (fillPrice - quotedPrice) / quotedPrice
     : (quotedPrice - fillPrice) / quotedPrice;
-  return adverse * 10_000;
+  return Number((adverse * 10_000).toFixed(6));
 }
 
 export function makeExecutionEvent({ eventId, tradeId, mint, eventType, occurredAt,
