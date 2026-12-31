@@ -253,43 +253,48 @@ jobs:
 
       - name: Run dynamic holding-time and exit stress replays
         run: |
-          python analysis/dynamic_hold_exit_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-exit-1delay-100bps.json \\
+          python analysis/dynamic_hold_exit_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-exit-1delay-0bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+          python analysis/dynamic_hold_exit_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-exit-1delay-100bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
-          python analysis/dynamic_hold_exit_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-exit-2delay-100bps.json \\
+          python analysis/dynamic_hold_exit_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-exit-2delay-100bps.json \
             --entry-delay-events 1 --exit-delay-events 2 --slippage-bps 100
-          python analysis/dynamic_hold_exit_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-exit-1delay-200bps.json \\
+          python analysis/dynamic_hold_exit_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-exit-1delay-200bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
 
       - name: Run funded wallet dynamic holding-time and exit replays
         run: |
-          python analysis/dynamic_hold_exit_wallet_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-wallet-1delay-0bps.json \\
+          python analysis/dynamic_hold_exit_wallet_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-wallet-1delay-0bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
-          python analysis/dynamic_hold_exit_wallet_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-wallet-1delay-100bps.json \\
+          python analysis/dynamic_hold_exit_wallet_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-wallet-1delay-100bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
-          python analysis/dynamic_hold_exit_wallet_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-wallet-1delay-200bps.json \\
+          python analysis/dynamic_hold_exit_wallet_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-wallet-1delay-200bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
-          python analysis/dynamic_hold_exit_wallet_replay.py \\
-            --decisions paired/decision_examples.jsonl \\
-            --states paired/chain_states.jsonl \\
-            --output dynamic-hold-wallet-2delay-100bps.json \\
+          python analysis/dynamic_hold_exit_wallet_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output dynamic-hold-wallet-2delay-100bps.json \
             --entry-delay-events 1 --exit-delay-events 2 --slippage-bps 100
 
       - name: Write reproducibility manifest
@@ -336,6 +341,14 @@ jobs:
                   "sol-wallet-progressive-replay.json",
                   "full-execution-replay-2pct.json",
                   "sol-wallet-progressive-replay-2pct.json",
+                  "dynamic-hold-exit-1delay-0bps.json",
+                  "dynamic-hold-exit-1delay-100bps.json",
+                  "dynamic-hold-exit-2delay-100bps.json",
+                  "dynamic-hold-exit-1delay-200bps.json",
+                  "dynamic-hold-wallet-1delay-0bps.json",
+                  "dynamic-hold-wallet-1delay-100bps.json",
+                  "dynamic-hold-wallet-1delay-200bps.json",
+                  "dynamic-hold-wallet-2delay-100bps.json",
               ],
               "limitations": [
                   "Reserve-state execution reconstruction is not a historical signed fill.",
@@ -358,6 +371,7 @@ jobs:
             sol-wallet-progressive-replay.json
             full-execution-replay-2pct.json
             sol-wallet-progressive-replay-2pct.json
+            dynamic-hold-exit-1delay-0bps.json
             dynamic-hold-exit-1delay-100bps.json
             dynamic-hold-exit-2delay-100bps.json
             dynamic-hold-exit-1delay-200bps.json
