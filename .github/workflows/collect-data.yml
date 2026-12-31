@@ -88,6 +88,9 @@ jobs:
         run: |
           node --check collector/index.mjs
           node --check collector/parsed-stream.mjs
+          node --check collector/account-state-snapshot.mjs
+          node --check collector/execution-ledger.mjs
+          node collector/test-real-world-replay-evidence.mjs
           node --check collector/creator-updates.mjs
           node --check collector/transaction-metadata.mjs
           node --check collector/test-transaction-metadata.mjs
