@@ -126,7 +126,6 @@ def main():
     policy = json.loads(Path(a.policy).read_text(encoding="utf-8"))
     result = evaluate(read_jsonl(a.launches), read_jsonl(a.events), read_jsonl(a.trade_events),
                       read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy)
-    Path(a.out).write_text(json.dumps(result, indent=2) + "
-", encoding="utf-8")
+    Path(a.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k:v for k,v in result.items() if k != "results"}, indent=2))
 if __name__ == "__main__": main()
