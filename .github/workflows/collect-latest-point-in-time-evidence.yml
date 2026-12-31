@@ -1,0 +1,189 @@
+name: Collect fresh point-in-time market and security evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: Launch discovery window (1–180 minutes); per-mint capture may extend the run
+        required: true
+        default: "15"
+        type: string
+      collector_mode:
+        description: Parsed Streams is recommended; standard mode is retained for comparison
+        required: true
+        default: parsed
+        type: choice
+        options:
+          - parsed
+          - standard
+      trade_event_capture_seconds:
+        description: "Capture each eligible normal-mode mint for 30 minutes after launch; the collector keeps running until the last eligible mint finishes."
+        required: true
+        default: "1800"
+        type: string
+
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/collect-latest-point-in-time-evidence.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpfun-data-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect on-chain launch and trade data
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+      HELIUS_API_KEY_2: ${{ secrets.HELIUS_API_KEY_2 }}
+      HELIUS_API_KEY_3: ${{ secrets.HELIUS_API_KEY_3 }}
+      COLLECTION_MINUTES: ${{ github.event.inputs.duration_minutes || '15' }}
+      TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '1800' }}
+      # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
+      HELIUS_COMMITMENT: ${{ github.event.inputs.collector_mode == 'standard' && 'processed' || 'confirmed' }}
+      HELIUS_TX_COMMITMENT: confirmed
+      COLLECTOR_MODE: ${{ github.event.inputs.collector_mode || 'parsed' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python for Parsed Streams metadata audit
+        if: ${{ env.COLLECTOR_MODE == 'parsed' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate configuration
+        run: |
+          if [ -z "$HELIUS_API_KEY" ] && [ -z "$HELIUS_API_KEY_2" ] && [ -z "$HELIUS_API_KEY_3" ]; then
+            echo "::error::Add at least one of HELIUS_API_KEY, HELIUS_API_KEY_2, or HELIUS_API_KEY_3 in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          KEY_COUNT=0
+          for key in "$HELIUS_API_KEY" "$HELIUS_API_KEY_2" "$HELIUS_API_KEY_3"; do
+            [ -n "$key" ] && KEY_COUNT=$((KEY_COUNT + 1))
+          done
+          echo "Configured Helius key slots: $KEY_COUNT"
+          if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 1 ] || [ "$COLLECTION_MINUTES" -gt 180 ]; then
+            echo "::error::duration_minutes must be between 1 and 180."
+            exit 1
+          fi
+          if ! [[ "$TRADE_EVENT_CAPTURE_SECONDS" =~ ^[0-9]+$ ]]; then
+            echo "::error::trade_event_capture_seconds must be 0 or an integer from 10 to 1800."
+            exit 1
+          fi
+          if [ "$TRADE_EVENT_CAPTURE_SECONDS" -ne 0 ] && { [ "$TRADE_EVENT_CAPTURE_SECONDS" -lt 10 ] || [ "$TRADE_EVENT_CAPTURE_SECONDS" -gt 1800 ]; }; then
+            echo "::error::trade_event_capture_seconds must be 0 or an integer from 10 to 1800."
+            exit 1
+          fi
+
+      - name: Check collector syntax
+        run: |
+          node --check collector/index.mjs
+          node --check collector/parsed-stream.mjs
+          node --check collector/account-state-snapshot.mjs
+          node --check collector/execution-ledger.mjs
+          node --check collector/market-window-metrics.mjs
+          node --check collector/test-market-window-metrics.mjs
+          node collector/test-market-window-metrics.mjs
+          node collector/test-real-world-replay-evidence.mjs
+          node --check collector/creator-updates.mjs
+          node --check collector/transaction-metadata.mjs
+          node --check collector/test-transaction-metadata.mjs
+          node collector/test-transaction-metadata.mjs
+          node --check collector/launch-decision-timer.mjs
+          node --check collector/test-launch-decision-timer.mjs
+          node collector/test-launch-decision-timer.mjs
+          node --check collector/capture-window.mjs
+          node --check collector/test-capture-window.mjs
+          node collector/test-capture-window.mjs
+          node --check analysis/build-coin-windows.mjs
+          node --check analysis/enrich-parsed-events.mjs
+          node --check analysis/recover-parsed-gaps.mjs
+          node --check analysis/real_world_replay_evidence_audit.mjs
+          node --check analysis/test_real_world_replay_evidence_audit.mjs
+          node analysis/test_real_world_replay_evidence_audit.mjs
+          python -m py_compile analysis/decode_live_account_snapshots.py
+
+      - name: Collect transactions
+        run: |
+          if [ "$COLLECTOR_MODE" = "parsed" ]; then
+            node collector/parsed-stream.mjs
+          else
+            node collector/index.mjs
+          fi
+
+      - name: Audit Parsed Streams transaction metadata coverage
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=0
+          for dir in data/*; do
+            [ -f "$dir/trade_events.jsonl" ] || continue
+            [ -f "$dir/raw_transactions.jsonl" ] || continue
+            found=1
+            python analysis/parsed_stream_metadata_coverage_audit.py \
+              --trade-events "$dir/trade_events.jsonl" \
+              --raw-transactions "$dir/raw_transactions.jsonl" \
+              --output "$dir/parsed_stream_metadata_coverage.json"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::warning::No Parsed Streams trade_events/raw_transactions pair was available for metadata coverage audit."
+          fi
+
+      - name: Audit real-world replay evidence coverage
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -f "$dir/launches.jsonl" ] || continue
+            node analysis/real_world_replay_evidence_audit.mjs \
+              --launches "$dir/launches.jsonl" \
+              --events "$dir/events.jsonl" \
+              --snapshots "$dir/account_snapshots.jsonl" \
+              --trade-events "$dir/trade_events.jsonl" \
+              --pool-events "$dir/pool_events.jsonl" \
+              --market-snapshots "$dir/market_snapshots.jsonl" \
+              --market-metrics "$dir/market_window_metrics.jsonl" \
+              --output "$dir/real_world_replay_evidence_audit.json"
+          done
+
+      - name: Decode raw live security account snapshots
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/account_snapshots.jsonl" ] || continue
+            python -m analysis.decode_live_account_snapshots \
+              --snapshots "$dir/account_snapshots.jsonl" \
+              --output "$dir/security_decoded_snapshots.jsonl"
+          done
+
+      - name: Skip automatic RPC recovery in Parsed mode
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: echo "Automatic RPC gap recovery is disabled for Parsed mode. Reconnect gaps will be reported for later targeted recovery."
+
+      - name: Upload raw collection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pumpfun-raw-${{ github.run_id }}-${{ github.run_attempt }}
+          path: data/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
