@@ -7,6 +7,7 @@ import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow }
 
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
+import { createMarketWindowTracker } from "./market-window-metrics.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -38,6 +39,7 @@ const parsedStreamFilter = {
 };
 const collectionFilter = JSON.parse(fs.readFileSync(path.resolve("strategy/collection-filter-v0.2.json"), "utf8"));
 const launchStates = new Map();
+const recordMarketWindow = createMarketWindowTracker();
 const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, mayhem_launches_excluded: 0, mayhem_trade_events_skipped: 0, mayhem_unknown_events_skipped: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
 function evaluateLaunch(state) {
   if (state.decided) return;
@@ -93,7 +95,8 @@ const streams = {
   launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
   tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
-  poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" })
+  poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
+  marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -515,6 +518,15 @@ function recordNotification(message) {
       quote_transfer_fee: args.quote_transfer_fee ?? null,
       timestamp: args.timestamp ?? null
     });
+    const marketMetric = recordMarketWindow({
+      mint: args.mint,
+      timestampSeconds: args.timestamp,
+      solAmountLamports: args.sol_amount,
+      signature: tx.signature,
+      slot,
+      isBuy: args.is_buy
+    });
+    if (marketMetric) writeJsonl(streams.marketMetrics, marketMetric);
     stats.trade_events_retained += 1;
   }
 
