@@ -28,7 +28,7 @@ async function rpc(url, method, params, fetchImpl = fetch) {
 }
 
 export async function captureAccountStateSnapshot({
-  mint, bondingCurve = null, associatedBondingCurve = null, extraAccounts = [], snapshotKind = "launch",
+  mint, bondingCurve = null, associatedBondingCurve = null, extraAccounts = [], extraAccountRoles = {}, snapshotKind = "launch",
   signature = null, launchSlot, decisionSlot = null, observedAt = new Date().toISOString(),
   apiKeys = keysFromEnv(), fetchImpl = fetch
 }) {
@@ -36,7 +36,7 @@ export async function captureAccountStateSnapshot({
     schema_version: "pumpfun-raw-account-state-snapshot-v1",
     capture_id: createHash("sha256").update([mint, signature, launchSlot, observedAt].join("|")).digest("hex"),
     mint, bonding_curve: bondingCurve, associated_bonding_curve: associatedBondingCurve,
-    snapshot_kind: snapshotKind, extra_account_addresses: extraAccounts,
+    snapshot_kind: snapshotKind, extra_account_addresses: extraAccounts, extra_account_roles: extraAccountRoles,
     triggering_signature: signature, triggering_slot: Number.isInteger(launchSlot) ? launchSlot : null,
     decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : (Number.isInteger(launchSlot) ? launchSlot : null),
     observed_at: observedAt, rpc_context_slot: null, launch_block_time_seconds: null,
@@ -64,12 +64,17 @@ export async function captureAccountStateSnapshot({
       if (!Number.isInteger(contextSlot) || !Array.isArray(values) || values.length !== addresses.length) {
         throw new Error("rpc_account_response_shape_invalid");
       }
+      const roleByAddress = new Map([
+        [mint, "mint"], [bondingCurve, "bonding_curve"],
+        [associatedBondingCurve, "associated_bonding_curve"],
+        ...Object.entries(extraAccountRoles ?? {})
+      ].filter(([address]) => address));
       const accounts = values.map((account, i) => {
-        if (!account) return { address: addresses[i], status: "missing" };
+        if (!account) return { address: addresses[i], role: roleByAddress.get(addresses[i]) ?? "unknown", status: "missing" };
         const encoded = Array.isArray(account.data) ? account.data[0] : null;
         const bytes = typeof encoded === "string" ? Buffer.from(encoded, "base64") : Buffer.alloc(0);
         return {
-          address: addresses[i], status: "present", owner: account.owner ?? null,
+          address: addresses[i], role: roleByAddress.get(addresses[i]) ?? "unknown", status: "present", owner: account.owner ?? null,
           lamports: account.lamports ?? null, executable: account.executable ?? null,
           rent_epoch: account.rentEpoch ?? null, data_encoding: "base64",
           data_base64: encoded, data_length: bytes.length,
