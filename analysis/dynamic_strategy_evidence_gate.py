@@ -256,10 +256,10 @@ def validate_exit_quote_evidence(evidence, *, mint, position_id,
     if (not _uint(evidence.get("as_of_ms"))
             or evidence.get("as_of_ms") != decision_as_of_ms):
         errors.append("exit_quote_not_decision_time")
-    if (not _uint(evidence.get("as_of_slot"))
-            or not _uint(observed_slot)
-            or evidence.get("as_of_slot") > observed_slot):
+    if (not _uint(evidence.get("as_of_slot")) or not _uint(observed_slot)):
         errors.append("exit_quote_slot_invalid")
+    elif evidence.get("as_of_slot") != observed_slot:
+        errors.append("exit_quote_slot_mismatch")
     if not _text(evidence.get("quote_id")):
         errors.append("exit_quote_id_missing")
     if not isinstance(evidence.get("source_manifest_sha256"), str) or not _SHA256.fullmatch(evidence["source_manifest_sha256"]):
