@@ -79,7 +79,7 @@ export function createAccountUpdateSubscriptionManager({
     });
   }
 
-  function onParsedSubscriptionAck() {
+  function onSubscriptionReady() {
     if (!socketOpen) return;
     parsedSubscriptionActive = true;
     for (const [account, associations] of tracked) {
