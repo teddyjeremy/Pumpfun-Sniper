@@ -12,7 +12,7 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
     ordered = sorted(trades, key=lambda t: (
         as_int(t.get("entry_fill_slot")) if as_int(t.get("entry_fill_slot")) is not None else 2**63-1,
         t.get("mint", ""), t.get("component", "")))
-    cash, locked, realized = starting_wallet_lamports, 0, 0
+    cash, locked, realized, unresolved_entry_fees = starting_wallet_lamports, 0, 0, 0
     active, accepted, blocked, ledger = [], [], [], []
     for trade in ordered:
         entry_slot = as_int(trade.get("entry_fill_slot"))
@@ -41,7 +41,7 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
             locked_now = 0
         else:
             proceeds, pnl, locked_now = None, None, stake_lamports
-            locked += stake_lamports
+            locked += stake_lamports\n            unresolved_entry_fees += entry_cost - stake_lamports
         active.append({"exit_slot": exit_slot})
         accepted.append(trade)
         ledger.append({
@@ -59,7 +59,7 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
         "starting_wallet_sol": starting_wallet_lamports/LAMPORTS,
         "stake_sol": stake_lamports/LAMPORTS, "max_positions": max_positions,
         "realized_pnl_sol": realized/LAMPORTS, "ending_free_sol": cash/LAMPORTS,
-        "unresolved_stake_locked_sol": locked/LAMPORTS,
+        "unresolved_stake_locked_sol": locked/LAMPORTS,\n        "unresolved_entry_fees_expensed_sol": unresolved_entry_fees/LAMPORTS,
         "conservative_equity_at_cost_sol": (cash+locked)/LAMPORTS,
         "ledger": ledger,
     })
@@ -174,7 +174,7 @@ def run(decisions_path, states_path, thresholds, starting_wallet_lamports,
             "max_positions": max_positions,
             "unresolved_inventory": "stake locked at cost; no fabricated mark-to-market",
             "quote": "constant-product reserve reconstruction, not signed fills",
-            "wallet_invariant": "free cash + unresolved stake = starting wallet + realized PnL",
+            "wallet_invariant": "free cash + unresolved stake = starting wallet + resolved net PnL - entry fees paid on unresolved positions",
         },
         "baseline_wallet_result": baseline,
         "predictive_threshold_results": base_results,
