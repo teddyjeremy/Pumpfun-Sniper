@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { captureAccountStateSnapshot, validateAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { appendExecutionEvent, calculateExecutionLatency, makeExecutionEvent, quoteOutputSlippageBps, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
-import { createMarketWindowTracker } from "./market-window-metrics.mjs";
+import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 
 const fakeFetch = async (_url, options) => {
   const request = JSON.parse(options.body);
@@ -84,5 +84,11 @@ const m3 = recordMarketWindow({ mint: "mint", timestampSeconds: 131, solAmountLa
 assert.equal(m3.volume_last_30s_sol, 4);
 assert.equal(m3.volume_since_first_captured_trade_sol, 6);
 assert.equal(m3.timestamp_basis, "pumpfun_trade_event_onchain_timestamp");
+const curve = createCurveReserveSnapshot({ mint: "mint", signature: "s3", slot: 3, timestampSeconds: 131, virtualSolReserves: "3000000000", virtualTokenReserves: "1000000000000000", realSolReserves: "1000000000", realTokenReserves: "500000000000000", tokenDecimals: 6, isBuy: true });
+assert.equal(curve.state_basis, "post_instruction_virtual_reserves_from_trade_event");
+assert.equal(curve.virtual_sol_reserves_lamports, "3000000000");
+assert.equal(curve.quote_asset, "native_SOL");
+assert.equal(curve.evidence_class, "measured");
+assert(curve.limitations.some(x => x.includes("Does not calculate market capitalization")));
 
 console.log("account-state snapshot and execution ledger tests passed");
