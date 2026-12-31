@@ -61,6 +61,7 @@ function evaluateLaunch(state) {
       associatedBondingCurve: state.associatedBondingCurve,
       signature: state.launchSignature,
       launchSlot: state.launchSlot,
+      decisionSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : state.launchSlot,
       observedAt: now(),
       apiKeys
     }).then(snapshot => writeJsonl(streams.accountSnapshots, {
