@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 90
     env:
       PYTHONPATH: .
-      ARTIFACT_ID: \${{ inputs.artifact_id || '18343494170' }}
+      ARTIFACT_ID: ${{ inputs.artifact_id || '18343494170' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,11 +38,11 @@ jobs:
 
       - name: Download immutable paired dataset artifact
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
-          gh api "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID" > artifact-metadata.json
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID" > artifact-metadata.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -52,7 +52,7 @@ jobs:
           print("Source artifact:", meta["name"])
           print("Compressed bytes:", meta["size_in_bytes"])
           PY
-          gh api "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > paired-evidence.zip
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > paired-evidence.zip
           mkdir -p evidence
           unzip -q paired-evidence.zip "paired/decision_examples.jsonl" "paired/chain_states.jsonl" -d evidence
           test -s evidence/paired/decision_examples.jsonl
@@ -105,7 +105,7 @@ jobs:
       - name: Upload adaptive holding results
         uses: actions/upload-artifact@v4
         with:
-          name: per-coin-adaptive-hold-\${{ github.run_id }}
+          name: per-coin-adaptive-hold-${{ github.run_id }}
           path: |
             adaptive-hold-0bps.json
             adaptive-hold-100bps.json
