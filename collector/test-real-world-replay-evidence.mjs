@@ -23,12 +23,12 @@ const fakeFetch = async (_url, options) => {
 };
 
 const snapshot = await captureAccountStateSnapshot({
-  mint: "mint", bondingCurve: "curve", launchSlot: 100,
+  mint: "mint", bondingCurve: "curve", launchSlot: 100, minimumContextSlot: 100,
   apiKeys: ["test-key"], fetchImpl: fakeFetch
 });
 assert.equal(snapshot.status, "captured");
 assert.equal(snapshot.rpc_context_slot, 101);
-assert(snapshot.reason_codes.includes("rpc_state_context_after_decision_slot"));
+assert(snapshot.reason_codes.includes("rpc_state_context_after_minimum_context_slot"));
 assert.equal(validateAccountStateSnapshot(snapshot, { expectedMint: "mint" }).length, 0);
 assert(validateAccountStateSnapshot(snapshot, { expectedMint: "mint", decisionSlot: 100 }).includes("account_state_after_decision_slot"));
 
