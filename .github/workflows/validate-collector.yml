@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "collector/**"
+      - "collector/test-market-window-metrics.mjs"
       - "strategy/collection-filter-v0.2.json"
       - ".github/workflows/validate-collector.yml"
   push:
@@ -33,9 +34,13 @@ jobs:
           node --check collector/test-launch-decision-timer.mjs
           node --check collector/capture-window.mjs
           node --check collector/test-capture-window.mjs
+          node --check collector/market-window-metrics.mjs
+          node --check collector/test-market-window-metrics.mjs
       - name: Test Helius API key rotation
         run: node collector/test-api-key-rotation.mjs
       - name: Test fixed-boundary launch decisions
         run: node collector/test-launch-decision-timer.mjs
       - name: Test per-mint capture windows
         run: node collector/test-capture-window.mjs
+      - name: Test measured market window and curve snapshots
+        run: node collector/test-market-window-metrics.mjs
