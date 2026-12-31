@@ -29,7 +29,7 @@ const tradeEventCaptureSeconds = Number.isFinite(rawTradeEventCaptureSeconds)
 const tradeEventCaptureMs = tradeEventCaptureSeconds === 0
   ? Number.POSITIVE_INFINITY
   : tradeEventCaptureSeconds * 1000;
-const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmMn52FMfXEA" };
+const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
   programs: [programs.pumpfun, programs.pumpswap],
