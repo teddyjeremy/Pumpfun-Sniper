@@ -80,10 +80,15 @@ def _family_evidence_valid(evidence, *, mint, decision_as_of_ms, observed_slot):
         errors.append("entry_family_mint_mismatch")
     if evidence.get("as_of_ms") != decision_as_of_ms:
         errors.append("entry_family_not_current_as_of")
-    if (not isinstance(evidence.get("as_of_slot"), int)
-            or isinstance(evidence.get("as_of_slot"), bool)
-            or evidence.get("as_of_slot") > observed_slot):
+    evidence_slot = evidence.get("as_of_slot")
+    if (not isinstance(evidence_slot, int)
+            or isinstance(evidence_slot, bool)):
         errors.append("entry_family_slot_invalid")
+    elif evidence_slot != observed_slot:
+        # Supplemental evidence must describe the exact decision position.
+        # An earlier slot is stale; a later slot is lookahead. Neither can
+        # confirm an entry family at the current market snapshot.
+        errors.append("entry_family_slot_mismatch")
     manifest = evidence.get("source_manifest_sha256")
     if (not isinstance(manifest, str) or len(manifest) != 64
             or any(c not in "0123456789abcdef" for c in manifest)):
