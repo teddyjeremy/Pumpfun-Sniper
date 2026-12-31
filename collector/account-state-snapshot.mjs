@@ -83,7 +83,7 @@ export async function captureAccountStateSnapshot({
         accounts,
         status: accounts.every(a => a.status === "present") ? "captured" : "partial",
         reason_codes: [
-          ...(contextSlot > launchSlot ? ["rpc_state_context_after_triggering_slot"] : []),
+          ...(contextSlot > (Number.isInteger(decisionSlot) ? decisionSlot : launchSlot) ? ["rpc_state_context_after_decision_slot"] : []),
           ...(Number.isInteger(blockTime) ? [] : ["launch_block_time_unavailable"]),
           ...(accounts.some(a => a.status !== "present") ? ["one_or_more_accounts_missing"] : [])
         ]
