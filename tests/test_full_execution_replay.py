@@ -136,3 +136,39 @@ def test_replay_can_signal_at_position_zero_and_fill_at_position_one():
     assert trade["signal_position"] == 0
     assert trade["entry_fill_position"] == 1
     assert trade["status"] == "resolved"
+
+
+def test_unresolved_after_entry_retains_entry_network_fee_accounting():
+    component = "mint-no-exit:1"
+    states = {component: {
+        pos: {
+            "chain_component_id": component,
+            "chain_position": pos,
+            "slot": 300 + pos,
+            "post_virtual_sol_reserves": 30_000_000_000,
+            "post_virtual_token_reserves": 1_000_000_000_000,
+            "fee_bps": 125,
+        }
+        for pos in range(0, 5)
+    }}
+    decisions = {component: {
+        1: {"features": {}},
+        2: {"features": {"recent_5_event_external_count": 2,
+                         "recent_5_event_external_net_sol": 0.01,
+                         "recent_5_event_external_sell_count": 0}},
+    }}
+    entry = {"mint": "mint-no-exit", "as_of_chain_component_id": component,
+             "as_of_slot": 301}
+    trade = replay.replay_one(
+        entry, decisions, states,
+        entry_delay_events=0, exit_delay_events=0,
+        entry_failed_attempts=1, exit_failed_attempts=0,
+        slippage_bps=100, stake_lamports=15_000_000,
+        network_fee_entry_lamports=65_000,
+        network_fee_exit_lamports=65_000,
+        max_hold_events=0,
+    )
+    assert trade["status"] == "unresolved"
+    assert trade["reason"] == "exit_signal_not_observed_before_capture_or_horizon"
+    assert trade["network_fee_entry_lamports_per_attempt"] == 65_000
+    assert trade["network_fee_entry_total_lamports"] == 130_000
