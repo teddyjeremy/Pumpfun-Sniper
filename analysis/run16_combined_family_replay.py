@@ -38,7 +38,7 @@ def summarize(rows, haircut=0):
       "trades_ge_20pct":sum(v>=2000 for v in values),"trades_ge_30pct":sum(v>=3000 for v in values),
       "trades_ge_40pct":sum(v>=4000 for v in values),"trades_ge_50pct":sum(v>=5000 for v in values)}
 
-def run(decisions_path, states_path):
+def run(decisions_path, states_path, eligible_mints=None):
     states=defaultdict(dict)
     for s in read(states_path): states[s["chain_component_id"]][int(s["chain_position"])]=s
     decisions=defaultdict(dict); earliest={}; row_count=0
@@ -52,6 +52,8 @@ def run(decisions_path, states_path):
             if mint not in earliest or key<earliest[mint][0]: earliest[mint]=(key,c)
     raw={"pressure_strict":[],"pressure_broad":[],"pullback_reclaim":[]}
     for mint,(_,c) in earliest.items():
+        if eligible_mints is not None and mint not in eligible_mints:
+            continue
         ds, ss=decisions[c], states[c]
         d=ds.get(1)
         if d:
@@ -96,7 +98,8 @@ def run(decisions_path, states_path):
         for r in rows: by_mint[r["mint"]].append(r)
     variants["combined_dedup"]=[sorted(v,key=lambda r:(r["entry_pos"],rank[r["route"]]))[0] for v in by_mint.values()]
     report={"schema":"run16-combined-pressure-pullback-replay-v1",
-      "data":{"decision_rows":row_count,"unique_mints":len(earliest),"components":len(states),
+      "eligibility_gate":{"applied":eligible_mints is not None,"eligible_mints_supplied":len(eligible_mints) if eligible_mints is not None else None},
+      "data":{"decision_rows":row_count,"unique_mints":len(earliest),"eligible_mints_in_dataset":sum(1 for mint in earliest if eligible_mints is None or mint in eligible_mints),"components":len(states),
               "states":sum(map(len,states.values()))},
       "pullback_definition":"Within earliest component per mint: prior 5-6 reserve states contain local peak then trough; retrace 2%-20%; current reclaim >=2% from trough, price higher than previous state, current external net SOL positive; first signal per mint.",
       "exit_definition":"First later exact five-event window with external net SOL flow <=0 and >=2 external sells; no forced close when absent.",
@@ -121,7 +124,9 @@ def run(decisions_path, states_path):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--decisions",required=True);p.add_argument("--states",required=True);p.add_argument("--out",required=True)
-    a=p.parse_args(); result=run(a.decisions,a.states)
+    p.add_argument("--eligible-mints", help="Optional newline-delimited allowlist produced by the full eligibility gate")
+    a=p.parse_args(); eligible=set(Path(a.eligible_mints).read_text(encoding="utf-8").splitlines()) if a.eligible_mints else None
+    result=run(a.decisions,a.states,eligible_mints=eligible)
     Path(a.out).parent.mkdir(parents=True,exist_ok=True)
     Path(a.out).write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"data":result["data"],"overlap":result["overlap"],
