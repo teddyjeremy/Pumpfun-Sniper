@@ -215,6 +215,41 @@ jobs:
             --slippage-bps 100 \
             --network-fee-lamports 65000
 
+      - name: Run 2 percent predictive pressure execution stress grid
+        run: |
+          python analysis/full_execution_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output full-execution-replay-2pct.json \
+            --threshold 0.02 \
+            --stake-lamports 15000000 \
+            --entry-delays 0,1,2 \
+            --exit-delays 0,1,2 \
+            --entry-failed-attempts 0,1 \
+            --exit-failed-attempts 0,1 \
+            --slippage-bps 0,50,100,200 \
+            --network-fee-entry-lamports 65000 \
+            --network-fee-exit-lamports 65000 \
+            --max-positions 3
+
+      - name: Run 2 percent predictive pressure wallet replay
+        run: |
+          PYTHONPATH=analysis:. python analysis/sol_wallet_progressive_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output sol-wallet-progressive-replay-2pct.json \
+            --initial-wallet-lamports 100000000 \
+            --initial-trade-lamports 15000000 \
+            --max-trade-lamports 100000000 \
+            --fee-reserve-lamports 5000000 \
+            --two-position-at-lamports 200000000 \
+            --three-position-at-lamports 300000000 \
+            --entry-delay-events 1 \
+            --exit-delay-events 1 \
+            --slippage-bps 100 \
+            --network-fee-lamports 65000 \
+            --threshold 0.02
+
       - name: Write reproducibility manifest
         env:
           ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
@@ -245,6 +280,8 @@ jobs:
                   "paired/wallet_intelligence_outcomes.json",
                   "full-execution-replay.json",
                   "sol-wallet-progressive-replay.json",
+                  "full-execution-replay-2pct.json",
+                  "sol-wallet-progressive-replay-2pct.json",
               ],
               "limitations": [
                   "Reserve-state execution reconstruction is not a historical signed fill.",
@@ -265,6 +302,8 @@ jobs:
             paired/
             full-execution-replay.json
             sol-wallet-progressive-replay.json
+            full-execution-replay-2pct.json
+            sol-wallet-progressive-replay-2pct.json
             full-replay-manifest.json
           if-no-files-found: error
           retention-days: 30
