@@ -193,6 +193,9 @@ def main():
         "adaptive": wallet_replay(
             candidates, decisions, states, replay_adaptive,
             slippage_bps=args.slippage_bps,
+            entry_slippage_bps=args.entry_slippage_bps,
+            decision_slippage_bps=args.decision_slippage_bps,
+            exit_slippage_bps=args.exit_slippage_bps,
             entry_delay_events=args.entry_delay_events,
             exit_delay_events=args.exit_delay_events,
             network_fee_lamports=args.network_fee_lamports,
