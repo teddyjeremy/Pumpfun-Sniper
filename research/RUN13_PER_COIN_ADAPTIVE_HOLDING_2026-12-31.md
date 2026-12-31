@@ -87,3 +87,67 @@ The next iteration should also log trigger-time mark, protective boundary, delay
 - Cross-mint same-slot ordering remains ambiguous.
 - Unresolved positions are retained at cost basis in wallet equity and are not marked to market.
 - The experiment does not establish point-in-time market cap, USD volume, liquidity or full security evidence.
+
+
+## Follow-up experiment: decoupled execution slippage
+
+Date: 2026-12-31  
+Workflow run: `53026817826`  
+Result artifact: `18354528496`  
+Workflow conclusion: success.
+
+The previous experiment was confounded because the same slippage assumption affected both the controller's liquidation mark and the realised fill. This follow-up fixes **entry-fill slippage at 100 bps** and **controller decision-mark slippage at 100 bps**, then varies only realised exit-fill slippage at 0, 100 and 200 bps. Entry delay and exit delay remain one event each. The same Run13 paired evidence and 224 candidates are used.
+
+### Execution-grid results
+
+The controller decision path is invariant across the three exit-fill scenarios: all 152 accepted trade identities have identical trigger positions, trigger marks, exit reasons and fill positions. Only the realised exit proceeds and net returns change. This is the key isolation check.
+
+| Realised exit slippage | Policy | Accepted | Resolved | W/L | Mean net % | Median net % | Worst trade | CVaR10 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 bps | Baseline | 55 | 52 | 33/19 | 8.76 | 5.31 | -38.24 | -23.20 |
+| 0 bps | Adaptive | 152 | 149 | 86/63 | 10.66 | 4.12 | **-29.19** | **-18.67** |
+| 100 bps | Baseline | 55 | 52 | 30/22 | 7.66 | 4.25 | -38.87 | -23.98 |
+| 100 bps | Adaptive | 152 | 149 | 84/65 | 9.55 | 3.07 | **-29.91** | **-19.49** |
+| 200 bps | Baseline | 55 | 52 | 30/22 | 6.56 | 3.19 | -39.49 | -24.76 |
+| 200 bps | Adaptive | 152 | 149 | 83/66 | 8.43 | 2.02 | **-30.62** | **-20.31** |
+
+The adaptive policy improves mean return and tail loss versus the baseline in all three execution cases. It does not improve the win/loss ratio: 1.37, 1.29 and 1.26 respectively, versus 1.74, 1.36 and 1.36 for baseline. The 3:1 target remains unmet by a wide margin. Adaptive capacity acceptance is much higher (152 versus 55), so the higher mean is not a result of testing fewer adaptive candidates.
+
+### Funded-wallet results
+
+| Realised exit slippage | Policy | Accepted | Closed | W/L | Realised PnL SOL | Ending cost-basis equity SOL | Max drawdown SOL | Worst trade | CVaR10 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 bps | Baseline | 10 | 9 | 6/3 | 0.010211 | 0.110146 | 0.004395 | -20.63% | -20.63% |
+| 0 bps | Adaptive | 16 | 15 | 7/8 | **0.016025** | **0.115960** | 0.005937 | **-15.25%** | **-14.44%** |
+| 100 bps | Baseline | 10 | 9 | 5/4 | 0.008717 | 0.108652 | 0.004678 | -21.43% | -21.43% |
+| 100 bps | Adaptive | 16 | 15 | 7/8 | **0.013565** | **0.113500** | 0.006925 | **-16.10%** | **-15.31%** |
+| 200 bps | Baseline | 10 | 9 | 5/4 | 0.007021 | 0.106956 | 0.005099 | -22.23% | -22.23% |
+| 200 bps | Adaptive | 16 | 15 | 7/8 | **0.011158** | **0.111093** | 0.007925 | **-16.96%** | **-16.17%** |
+
+Adaptive produces more realised PnL and better worst-trade/CVaR10 outcomes, but portfolio maximum drawdown is worse in all three cases. It also has 7 wins and 8 losses in every funded-wallet scenario (0.875:1). This remains an unacceptable hit rate for the stated 3:1 requirement.
+
+### Trigger-to-fill gap diagnostics
+
+The adaptive policy exits with the same trigger metadata in all scenarios. The difference between trigger-time net mark and realised net return (trigger mark minus realised return, in percentage points) is:
+
+| Realised exit slippage | Mean gap | Median gap | Largest adverse gap |
+|---:|---:|---:|---:|
+| 0 bps | +0.29 pp | -0.64 pp | 31.53 pp |
+| 100 bps | +1.40 pp | +0.32 pp | 32.88 pp |
+| 200 bps | +2.52 pp | +1.65 pp | 34.23 pp |
+
+A negative gap means the realised fill was better than the trigger mark. The large positive tail confirms that the one-event delay plus abrupt reserve movement can overwhelm the protective boundary. The -8% trigger is therefore not a reliable maximum-loss guarantee.
+
+The 152 accepted adaptive replays had the following exit reasons: 132 protective/trailing, 12 weakness-time, 4 confirmed flow exhaustion, 1 absolute safety horizon, 2 no exit before archive end and 1 exit delay beyond observed chain. Exit tier at resolution was weak 100, moderate 45, strong 4, with three unresolved cases lacking a final exit tier. Hold duration after entry fill had median 7 events, 90th percentile 16 and maximum 41 (the maximum includes the exit-delay event).
+
+### Updated decision
+
+The decoupled test confirms that the adaptive decision path is stable and that its improved mean and tail outcomes are not caused by the stress slippage changing its decisions. This is a real improvement over the earlier confounded experiment.
+
+However, it is still **not a deployable strategy**:
+- The funded-wallet win/loss ratio is only 0.875:1, far below 3:1.
+- Maximum portfolio drawdown is consistently worse than baseline.
+- The worst realised losses remain around 15–17% in the funded wallet and around 29–31% in the execution grid.
+- The replay still uses reconstructed constant-product reserve quotes and synthetic slippage, not historical signed fills.
+
+Do not promote the adaptive controller as the complete strategy. Retain it as a candidate risk-management component. The next experiment should focus on the actual reason for poor funded-wallet performance: determine whether the added accepted trades are lower-quality entries, whether sizing/concurrency amplifies drawdown, and whether an independent entry-quality gate can improve W/L without simply suppressing all trades. Keep the exit controller fixed during that entry-quality experiment so attribution remains clean.
