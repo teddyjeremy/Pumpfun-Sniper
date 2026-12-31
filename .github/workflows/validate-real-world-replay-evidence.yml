@@ -1,0 +1,32 @@
+name: Validate real-world replay evidence
+
+on:
+  push:
+    paths:
+      - "collector/account-state-snapshot.mjs"
+      - "collector/execution-ledger.mjs"
+      - "collector/test-real-world-replay-evidence.mjs"
+      - "collector/parsed-stream.mjs"
+      - ".github/workflows/validate-real-world-replay-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax checks
+        run: |
+          node --check collector/account-state-snapshot.mjs
+          node --check collector/execution-ledger.mjs
+          node --check collector/parsed-stream.mjs
+          node --check collector/test-real-world-replay-evidence.mjs
+      - name: Run evidence contract tests
+        run: node collector/test-real-world-replay-evidence.mjs
