@@ -155,17 +155,23 @@ def main():
     parser.add_argument("--entry-slippage-bps", type=int)
     parser.add_argument("--decision-slippage-bps", type=int)
     parser.add_argument("--exit-slippage-bps", type=int)
+    parser.add_argument("--max-entry-pressure", type=float)
+    parser.add_argument("--min-entry-fee-bps", type=int)
     parser.add_argument("--entry-delay-events", type=int, default=1)
     parser.add_argument("--exit-delay-events", type=int, default=1)
     parser.add_argument("--network-fee-lamports", type=int, default=65_000)
     args = parser.parse_args()
     candidates, decisions, states = load_inputs(
-        args.decisions, args.states, args.threshold
+        args.decisions, args.states, args.threshold,
+        max_entry_pressure=args.max_entry_pressure,
+        min_entry_fee_bps=args.min_entry_fee_bps,
     )
     result = {
         "schema_version": "per-coin-adaptive-funded-wallet-v1",
         "research_only": True,
         "candidate_count": len(candidates),
+        "entry_gate": {"max_external_pressure_ratio": args.max_entry_pressure,
+                       "min_entry_fee_bps": args.min_entry_fee_bps},
         "execution": {
             "entry_delay_events": args.entry_delay_events,
             "exit_delay_events": args.exit_delay_events,
