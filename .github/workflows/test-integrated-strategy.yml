@@ -9,6 +9,8 @@ on:
       - "tests/test_integrated_rule_strategy.py"
       - "analysis/dynamic_strategy_evidence_gate.py"
       - "tests/test_dynamic_strategy_evidence_gate.py"
+      - "analysis/dynamic_strategy_fee_environment_diagnostics.py"
+      - "tests/test_dynamic_strategy_fee_environment_diagnostics.py"
       - ".github/workflows/test-integrated-strategy.yml"
 
 permissions:
@@ -25,4 +27,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip
       - name: Run integrated strategy tests
-        run: python -m unittest tests.test_integrated_rule_strategy tests.test_dynamic_strategy_evidence_gate -v
+        run: python -m unittest tests.test_integrated_rule_strategy tests.test_dynamic_strategy_evidence_gate tests.test_dynamic_strategy_fee_environment_diagnostics -v
