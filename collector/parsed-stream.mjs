@@ -183,10 +183,10 @@ let lastNotificationMs = Date.now();
 let lastDeliveredSlot = null;
 accountUpdateManager = createAccountUpdateSubscriptionManager({
   send: payload => {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      throw new Error("WebSocket is not open for accountSubscribe");
+    if (!accountSocket || accountSocket.readyState !== WebSocket.OPEN) {
+      throw new Error("Account WebSocket is not open for accountSubscribe");
     }
-    socket.send(JSON.stringify(payload));
+    accountSocket.send(JSON.stringify(payload));
   },
   writeAccountUpdate: row => writeJsonl(streams.accountUpdates, row),
   writeEvent: row => writeJsonl(streams.events, row),
