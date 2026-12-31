@@ -168,7 +168,7 @@ export function createAccountUpdateSubscriptionManager({
   return {
     trackAccount,
     onSocketOpen,
-    onParsedSubscriptionAck,
+    onSubscriptionReady,
     onSocketClose,
     handleMessage,
     get trackedAccountCount() { return tracked.size; },
