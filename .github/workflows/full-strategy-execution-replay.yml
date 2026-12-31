@@ -10,7 +10,7 @@ on:
       stake_lamports:
         description: Fixed entry stake in lamports for this replay
         required: true
-        default: "17241379"
+        default: "15000000"
         type: string
       entry_delays:
         description: Event-count entry delay scenarios, comma separated
@@ -102,7 +102,7 @@ jobs:
       - name: Install replay test dependency
         run: python -m pip install --disable-pip-version-check pytest
       - name: Run execution replay unit tests
-        run: python -m pytest -q tests/test_full_execution_replay.py
+        run: python -m pytest -q tests/test_full_execution_replay.py tests/test_sol_wallet_progressive_replay.py
       - name: Run full execution scenario grid
         env:
           ARTIFACT_ID: ${{ inputs.artifact_id }}
@@ -127,6 +127,22 @@ jobs:
             --network-fee-entry-lamports "$NETWORK_FEE" \
             --network-fee-exit-lamports "$NETWORK_FEE" \
             --max-positions 3
+      - name: Run progressive SOL wallet replay
+        run: |
+          PYTHONPATH=analysis python analysis/sol_wallet_progressive_replay.py \
+            --decisions paired/decision_examples.jsonl \
+            --states paired/chain_states.jsonl \
+            --output sol-wallet-progressive-replay.json \
+            --initial-wallet-lamports 100000000 \
+            --initial-trade-lamports 15000000 \
+            --max-trade-lamports 100000000 \
+            --fee-reserve-lamports 5000000 \
+            --two-position-at-lamports 200000000 \
+            --three-position-at-lamports 300000000 \
+            --entry-delay-events 1 \
+            --exit-delay-events 1 \
+            --slippage-bps 100 \
+            --network-fee-lamports 65000
       - name: Write replay manifest
         env:
           ARTIFACT_ID: ${{ inputs.artifact_id }}
@@ -139,6 +155,7 @@ jobs:
             "source_raw_artifact_id": os.environ["ARTIFACT_ID"],
             "paired_dataset_summary": summary,
             "execution_replay": "full-execution-replay.json",
+            "sol_wallet_progressive_replay": "sol-wallet-progressive-replay.json",
             "note": "Reserve-state execution reconstruction with event-delay and explicit adverse slippage scenarios; not historical signed fills."
           }
           Path("full-execution-replay-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -150,6 +167,7 @@ jobs:
           path: |
             full-execution-replay.json
             full-execution-replay-manifest.json
+            sol-wallet-progressive-replay.json
             paired/summary.json
           if-no-files-found: error
           retention-days: 30
