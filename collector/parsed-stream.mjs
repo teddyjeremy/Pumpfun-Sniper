@@ -59,6 +59,8 @@ function evaluateLaunch(state) {
       mint: state.mint,
       bondingCurve: state.bondingCurve,
       associatedBondingCurve: state.associatedBondingCurve,
+      extraAccounts: [state.metadataAccount].filter(Boolean),
+      snapshotKind: "post_first_stage_launch",
       signature: state.launchSignature,
       launchSlot: state.launchSlot,
       decisionSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : state.launchSlot,
@@ -197,6 +199,7 @@ function extractLaunch(instructions) {
     mint,
     bonding_curve: bondingCurve,
     associated_bonding_curve: associatedBondingCurve,
+    metadata_account: find("metadata"),
     creator: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
     creator_arg: create?.decoded?.args?.creator ?? create?.decoded?.args?.coinCreator ?? null,
     creator_arg_field: Object.prototype.hasOwnProperty.call(create?.decoded?.args ?? {}, "creator") ? "creator" : (Object.prototype.hasOwnProperty.call(create?.decoded?.args ?? {}, "coinCreator") ? "coinCreator" : null),
@@ -335,7 +338,7 @@ function recordNotification(message) {
   };
   if (launch?.mint) {
     const mayhemMode = launch.is_mayhem_mode;
-    const launchState = { mint: launch.mint, bondingCurve: launch.bonding_curve, associatedBondingCurve: launch.associated_bonding_curve, launchSignature: tx.signature, launchSlot: Number.isInteger(slot) ? slot : null, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
+    const launchState = { mint: launch.mint, bondingCurve: launch.bonding_curve, associatedBondingCurve: launch.associated_bonding_curve, metadataAccount: launch.metadata_account, pumpswapSnapshotCaptured: false, launchSignature: tx.signature, launchSlot: Number.isInteger(slot) ? slot : null, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
     launchStates.set(launch.mint, launchState);
     extendTailForLaunch(launchState);
     // Evaluate at the fixed decision boundary even if no later transaction arrives.
@@ -356,6 +359,42 @@ function recordNotification(message) {
     }
   }
   const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
+  // Preserve the first observed migrated-pool/vault account bytes for each
+  // admitted mint. This is a raw snapshot at its returned RPC context slot,
+  // not an assertion that it equals the transaction inclusion slot.
+  for (const state of matchedStates) {
+    if (!state.passed || state.mayhemMode !== false || state.pumpswapSnapshotCaptured) continue;
+    const poolIx = instructions.find(ix => ix?.programId === programs.pumpswap
+      && ["createpool", "buy", "sell", "deposit", "withdraw"].includes(normalized(ix?.instructionName)));
+    if (!poolIx) continue;
+    const poolAccounts = instructionAccounts(poolIx);
+    const extraAccounts = poolAccounts
+      .filter(account => account.pubkey && /pool|vault|mint/i.test(String(account.name ?? "")))
+      .map(account => account.pubkey);
+    if (!extraAccounts.length) extraAccounts.push(...poolAccounts.map(account => account.pubkey).filter(Boolean).slice(0, 8));
+    state.pumpswapSnapshotCaptured = true;
+    void captureAccountStateSnapshot({
+      mint: state.mint,
+      bondingCurve: state.bondingCurve,
+      associatedBondingCurve: state.associatedBondingCurve,
+      extraAccounts,
+      snapshotKind: "first_observed_pumpswap_pool",
+      signature: tx.signature,
+      launchSlot: state.launchSlot,
+      decisionSlot: Number.isInteger(slot) ? slot : lastDeliveredSlot,
+      observedAt: receivedAt,
+      apiKeys
+    }).then(snapshot => writeJsonl(streams.accountSnapshots, snapshot))
+      .catch(error => writeJsonl(streams.accountSnapshots, {
+        schema_version: "pumpfun-raw-account-state-snapshot-v1",
+        mint: state.mint, snapshot_kind: "first_observed_pumpswap_pool",
+        triggering_signature: tx.signature, triggering_slot: state.launchSlot,
+        decision_slot: Number.isInteger(slot) ? slot : lastDeliveredSlot,
+        observed_at: receivedAt, status: "unknown",
+        reason_codes: ["pool_snapshot_capture_unhandled_error"],
+        error: String(error?.message ?? error).slice(0, 240)
+      }));
+  }
 
   // Keep every decoded Pump.fun TradeEvent for every admitted launch's first 10 seconds,
   // even when the larger raw transaction payload is discarded by the storage filter.
