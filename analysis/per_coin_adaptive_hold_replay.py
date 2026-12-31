@@ -404,7 +404,9 @@ def compare_run(decisions_path, states_path, threshold, slippage, *,
 
 
 def run(decisions_path, states_path, *, threshold=0.02,
-        entry_delay_events=1, exit_delay_events=1, slippage_bps=100):
+        entry_delay_events=1, exit_delay_events=1, slippage_bps=100,
+        entry_slippage_bps=None, decision_slippage_bps=None,
+        exit_slippage_bps=None):
     candidates, decisions, states = load_inputs(decisions_path, states_path, threshold)
     trades = [
         replay_adaptive(
@@ -412,6 +414,9 @@ def run(decisions_path, states_path, *, threshold=0.02,
             entry_delay_events=entry_delay_events,
             exit_delay_events=exit_delay_events,
             slippage_bps=slippage_bps,
+            entry_slippage_bps=entry_slippage_bps,
+            decision_slippage_bps=decision_slippage_bps,
+            exit_slippage_bps=exit_slippage_bps,
         )
         for candidate in candidates
     ]
