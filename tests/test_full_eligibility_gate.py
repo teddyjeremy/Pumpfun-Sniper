@@ -1,0 +1,58 @@
+import unittest
+from analysis.full_eligibility_gate import evaluate
+
+class EligibilityGateTests(unittest.TestCase):
+    def policy(self):
+        return {"max_launch_age_seconds":300,"min_market_cap_usd":5000,
+                "max_market_cap_usd":10000,"min_volume_30s_usd":100}
+
+    def launch(self):
+        return {"mint":"Mint111111111111111111111111111111111111",
+                "mayhem_mode":False,"block_time":"2026-01-01T00:00:00Z",
+                "entry_observed_at":"2026-01-01T00:00:10Z"}
+
+    def evidence(self):
+        checks={k:{"status":"pass"} for k in
+                ("mint_authority","freeze_authority","token_program","token_extensions",
+                 "metadata_authority","bonding_curve","migration","liquidity","sellability")}
+        return {"mint":self.launch()["mint"],"observed_at":"2026-01-01T00:00:10Z",
+                "market_cap_usd":7500,"volume_30s_usd":500}, {"mint":self.launch()["mint"],
+                "observed_at":"2026-01-01T00:00:10Z","checks":checks}
+
+    def test_all_filters_pass_only_with_complete_evidence(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        out=evaluate([self.launch()],[event],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],1)
+
+    def test_missing_first_stage_decision_blocks(self):
+        market, security = self.evidence()
+        out=evaluate([self.launch()],[],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("first_2s_filter_decision_missing",out["results"][0]["reasons"])
+
+    def test_unknown_security_check_blocks(self):
+        market, security = self.evidence()
+        security["checks"]["mint_authority"]={"status":"unknown"}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        out=evaluate([self.launch()],[event],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("security_mint_authority_unknown",out["results"][0]["reasons"])
+
+    def test_missing_market_evidence_blocks(self):
+        _, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        out=evaluate([self.launch()],[event],[],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("market_cap_volume_evidence_missing",out["results"][0]["reasons"])
+
+    def test_unverified_launch_age_blocks(self):
+        market, security = self.evidence()
+        launch=self.launch(); launch.pop("block_time")
+        event={"type":"launch_filter_decision","mint":launch["mint"],"passed":True}
+        out=evaluate([launch],[event],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("launch_age_unverified",out["results"][0]["reasons"])
+
+if __name__ == "__main__":
+    unittest.main()
