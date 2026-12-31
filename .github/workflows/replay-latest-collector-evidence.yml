@@ -1,4 +1,5 @@
 name: Replay Latest Collector Evidence and Full Portfolio
+# Includes source-attributed live security snapshot diagnostics; unknown freshness remains fail-closed.
 
 on:
   workflow_dispatch:
