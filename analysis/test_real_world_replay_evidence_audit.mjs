@@ -30,6 +30,12 @@ try {
   const report = JSON.parse(fs.readFileSync(output, "utf8"));
   assert.equal(report.counts.launch_filter_passes, 1);
   assert.equal(report.counts.account_snapshots_later_context_slot, 1);
+  const missingDecisionSlot = write("missing-decision-slot.jsonl", [{ mint: "mint-c", triggering_slot: 1, decision_slot: null, rpc_context_slot: 20 }]);
+  const missingSlotRun = spawnSync(process.execPath, ["analysis/real_world_replay_evidence_audit.mjs", "--launches", launches, "--events", events, "--snapshots", missingDecisionSlot, "--trade-events", trades], { encoding: "utf8" });
+  assert.equal(missingSlotRun.status, 0, missingSlotRun.stderr);
+  const missingSlotReport = JSON.parse(missingSlotRun.stdout);
+  assert.equal(missingSlotReport.counts.account_snapshots_later_context_slot, 0);
+  assert.equal(missingSlotReport.counts.account_snapshots_without_exact_decision_slot, 1);
   assert.equal(report.qualification.full_real_world_replay_qualified, false);
   assert(report.blockers.includes("point_in_time_sol_market_snapshots_missing"));
   assert(report.blockers.includes("no_measured_confirmed_strategy_fills"));
