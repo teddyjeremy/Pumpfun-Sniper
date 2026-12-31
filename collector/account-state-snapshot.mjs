@@ -29,7 +29,7 @@ async function rpc(url, method, params, fetchImpl = fetch) {
 
 export async function captureAccountStateSnapshot({
   mint, bondingCurve = null, associatedBondingCurve = null,
-  signature = null, launchSlot, observedAt = new Date().toISOString(),
+  signature = null, launchSlot, decisionSlot = null, observedAt = new Date().toISOString(),
   apiKeys = keysFromEnv(), fetchImpl = fetch
 }) {
   const base = {
@@ -37,6 +37,7 @@ export async function captureAccountStateSnapshot({
     capture_id: createHash("sha256").update([mint, signature, launchSlot, observedAt].join("|")).digest("hex"),
     mint, bonding_curve: bondingCurve, associated_bonding_curve: associatedBondingCurve,
     triggering_signature: signature, triggering_slot: Number.isInteger(launchSlot) ? launchSlot : null,
+    decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : (Number.isInteger(launchSlot) ? launchSlot : null),
     observed_at: observedAt, rpc_context_slot: null, launch_block_time_seconds: null,
     launch_block_time_source: "solana_getBlockTime",
     account_state_semantics: "getMultipleAccounts_confirmed_at_returned_context_slot_not_guaranteed_to_equal_triggering_slot",
@@ -53,7 +54,7 @@ export async function captureAccountStateSnapshot({
     try {
       const [accountResult, blockTime] = await Promise.all([
         rpc(url, "getMultipleAccounts", [addresses, {
-          encoding: "base64", commitment: "confirmed", minContextSlot: launchSlot
+          encoding: "base64", commitment: "confirmed", minContextSlot: Number.isInteger(decisionSlot) ? decisionSlot : launchSlot
         }], fetchImpl),
         rpc(url, "getBlockTime", [launchSlot], fetchImpl)
       ]);
@@ -101,6 +102,7 @@ export function validateAccountStateSnapshot(row, { expectedMint, decisionSlot =
   if (!row || row.schema_version !== "pumpfun-raw-account-state-snapshot-v1") errors.push("snapshot_schema_invalid");
   if (expectedMint && row?.mint !== expectedMint) errors.push("snapshot_mint_mismatch");
   if (!Number.isInteger(row?.triggering_slot) || row.triggering_slot < 0) errors.push("triggering_slot_missing");
+  if (!Number.isInteger(row?.decision_slot) || row.decision_slot < 0) errors.push("decision_slot_missing");
   if (!Number.isInteger(row?.rpc_context_slot) || row.rpc_context_slot < 0) errors.push("rpc_context_slot_missing");
   if (Number.isInteger(decisionSlot) && Number.isInteger(row?.rpc_context_slot) && row.rpc_context_slot > decisionSlot) {
     errors.push("account_state_after_decision_slot");
