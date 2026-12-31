@@ -30,7 +30,7 @@ try {
   assert.equal(report.counts.launch_filter_passes, 1);
   assert.equal(report.counts.account_snapshots_later_context_slot, 1);
   assert.equal(report.qualification.full_real_world_replay_qualified, false);
-  assert(report.blockers.includes("point_in_time_usd_market_snapshots_missing"));
+  assert(report.blockers.includes("point_in_time_sol_market_snapshots_missing"));
   assert(report.blockers.includes("no_measured_confirmed_strategy_fills"));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
