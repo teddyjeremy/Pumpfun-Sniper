@@ -6,6 +6,7 @@ import { scheduleLaunchDecision } from "./launch-decision-timer.mjs";
 import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow } from "./capture-window.mjs";
 
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
+import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -53,6 +54,30 @@ function evaluateLaunch(state) {
   stats.launches_passed = filterStats.launches_passed;
   stats.launches_rejected = filterStats.launches_rejected;
   writeJsonl(streams.events, { type: "launch_filter_decision", mint: state.mint, decision_elapsed_ms: rule.decision_time_ms, successful_buy_transactions_2s: state.buyTransactions, distinct_buyers_2s: state.buyers.size, successful_sell_transactions_2s: state.sellTransactions, passed: state.passed, filter_version: collectionFilter.strategy_id });
+  if (state.passed) {
+    void captureAccountStateSnapshot({
+      mint: state.mint,
+      bondingCurve: state.bondingCurve,
+      associatedBondingCurve: state.associatedBondingCurve,
+      signature: state.launchSignature,
+      launchSlot: state.launchSlot,
+      observedAt: now(),
+      apiKeys
+    }).then(snapshot => writeJsonl(streams.accountSnapshots, {
+      ...snapshot,
+      first_stage_filter: { passed: true, filter_version: collectionFilter.strategy_id },
+      decision_elapsed_ms: rule.decision_time_ms
+    })).catch(error => writeJsonl(streams.accountSnapshots, {
+      schema_version: "pumpfun-raw-account-state-snapshot-v1",
+      mint: state.mint,
+      triggering_signature: state.launchSignature,
+      triggering_slot: state.launchSlot,
+      observed_at: now(),
+      status: "unknown",
+      reason_codes: ["snapshot_capture_unhandled_error"],
+      error: String(error?.message ?? error).slice(0, 240)
+    }));
+  }
 }
 const startedAt = new Date();
 const sessionId = startedAt.toISOString().replaceAll(":", "-").replaceAll(".", "-");
@@ -63,7 +88,8 @@ const streams = {
   events: fs.createWriteStream(path.join(outputDir, "events.jsonl"), { flags: "a" }),
   transactions: fs.createWriteStream(path.join(outputDir, "raw_transactions.jsonl"), { flags: "a" }),
   launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
-  tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" })
+  tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
+  accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -308,7 +334,7 @@ function recordNotification(message) {
   };
   if (launch?.mint) {
     const mayhemMode = launch.is_mayhem_mode;
-    const launchState = { mint: launch.mint, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
+    const launchState = { mint: launch.mint, bondingCurve: launch.bonding_curve, associatedBondingCurve: launch.associated_bonding_curve, launchSignature: tx.signature, launchSlot: Number.isInteger(slot) ? slot : null, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
     launchStates.set(launch.mint, launchState);
     extendTailForLaunch(launchState);
     // Evaluate at the fixed decision boundary even if no later transaction arrives.
