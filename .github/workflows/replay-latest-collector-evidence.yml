@@ -73,6 +73,7 @@ jobs:
           test -s "$trades"
           echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
           echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
+          export LAUNCHES="$launches" TRADE_EVENTS="$trades"
           python - <<'PY'
           import json, os
           from pathlib import Path
