@@ -55,6 +55,11 @@ This status report records the repository changes made after the real-world repl
 9. Full discovery-to-exit replay that applies all launch, market, security, liquidity, age and sellability gates before strategy entry.
 10. Historical archive recovery for account state at past slots. Current RPC account reads return current state at their context slot; they cannot be treated as historical state at an earlier slot.
 
+## Validation
+
+- Evidence-contract workflow run `52936975924` completed successfully: Node syntax checks, raw account snapshot tests, execution-ledger tests, volume-window tests and fail-closed replay-audit tests passed.
+- A separate historical collector-validation workflow was still running when this status was recorded; it is not being represented as complete.
+
 ## Acceptance decision
 
 **Current status: NOT YET QUALIFIED for a fully real-world replay.**
