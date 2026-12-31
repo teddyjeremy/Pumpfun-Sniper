@@ -12,7 +12,7 @@ Earlier completed experiment: [Run 52527353823 breadth/concentration audit](rese
 
 ## Integrated policy evidence integrity — 2026-12-31
 
-The integrated policy now rejects stale or lookahead supplemental evidence and exit quotes unless their chain slot exactly matches the decision slot. The correction is covered by 37 passing integrated strategy and evidence-gate tests: [causal slot-binding correction](research/INTEGRATED_STRATEGY_CAUSAL_SLOT_BINDING_2026-12-31.md). This is an evidence-integrity fix, not a profitability claim.
+The integrated policy now rejects stale or lookahead supplemental evidence and exit quotes unless their chain slot exactly matches the decision slot. The correction is covered by 37 passing integrated strategy and evidence-gate tests: [causal slot-binding correction](research/INTEGRATED_STRATEGY_CAUSAL_SLOT_BINDING_2026-12-31.md). This is an evidence-integrity fix, not a profitability claim. The archive readiness audit's prior-fee lookup is now indexed by chain slot instead of rescanning the full transaction history for every decision; the 54-test suite passed. Details: [readiness audit performance correction](research/INTEGRATED_ARCHIVE_READINESS_PERFORMANCE_2026-12-31.md).
 
 ## Consolidated research evidence
 
