@@ -148,6 +148,9 @@ const stats = {
   account_subscriptions_active: 0,
   account_subscription_errors: 0,
   account_updates_received: 0,
+  account_socket_connections: 0,
+  account_socket_reconnects: 0,
+  account_socket_errors: 0,
   account_update_rows_written: 0,
   last_notification_at: null,
   last_subscription_ack_at: null,
@@ -158,6 +161,10 @@ const stats = {
 const wsEndpoint = "wss://beta.helius-rpc.com/?api-key=";
 const seenSignatures = new Set();
 let socket = null;
+let accountSocket = null;
+let accountReconnectTimer = null;
+let accountReconnectAttempt = 0;
+let accountApiKeyIndex = apiKeys.length > 1 ? 1 : 0;
 let reconnectTimer = null;
 let stopTimer = null;
 let tailTimer = null;
@@ -665,6 +672,74 @@ function recordNotification(message) {
   }
 }
 
+function connectAccountUpdates() {
+  if (stopping) return;
+  stats.account_socket_connections = (stats.account_socket_connections ?? 0) + 1;
+  const endpoint = "wss://mainnet.helius-rpc.com/?api-key=";
+  const current = new WebSocket(endpoint + encodeURIComponent(apiKeys[accountApiKeyIndex]));
+  accountSocket = current;
+  const openedAt = Date.now();
+
+  current.addEventListener("open", () => {
+    accountReconnectAttempt = 0;
+    accountUpdateManager.onSocketOpen();
+    accountUpdateManager.onSubscriptionReady();
+    writeJsonl(streams.events, {
+      type: "account_update_socket_connected",
+      at: now(),
+      connection_number: stats.account_socket_connections,
+      api_key_index: accountApiKeyIndex
+    });
+  });
+
+  current.addEventListener("message", event => {
+    let message;
+    try { message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data)); }
+    catch {
+      writeJsonl(streams.events, { type: "invalid_account_websocket_json", at: now() });
+      return;
+    }
+    if (!accountUpdateManager.handleMessage(message) && message.error) {
+      writeJsonl(streams.events, {
+        type: "account_update_rpc_error", at: now(), error: message.error
+      });
+    }
+  });
+
+  current.addEventListener("error", () => {
+    stats.account_socket_errors = (stats.account_socket_errors ?? 0) + 1;
+    writeJsonl(streams.events, { type: "account_update_socket_error", at: now() });
+  });
+
+  current.addEventListener("close", event => {
+    accountUpdateManager.onSocketClose();
+    writeJsonl(streams.events, {
+      type: "account_update_socket_disconnected",
+      at: now(),
+      connection_duration_ms: Date.now() - openedAt,
+      code: event.code,
+      reason: event.reason ?? "",
+      was_clean: event.wasClean ?? null,
+      api_key_index: accountApiKeyIndex
+    });
+    if (stopping) return;
+    const usageCapReached = /usage cap|quota exceeded|rate limit/i.test(event.reason ?? "");
+    if (usageCapReached && apiKeys.length > 1) {
+      const previous = accountApiKeyIndex;
+      accountApiKeyIndex = rotateApiKeyIndex(accountApiKeyIndex, apiKeys.length);
+      writeJsonl(streams.events, {
+        type: "account_update_api_key_rotated",
+        at: now(), reason: "provider_usage_cap",
+        previous_key_index: previous, next_key_index: accountApiKeyIndex
+      });
+    }
+    accountReconnectAttempt += 1;
+    stats.account_socket_reconnects = (stats.account_socket_reconnects ?? 0) + 1;
+    const delay = usageCapReached ? 1000 : Math.min(1000 * (2 ** Math.min(accountReconnectAttempt - 1, 5)), 30000);
+    accountReconnectTimer = setTimeout(connectAccountUpdates, delay);
+  });
+}
+
 function connect() {
   if (stopping) return;
   stats.websocket_connections += 1;
@@ -679,7 +754,6 @@ function connect() {
     openedAt = now();
     lastNotificationMs = Date.now();
     subscriptionId = null;
-    accountUpdateManager.onSocketOpen();
     ackTimer = setTimeout(() => {
       if (!subscriptionId && !stopping) {
         writeJsonl(streams.events, { type: "subscription_ack_timeout", at: now(), timeout_ms: SUBSCRIPTION_ACK_TIMEOUT_MS });
@@ -733,7 +807,6 @@ function connect() {
         stats.last_subscription_ack_at = now();
         writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: stats.last_subscription_ack_at });
         console.log("Parsed Streams subscription acknowledged:", subscriptionId);
-        accountUpdateManager.onParsedSubscriptionAck();
       }
       return;
     }
@@ -764,7 +837,6 @@ function connect() {
       ...stats.last_disconnect
     });
     console.error("Parsed Streams disconnected:", JSON.stringify(stats.last_disconnect));
-    accountUpdateManager.onSocketClose();
     clearTimeout(ackTimer);
     clearInterval(watchdogTimer);
     if (!stopping) {
@@ -806,6 +878,8 @@ function writeStatus(phase) {
     helius_api_key_count: apiKeys.length,
     active_helius_api_key_index: activeApiKeyIndex,
     websocket_open: socket?.readyState === WebSocket.OPEN,
+    account_websocket_open: accountSocket?.readyState === WebSocket.OPEN,
+    account_api_key_index: accountApiKeyIndex,
     seen_signature_count: seenSignatures.size
   };
   fs.writeFileSync(path.join(outputDir, "collector_status.json"), JSON.stringify(snapshot, null, 2));
@@ -855,6 +929,7 @@ writeJsonl(streams.events, {
   programs,
   helius_api_key_count: apiKeys.length
 });
+connectAccountUpdates();
 connect();
 statusTimer = setInterval(() => {
   const phase = Date.now() >= collectionDeadline.getTime() ? "completion_tail" : "collecting";
