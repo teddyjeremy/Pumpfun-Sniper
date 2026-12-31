@@ -41,7 +41,8 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
             locked_now = 0
         else:
             proceeds, pnl, locked_now = None, None, stake_lamports
-            locked += stake_lamports\n            unresolved_entry_fees += entry_cost - stake_lamports
+            locked += stake_lamports
+            unresolved_entry_fees += entry_cost - stake_lamports
         active.append({"exit_slot": exit_slot})
         accepted.append(trade)
         ledger.append({
@@ -59,7 +60,8 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
         "starting_wallet_sol": starting_wallet_lamports/LAMPORTS,
         "stake_sol": stake_lamports/LAMPORTS, "max_positions": max_positions,
         "realized_pnl_sol": realized/LAMPORTS, "ending_free_sol": cash/LAMPORTS,
-        "unresolved_stake_locked_sol": locked/LAMPORTS,\n        "unresolved_entry_fees_expensed_sol": unresolved_entry_fees/LAMPORTS,
+        "unresolved_stake_locked_sol": locked/LAMPORTS,
+        "unresolved_entry_fees_expensed_sol": unresolved_entry_fees/LAMPORTS,
         "conservative_equity_at_cost_sol": (cash+locked)/LAMPORTS,
         "ledger": ledger,
     })
