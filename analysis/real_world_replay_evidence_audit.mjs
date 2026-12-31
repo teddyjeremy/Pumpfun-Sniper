@@ -40,7 +40,8 @@ const report = {
     launch_filter_passes: decisions.length,
     raw_account_snapshots: snapshots.length,
     passed_launches_without_snapshot: decisions.filter(x => !snapshotMints.has(x.mint)).length,
-    account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.decision_slot).length,
+    account_snapshots_without_exact_decision_slot: snapshots.filter(x => !Number.isInteger(x.decision_slot)).length,
+    account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.decision_slot) && x.rpc_context_slot === x.decision_slot).length,
     account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
     migrated_pool_events: poolEvents.length,
@@ -52,7 +53,7 @@ const report = {
   },
   qualification: {
     complete_market_and_security_evidence: false,
-    historical_exact_slot_account_state: snapshots.length > 0 && snapshots.every(x => x.rpc_context_slot === x.decision_slot),
+    historical_exact_slot_account_state: snapshots.length > 0 && snapshots.every(x => Number.isInteger(x.decision_slot) && x.rpc_context_slot === x.decision_slot),
     actual_strategy_execution_telemetry: measuredConfirmedFills.length > 0,
     full_real_world_replay_qualified: false
   },
@@ -62,6 +63,7 @@ if (!market.length) report.blockers.push("point_in_time_usd_market_snapshots_mis
 if (!marketMetrics.length) report.blockers.push("measured_sol_volume_window_metrics_missing");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
 if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_decision_slot");
+if (report.counts.account_snapshots_without_exact_decision_slot) report.blockers.push("exact_decision_slot_missing_for_account_reads");
 if (report.counts.passed_launches_without_snapshot) report.blockers.push("some_first_stage_passes_have_no_account_snapshot");
 if (!measuredConfirmedFills.length) report.blockers.push("no_measured_confirmed_strategy_fills");
 if (!executionTypes.has("quote")) report.blockers.push("no_execution_quote_telemetry");
