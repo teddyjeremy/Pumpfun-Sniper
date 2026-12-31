@@ -21,13 +21,14 @@ function arg(name) {
   return i >= 0 ? process.argv[i + 1] : null;
 }
 const launches = await rows(arg("launches"));
+const eventRows = await rows(arg("events"));
 const snapshots = await rows(arg("snapshots"));
 const trades = await rows(arg("trade-events"));
 const poolEvents = await rows(arg("pool-events"));
 const market = await rows(arg("market-snapshots"));
 const marketMetrics = await rows(arg("market-metrics"));
 const execution = await rows(arg("execution-events"));
-const decisions = launches.filter(x => x.type === "launch_filter_decision" && x.passed === true);
+const decisions = [...launches, ...eventRows].filter(x => x.type === "launch_filter_decision" && x.passed === true);
 const snapshotMints = new Set(snapshots.map(x => x.mint).filter(Boolean));
 const executionTypes = new Map();
 for (const row of execution) executionTypes.set(row.event_type, (executionTypes.get(row.event_type) ?? 0) + 1);
