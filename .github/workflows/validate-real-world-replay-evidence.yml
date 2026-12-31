@@ -28,5 +28,9 @@ jobs:
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/test-real-world-replay-evidence.mjs
+          node --check analysis/real_world_replay_evidence_audit.mjs
+          node --check analysis/test_real_world_replay_evidence_audit.mjs
       - name: Run evidence contract tests
-        run: node collector/test-real-world-replay-evidence.mjs
+        run: |
+          node collector/test-real-world-replay-evidence.mjs
+          node analysis/test_real_world_replay_evidence_audit.mjs
