@@ -714,9 +714,21 @@ function connectAccountUpdates() {
     }
   });
 
-  current.addEventListener("error", () => {
+  current.addEventListener("error", event => {
     stats.account_socket_errors = (stats.account_socket_errors ?? 0) + 1;
-    writeJsonl(streams.events, { type: "account_update_socket_error", at: now() });
+    const error = event?.error ?? event;
+    const detail = {
+      type: "account_update_socket_error",
+      at: now(),
+      error_name: error?.name ?? null,
+      error_message: String(error?.message ?? event?.message ?? error ?? "unknown websocket error").slice(0, 500),
+      error_code: error?.code ?? null,
+      endpoint_host: "mainnet.helius-rpc.com",
+      api_key_index: accountApiKeyIndex
+    };
+    stats.last_account_socket_error = detail;
+    writeJsonl(streams.events, detail);
+    console.error("Account update websocket error:", JSON.stringify(detail));
     try { current.close(4004, "account websocket error"); } catch {}
   });
 
@@ -828,8 +840,20 @@ function connect() {
     } else if (message.error) writeJsonl(streams.events, { type: "parsed_stream_rpc_error", received_at: now(), error: message.error });
   });
 
-  current.addEventListener("error", () => {
-    writeJsonl(streams.events, { type: "websocket_error", at: now() });
+  current.addEventListener("error", event => {
+    const error = event?.error ?? event;
+    const detail = {
+      type: "websocket_error",
+      at: now(),
+      error_name: error?.name ?? null,
+      error_message: String(error?.message ?? event?.message ?? error ?? "unknown websocket error").slice(0, 500),
+      error_code: error?.code ?? null,
+      endpoint_host: "beta.helius-rpc.com",
+      api_key_index: activeApiKeyIndex
+    };
+    stats.last_parsed_socket_error = detail;
+    writeJsonl(streams.events, detail);
+    console.error("Parsed Streams websocket error:", JSON.stringify(detail));
   });
 
   current.addEventListener("close", (event) => {
