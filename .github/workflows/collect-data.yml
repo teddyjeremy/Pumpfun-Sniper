@@ -110,7 +110,7 @@ jobs:
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
-          python -m py_compile analysis/decode_live_account_snapshots.py
+          python -m py_compile analysis/decode_live_account_snapshots.py analysis/build_live_security_evidence.py
 
       - name: Collect transactions
         run: |
@@ -167,6 +167,19 @@ jobs:
             python -m analysis.decode_live_account_snapshots \
               --snapshots "$dir/account_snapshots.jsonl" \
               --output "$dir/security_decoded_snapshots.jsonl"
+          done
+
+      - name: Build source-attributed security evidence from account snapshots
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/account_snapshots.jsonl" ] || continue
+            python -m analysis.build_live_security_evidence \
+              --snapshots "$dir/account_snapshots.jsonl" \
+              --output "$dir/security_evidence.jsonl" \
+              --summary "$dir/security_evidence.summary.json"
           done
 
       - name: Skip automatic RPC recovery in Parsed mode
