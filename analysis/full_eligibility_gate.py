@@ -122,10 +122,13 @@ def main():
     p.add_argument("--security-evidence", required=True)
     p.add_argument("--policy", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--eligible-out", required=True)
     a = p.parse_args()
     policy = json.loads(Path(a.policy).read_text(encoding="utf-8"))
     result = evaluate(read_jsonl(a.launches), read_jsonl(a.events), read_jsonl(a.trade_events),
                       read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy)
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    eligible = [row["mint"] for row in result["results"] if row["eligible"]]
+    Path(a.eligible_out).write_text("".join(mint + "\n" for mint in eligible), encoding="utf-8")
     print(json.dumps({k:v for k,v in result.items() if k != "results"}, indent=2))
 if __name__ == "__main__": main()
