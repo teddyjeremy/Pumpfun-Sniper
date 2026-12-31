@@ -193,6 +193,27 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
             causal_z_features=z_features(), supplemental_evidence=family_evidence())
         self.assertNotEqual(result["impulse_continuation"]["status"], "pass")
 
+    def test_flow_exit_requires_exact_decision_slot(self):
+        for evidence_slot in (100, 102):
+            evidence = {
+                "schema_version": FLOW_EXIT_SCHEMA, "mint": "mint1",
+                "position_id": "position1", "as_of_ms": 6000,
+                "as_of_slot": evidence_slot,
+                "chain_component_id": "component1",
+                "entry_chain_component_id": "component1",
+                "chain_position": 8, "entry_chain_position": 2,
+                "window_event_count": 5, "window_external_sell_count": 2,
+                "event_order_verified": True, "creator_attribution_complete": True,
+                "reserve_chain_continuity": True,
+                "external_net_sol_flow_lamports": -1,
+                "source_manifest_sha256": "e" * 64,
+            }
+            result = evaluate_flow_exhaustion(
+                evidence=evidence, mint="mint1", position_id="position1",
+                decision_as_of_ms=6000, observed_slot=101)
+            self.assertEqual(result["status"], "abstain")
+            self.assertIn("flow_exit_slot_mismatch", result["reason_codes"])
+
     def test_flow_exit_requires_two_external_sells(self):
         evidence = {
             "schema_version": FLOW_EXIT_SCHEMA, "mint": "mint1",
