@@ -1,0 +1,115 @@
+name: Per-Coin Adaptive Holding Experiment
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Completed paired evidence artifact ID
+        required: true
+        default: "18343494170"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "analysis/per_coin_adaptive_hold_replay.py"
+      - "tests/test_per_coin_adaptive_hold_replay.py"
+      - ".github/workflows/per-coin-adaptive-hold-experiment.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: per-coin-adaptive-hold-experiment
+  cancel-in-progress: true
+
+jobs:
+  adaptive-hold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONPATH: .
+      ARTIFACT_ID: \${{ inputs.artifact_id || '18343494170' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download immutable paired dataset artifact
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID" > artifact-metadata.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          meta=json.loads(Path("artifact-metadata.json").read_text())
+          assert not meta.get("expired"), "source artifact expired"
+          print("Source run:", meta["workflow_run"]["id"])
+          print("Source artifact:", meta["name"])
+          print("Compressed bytes:", meta["size_in_bytes"])
+          PY
+          gh api "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > paired-evidence.zip
+          mkdir -p evidence
+          unzip -q paired-evidence.zip "paired/decision_examples.jsonl" "paired/chain_states.jsonl" -d evidence
+          test -s evidence/paired/decision_examples.jsonl
+          test -s evidence/paired/chain_states.jsonl
+
+      - name: Run adaptive policy regression tests
+        run: python -m unittest -v tests.test_per_coin_adaptive_hold_replay
+
+      - name: Run per-coin adaptive policy at zero synthetic slippage
+        run: |
+          python analysis/per_coin_adaptive_hold_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-hold-0bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+
+      - name: Run per-coin adaptive policy at 100 bps each side
+        run: |
+          python analysis/per_coin_adaptive_hold_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-hold-100bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+
+      - name: Run per-coin adaptive policy at 200 bps each side
+        run: |
+          python analysis/per_coin_adaptive_hold_replay.py \
+            --decisions evidence/paired/decision_examples.jsonl \
+            --states evidence/paired/chain_states.jsonl \
+            --output adaptive-hold-200bps.json \
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+
+      - name: Publish comparison summary
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          print("# Per-coin adaptive holding experiment")
+          print()
+          for path in sorted(Path(".").glob("adaptive-hold-*bps.json")):
+              data=json.loads(path.read_text())
+              print(f"## {path.name}")
+              print()
+              for name, result in data["same_assumption_baseline_comparison"].items():
+                  s=result["summary"]
+                  print(f"- **{name}** — accepted {result['accepted']}, blocked {result['blocked']}, resolved {s['resolved']}, W/L {s['wins']}/{s['losses']}, mean {s['mean_net_pct']:.2f}%, median {s['median_net_pct']:.2f}%, worst {s['worst_net_pct']:.2f}%, CVaR10 {s['cvar10_net_pct']:.2f}%")
+              print()
+          PY
+
+      - name: Upload adaptive holding results
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-coin-adaptive-hold-\${{ github.run_id }}
+          path: |
+            adaptive-hold-0bps.json
+            adaptive-hold-100bps.json
+            adaptive-hold-200bps.json
+            artifact-metadata.json
+          if-no-files-found: error
+          retention-days: 30
