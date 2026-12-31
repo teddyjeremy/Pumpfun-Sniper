@@ -29,7 +29,7 @@ async function rpc(url, method, params, fetchImpl = fetch) {
 
 export async function captureAccountStateSnapshot({
   mint, bondingCurve = null, associatedBondingCurve = null, extraAccounts = [], extraAccountRoles = {}, snapshotKind = "launch",
-  signature = null, launchSlot, decisionSlot = null, observedAt = new Date().toISOString(),
+  signature = null, launchSlot, decisionSlot = null, minimumContextSlot = null, observedAt = new Date().toISOString(),
   apiKeys = keysFromEnv(), fetchImpl = fetch
 }) {
   const base = {
@@ -38,7 +38,8 @@ export async function captureAccountStateSnapshot({
     mint, bonding_curve: bondingCurve, associated_bonding_curve: associatedBondingCurve,
     snapshot_kind: snapshotKind, extra_account_addresses: extraAccounts, extra_account_roles: extraAccountRoles,
     triggering_signature: signature, triggering_slot: Number.isInteger(launchSlot) ? launchSlot : null,
-    decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : (Number.isInteger(launchSlot) ? launchSlot : null),
+    decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : null,
+    minimum_context_slot: Number.isInteger(minimumContextSlot) ? minimumContextSlot : (Number.isInteger(decisionSlot) ? decisionSlot : launchSlot),
     observed_at: observedAt, rpc_context_slot: null, launch_block_time_seconds: null,
     launch_block_time_source: "solana_getBlockTime",
     account_state_semantics: "getMultipleAccounts_confirmed_at_returned_context_slot_not_guaranteed_to_equal_triggering_slot",
@@ -55,7 +56,7 @@ export async function captureAccountStateSnapshot({
     try {
       const [accountResult, blockTime] = await Promise.all([
         rpc(url, "getMultipleAccounts", [addresses, {
-          encoding: "base64", commitment: "confirmed", minContextSlot: Number.isInteger(decisionSlot) ? decisionSlot : launchSlot
+          encoding: "base64", commitment: "confirmed", minContextSlot: Number.isInteger(minimumContextSlot) ? minimumContextSlot : (Number.isInteger(decisionSlot) ? decisionSlot : launchSlot)
         }], fetchImpl),
         rpc(url, "getBlockTime", [launchSlot], fetchImpl)
       ]);
@@ -89,7 +90,8 @@ export async function captureAccountStateSnapshot({
         accounts,
         status: accounts.every(a => a.status === "present") ? "captured" : "partial",
         reason_codes: [
-          ...(contextSlot > (Number.isInteger(decisionSlot) ? decisionSlot : launchSlot) ? ["rpc_state_context_after_decision_slot"] : []),
+          ...(Number.isInteger(decisionSlot) && contextSlot > decisionSlot ? ["rpc_state_context_after_decision_slot"] : []),
+          ...(!Number.isInteger(decisionSlot) && Number.isInteger(minimumContextSlot) && contextSlot > minimumContextSlot ? ["rpc_state_context_after_minimum_context_slot"] : []),
           ...(Number.isInteger(blockTime) ? [] : ["launch_block_time_unavailable"]),
           ...(accounts.some(a => a.status !== "present") ? ["one_or_more_accounts_missing"] : [])
         ]
@@ -108,7 +110,7 @@ export function validateAccountStateSnapshot(row, { expectedMint, decisionSlot =
   if (!row || row.schema_version !== "pumpfun-raw-account-state-snapshot-v1") errors.push("snapshot_schema_invalid");
   if (expectedMint && row?.mint !== expectedMint) errors.push("snapshot_mint_mismatch");
   if (!Number.isInteger(row?.triggering_slot) || row.triggering_slot < 0) errors.push("triggering_slot_missing");
-  if (!Number.isInteger(row?.decision_slot) || row.decision_slot < 0) errors.push("decision_slot_missing");
+  if (row?.decision_slot !== null && row?.decision_slot !== undefined && (!Number.isInteger(row.decision_slot) || row.decision_slot < 0)) errors.push("decision_slot_invalid");
   if (!Number.isInteger(row?.rpc_context_slot) || row.rpc_context_slot < 0) errors.push("rpc_context_slot_missing");
   if (Number.isInteger(decisionSlot) && Number.isInteger(row?.rpc_context_slot) && row.rpc_context_slot > decisionSlot) {
     errors.push("account_state_after_decision_slot");
