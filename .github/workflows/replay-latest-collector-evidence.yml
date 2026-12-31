@@ -106,7 +106,7 @@ jobs:
             tests.test_integrated_rule_strategy \
             tests.test_dynamic_strategy_evidence_gate \
             tests.test_full_execution_replay \
-            tests.test_sol_wallet_progressive_replay \\
+            tests.test_sol_wallet_progressive_replay \
             tests.test_dynamic_hold_exit_replay
 
       - name: Build causal paired dataset
