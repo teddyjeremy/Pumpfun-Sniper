@@ -91,6 +91,8 @@ jobs:
           node --check collector/account-state-snapshot.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/market-window-metrics.mjs
+          node --check collector/test-market-window-metrics.mjs
+          node collector/test-market-window-metrics.mjs
           node collector/test-real-world-replay-evidence.mjs
           node --check collector/creator-updates.mjs
           node --check collector/transaction-metadata.mjs
