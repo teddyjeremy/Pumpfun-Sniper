@@ -43,7 +43,7 @@ const report = {
     passed_launches_without_snapshot: decisions.filter(x => !snapshotMints.has(x.mint)).length,
     account_snapshots_without_exact_decision_slot: snapshots.filter(x => !Number.isInteger(x.decision_slot)).length,
     account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.decision_slot) && x.rpc_context_slot === x.decision_slot).length,
-    account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
+    account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.decision_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
     migrated_pool_events: poolEvents.length,
     point_in_time_market_snapshots: market.length,
