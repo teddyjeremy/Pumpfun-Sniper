@@ -30,6 +30,8 @@ jobs:
   evidence-and-replay:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PYTHONPATH: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -185,7 +187,7 @@ jobs:
 
       - name: Run progressive wallet-capacity replay
         run: |
-          PYTHONPATH=analysis python analysis/sol_wallet_progressive_replay.py \
+          PYTHONPATH=analysis:. python analysis/sol_wallet_progressive_replay.py \
             --decisions paired/decision_examples.jsonl \
             --states paired/chain_states.jsonl \
             --output sol-wallet-progressive-replay.json \
