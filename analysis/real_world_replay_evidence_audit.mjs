@@ -23,6 +23,7 @@ function arg(name) {
 const launches = await rows(arg("launches"));
 const snapshots = await rows(arg("snapshots"));
 const trades = await rows(arg("trade-events"));
+const poolEvents = await rows(arg("pool-events"));
 const market = await rows(arg("market-snapshots"));
 const execution = await rows(arg("execution-events"));
 const decisions = launches.filter(x => x.type === "launch_filter_decision" && x.passed === true);
@@ -41,6 +42,7 @@ const report = {
     account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.decision_slot).length,
     account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
+    migrated_pool_events: poolEvents.length,
     point_in_time_market_snapshots: market.length,
     execution_events: execution.length,
     execution_event_types: Object.fromEntries(executionTypes),
@@ -62,5 +64,6 @@ if (!measuredConfirmedFills.length) report.blockers.push("no_measured_confirmed_
 if (!executionTypes.has("quote")) report.blockers.push("no_execution_quote_telemetry");
 if (!executionTypes.has("failure") && !executionTypes.has("exit_failure")) report.blockers.push("no_transaction_failure_telemetry");
 if (!trades.length) report.blockers.push("trade_event_tape_missing");
+if (!poolEvents.length) report.blockers.push("migrated_pool_event_tape_missing");
 console.log(JSON.stringify(report, null, 2));
 if (arg("output")) fs.writeFileSync(arg("output"), JSON.stringify(report, null, 2) + "\n");
