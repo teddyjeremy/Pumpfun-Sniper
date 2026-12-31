@@ -104,6 +104,7 @@ jobs:
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
+          node --check analysis/real_world_replay_evidence_audit.mjs
 
       - name: Collect transactions
         run: |
