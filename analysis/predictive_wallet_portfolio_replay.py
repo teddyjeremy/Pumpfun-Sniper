@@ -53,7 +53,7 @@ def wallet_replay(trades, starting_wallet_lamports, stake_lamports, network_fee_
             "free_wallet_after_lamports": cash,
         })
     summary = _summarize(accepted)
-    if cash + locked != starting_wallet_lamports + realized:
+    if cash + locked != starting_wallet_lamports + realized - unresolved_entry_fees:
         raise AssertionError("wallet conservation invariant failed")
     summary.update({
         "accepted": len(accepted), "wallet_blocked": len(blocked),
