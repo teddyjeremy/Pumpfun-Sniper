@@ -58,7 +58,7 @@ jobs:
           eligible_mints="$(find artifacts/eligibility -name eligible_mints.txt -print -quit)"
           test -s "$eligibility_json"
           test -f "$eligible_mints"
-          python - "$eligibility_json" "$eligible_mints" <<\x27PY\x27
+          python - "$eligibility_json" "$eligible_mints" <<'PY'
           import json, sys
           report=json.load(open(sys.argv[1], encoding="utf-8"))
           mints={x.strip() for x in open(sys.argv[2], encoding="utf-8") if x.strip()}
@@ -85,7 +85,7 @@ jobs:
           python analysis/run16_combined_family_replay.py \
             --decisions latest-paired-dataset/decision_examples.jsonl \
             --states latest-paired-dataset/chain_states.jsonl \
-            --out latest-combined-family-replay.json \\
+            --out latest-combined-family-replay.json \
             --eligible-mints "$ELIGIBLE_MINTS"
 
       - name: Run entry-quality diagnostics on the same cohort
