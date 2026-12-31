@@ -28,11 +28,11 @@ const tradeEventCaptureSeconds = Number.isFinite(rawTradeEventCaptureSeconds)
 const tradeEventCaptureMs = tradeEventCaptureSeconds === 0
   ? Number.POSITIVE_INFINITY
   : tradeEventCaptureSeconds * 1000;
-const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P" };
+const programs = { pumpfun: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", pumpswap: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmMn52FMfXEA" };
 const programIds = new Set(Object.values(programs));
 const parsedStreamFilter = {
-  programs: [programs.pumpfun],
-  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2", "set_creator", "set_metaplex_creator", "admin_set_creator", "migrate_bonding_curve_creator"],
+  programs: [programs.pumpfun, programs.pumpswap],
+  instructionNames: ["create", "create_v2", "buy", "buy_exact_sol_in", "buy_exact_quote_in_v2", "buy_exact_quote_in_v3", "buy_v2", "buy_v3", "multi_hop_curve_swap", "sell", "sell_v2", "sell_v3", "migrate", "migrate_v2", "set_creator", "set_metaplex_creator", "admin_set_creator", "migrate_bonding_curve_creator", "create_pool", "deposit", "withdraw"],
   includeFailed: false,
   includeCpi: true
 };
