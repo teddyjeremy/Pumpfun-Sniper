@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { captureAccountStateSnapshot, validateAccountStateSnapshot } from "./account-state-snapshot.mjs";
-import { calculateExecutionLatency, makeExecutionEvent, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
+import { appendExecutionEvent, calculateExecutionLatency, makeExecutionEvent, quoteOutputSlippageBps, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
 import { createMarketWindowTracker } from "./market-window-metrics.mjs";
 
 const fakeFetch = async (_url, options) => {
@@ -46,6 +49,12 @@ assert.deepEqual(validateExecutionEvent(quote), []);
 assert.equal(quoteToFillSlippageBps({ side: "buy", quotedPrice: 2, fillPrice: 2.02 }), 100);
 assert.equal(quoteToFillSlippageBps({ side: "sell", quotedPrice: 2, fillPrice: 1.98 }), 100);
 assert.equal(quoteToFillSlippageBps({ side: "buy", quotedPrice: 0, fillPrice: 1 }), null);
+assert.equal(quoteOutputSlippageBps({ quotedOutputRaw: "1000000", actualOutputRaw: "990000" }), 100);
+assert.equal(quoteOutputSlippageBps({ quotedOutputRaw: "1000000", actualOutputRaw: "1010000" }), -100);
+const journalPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pumpfun-ledger-")), "execution.jsonl");
+assert.equal(appendExecutionEvent(journalPath, quote), "e1");
+assert.equal(fs.readFileSync(journalPath, "utf8").trim().split("\n").length, 1);
+fs.rmSync(path.dirname(journalPath), { recursive: true, force: true });
 
 const unconfirmed = {
   schema_version: "pumpfun-execution-event-v1", event_id: "e2", trade_id: "t1",
