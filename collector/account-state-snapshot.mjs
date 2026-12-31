@@ -28,7 +28,7 @@ async function rpc(url, method, params, fetchImpl = fetch) {
 }
 
 export async function captureAccountStateSnapshot({
-  mint, bondingCurve = null, associatedBondingCurve = null,
+  mint, bondingCurve = null, associatedBondingCurve = null, extraAccounts = [], snapshotKind = "launch",
   signature = null, launchSlot, decisionSlot = null, observedAt = new Date().toISOString(),
   apiKeys = keysFromEnv(), fetchImpl = fetch
 }) {
@@ -36,6 +36,7 @@ export async function captureAccountStateSnapshot({
     schema_version: "pumpfun-raw-account-state-snapshot-v1",
     capture_id: createHash("sha256").update([mint, signature, launchSlot, observedAt].join("|")).digest("hex"),
     mint, bonding_curve: bondingCurve, associated_bonding_curve: associatedBondingCurve,
+    snapshot_kind: snapshotKind, extra_account_addresses: extraAccounts,
     triggering_signature: signature, triggering_slot: Number.isInteger(launchSlot) ? launchSlot : null,
     decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : (Number.isInteger(launchSlot) ? launchSlot : null),
     observed_at: observedAt, rpc_context_slot: null, launch_block_time_seconds: null,
@@ -47,7 +48,7 @@ export async function captureAccountStateSnapshot({
     return { ...base, reason_codes: ["mint_or_launch_slot_missing"] };
   }
   if (!apiKeys.length) return { ...base, reason_codes: ["helius_rpc_key_missing"] };
-  const addresses = [...new Set([mint, bondingCurve, associatedBondingCurve].filter(Boolean))];
+  const addresses = [...new Set([mint, bondingCurve, associatedBondingCurve, ...extraAccounts].filter(Boolean))].slice(0, 16);
   let lastError = "rpc_unavailable";
   for (let index = 0; index < apiKeys.length; index++) {
     const url = ENDPOINT + encodeURIComponent(apiKeys[index]);
