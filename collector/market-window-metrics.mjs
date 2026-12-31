@@ -47,3 +47,44 @@ export function createMarketWindowTracker() {
     };
   };
 }
+
+/**
+ * Point-in-time Pump.fun curve reserve snapshot from the on-chain TradeEvent.
+ * These are post-instruction virtual reserves, not executable quotes or USD
+ * market cap. Token raw units are retained; decimals are explicitly recorded.
+ */
+export function createCurveReserveSnapshot({ mint, signature, slot, timestampSeconds,
+  virtualSolReserves, virtualTokenReserves, realSolReserves, realTokenReserves,
+  tokenDecimals = 6, isBuy }) {
+  if (typeof mint !== "string" || !mint || !Number.isSafeInteger(Number(slot)) || Number(slot) < 0) return null;
+  let vSol, vToken, rSol = null, rToken = null;
+  try {
+    vSol = BigInt(virtualSolReserves);
+    vToken = BigInt(virtualTokenReserves);
+    if (realSolReserves !== null && realSolReserves !== undefined) rSol = BigInt(realSolReserves);
+    if (realTokenReserves !== null && realTokenReserves !== undefined) rToken = BigInt(realTokenReserves);
+  } catch { return null; }
+  if (vSol <= 0n || vToken <= 0n || !Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 18) return null;
+  const priceSolPerToken = (Number(vSol) / 1e9) / (Number(vToken) / (10 ** tokenDecimals));
+  if (!Number.isFinite(priceSolPerToken) || priceSolPerToken <= 0) return null;
+  return {
+    schema_version: "pumpfun-curve-reserve-snapshot-v1",
+    mint, signature: signature ?? null, slot: Number(slot),
+    as_of_chain_timestamp_seconds: Number.isSafeInteger(Number(timestampSeconds)) ? Number(timestampSeconds) : null,
+    timestamp_basis: "on_chain_trade_event_timestamp",
+    state_basis: "post_instruction_virtual_reserves_from_trade_event",
+    quote_asset: "native_SOL", token_decimals: tokenDecimals,
+    virtual_sol_reserves_lamports: vSol.toString(),
+    virtual_token_reserves_raw: vToken.toString(),
+    real_sol_reserves_lamports: rSol?.toString() ?? null,
+    real_token_reserves_raw: rToken?.toString() ?? null,
+    curve_implied_spot_price_sol_per_token: priceSolPerToken,
+    trade_side: isBuy === true ? "buy" : isBuy === false ? "sell" : "unknown",
+    evidence_class: "measured",
+    limitations: [
+      "Post-instruction virtual-curve reserve state, not an executable quote or fill.",
+      "Does not represent migrated PumpSwap pool pricing or liquidity.",
+      "Does not calculate market capitalization or USD value; contemporaneous token supply and SOL/USD evidence are required."
+    ]
+  };
+}
