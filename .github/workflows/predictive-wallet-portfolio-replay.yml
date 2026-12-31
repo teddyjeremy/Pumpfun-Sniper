@@ -1,0 +1,60 @@
+name: Predictive Wallet Portfolio Replay
+on:
+  push:
+    branches: [main]
+    paths:
+      - analysis/predictive_wallet_portfolio_replay.py
+      - .github/workflows/predictive-wallet-portfolio-replay.yml
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Paired dataset artifact ID containing latest-paired-dataset/decision_examples.jsonl and chain_states.jsonl
+        required: true
+        default: "18311579493"
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: predictive-wallet-portfolio-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download paired dataset artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id || '18311579493' }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" > paired.zip
+          mkdir paired && unzip -q paired.zip -d paired
+          test -s paired/latest-paired-dataset/decision_examples.jsonl
+          test -s paired/latest-paired-dataset/chain_states.jsonl
+          cat paired/latest-paired-dataset/summary.json
+      - name: Run wallet-funded predictive simulation
+        run: |
+          python analysis/predictive_wallet_portfolio_replay.py \
+            --decisions paired/latest-paired-dataset/decision_examples.jsonl \
+            --states paired/latest-paired-dataset/chain_states.jsonl \
+            --output predictive-wallet-portfolio-replay.json \
+            --starting-wallet-lamports 100000000 \
+            --stake-lamports 15000000 \
+            --network-fee-lamports 65000 \
+            --slippage-bps 100 \
+            --entry-delay-events 1 \
+            --exit-delay-events 0 \
+            --max-positions 1
+      - name: Upload wallet replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: predictive-wallet-portfolio-replay-${{ github.run_id }}
+          path: predictive-wallet-portfolio-replay.json
+          if-no-files-found: error
+          retention-days: 30
