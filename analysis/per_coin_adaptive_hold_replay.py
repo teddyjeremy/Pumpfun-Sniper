@@ -378,7 +378,9 @@ def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
     }
 
 
-def compare_run(decisions_path, states_path, threshold, slippage):
+def compare_run(decisions_path, states_path, threshold, slippage, *,
+                entry_slippage_bps=None, decision_slippage_bps=None,
+                exit_slippage_bps=None):
     candidates, decisions, states = load_inputs(decisions_path, states_path, threshold)
     comparison = {}
     for name, replay in (
@@ -387,7 +389,10 @@ def compare_run(decisions_path, states_path, threshold, slippage):
     ):
         trades = [
             replay(candidate, decisions, states, entry_delay_events=1,
-                   exit_delay_events=1, slippage_bps=slippage)
+                   exit_delay_events=1, slippage_bps=slippage,
+                   entry_slippage_bps=entry_slippage_bps,
+                   decision_slippage_bps=decision_slippage_bps,
+                   exit_slippage_bps=exit_slippage_bps)
             for candidate in candidates
         ]
         accepted, blocked = capacity_filter(trades, 3)
@@ -418,6 +423,9 @@ def run(decisions_path, states_path, *, threshold=0.02,
             "entry_delay_events": entry_delay_events,
             "exit_delay_events": exit_delay_events,
             "slippage_bps_each_side": slippage_bps,
+            "entry_slippage_bps_each_side": entry_slippage_bps if entry_slippage_bps is not None else slippage_bps,
+            "decision_slippage_bps_each_side": decision_slippage_bps if decision_slippage_bps is not None else slippage_bps,
+            "exit_slippage_bps_each_side": exit_slippage_bps if exit_slippage_bps is not None else slippage_bps,
             "network_fee_lamports_each_side": 65_000,
             "stake_lamports": 15_000_000,
             "quote_model": "constant_product_reserve_reconstruction",
@@ -435,7 +443,10 @@ def run(decisions_path, states_path, *, threshold=0.02,
         "summary": summarize(accepted), "trades": accepted,
         "blocked_trades": blocked,
         "same_assumption_baseline_comparison": compare_run(
-            decisions_path, states_path, threshold, slippage_bps
+            decisions_path, states_path, threshold, slippage_bps,
+            entry_slippage_bps=entry_slippage_bps,
+            decision_slippage_bps=decision_slippage_bps,
+            exit_slippage_bps=exit_slippage_bps,
         ),
     }
 
