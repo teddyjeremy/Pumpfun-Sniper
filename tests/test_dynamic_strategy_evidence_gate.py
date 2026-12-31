@@ -365,6 +365,20 @@ class DynamicStrategyEvidenceGateTests(unittest.TestCase):
         self.assertEqual(result["action"], "abstain")
         self.assertIn("portfolio_evidence_mint_mismatch", result["reason_codes"])
 
+    def test_exit_quote_requires_exact_decision_slot(self):
+        for quote_slot in (99, 101):
+            kwargs = self.exit_quote_kwargs()
+            kwargs["exit_quote_evidence"]["as_of_slot"] = quote_slot
+            result = evaluate_exit_with_evidence(
+                utility_evidence=self.evidence(
+                    purpose=CONTINUATION_PURPOSE, lower_bound_bps=5.0),
+                decision_as_of_ms=5000, minimum_holdout_mints=30,
+                position_open=True, emergency_invalidation=True,
+                **kwargs,
+            )
+            self.assertEqual(result["action"], "abstain")
+            self.assertIn("exit_quote_slot_mismatch", result["reason_codes"])
+
     def test_emergency_exit_needs_quote_but_not_calibrated_continuation(self):
         invalid = self.evidence(
             purpose=CONTINUATION_PURPOSE, calibration_status="not_calibrated")
