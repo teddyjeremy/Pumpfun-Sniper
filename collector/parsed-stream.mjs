@@ -380,8 +380,8 @@ function recordNotification(message) {
         transaction_status: failed ? "failed" : "successful",
         failure_error: failed ? error : null,
         transaction_fee_lamports: value.fee ?? tx.fee ?? null,
-        native_transfers: nativeTransfers,
-        token_transfers: tokenTransfers,
+        native_transfers: value.nativeTransfers ?? tx.nativeTransfers ?? [],
+        token_transfers: value.tokenTransfers ?? tx.tokenTransfers ?? [],
         received_at: receivedAt,
         timestamp_basis: "confirmed_notification_receipt_with_chain_slot"
       });
