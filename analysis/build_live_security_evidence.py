@@ -75,12 +75,14 @@ def build_file(source_path: Path, output_path: Path, summary_path: Path) -> dict
     counts = Counter()
     check_counts = {}
     total = 0
+    raw_snapshot_count = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with source_path.open(encoding="utf-8") as source, output_path.open("w", encoding="utf-8") as target:
         for line_no, line in enumerate(source, 1):
             if not line.strip():
                 continue
             snapshot = json.loads(line)
+            raw_snapshot_count += 1
             if not isinstance(snapshot, dict):
                 raise ValueError(f"{source_path}:{line_no}: expected object")
             for record in build_records(snapshot):
@@ -105,11 +107,7 @@ def build_file(source_path: Path, output_path: Path, summary_path: Path) -> dict
                     check_counts[name][status] += 1
     summary = {
         "schema_version": "pumpfun-live-security-evidence-build-summary-v1",
-        "raw_snapshots_processed": sum(counts.values()) - sum(
-            counts[k] for k in counts if k.startswith("contract_")
-            or k.startswith("policy_") or k.startswith("point_in_time_")
-            or k == "future_context_after_decision"
-        ),
+        "raw_snapshots_processed": raw_snapshot_count,
         "security_records_written": total,
         "counts": dict(sorted(counts.items())),
         "check_status_counts": {
