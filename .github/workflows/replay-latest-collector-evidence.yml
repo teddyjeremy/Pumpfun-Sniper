@@ -350,6 +350,14 @@ jobs:
                   "dynamic-hold-wallet-1delay-200bps.json",
                   "dynamic-hold-wallet-2delay-100bps.json",
               ],
+              "dynamic_exit_experiment": {
+                  "entry_threshold": 0.02,
+                  "time_exit": "after 8, 10, 12, 15 or 20 observed events, exit only when peak net mark has not exceeded +5% and current net mark is <= +5%",
+                  "flow_exit": "two consecutive complete five-external-event windows with non-positive external net SOL and at least two external sells per window",
+                  "controls": ["existing one-window flow exit", "12% hard-stop ablation", "12% trailing activation ablation", "fixed ten-event maximum-hold control"],
+                  "stress": "0/100/200 bps synthetic slippage and one/two observed-event exit delay",
+                  "wallet": "0.1 SOL starting wallet; 0.015 SOL initial trade; 0.1 SOL max; 15% equity sizing rounded down to 0.001 SOL; 0.005 SOL fee reserve; concurrency 1/2/3 at 0.2/0.3 SOL"
+              },
               "limitations": [
                   "Reserve-state execution reconstruction is not a historical signed fill.",
                   "Event-count delays are not measured transaction inclusion latency.",
