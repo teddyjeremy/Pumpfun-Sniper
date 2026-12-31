@@ -62,6 +62,7 @@ function evaluateLaunch(state) {
       bondingCurve: state.bondingCurve,
       associatedBondingCurve: state.associatedBondingCurve,
       extraAccounts: [state.metadataAccount].filter(Boolean),
+      extraAccountRoles: state.metadataAccount ? { [state.metadataAccount]: "metaplex_metadata" } : {},
       snapshotKind: "post_first_stage_launch",
       signature: state.launchSignature,
       launchSlot: state.launchSlot,
@@ -399,9 +400,17 @@ function recordNotification(message) {
       && ["createpool", "buy", "sell", "deposit", "withdraw"].includes(normalized(ix?.instructionName)));
     if (!poolIx) continue;
     const poolAccounts = instructionAccounts(poolIx);
-    const extraAccounts = poolAccounts
-      .filter(account => account.pubkey && /pool|vault|mint/i.test(String(account.name ?? "")))
-      .map(account => account.pubkey);
+    const selectedPoolAccounts = poolAccounts
+      .filter(account => account.pubkey && /pool|vault|mint/i.test(String(account.name ?? "")));
+    const extraAccounts = selectedPoolAccounts.map(account => account.pubkey);
+    const extraAccountRoles = {};
+    for (const account of selectedPoolAccounts) {
+      const name = normalized(account.name);
+      extraAccountRoles[account.pubkey] = name.includes("pool") ? "pumpswap_pool"
+        : name.includes("base") && name.includes("vault") ? "pool_base_vault"
+        : name.includes("quote") && name.includes("vault") ? "pool_quote_vault"
+        : name.includes("mint") ? "pool_mint" : "unknown";
+    }
     if (!extraAccounts.length) extraAccounts.push(...poolAccounts.map(account => account.pubkey).filter(Boolean).slice(0, 8));
     state.pumpswapSnapshotCaptured = true;
     void captureAccountStateSnapshot({
@@ -409,6 +418,7 @@ function recordNotification(message) {
       bondingCurve: state.bondingCurve,
       associatedBondingCurve: state.associatedBondingCurve,
       extraAccounts,
+      extraAccountRoles,
       snapshotKind: "first_observed_pumpswap_pool",
       signature: tx.signature,
       launchSlot: state.launchSlot,
