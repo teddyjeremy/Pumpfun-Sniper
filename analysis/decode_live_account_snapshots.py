@@ -36,7 +36,7 @@ def decode_row(snapshot: dict) -> dict:
         mint = snapshot.get("mint")
         if account_row.get("status") != "present":
             decoded = {"status": "unknown", "reason": "account_missing"}
-        elif role == "mint":
+        elif role in {"mint", "lp_mint", "base_mint", "quote_mint"}:
             decoded = decode_mint_account(account, mint_address=mint)
         elif role == "bonding_curve":
             decoded = decode_bonding_curve_account(
