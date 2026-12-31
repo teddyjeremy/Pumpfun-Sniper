@@ -5,6 +5,7 @@ statistics are context only, not a quote for a hypothetical strategy order.
 They never satisfy execution-cost evidence or authorize an entry.
 """
 import math
+from bisect import bisect_left
 from collections import defaultdict
 
 
@@ -65,8 +66,22 @@ def build_fee_environment_index(events):
     }
 
 
+def build_fee_environment_slot_index(records):
+    """Build one reusable slot index for many chronological decision lookups.
+
+    The returned index is O(number of unique fee-bearing slots) to build.
+    A decision then reads at most the configured number of prior slots rather
+    than rescanning every transaction signature.
+    """
+    by_slot = defaultdict(list)
+    for row in records.values():
+        by_slot[row["slot"]].append(row["fee_lamports"])
+    slots = sorted(by_slot)
+    return {"slots": slots, "fees_by_slot": dict(by_slot)}
+
+
 def classify_prior_fee_environment(decision, records, lookback_slots=32,
-                                   minimum_samples=5):
+                                   minimum_samples=5, slot_index=None):
     """Return prior-slot p50/p90 only; same-slot and future evidence are excluded."""
     base = {
         "schema_version": "pumpfun-prior-slot-fee-environment-v1",
@@ -97,12 +112,21 @@ def classify_prior_fee_environment(decision, records, lookback_slots=32,
     if type(minimum_samples) is not int or minimum_samples < 1:
         raise ValueError("minimum_samples must be a positive integer")
 
-    by_slot = defaultdict(list)
-    for row in records.values():
-        if row["slot"] < slot:
-            by_slot[row["slot"]].append(row["fee_lamports"])
-    selected_slots = sorted(by_slot)[-lookback_slots:]
-    fees = [fee for prior_slot in selected_slots for fee in by_slot[prior_slot]]
+    if slot_index is not None:
+        slots = slot_index["slots"]
+        end = bisect_left(slots, slot)  # strictly prior; same-slot is excluded
+        selected_slots = slots[max(0, end - lookback_slots):end]
+        fees = [fee for prior_slot in selected_slots
+                for fee in slot_index["fees_by_slot"][prior_slot]]
+    else:
+        # Small-call compatibility path. Batch audits should pass a prebuilt
+        # slot_index so this scan is never repeated for every decision.
+        by_slot = defaultdict(list)
+        for row in records.values():
+            if row["slot"] < slot:
+                by_slot[row["slot"]].append(row["fee_lamports"])
+        selected_slots = sorted(by_slot)[-lookback_slots:]
+        fees = [fee for prior_slot in selected_slots for fee in by_slot[prior_slot]]
     result = {
         **base,
         "prior_fee_sample_count": len(fees),
