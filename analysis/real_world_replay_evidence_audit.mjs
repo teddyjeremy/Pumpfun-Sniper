@@ -25,6 +25,7 @@ const snapshots = await rows(arg("snapshots"));
 const trades = await rows(arg("trade-events"));
 const poolEvents = await rows(arg("pool-events"));
 const market = await rows(arg("market-snapshots"));
+const marketMetrics = await rows(arg("market-metrics"));
 const execution = await rows(arg("execution-events"));
 const decisions = launches.filter(x => x.type === "launch_filter_decision" && x.passed === true);
 const snapshotMints = new Set(snapshots.map(x => x.mint).filter(Boolean));
@@ -44,6 +45,7 @@ const report = {
     trade_events: trades.length,
     migrated_pool_events: poolEvents.length,
     point_in_time_market_snapshots: market.length,
+    measured_sol_volume_window_snapshots: marketMetrics.length,
     execution_events: execution.length,
     execution_event_types: Object.fromEntries(executionTypes),
     measured_confirmed_fills: measuredConfirmedFills.length
@@ -56,7 +58,8 @@ const report = {
   },
   blockers: []
 };
-if (!market.length) report.blockers.push("point_in_time_market_snapshots_missing");
+if (!market.length) report.blockers.push("point_in_time_usd_market_snapshots_missing");
+if (!marketMetrics.length) report.blockers.push("measured_sol_volume_window_metrics_missing");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
 if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_decision_slot");
 if (report.counts.passed_launches_without_snapshot) report.blockers.push("some_first_stage_passes_have_no_account_snapshot");
