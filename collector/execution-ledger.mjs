@@ -32,7 +32,7 @@ export function validateExecutionEvent(event) {
       if (!text(d[field])) errors.push("quote_" + field + "_missing");
     }
     for (const field of ["input_amount_raw", "expected_output_amount_raw", "minimum_output_amount_raw"]) {
-      if (!Number.isSafeInteger(d[field]) || d[field] < 0) errors.push("quote_" + field + "_invalid");
+      if (typeof d[field] !== "string" || !/^(0|[1-9][0-9]*)$/.test(d[field])) errors.push("quote_" + field + "_invalid");
     }
     if (!finiteNonnegative(d.price_impact_bps)) errors.push("quote_price_impact_bps_invalid");
     if (!finiteNonnegative(d.slippage_tolerance_bps)) errors.push("quote_slippage_tolerance_bps_invalid");
@@ -44,7 +44,7 @@ export function validateExecutionEvent(event) {
   if (["fill", "partial_fill", "exit_fill"].includes(event?.event_type)) {
     if (!text(d.signature)) errors.push("fill_signature_missing");
     for (const field of ["actual_input_amount_raw", "actual_output_amount_raw"]) {
-      if (!Number.isSafeInteger(d[field]) || d[field] < 0) errors.push("fill_" + field + "_invalid");
+      if (typeof d[field] !== "string" || !/^(0|[1-9][0-9]*)$/.test(d[field])) errors.push("fill_" + field + "_invalid");
     }
     if (!Number.isSafeInteger(d.inclusion_slot) || d.inclusion_slot < 0) errors.push("fill_inclusion_slot_invalid");
     if (event.evidence_class === "measured" && d.confirmation_status !== "confirmed") {
@@ -78,4 +78,18 @@ export function makeExecutionEvent({ eventId, tradeId, mint, eventType, occurred
   const errors = validateExecutionEvent(event);
   if (errors.length) throw new Error("invalid_execution_event:" + errors.join(","));
   return event;
+}
+
+export function calculateExecutionLatency({ signalAt, submitAt, inclusionAt, confirmationAt }) {
+  const parse = value => typeof value === "string" ? Date.parse(value) : NaN;
+  const signal = parse(signalAt), submit = parse(submitAt);
+  const inclusion = parse(inclusionAt), confirmation = parse(confirmationAt);
+  const delta = (a, b) => Number.isFinite(a) && Number.isFinite(b) && b >= a ? b - a : null;
+  return {
+    signal_to_submit_ms: delta(signal, submit),
+    submit_to_inclusion_ms: delta(submit, inclusion),
+    inclusion_to_confirmation_ms: delta(inclusion, confirmation),
+    signal_to_confirmation_ms: delta(signal, confirmation),
+    basis: "observed_executor_wall_clock_timestamps"
+  };
 }
