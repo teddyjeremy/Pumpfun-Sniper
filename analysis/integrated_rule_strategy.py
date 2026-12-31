@@ -316,9 +316,12 @@ def evaluate_flow_exhaustion(*, evidence, mint, position_id,
     if evidence.get("as_of_ms") != decision_as_of_ms:
         errors.append("flow_exit_not_current_as_of")
     slot = evidence.get("as_of_slot")
-    if (not isinstance(slot, int) or isinstance(slot, bool)
-            or slot > observed_slot):
+    if (not isinstance(slot, int) or isinstance(slot, bool)):
         errors.append("flow_exit_slot_invalid")
+    elif slot != observed_slot:
+        # Exit-flow evidence must be from the exact decision position. A
+        # prior slot is stale and a later slot is lookahead.
+        errors.append("flow_exit_slot_mismatch")
     for field in ("chain_component_id", "entry_chain_component_id"):
         if not isinstance(evidence.get(field), str) or not evidence[field]:
             errors.append(field + "_missing")
