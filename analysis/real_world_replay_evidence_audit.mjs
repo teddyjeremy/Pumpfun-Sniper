@@ -28,6 +28,14 @@ const poolEvents = await rows(arg("pool-events"));
 const market = await rows(arg("market-snapshots"));
 const marketMetrics = await rows(arg("market-metrics"));
 const execution = await rows(arg("execution-events"));
+const accountUpdates = await rows(arg("account-updates"));
+let collectorStats = {};
+const statsPath = arg("stats");
+if (statsPath && fs.existsSync(statsPath)) {
+  try { collectorStats = JSON.parse(fs.readFileSync(statsPath, "utf8")); } catch {}
+}
+const accountUpdateRoles = new Map();
+for (const row of accountUpdates) accountUpdateRoles.set(row.role, (accountUpdateRoles.get(row.role) ?? 0) + 1);
 const decisions = [...launches, ...eventRows].filter(x => x.type === "launch_filter_decision" && x.passed === true);
 const snapshotMints = new Set(snapshots.map(x => x.mint).filter(Boolean));
 const executionTypes = new Map();
@@ -55,6 +63,13 @@ const report = {
   counts: {
     launch_filter_passes: decisions.length,
     raw_account_snapshots: snapshots.length,
+    live_account_update_rows: accountUpdates.length,
+    live_account_update_unique_accounts: new Set(accountUpdates.map(x => x.account).filter(Boolean)).size,
+    live_account_update_unique_mints: new Set(accountUpdates.map(x => x.mint).filter(Boolean)).size,
+    live_account_update_roles: Object.fromEntries(accountUpdateRoles),
+    live_account_update_rows_missing_context_slot: accountUpdates.filter(x => !Number.isInteger(x.context_slot ?? x.slot)).length,
+    account_subscription_errors: collectorStats.account_subscription_errors ?? 0,
+    account_subscription_reconnects: collectorStats.reconnects ?? 0,
     passed_launches_without_snapshot: decisions.filter(x => !snapshotMints.has(x.mint)).length,
     account_snapshots_without_exact_decision_slot: snapshots.filter(x => !Number.isInteger(x.decision_slot)).length,
     account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.decision_slot) && x.rpc_context_slot === x.decision_slot).length,
@@ -77,6 +92,7 @@ const report = {
     complete_market_and_security_evidence: false,
     historical_exact_slot_account_state: snapshots.length > 0 && snapshots.every(x => Number.isInteger(x.decision_slot) && x.rpc_context_slot === x.decision_slot),
     actual_strategy_execution_telemetry: measuredConfirmedFills.length > 0,
+    live_account_update_stream_complete: false,
     full_real_world_replay_qualified: false
   },
   blockers: []
@@ -84,6 +100,9 @@ const report = {
 if (!curveReserveSnapshots.length) report.blockers.push("point_in_time_curve_reserve_snapshots_missing");
 if (!completeMarketStates.length) report.blockers.push("complete_market_state_snapshots_missing");
 if (!marketMetrics.length) report.blockers.push("measured_sol_volume_window_metrics_missing");
+if (!accountUpdates.length) report.blockers.push("live_account_updates_missing");
+else if (report.counts.account_subscription_errors || report.counts.account_subscription_reconnects) report.blockers.push("live_account_update_stream_has_gaps");
+else report.blockers.push("live_account_update_stream_completeness_unproven");
 if (report.counts.market_window_metrics_stream_completeness_unknown) report.blockers.push("market_window_stream_completeness_unproven");
 if (report.counts.market_window_metrics_partial_ordering) report.blockers.push("market_window_same_slot_ordering_partial");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
