@@ -8,6 +8,7 @@ import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow }
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
+import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -41,6 +42,7 @@ const collectionFilter = JSON.parse(fs.readFileSync(path.resolve("strategy/colle
 const launchStates = new Map();
 const recordMarketWindow = createMarketWindowTracker();
 const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, mayhem_launches_excluded: 0, mayhem_trade_events_skipped: 0, mayhem_unknown_events_skipped: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
+let accountUpdateManager = null;
 function evaluateLaunch(state) {
   if (state.decided) return;
   state.decided = true;
@@ -57,6 +59,17 @@ function evaluateLaunch(state) {
   stats.launches_rejected = filterStats.launches_rejected;
   writeJsonl(streams.events, { type: "launch_filter_decision", mint: state.mint, decision_elapsed_ms: rule.decision_time_ms, successful_buy_transactions_2s: state.buyTransactions, distinct_buyers_2s: state.buyers.size, successful_sell_transactions_2s: state.sellTransactions, passed: state.passed, filter_version: collectionFilter.strategy_id });
   if (state.passed) {
+    for (const [account, role] of [
+      [state.mint, "mint"],
+      [state.bondingCurve, "bonding_curve"],
+      [state.associatedBondingCurve, "associated_bonding_curve"],
+      [state.metadataAccount, "metaplex_metadata"]
+    ]) {
+      if (account) accountUpdateManager?.trackAccount({
+        account, mint: state.mint, role,
+        sourceSignature: state.launchSignature, sourceSlot: state.launchSlot
+      });
+    }
     void captureAccountStateSnapshot({
       mint: state.mint,
       bondingCurve: state.bondingCurve,
@@ -99,7 +112,8 @@ const streams = {
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
-  marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" })
+  marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
+  accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -128,6 +142,13 @@ const stats = {
   failure_by_instruction: {},
   ...filterStats,
   subscription_errors: 0,
+  account_subscriptions_tracked: 0,
+  account_subscriptions_requested: 0,
+  account_subscriptions_acknowledged: 0,
+  account_subscriptions_active: 0,
+  account_subscription_errors: 0,
+  account_updates_received: 0,
+  account_update_rows_written: 0,
   last_notification_at: null,
   last_subscription_ack_at: null,
   last_disconnect: null,
@@ -153,6 +174,18 @@ let watchdogTimer = null;
 let ackTimer = null;
 let lastNotificationMs = Date.now();
 let lastDeliveredSlot = null;
+accountUpdateManager = createAccountUpdateSubscriptionManager({
+  send: payload => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      throw new Error("WebSocket is not open for accountSubscribe");
+    }
+    socket.send(JSON.stringify(payload));
+  },
+  writeAccountUpdate: row => writeJsonl(streams.accountUpdates, row),
+  writeEvent: row => writeJsonl(streams.events, row),
+  now,
+  stats
+});
 const STALL_TIMEOUT_MS = 25000;
 const SUBSCRIPTION_ACK_TIMEOUT_MS = 15000;
 const STABLE_CONNECTION_MS = 60000;
@@ -646,6 +679,7 @@ function connect() {
     openedAt = now();
     lastNotificationMs = Date.now();
     subscriptionId = null;
+    accountUpdateManager.onSocketOpen();
     ackTimer = setTimeout(() => {
       if (!subscriptionId && !stopping) {
         writeJsonl(streams.events, { type: "subscription_ack_timeout", at: now(), timeout_ms: SUBSCRIPTION_ACK_TIMEOUT_MS });
@@ -699,9 +733,11 @@ function connect() {
         stats.last_subscription_ack_at = now();
         writeJsonl(streams.events, { type: "parsed_subscription_ack", subscription_id: subscriptionId, received_at: stats.last_subscription_ack_at });
         console.log("Parsed Streams subscription acknowledged:", subscriptionId);
+        accountUpdateManager.onParsedSubscriptionAck();
       }
       return;
     }
+    if (accountUpdateManager.handleMessage(message)) return;
     if (message.method === "parsedTransactionNotification") {
       stats.helius_delivered_events++;
       stats.estimated_helius_credits = stats.helius_delivered_events;
@@ -728,6 +764,7 @@ function connect() {
       ...stats.last_disconnect
     });
     console.error("Parsed Streams disconnected:", JSON.stringify(stats.last_disconnect));
+    accountUpdateManager.onSocketClose();
     clearTimeout(ackTimer);
     clearInterval(watchdogTimer);
     if (!stopping) {
