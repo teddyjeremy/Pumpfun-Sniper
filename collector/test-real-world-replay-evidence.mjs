@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { captureAccountStateSnapshot, validateAccountStateSnapshot } from "./account-state-snapshot.mjs";
-import { makeExecutionEvent, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
+import { calculateExecutionLatency, makeExecutionEvent, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
 
 const fakeFetch = async (_url, options) => {
   const request = JSON.parse(options.body);
@@ -36,8 +36,8 @@ const quote = makeExecutionEvent({
   occurredAt: "2026-12-31T00:00:00.000Z", evidenceClass: "measured",
   details: {
     quote_source: "test-sdk", quote_asset: "SOL", route_id: "curve:1", quote_id: "q1",
-    input_amount_raw: 1000000, expected_output_amount_raw: 500000,
-    minimum_output_amount_raw: 490000, price_impact_bps: 85,
+    input_amount_raw: "1000000", expected_output_amount_raw: "500000",
+    minimum_output_amount_raw: "490000", price_impact_bps: 85,
     slippage_tolerance_bps: 200, fees: { protocol_lamports: 1000, creator_lamports: 200 }
   }
 });
@@ -50,9 +50,19 @@ const unconfirmed = {
   schema_version: "pumpfun-execution-event-v1", event_id: "e2", trade_id: "t1",
   mint: "mint", event_type: "fill", occurred_at: "2026-12-31T00:00:00Z",
   evidence_class: "measured", details: {
-    signature: "sig", actual_input_amount_raw: 1, actual_output_amount_raw: 2,
+    signature: "sig", actual_input_amount_raw: "1", actual_output_amount_raw: "2",
     inclusion_slot: 101, confirmation_status: "processed"
   }
 };
 assert(validateExecutionEvent(unconfirmed).includes("measured_fill_not_confirmed"));
+assert.deepEqual(calculateExecutionLatency({
+  signalAt: "2026-12-31T00:00:00.000Z",
+  submitAt: "2026-12-31T00:00:00.010Z",
+  inclusionAt: "2026-12-31T00:00:00.050Z",
+  confirmationAt: "2026-12-31T00:00:00.090Z"
+}), {
+  signal_to_submit_ms: 10, submit_to_inclusion_ms: 40,
+  inclusion_to_confirmation_ms: 40, signal_to_confirmation_ms: 90,
+  basis: "observed_executor_wall_clock_timestamps"
+});
 console.log("account-state snapshot and execution ledger tests passed");
