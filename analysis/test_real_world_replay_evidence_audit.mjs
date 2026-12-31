@@ -11,7 +11,8 @@ try {
     fs.writeFileSync(file, rows.map(x => JSON.stringify(x)).join("\n") + (rows.length ? "\n" : ""));
     return file;
   };
-  const launches = write("launches.jsonl", [
+  const launches = write("launches.jsonl", [{ mint: "mint-a" }, { mint: "mint-b" }]);
+  const events = write("events.jsonl", [
     { type: "launch_filter_decision", mint: "mint-a", passed: true },
     { type: "launch_filter_decision", mint: "mint-b", passed: false }
   ]);
@@ -22,7 +23,7 @@ try {
   const output = path.join(dir, "audit.json");
   const run = spawnSync(process.execPath, [
     "analysis/real_world_replay_evidence_audit.mjs",
-    "--launches", launches, "--snapshots", snapshots,
+    "--launches", launches, "--events", events, "--snapshots", snapshots,
     "--trade-events", trades, "--output", output
   ], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
