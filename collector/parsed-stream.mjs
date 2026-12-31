@@ -540,10 +540,23 @@ function recordNotification(message) {
       solAmountLamports: args.sol_amount,
       signature: tx.signature,
       slot,
+      transactionIndex: txMetadata?.transaction_index,
+      instructionIndex: ix.instructionIndex,
+      innerInstructionIndex: ix.innerInstructionIndex,
       isBuy: args.is_buy
     });
     if (marketMetric) writeJsonl(streams.marketMetrics, marketMetric);
-    const curveSnapshot = createCurveReserveSnapshot({ mint: args.mint, signature: tx.signature, slot, timestampSeconds: args.timestamp, virtualSolReserves: args.virtual_sol_reserves, virtualTokenReserves: args.virtual_token_reserves, realSolReserves: args.real_sol_reserves, realTokenReserves: args.real_token_reserves, tokenDecimals: 6, isBuy: args.is_buy });
+    const curveSnapshot = createCurveReserveSnapshot({
+      mint: args.mint, signature: tx.signature, slot, timestampSeconds: args.timestamp,
+      transactionIndex: txMetadata?.transaction_index,
+      instructionIndex: ix.instructionIndex,
+      innerInstructionIndex: ix.innerInstructionIndex,
+      virtualSolReserves: args.virtual_sol_reserves,
+      virtualTokenReserves: args.virtual_token_reserves,
+      realSolReserves: args.real_sol_reserves,
+      realTokenReserves: args.real_token_reserves,
+      tokenDecimals: 6, isBuy: args.is_buy
+    });
     if (curveSnapshot) writeJsonl(streams.marketSnapshots, curveSnapshot);
     stats.trade_events_retained += 1;
   }
