@@ -53,5 +53,14 @@ class EligibilityGateTests(unittest.TestCase):
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("launch_age_unverified",out["results"][0]["reasons"])
 
+    def test_unknown_volume_threshold_blocks(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        policy=self.policy(); policy["min_volume_30s_usd"]=None
+        trade=[{"mint":self.launch()["mint"],"received_at":"2026-01-01T00:00:10Z"}]
+        out=evaluate([self.launch()],[event],trade,[market],[security],policy)
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("market_cap_or_volume_threshold_or_value_unknown",out["results"][0]["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
