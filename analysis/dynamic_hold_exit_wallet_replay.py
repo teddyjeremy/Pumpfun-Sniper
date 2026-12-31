@@ -86,6 +86,8 @@ def replay_portfolio(candidates, decisions, states, config, *,
         )
         trade["entry_fill_slot"] = entry_slot
         trade["stake_lamports"] = stake
+        trade["network_fee_entry_total_lamports"] = network_fee_lamports
+        trade.setdefault("network_fee_exit_total_lamports", 0)
         trade["portfolio_equity_at_entry_lamports"] = equity
         trade["portfolio_concurrency_limit"] = concurrency_limit
         cash -= stake + entry_fee
