@@ -62,7 +62,7 @@ jobs:
       - name: Run adaptive policy regression tests
         run: python -m unittest -v tests.test_per_coin_adaptive_hold_replay
 
-      - name: Run adaptive policy: fixed 100 bps entry/decision; 0 bps realized exit
+      - name: "Run adaptive policy: fixed 100 bps entry/decision; 0 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
@@ -70,7 +70,7 @@ jobs:
             --output adaptive-hold-0bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 0
 
-      - name: Run adaptive policy: fixed 100 bps entry/decision; 100 bps realized exit
+      - name: "Run adaptive policy: fixed 100 bps entry/decision; 100 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
@@ -78,7 +78,7 @@ jobs:
             --output adaptive-hold-100bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 100
 
-      - name: Run adaptive policy: fixed 100 bps entry/decision; 200 bps realized exit
+      - name: "Run adaptive policy: fixed 100 bps entry/decision; 200 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
@@ -86,7 +86,7 @@ jobs:
             --output adaptive-hold-200bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 200
 
-      - name: Run funded wallet: fixed 100 bps entry/decision; 0 bps realized exit
+      - name: "Run funded wallet: fixed 100 bps entry/decision; 0 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
@@ -94,7 +94,7 @@ jobs:
             --output adaptive-wallet-0bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 0
 
-      - name: Run funded wallet: fixed 100 bps entry/decision; 100 bps realized exit
+      - name: "Run funded wallet: fixed 100 bps entry/decision; 100 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
@@ -102,7 +102,7 @@ jobs:
             --output adaptive-wallet-100bps.json \
             --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 100
 
-      - name: Run funded wallet: fixed 100 bps entry/decision; 200 bps realized exit
+      - name: "Run funded wallet: fixed 100 bps entry/decision; 200 bps realized exit"
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
