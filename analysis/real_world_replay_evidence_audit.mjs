@@ -38,8 +38,8 @@ const report = {
     launch_filter_passes: decisions.length,
     raw_account_snapshots: snapshots.length,
     passed_launches_without_snapshot: decisions.filter(x => !snapshotMints.has(x.mint)).length,
-    account_snapshots_same_trigger_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.triggering_slot).length,
-    account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.triggering_slot).length,
+    account_snapshots_same_trigger_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.decision_slot).length,
+    account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
     point_in_time_market_snapshots: market.length,
     execution_events: execution.length,
@@ -48,7 +48,7 @@ const report = {
   },
   qualification: {
     complete_market_and_security_evidence: false,
-    historical_exact_slot_account_state: snapshots.length > 0 && snapshots.every(x => x.rpc_context_slot === x.triggering_slot),
+    historical_exact_slot_account_state: snapshots.length > 0 && snapshots.every(x => x.rpc_context_slot === x.decision_slot),
     actual_strategy_execution_telemetry: measuredConfirmedFills.length > 0,
     full_real_world_replay_qualified: false
   },
