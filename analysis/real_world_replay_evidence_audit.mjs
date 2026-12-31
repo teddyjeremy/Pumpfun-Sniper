@@ -35,8 +35,23 @@ for (const row of execution) executionTypes.set(row.event_type, (executionTypes.
 const measuredConfirmedFills = execution.filter(x =>
   ["fill", "partial_fill", "exit_fill"].includes(x.event_type)
   && x.evidence_class === "measured" && x.details?.confirmation_status === "confirmed");
+const requiredMarketFields = [
+  "market_cap_usd", "volume_since_launch_usd", "volume_last_30s_usd",
+  "quote_reserve_raw", "token_reserve_raw", "external_net_sol_flow_lamports",
+  "recent_5_external_net_sol_flow_lamports", "creator_net_sell_lamports",
+  "normalized_external_net_sol_flow", "normalized_recent_5_net_flow",
+  "recent_5_buy_count", "recent_5_sell_count", "unique_external_buyers",
+  "price_change_30s", "realized_volatility_30s", "top_buyer_share", "curve_progress"
+];
+const completeMarketStates = market.filter(row =>
+  row.schema_version === "pumpfun-market-state-v1"
+  && requiredMarketFields.every(field => row.coverage?.[field] === "complete")
+);
+const curveReserveSnapshots = market.filter(row =>
+  ["pumpfun-curve-reserve-snapshot-v1", "pumpfun-curve-reserve-snapshot-v2"].includes(row.schema_version)
+);
 const report = {
-  schema_version: "pumpfun-real-world-replay-evidence-audit-v1",
+  schema_version: "pumpfun-real-world-replay-evidence-audit-v2",
   counts: {
     launch_filter_passes: decisions.length,
     raw_account_snapshots: snapshots.length,
@@ -46,8 +61,14 @@ const report = {
     account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.decision_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
     migrated_pool_events: poolEvents.length,
-    point_in_time_market_snapshots: market.length,
-    measured_sol_volume_window_snapshots: marketMetrics.length,
+    market_snapshot_rows: market.length,
+    curve_reserve_snapshots: curveReserveSnapshots.length,
+    complete_market_state_snapshots: completeMarketStates.length,
+    unqualified_market_snapshot_rows: market.length - completeMarketStates.length,
+    measured_sol_volume_window_metrics: marketMetrics.length,
+    market_window_metrics_observed_ordered_only: marketMetrics.filter(x => x.ordering_coverage === "observed_ordered_only").length,
+    market_window_metrics_partial_ordering: marketMetrics.filter(x => x.ordering_coverage === "partial").length,
+    market_window_metrics_stream_completeness_unknown: marketMetrics.filter(x => x.stream_completeness === "unknown_live_stream_no_slot_watermark").length,
     execution_events: execution.length,
     execution_event_types: Object.fromEntries(executionTypes),
     measured_confirmed_fills: measuredConfirmedFills.length
@@ -60,8 +81,11 @@ const report = {
   },
   blockers: []
 };
-if (!market.length) report.blockers.push("point_in_time_sol_market_snapshots_missing");
+if (!curveReserveSnapshots.length) report.blockers.push("point_in_time_curve_reserve_snapshots_missing");
+if (!completeMarketStates.length) report.blockers.push("complete_market_state_snapshots_missing");
 if (!marketMetrics.length) report.blockers.push("measured_sol_volume_window_metrics_missing");
+if (report.counts.market_window_metrics_stream_completeness_unknown) report.blockers.push("market_window_stream_completeness_unproven");
+if (report.counts.market_window_metrics_partial_ordering) report.blockers.push("market_window_same_slot_ordering_partial");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
 if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_decision_slot");
 if (report.counts.account_snapshots_without_exact_decision_slot) report.blockers.push("exact_decision_slot_missing_for_account_reads");
