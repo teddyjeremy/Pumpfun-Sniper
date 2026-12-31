@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Syntax checks
         run: |
           node --check collector/account-state-snapshot.mjs
@@ -34,6 +37,7 @@ jobs:
           node --check collector/test-real-world-replay-evidence.mjs
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
+          python -m py_compile analysis/decode_live_account_snapshots.py
       - name: Run evidence contract tests
         run: |
           node collector/test-real-world-replay-evidence.mjs
