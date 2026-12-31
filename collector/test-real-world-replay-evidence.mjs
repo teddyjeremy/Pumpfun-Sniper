@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { captureAccountStateSnapshot, validateAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { calculateExecutionLatency, makeExecutionEvent, quoteToFillSlippageBps, validateExecutionEvent } from "./execution-ledger.mjs";
+import { createMarketWindowTracker } from "./market-window-metrics.mjs";
 
 const fakeFetch = async (_url, options) => {
   const request = JSON.parse(options.body);
@@ -65,4 +66,14 @@ assert.deepEqual(calculateExecutionLatency({
   inclusion_to_confirmation_ms: 40, signal_to_confirmation_ms: 90,
   basis: "observed_executor_wall_clock_timestamps"
 });
+const recordMarketWindow = createMarketWindowTracker();
+const m1 = recordMarketWindow({ mint: "mint", timestampSeconds: 100, solAmountLamports: "2000000000", signature: "s1", slot: 1, isBuy: true });
+const m2 = recordMarketWindow({ mint: "mint", timestampSeconds: 120, solAmountLamports: "3000000000", signature: "s2", slot: 2, isBuy: false });
+assert.equal(m1.volume_last_30s_sol, 2);
+assert.equal(m2.volume_last_30s_sol, 5);
+const m3 = recordMarketWindow({ mint: "mint", timestampSeconds: 131, solAmountLamports: "1000000000", signature: "s3", slot: 3, isBuy: true });
+assert.equal(m3.volume_last_30s_sol, 4);
+assert.equal(m3.volume_since_first_captured_trade_sol, 6);
+assert.equal(m3.timestamp_basis, "pumpfun_trade_event_onchain_timestamp");
+
 console.log("account-state snapshot and execution ledger tests passed");
