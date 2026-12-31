@@ -53,7 +53,7 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy)
     first_trade_time = {}
     for row in trade_events:
         mint = row.get("mint")
-        stamp = parse_time(row.get("notification_received_at"))
+        stamp = parse_time(row.get("received_at") or row.get("notification_received_at"))
         if mint and stamp is not None and (mint not in first_trade_time or stamp < first_trade_time[mint]):
             first_trade_time[mint] = stamp
     results = []
