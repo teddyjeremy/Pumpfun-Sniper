@@ -92,7 +92,8 @@ const streams = {
   transactions: fs.createWriteStream(path.join(outputDir, "raw_transactions.jsonl"), { flags: "a" }),
   launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
   tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
-  accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" })
+  accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
+  poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -359,6 +360,33 @@ function recordNotification(message) {
     }
   }
   const matchedStates = [...launchStates.values()].filter(state => accountKeys.some(key => state.accounts.has(typeof key === "string" ? key : key?.pubkey)));
+  const pumpswapInstructions = instructions.filter(ix => ix?.programId === programs.pumpswap);
+  if (pumpswapInstructions.length && matchedStates.length) {
+    for (const state of matchedStates) {
+      if (state.mayhemMode !== false || !withinLaunchCaptureWindow(Date.parse(receivedAt) - state.startedAt, tradeEventCaptureMs)) continue;
+      writeJsonl(streams.poolEvents, {
+        schema_version: "pumpfun-pumpswap-pool-event-v1",
+        mint: state.mint,
+        signature: tx.signature,
+        slot: Number.isInteger(slot) ? slot : null,
+        transaction_index: txMetadata?.transaction_index ?? txMetadata?.transactionIndex ?? null,
+        instruction_order: pumpswapInstructions.map(ix => ({
+          instruction_name: ix.instructionName ?? null,
+          instruction_index: ix.instructionIndex ?? null,
+          inner_instruction_index: ix.innerInstructionIndex ?? null,
+          accounts: instructionAccounts(ix),
+          decoded_args: ix.decoded?.args ?? null
+        })),
+        transaction_status: failed ? "failed" : "successful",
+        failure_error: failed ? error : null,
+        transaction_fee_lamports: value.fee ?? tx.fee ?? null,
+        native_transfers: nativeTransfers,
+        token_transfers: tokenTransfers,
+        received_at: receivedAt,
+        timestamp_basis: "confirmed_notification_receipt_with_chain_slot"
+      });
+    }
+  }
   // Preserve the first observed migrated-pool/vault account bytes for each
   // admitted mint. This is a raw snapshot at its returned RPC context slot,
   // not an assertion that it equals the transaction inclusion slot.
