@@ -197,6 +197,8 @@ def replay_one(entry, decisions, states, *, entry_delay_events, exit_delay_event
         "tokens_received_raw": tokens,
         "entry_reserve_sol_lamports": sol_res,
         "entry_reserve_token_units": token_res,
+        "network_fee_entry_lamports_per_attempt": network_fee_entry_lamports,
+        "network_fee_entry_total_lamports": network_fee_entry_lamports * (1 + entry_failed_attempts),
     })
 
     exit_trigger_position = None
