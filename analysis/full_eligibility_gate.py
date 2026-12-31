@@ -43,13 +43,19 @@ def latest_by_mint(rows):
             out[mint] = row
     return out
 
-def evaluate(launches, events, market_rows, security_rows, policy):
+def evaluate(launches, events, trade_events, market_rows, security_rows, policy):
     decisions = {}
     for row in events:
         if row.get("type") == "launch_filter_decision" and row.get("mint"):
             decisions[row["mint"]] = row
     market = latest_by_mint(market_rows)
     security = latest_by_mint(security_rows)
+    first_trade_time = {}
+    for row in trade_events:
+        mint = row.get("mint")
+        stamp = parse_time(row.get("notification_received_at"))
+        if mint and stamp is not None and (mint not in first_trade_time or stamp < first_trade_time[mint]):
+            first_trade_time[mint] = stamp
     results = []
     for launch in launches:
         mint = launch.get("mint")
@@ -61,8 +67,8 @@ def evaluate(launches, events, market_rows, security_rows, policy):
         elif d.get("passed") is not True: reasons.append("first_2s_filter_rejected")
         # Exact launch age must be evidenced by chain time. Parsed Streams currently
         # supplies null block_time, so receipt-time alone is deliberately insufficient.
-        launch_time = parse_time(launch.get("block_time") or launch.get("created_at"))
-        entry_time = parse_time(launch.get("entry_observed_at"))
+        launch_time = parse_time(launch.get("notification_received_at") or launch.get("block_time") or launch.get("created_at"))
+        entry_time = first_trade_time.get(mint)
         if launch_time is None or entry_time is None:
             reasons.append("launch_age_unverified")
         elif entry_time - launch_time < 0 or entry_time - launch_time > int(policy.get("max_launch_age_seconds", 300)):
@@ -98,7 +104,7 @@ def evaluate(launches, events, market_rows, security_rows, policy):
     counts = Counter(reason for row in results for reason in row["reasons"])
     return {
         "schema_version": "pumpfun-full-eligibility-gate-v1",
-        "policy": policy,
+        "policy": policy,\n        "age_basis": "local notification receipt timestamps; provisional proxy, not chain execution time",
         "launches_evaluated": len(results),
         "eligible_mints": sum(row["eligible"] for row in results),
         "blocked_mints": sum(not row["eligible"] for row in results),
@@ -110,14 +116,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--launches", required=True)
     p.add_argument("--events", required=True)
-    p.add_argument("--market-evidence", required=True)
+    p.add_argument("--trade-events", required=True)\n    p.add_argument("--market-evidence", required=True)
     p.add_argument("--security-evidence", required=True)
     p.add_argument("--policy", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args()
     policy = json.loads(Path(a.policy).read_text(encoding="utf-8"))
-    result = evaluate(read_jsonl(a.launches), read_jsonl(a.events),
-                      read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy)
+    result = evaluate(read_jsonl(a.launches), read_jsonl(a.events), read_jsonl(a.trade_events),\n                      read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy)
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k:v for k,v in result.items() if k != "results"}, indent=2))
 if __name__ == "__main__": main()
