@@ -17,15 +17,18 @@ export function createMarketWindowTracker() {
       byMint.set(mint, state);
     }
     state.events.push({ timestamp: ts, amount });
+    state.events.sort((a, b) => a.timestamp - b.timestamp);
     state.sinceLaunch += amount;
+    state.firstTimestamp = Math.min(state.firstTimestamp, ts);
     const cutoff = ts - 30;
-    while (state.events.length && state.events[0].timestamp < cutoff) state.events.shift();
+    state.events = state.events.filter(item => item.timestamp >= cutoff);
     const last30 = state.events.reduce((sum, item) => sum + item.amount, 0n);
     return {
       schema_version: "pumpfun-market-window-metrics-v1",
       mint, signature: signature ?? null, slot: Number.isInteger(slot) ? slot : null,
       as_of_chain_timestamp_seconds: ts,
       timestamp_basis: "pumpfun_trade_event_onchain_timestamp",
+      timestamp_precision_seconds: 1,
       quote_asset: "native_SOL",
       volume_last_30s_lamports: last30.toString(),
       volume_last_30s_sol: Number(last30) / 1e9,
