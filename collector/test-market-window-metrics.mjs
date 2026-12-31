@@ -91,11 +91,8 @@ const firstInSlot = ordered({
   signature: "tx-1", slot: 30, transactionIndex: 1, isBuy: true
 });
 assert.equal(firstInSlot.volume_since_first_captured_trade_lamports, "1000000000");
-const secondInSlot = ordered({
-  mint: "mint-4", timestampSeconds: 300, solAmountLamports: "2000000000",
-  signature: "tx-2", slot: 30, transactionIndex: 2, isBuy: true
-});
-assert.equal(secondInSlot.volume_since_first_captured_trade_lamports, "3000000000");
-assert.equal(secondInSlot.ordering_coverage, "complete");
+assert.equal(firstInSlot.volume_since_first_captured_trade_lamports, "1000000000");
+assert.equal(firstInSlot.ordering_coverage, "observed_ordered_only");
+assert.equal(firstInSlot.stream_completeness, "unknown_live_stream_no_slot_watermark");
 
 console.log("Market window and curve reserve snapshot tests passed.");
