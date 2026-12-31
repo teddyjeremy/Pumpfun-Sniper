@@ -21,7 +21,7 @@ export function createMarketWindowTracker() {
     state.sinceLaunch += amount;
     state.firstTimestamp = Math.min(state.firstTimestamp, ts);
     const cutoff = ts - 30;
-    state.events = state.events.filter(item => item.timestamp >= cutoff);
+    state.events = state.events.filter(item => item.timestamp >= cutoff && item.timestamp <= ts);
     const last30 = state.events.reduce((sum, item) => sum + item.amount, 0n);
     return {
       schema_version: "pumpfun-market-window-metrics-v1",
