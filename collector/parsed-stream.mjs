@@ -409,6 +409,9 @@ function recordNotification(message) {
       extraAccountRoles[account.pubkey] = name.includes("pool") ? "pumpswap_pool"
         : name.includes("base") && (name.includes("vault") || name.includes("tokenaccount")) ? "pool_base_vault"
         : name.includes("quote") && (name.includes("vault") || name.includes("tokenaccount")) ? "pool_quote_vault"
+        : name.includes("lpmint") ? "lp_mint"
+        : name.includes("basemint") ? "base_mint"
+        : name.includes("quotemint") ? "quote_mint"
         : name.includes("mint") ? "pool_mint"
         : name.includes("config") ? "pumpswap_global_config" : "unknown";
     }
