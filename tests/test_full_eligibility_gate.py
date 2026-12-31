@@ -8,8 +8,7 @@ class EligibilityGateTests(unittest.TestCase):
 
     def launch(self):
         return {"mint":"Mint111111111111111111111111111111111111",
-                "mayhem_mode":False,"block_time":"2026-01-01T00:00:00Z",
-                "entry_observed_at":"2026-01-01T00:00:10Z"}
+                "mayhem_mode":False,"notification_received_at":"2026-01-01T00:00:00Z"}
 
     def evidence(self):
         checks={k:{"status":"pass"} for k in
@@ -22,12 +21,12 @@ class EligibilityGateTests(unittest.TestCase):
     def test_all_filters_pass_only_with_complete_evidence(self):
         market, security = self.evidence()
         event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
-        out=evaluate([self.launch()],[event],[market],[security],self.policy())
+        out=evaluate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],1)
 
     def test_missing_first_stage_decision_blocks(self):
         market, security = self.evidence()
-        out=evaluate([self.launch()],[],[market],[security],self.policy())
+        out=evaluate([self.launch()],[],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("first_2s_filter_decision_missing",out["results"][0]["reasons"])
 
@@ -35,22 +34,22 @@ class EligibilityGateTests(unittest.TestCase):
         market, security = self.evidence()
         security["checks"]["mint_authority"]={"status":"unknown"}
         event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
-        out=evaluate([self.launch()],[event],[market],[security],self.policy())
+        out=evaluate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("security_mint_authority_unknown",out["results"][0]["reasons"])
 
     def test_missing_market_evidence_blocks(self):
         _, security = self.evidence()
         event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
-        out=evaluate([self.launch()],[event],[],[security],self.policy())
+        out=evaluate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("market_cap_volume_evidence_missing",out["results"][0]["reasons"])
 
     def test_unverified_launch_age_blocks(self):
         market, security = self.evidence()
-        launch=self.launch(); launch.pop("block_time")
+        launch=self.launch(); launch.pop("notification_received_at")
         event={"type":"launch_filter_decision","mint":launch["mint"],"passed":True}
-        out=evaluate([launch],[event],[market],[security],self.policy())
+        out=evaluate([launch],[event],[],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("launch_age_unverified",out["results"][0]["reasons"])
 
