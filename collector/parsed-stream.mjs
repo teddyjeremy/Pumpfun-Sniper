@@ -7,7 +7,7 @@ import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow }
 
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
-import { createMarketWindowTracker } from "./market-window-metrics.mjs";
+import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -98,7 +98,8 @@ const streams = {
   tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
-  marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" })
+  marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
+  marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -542,6 +543,8 @@ function recordNotification(message) {
       isBuy: args.is_buy
     });
     if (marketMetric) writeJsonl(streams.marketMetrics, marketMetric);
+    const curveSnapshot = createCurveReserveSnapshot({ mint: args.mint, signature: tx.signature, slot, timestampSeconds: args.timestamp, virtualSolReserves: args.virtual_sol_reserves, virtualTokenReserves: args.virtual_token_reserves, realSolReserves: args.real_sol_reserves, realTokenReserves: args.real_token_reserves, tokenDecimals: 6, isBuy: args.is_buy });
+    if (curveSnapshot) writeJsonl(streams.marketSnapshots, curveSnapshot);
     stats.trade_events_retained += 1;
   }
 
