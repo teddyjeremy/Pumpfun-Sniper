@@ -26,9 +26,10 @@ try {
   const accountUpdates = write("account_updates.jsonl", [{
     account: "mint-account", mint: "mint-a", role: "mint", slot: 14, context_slot: 14
   }]);
-  const stats = write("collector_status.json", {
+  const stats = path.join(dir, "collector_status.json");
+  fs.writeFileSync(stats, JSON.stringify({
     reconnects: 0, account_subscription_errors: 0
-  });
+  }));
   const marketMetrics = write("market_window_metrics.jsonl", [{
     schema_version: "pumpfun-market-window-metrics-v2",
     ordering_coverage: "observed_ordered_only",
