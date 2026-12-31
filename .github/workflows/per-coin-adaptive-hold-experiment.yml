@@ -62,60 +62,61 @@ jobs:
       - name: Run adaptive policy regression tests
         run: python -m unittest -v tests.test_per_coin_adaptive_hold_replay
 
-      - name: Run per-coin adaptive policy at zero synthetic slippage
+      - name: Run adaptive policy: fixed 100 bps entry/decision; 0 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-hold-0bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 0
 
-      - name: Run per-coin adaptive policy at 100 bps each side
+      - name: Run adaptive policy: fixed 100 bps entry/decision; 100 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-hold-100bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 100
 
-      - name: Run per-coin adaptive policy at 200 bps each side
+      - name: Run adaptive policy: fixed 100 bps entry/decision; 200 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-hold-200bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 200
 
-      - name: Run funded-wallet comparison at zero synthetic slippage
+      - name: Run funded wallet: fixed 100 bps entry/decision; 0 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-wallet-0bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 0
 
-      - name: Run funded-wallet comparison at 100 bps each side
+      - name: Run funded wallet: fixed 100 bps entry/decision; 100 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-wallet-100bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 100
 
-      - name: Run funded-wallet comparison at 200 bps each side
+      - name: Run funded wallet: fixed 100 bps entry/decision; 200 bps realized exit
         run: |
           python analysis/per_coin_adaptive_hold_wallet_replay.py \
             --decisions evidence/paired/decision_examples.jsonl \
             --states evidence/paired/chain_states.jsonl \
             --output adaptive-wallet-200bps.json \
-            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+            --entry-delay-events 1 --exit-delay-events 1 --entry-slippage-bps 100 --decision-slippage-bps 100 --exit-slippage-bps 200
 
       - name: Publish comparison summary
         run: |
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           from pathlib import Path
-          print("# Per-coin adaptive holding experiment")
+          print("# Per-coin adaptive holding — decoupled slippage experiment")
+          print("Entry fill and controller decision slippage fixed at 100 bps; realized exit-fill slippage varies.")
           print()
           for path in sorted(Path(".").glob("adaptive-hold-*bps.json")):
               data=json.loads(path.read_text())
