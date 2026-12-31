@@ -88,15 +88,6 @@ jobs:
             --out latest-combined-family-replay.json \
             --eligible-mints "$ELIGIBLE_MINTS"
 
-      - name: Run entry-quality diagnostics on the same cohort
-        run: |
-          set -euo pipefail
-          python -m py_compile analysis/run16_entry_quality_ranking.py
-          python analysis/run16_entry_quality_ranking.py \
-            --decisions latest-paired-dataset/decision_examples.jsonl \
-            --states latest-paired-dataset/chain_states.jsonl \
-            --out latest-entry-quality-ranking.json
-
       - name: Write cohort manifest
         run: |
           python - <<'PY'
@@ -124,7 +115,6 @@ jobs:
           path: |
             latest-paired-dataset/
             latest-combined-family-replay.json
-            latest-entry-quality-ranking.json
             latest-cohort-manifest.json
             artifacts/eligibility/
           if-no-files-found: error
