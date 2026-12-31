@@ -1,6 +1,6 @@
 # Real-World Replay Implementation Status — 2026-12-31
 
-This status report records the repository changes made after the real-world replay acceptance standard. It is deliberately conservative: the collector is improved, but the repository still does not contain a live transaction executor, and the current replay is not yet a fully qualified real-world replay.
+This status report records the repository changes made after the real-world replay acceptance standard. The strategy base currency is native SOL: wallet balance, position sizing, entry cost, exit proceeds, fees, slippage and realized/unrealized PnL are to be recorded in lamports/SOL. USD conversion is not a replay requirement. It is deliberately conservative: the collector is improved, but the repository still does not contain a live transaction executor, and the current replay is not yet a fully qualified real-world replay. The evidence audit now asks for SOL market snapshots rather than USD snapshots.
 
 ## Implemented and committed
 
@@ -44,8 +44,8 @@ This status report records the repository changes made after the real-world repl
 
 ## Still not implemented / not evidenced
 
-1. Point-in-time USD conversion source and timestamp, and true USD rolling volume.
-2. A defensible circulating-supply basis and point-in-time market-cap calculation. Do not substitute FDV or reserve-derived proxies.
+1. Point-in-time SOL-denominated market snapshots are not yet implemented. The strategy wallet, trade sizing, PnL and cost accounting use native SOL; USD conversion is not required. Token valuation in SOL still requires a defensible circulating-supply basis and a contemporaneous executable token/SOL price.
+2. A defensible circulating-supply basis and point-in-time market-cap calculation in SOL. Do not substitute FDV or reserve-derived proxies. SOL-denominated market cap must be computed from circulating supply and a point-in-time token/SOL price.
 3. Complete security evidence at the exact decision slot, including metadata authority, all Token-2022 extensions, mint/freeze authority and pool/curve ownership.
 4. Historical reserve snapshots for every assumed inclusion slot, especially PumpSwap vault balances after migration.
 5. PumpSwap global fee configuration and exact fee calculation at each fill slot.
