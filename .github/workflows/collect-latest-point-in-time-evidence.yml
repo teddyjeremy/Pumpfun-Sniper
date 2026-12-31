@@ -1,4 +1,5 @@
 name: Collect fresh point-in-time market and security evidence
+# Uses causal v2 reserve/volume snapshots; unknown live-stream completeness stays explicit.
 
 on:
   workflow_dispatch:
