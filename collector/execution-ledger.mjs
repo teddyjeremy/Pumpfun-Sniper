@@ -1,3 +1,4 @@
+import fs from "node:fs";
 /**
  * Canonical append-only execution event contract.
  *
@@ -92,4 +93,19 @@ export function calculateExecutionLatency({ signalAt, submitAt, inclusionAt, con
     signal_to_confirmation_ms: delta(signal, confirmation),
     basis: "observed_executor_wall_clock_timestamps"
   };
+}
+
+export function quoteOutputSlippageBps({ quotedOutputRaw, actualOutputRaw }) {
+  let quoted, actual;
+  try { quoted = BigInt(quotedOutputRaw); actual = BigInt(actualOutputRaw); }
+  catch { return null; }
+  if (quoted <= 0n || actual < 0n) return null;
+  return Number((quoted - actual) * 10000n) / Number(quoted);
+}
+
+export function appendExecutionEvent(filePath, event) {
+  const errors = validateExecutionEvent(event);
+  if (errors.length) throw new Error("invalid_execution_event:" + errors.join(","));
+  fs.appendFileSync(filePath, JSON.stringify(event) + "\n", { encoding: "utf8", flag: "a" });
+  return event.event_id;
 }
