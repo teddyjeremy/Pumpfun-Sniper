@@ -36,6 +36,8 @@ jobs:
           node --check collector/test-capture-window.mjs
           node --check collector/market-window-metrics.mjs
           node --check collector/test-market-window-metrics.mjs
+          node --check collector/account-update-subscriptions.mjs
+          node --check collector/test-account-update-subscriptions.mjs
       - name: Test Helius API key rotation
         run: node collector/test-api-key-rotation.mjs
       - name: Test fixed-boundary launch decisions
@@ -44,3 +46,5 @@ jobs:
         run: node collector/test-capture-window.mjs
       - name: Test measured market window and curve snapshots
         run: node collector/test-market-window-metrics.mjs
+      - name: Test live account update subscriptions
+        run: node collector/test-account-update-subscriptions.mjs
