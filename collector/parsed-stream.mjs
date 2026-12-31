@@ -401,7 +401,7 @@ function recordNotification(message) {
     if (!poolIx) continue;
     const poolAccounts = instructionAccounts(poolIx);
     const selectedPoolAccounts = poolAccounts
-      .filter(account => account.pubkey && /pool|vault|mint/i.test(String(account.name ?? "")));
+      .filter(account => account.pubkey && /pool|vault|mint|tokenaccount|globalconfig/i.test(String(account.name ?? "")));
     const extraAccounts = selectedPoolAccounts.map(account => account.pubkey);
     const extraAccountRoles = {};
     for (const account of selectedPoolAccounts) {
@@ -409,7 +409,8 @@ function recordNotification(message) {
       extraAccountRoles[account.pubkey] = name.includes("pool") ? "pumpswap_pool"
         : name.includes("base") && name.includes("vault") ? "pool_base_vault"
         : name.includes("quote") && name.includes("vault") ? "pool_quote_vault"
-        : name.includes("mint") ? "pool_mint" : "unknown";
+        : name.includes("mint") ? "pool_mint"
+        : name.includes("config") ? "pumpswap_global_config" : "unknown";
     }
     if (!extraAccounts.length) extraAccounts.push(...poolAccounts.map(account => account.pubkey).filter(Boolean).slice(0, 8));
     state.pumpswapSnapshotCaptured = true;
