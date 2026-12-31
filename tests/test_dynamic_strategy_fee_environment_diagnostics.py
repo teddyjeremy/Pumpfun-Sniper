@@ -1,7 +1,7 @@
 import unittest
 
 from analysis.dynamic_strategy_fee_environment_diagnostics import (
-    build_fee_environment_index,
+    build_fee_environment_index, build_fee_environment_slot_index,
     classify_prior_fee_environment,
 )
 
@@ -39,6 +39,24 @@ class FeeEnvironmentDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["strategy_order_fee_estimate"])
         self.assertFalse(result["execution_cost_evidence_complete"])
         self.assertFalse(result["entry_authorization"])
+
+    def test_prebuilt_slot_index_matches_reference_and_excludes_same_future_slots(self):
+        records = {
+            "a": {"slot": 1, "fee_lamports": 100},
+            "b": {"slot": 2, "fee_lamports": 200},
+            "c": {"slot": 3, "fee_lamports": 300},
+            "d": {"slot": 4, "fee_lamports": 400},
+            "e": {"slot": 5, "fee_lamports": 500},
+            "same": {"slot": 100, "fee_lamports": 9000},
+            "future": {"slot": 101, "fee_lamports": 10000},
+        }
+        decision = {"as_of_slot": 100, "stake_lamports": 1_000_000}
+        reference = classify_prior_fee_environment(decision, records)
+        indexed = classify_prior_fee_environment(
+            decision, records, slot_index=build_fee_environment_slot_index(records))
+        self.assertEqual(indexed, reference)
+        self.assertEqual(indexed["prior_fee_sample_count"], 5)
+        self.assertEqual(indexed["prior_transaction_fee_p90_lamports"], 500)
 
     def test_insufficient_prior_samples_abstain(self):
         result = classify_prior_fee_environment(
