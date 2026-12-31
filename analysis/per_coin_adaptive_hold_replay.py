@@ -38,7 +38,7 @@ def sell_tokens(tokens, sol, token, fee, bps):
     return haircut(gross * (10_000 - fee) // 10_000, bps)
 
 
-def load_inputs(decisions_path, states_path, threshold):
+def load_inputs(decisions_path, states_path, threshold, *, max_entry_pressure=None, min_entry_fee_bps=None):
     states = defaultdict(dict)
     for row in read_jsonl(states_path):
         states[row["chain_component_id"]][as_int(row["chain_position"])] = row
@@ -64,8 +64,16 @@ def load_inputs(decisions_path, states_path, threshold):
             pressure = float(features["external_net_sol"]) / (int(reserves[0]) / LAMPORTS)
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
-        if pressure > threshold:
-            candidates.append(row)
+        if pressure <= threshold:
+            continue
+        if max_entry_pressure is not None and pressure > max_entry_pressure:
+            continue
+        fee_bps = as_int(row.get("entry_fee_bps"))
+        if min_entry_fee_bps is not None and (
+            fee_bps is None or fee_bps < min_entry_fee_bps
+        ):
+            continue
+        candidates.append(row)
     candidates.sort(key=lambda row: (
         as_int(row.get("as_of_slot")) or 2**63 - 1, row.get("mint", "")
     ))
@@ -380,8 +388,13 @@ def replay_baseline(entry, decisions, states, *, entry_delay_events=1,
 
 def compare_run(decisions_path, states_path, threshold, slippage, *,
                 entry_slippage_bps=None, decision_slippage_bps=None,
-                exit_slippage_bps=None):
-    candidates, decisions, states = load_inputs(decisions_path, states_path, threshold)
+                exit_slippage_bps=None, max_entry_pressure=None,
+                min_entry_fee_bps=None):
+    candidates, decisions, states = load_inputs(
+        decisions_path, states_path, threshold,
+        max_entry_pressure=max_entry_pressure,
+        min_entry_fee_bps=min_entry_fee_bps,
+    )
     comparison = {}
     for name, replay in (
         ("baseline_first_flow_exit", replay_baseline),
@@ -406,8 +419,13 @@ def compare_run(decisions_path, states_path, threshold, slippage, *,
 def run(decisions_path, states_path, *, threshold=0.02,
         entry_delay_events=1, exit_delay_events=1, slippage_bps=100,
         entry_slippage_bps=None, decision_slippage_bps=None,
-        exit_slippage_bps=None):
-    candidates, decisions, states = load_inputs(decisions_path, states_path, threshold)
+        exit_slippage_bps=None, max_entry_pressure=None,
+        min_entry_fee_bps=None):
+    candidates, decisions, states = load_inputs(
+        decisions_path, states_path, threshold,
+        max_entry_pressure=max_entry_pressure,
+        min_entry_fee_bps=min_entry_fee_bps,
+    )
     trades = [
         replay_adaptive(
             candidate, decisions, states,
@@ -424,6 +442,8 @@ def run(decisions_path, states_path, *, threshold=0.02,
     return {
         "schema_version": "per-coin-adaptive-hold-replay-v1",
         "research_only": True, "entry_threshold": threshold,
+        "entry_gate": {"max_external_pressure_ratio": max_entry_pressure,
+                       "min_entry_fee_bps": min_entry_fee_bps},
         "execution": {
             "entry_delay_events": entry_delay_events,
             "exit_delay_events": exit_delay_events,
@@ -452,6 +472,8 @@ def run(decisions_path, states_path, *, threshold=0.02,
             entry_slippage_bps=entry_slippage_bps,
             decision_slippage_bps=decision_slippage_bps,
             exit_slippage_bps=exit_slippage_bps,
+            max_entry_pressure=max_entry_pressure,
+            min_entry_fee_bps=min_entry_fee_bps,
         ),
     }
 
@@ -468,6 +490,8 @@ def main():
     parser.add_argument("--entry-slippage-bps", type=int)
     parser.add_argument("--decision-slippage-bps", type=int)
     parser.add_argument("--exit-slippage-bps", type=int)
+    parser.add_argument("--max-entry-pressure", type=float)
+    parser.add_argument("--min-entry-fee-bps", type=int)
     args = parser.parse_args()
     result = run(
         args.decisions, args.states, threshold=args.threshold,
@@ -477,6 +501,8 @@ def main():
         entry_slippage_bps=args.entry_slippage_bps,
         decision_slippage_bps=args.decision_slippage_bps,
         exit_slippage_bps=args.exit_slippage_bps,
+        max_entry_pressure=args.max_entry_pressure,
+        min_entry_fee_bps=args.min_entry_fee_bps,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
