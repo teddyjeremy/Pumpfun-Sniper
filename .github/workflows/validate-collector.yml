@@ -27,10 +27,14 @@ jobs:
       - name: Check collector syntax
         run: |
           node --check collector/parsed-stream.mjs
+          node --check collector/api-key-rotation.mjs
+          node --check collector/test-api-key-rotation.mjs
           node --check collector/launch-decision-timer.mjs
           node --check collector/test-launch-decision-timer.mjs
           node --check collector/capture-window.mjs
           node --check collector/test-capture-window.mjs
+      - name: Test Helius API key rotation
+        run: node collector/test-api-key-rotation.mjs
       - name: Test fixed-boundary launch decisions
         run: node collector/test-launch-decision-timer.mjs
       - name: Test per-mint capture windows
