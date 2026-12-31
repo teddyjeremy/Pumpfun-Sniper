@@ -23,6 +23,12 @@ try {
   const market = write("market_snapshots.jsonl", [{
     schema_version: "pumpfun-curve-reserve-snapshot-v2", mint: "mint-a", slot: 13
   }]);
+  const accountUpdates = write("account_updates.jsonl", [{
+    account: "mint-account", mint: "mint-a", role: "mint", slot: 14, context_slot: 14
+  }]);
+  const stats = write("collector_status.json", {
+    reconnects: 0, account_subscription_errors: 0
+  });
   const marketMetrics = write("market_window_metrics.jsonl", [{
     schema_version: "pumpfun-market-window-metrics-v2",
     ordering_coverage: "observed_ordered_only",
@@ -33,7 +39,8 @@ try {
     "analysis/real_world_replay_evidence_audit.mjs",
     "--launches", launches, "--events", events, "--snapshots", snapshots,
     "--trade-events", trades, "--market-snapshots", market,
-    "--market-metrics", marketMetrics, "--output", output
+    "--market-metrics", marketMetrics, "--account-updates", accountUpdates,
+    "--stats", stats, "--output", output
   ], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   const report = JSON.parse(fs.readFileSync(output, "utf8"));
@@ -43,6 +50,10 @@ try {
   assert.equal(report.counts.complete_market_state_snapshots, 0);
   assert.equal(report.counts.unqualified_market_snapshot_rows, 1);
   assert.equal(report.counts.market_window_metrics_stream_completeness_unknown, 1);
+  assert.equal(report.counts.live_account_update_rows, 1);
+  assert.equal(report.counts.live_account_update_unique_accounts, 1);
+  assert.equal(report.qualification.live_account_update_stream_complete, false);
+  assert(report.blockers.includes("live_account_update_stream_completeness_unproven"));
   const missingDecisionSlot = write("missing-decision-slot.jsonl", [{ mint: "mint-c", triggering_slot: 1, decision_slot: null, rpc_context_slot: 20 }]);
   const missingSlotRun = spawnSync(process.execPath, ["analysis/real_world_replay_evidence_audit.mjs", "--launches", launches, "--events", events, "--snapshots", missingDecisionSlot, "--trade-events", trades], { encoding: "utf8" });
   assert.equal(missingSlotRun.status, 0, missingSlotRun.stderr);
