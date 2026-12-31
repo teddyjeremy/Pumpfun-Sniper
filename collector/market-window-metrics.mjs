@@ -13,16 +13,17 @@ export function createMarketWindowTracker() {
     if (!Number.isSafeInteger(ts) || ts < 0 || amount < 0n) return null;
     let state = byMint.get(mint);
     if (!state) {
-      state = { events: [], sinceLaunch: 0n, firstTimestamp: ts };
+      state = { events: [], sinceLaunch: 0n, firstTimestamp: ts, maxTimestamp: ts };
       byMint.set(mint, state);
     }
     state.events.push({ timestamp: ts, amount });
     state.events.sort((a, b) => a.timestamp - b.timestamp);
     state.sinceLaunch += amount;
     state.firstTimestamp = Math.min(state.firstTimestamp, ts);
-    const cutoff = ts - 30;
-    state.events = state.events.filter(item => item.timestamp >= cutoff && item.timestamp <= ts);
-    const last30 = state.events.reduce((sum, item) => sum + item.amount, 0n);
+    state.maxTimestamp = Math.max(state.maxTimestamp, ts);
+    const cutoff = state.maxTimestamp - 30;
+    state.events = state.events.filter(item => item.timestamp >= cutoff);
+    const last30 = state.events.reduce((sum, item) => sum + (item.timestamp >= ts - 30 && item.timestamp <= ts ? item.amount : 0n), 0n);
     return {
       schema_version: "pumpfun-market-window-metrics-v1",
       mint, signature: signature ?? null, slot: Number.isInteger(slot) ? slot : null,
