@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "collector/account-state-snapshot.mjs"
+      - "collector/market-window-metrics.mjs"
+      - "analysis/real_world_replay_evidence_audit.mjs"
+      - "analysis/test_real_world_replay_evidence_audit.mjs"
+      - "analysis/decode_live_account_snapshots.py"
       - "collector/execution-ledger.mjs"
       - "collector/test-real-world-replay-evidence.mjs"
       - "collector/parsed-stream.mjs"
