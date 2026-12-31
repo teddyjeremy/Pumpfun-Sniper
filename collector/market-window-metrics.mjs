@@ -102,7 +102,8 @@ export function createMarketWindowTracker() {
       timestamp_basis: "pumpfun_trade_event_onchain_timestamp",
       timestamp_precision_seconds: 1,
       ordering_basis: "slot_transaction_index_instruction_order_with_strict_timestamp_fallback",
-      ordering_coverage: ambiguousSameSlotEvents > 0 ? "partial" : "complete",
+      ordering_coverage: ambiguousSameSlotEvents > 0 ? "partial" : "observed_ordered_only",
+      stream_completeness: "unknown_live_stream_no_slot_watermark",
       ambiguous_same_slot_events_excluded: ambiguousSameSlotEvents,
       quote_asset: "native_SOL",
       volume_last_30s_lamports: last30.toString(),
@@ -117,6 +118,7 @@ export function createMarketWindowTracker() {
         "Gross native SOL volume from observed Pump.fun TradeEvent records only.",
         "Same-slot rows without transaction/instruction ordering are excluded and marked partial.",
         "Same-second rows without chain order are not treated as prior.",
+        "Live stream completeness is unknown until a slot-watermark or offline gap audit proves coverage.",
         "Since-launch total begins at the first causally ordered captured trade, not necessarily mint creation if stream coverage has gaps.",
         "USD conversion, market cap, migrated-pool volume and executable liquidity are not supplied."
       ]
