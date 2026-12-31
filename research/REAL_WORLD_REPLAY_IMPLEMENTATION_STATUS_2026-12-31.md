@@ -57,7 +57,8 @@ This status report records the repository changes made after the real-world repl
 
 ## Validation
 
-- Evidence-contract workflow run `52936975924` completed successfully: Node syntax checks, raw account snapshot tests, execution-ledger tests, volume-window tests and fail-closed replay-audit tests passed.
+- Evidence-contract workflow run `52937031333` completed successfully: Node syntax checks, Python decoder compilation, raw account snapshot tests, execution-ledger tests, volume-window tests and fail-closed replay-audit tests passed.
+- Collector validation run `52937031331` completed successfully.
 - A separate historical collector-validation workflow was still running when this status was recorded; it is not being represented as complete.
 
 ## Acceptance decision
