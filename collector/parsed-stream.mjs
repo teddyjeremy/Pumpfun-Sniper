@@ -679,8 +679,16 @@ function connectAccountUpdates() {
   const current = new WebSocket(endpoint + encodeURIComponent(apiKeys[accountApiKeyIndex]));
   accountSocket = current;
   const openedAt = Date.now();
+  const openTimeout = setTimeout(() => {
+    if (!stopping && current.readyState !== WebSocket.OPEN) {
+      stats.account_socket_errors = (stats.account_socket_errors ?? 0) + 1;
+      writeJsonl(streams.events, { type: "account_update_socket_open_timeout", at: now() });
+      try { current.close(4003, "account websocket open timeout"); } catch {}
+    }
+  }, 15000);
 
   current.addEventListener("open", () => {
+    clearTimeout(openTimeout);
     accountReconnectAttempt = 0;
     accountUpdateManager.onSocketOpen();
     accountUpdateManager.onSubscriptionReady();
@@ -709,9 +717,11 @@ function connectAccountUpdates() {
   current.addEventListener("error", () => {
     stats.account_socket_errors = (stats.account_socket_errors ?? 0) + 1;
     writeJsonl(streams.events, { type: "account_update_socket_error", at: now() });
+    try { current.close(4004, "account websocket error"); } catch {}
   });
 
   current.addEventListener("close", event => {
+    clearTimeout(openTimeout);
     accountUpdateManager.onSocketClose();
     writeJsonl(streams.events, {
       type: "account_update_socket_disconnected",
@@ -898,9 +908,12 @@ async function shutdown(reason) {
   clearTimeout(stopTimer);
   clearTimeout(tailTimer);
   clearTimeout(reconnectTimer);
+  clearTimeout(accountReconnectTimer);
   clearInterval(statusTimer);
+  accountUpdateManager?.onSocketClose();
   writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
   try { socket?.close(); } catch {}
+  try { accountSocket?.close(); } catch {}
   stats.ended_at = now();
   stats.stop_reason = reason;
   writeStatus("finalizing");
