@@ -265,6 +265,18 @@ jobs:
               "schema_version": "pumpfun-latest-collector-full-replay-manifest-v1",
               "source_raw_artifact_id": os.environ["ARTIFACT_ID"],
               "source_workflow_run_id": os.environ["SOURCE_RUN_ID"],
+              "execution_variants": [
+                  {
+                      "name": "strict_pressure",
+                      "entry_threshold": 0.10,
+                      "exit_rule": "complete five-external-event window; net flow <= 0; at least two external sells",
+                  },
+                  {
+                      "name": "selective_pressure",
+                      "entry_threshold": 0.02,
+                      "exit_rule": "complete five-external-event window; net flow <= 0; at least two external sells",
+                  },
+              ],
               "paired_dataset_summary": summary,
               "integrated_readiness_summary": readiness,
               "security_evidence_summary": security,
