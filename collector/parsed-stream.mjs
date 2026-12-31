@@ -5,11 +5,19 @@ import { transactionMetadata } from "./transaction-metadata.mjs";
 import { scheduleLaunchDecision } from "./launch-decision-timer.mjs";
 import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow } from "./capture-window.mjs";
 
-const apiKey = process.env.HELIUS_API_KEY;
-if (!apiKey) {
-  console.error("Missing HELIUS_API_KEY environment variable.");
+import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
+
+const apiKeys = parseApiKeys([
+  process.env.HELIUS_API_KEY,
+  process.env.HELIUS_API_KEY_2,
+  process.env.HELIUS_API_KEY_3,
+  process.env.HELIUS_API_KEYS
+]);
+if (apiKeys.length === 0) {
+  console.error("Missing Helius API keys. Configure HELIUS_API_KEY (and optionally HELIUS_API_KEY_2 / HELIUS_API_KEY_3).");
   process.exit(1);
 }
+let activeApiKeyIndex = 0;
 
 const durationMinutes = Math.min(180, Math.max(1, Number.parseInt(process.env.COLLECTION_MINUTES ?? "30", 10) || 30));
 const rawTradeEventCaptureSeconds = Number.parseInt(process.env.TRADE_EVENT_CAPTURE_SECONDS ?? "10", 10);
@@ -63,6 +71,7 @@ const stats = {
   started_at: startedAt.toISOString(),
   planned_duration_minutes: durationMinutes,
   endpoint: "wss://beta.helius-rpc.com",
+  helius_api_key_count: apiKeys.length,
   commitment: "confirmed",
   details: "full",
   websocket_connections: 0,
@@ -89,7 +98,7 @@ const stats = {
   ended_at: null
 };
 
-const wsUrl = "wss://beta.helius-rpc.com/?api-key=" + encodeURIComponent(apiKey);
+const wsEndpoint = "wss://beta.helius-rpc.com/?api-key=";
 const seenSignatures = new Set();
 let socket = null;
 let reconnectTimer = null;
@@ -489,7 +498,7 @@ function recordNotification(message) {
 function connect() {
   if (stopping) return;
   stats.websocket_connections += 1;
-  const current = new WebSocket(wsUrl);
+  const current = new WebSocket(wsEndpoint + encodeURIComponent(apiKeys[activeApiKeyIndex]));
   socket = current;
   const requestId = nextRequestId++;
   let openedAt = null;
@@ -586,9 +595,22 @@ function connect() {
     clearInterval(watchdogTimer);
     if (!stopping) {
       const connectionDurationMs = openedAt ? Date.now() - Date.parse(openedAt) : 0;
-      if (connectionDurationMs >= STABLE_CONNECTION_MS) reconnectAttempt = 0;
+      const usageCapReached = /usage cap|quota exceeded|rate limit/i.test(event.reason ?? "");
+      if (usageCapReached && apiKeys.length > 1) {
+        const previousKeyIndex = activeApiKeyIndex;
+        activeApiKeyIndex = rotateApiKeyIndex(activeApiKeyIndex, apiKeys.length);
+        reconnectAttempt = 0;
+        writeJsonl(streams.events, {
+          type: "helius_api_key_rotated",
+          at: now(),
+          reason: "provider_usage_cap",
+          previous_key_index: previousKeyIndex,
+          next_key_index: activeApiKeyIndex,
+          configured_key_count: apiKeys.length
+        });
+      } else if (connectionDurationMs >= STABLE_CONNECTION_MS) reconnectAttempt = 0;
       reconnectAttempt += 1;
-      const delay = Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
+      const delay = usageCapReached ? 1000 : Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
       stats.reconnects += 1;
       writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay, last_delivered_slot: lastDeliveredSlot, connection_duration_ms: connectionDurationMs });
       reconnectTimer = setTimeout(connect, delay);
@@ -607,6 +629,8 @@ function writeStatus(phase) {
     last_delivered_slot: lastDeliveredSlot,
     notification_silence_seconds: Math.round((Date.now() - lastNotificationMs) / 1000),
     subscription_id: subscriptionId,
+    helius_api_key_count: apiKeys.length,
+    active_helius_api_key_index: activeApiKeyIndex,
     websocket_open: socket?.readyState === WebSocket.OPEN,
     seen_signature_count: seenSignatures.size
   };
@@ -654,7 +678,8 @@ writeJsonl(streams.events, {
   trade_event_capture_policy: tradeEventCaptureSeconds === 0 ? "until_collection_end_and_tail" : "per_launch_window",
   endpoint: "wss://beta.helius-rpc.com",
   commitment: "confirmed",
-  programs
+  programs,
+  helius_api_key_count: apiKeys.length
 });
 connect();
 statusTimer = setInterval(() => {
