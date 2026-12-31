@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: replay-latest-collector-evidence
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   evidence-and-replay:
