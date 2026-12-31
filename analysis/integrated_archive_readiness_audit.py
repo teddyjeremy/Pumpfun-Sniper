@@ -18,7 +18,8 @@ from analysis.dynamic_strategy_market_source_adapter import (
 from analysis.security_evidence_point_in_time import classify_security_evidence
 from analysis.dynamic_strategy_execution_source_adapter import classify_decision_event_transaction_fee
 from analysis.dynamic_strategy_fee_environment_diagnostics import (
-    build_fee_environment_index, classify_prior_fee_environment,
+    build_fee_environment_index, build_fee_environment_slot_index,
+    classify_prior_fee_environment,
 )
 
 MARKET_REQUIRED = {
@@ -128,7 +129,9 @@ def _entry_trade_event(decision, trade_events):
     return trade_events.get(key)
 
 
-def audit_decision(decision, wallet, microstructure=None, security_records=None, trade_event=None, fee_environment=None):
+def audit_decision(decision, wallet, microstructure=None, security_records=None,
+                   trade_event=None, fee_environment=None,
+                   fee_environment_slot_index=None):
     features = decision.get("features") if isinstance(decision.get("features"), dict) else {}
     wallet_features = wallet or {}
     market = _coverage(MARKET_REQUIRED, features)
@@ -162,7 +165,7 @@ def audit_decision(decision, wallet, microstructure=None, security_records=None,
         mint=decision.get("mint"), decision_slot=decision.get("as_of_slot"))
     decision_event_fee = classify_decision_event_transaction_fee(decision, trade_event)
     fee_environment_diagnostics = classify_prior_fee_environment(
-        decision, fee_environment or {})
+        decision, fee_environment or {}, slot_index=fee_environment_slot_index)
     return {
         "schema_version": "pumpfun-integrated-archive-readiness-v1",
         "decision_id": decision.get("decision_id"),
@@ -229,6 +232,7 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
             "deduplication": "no trade-event source supplied",
         })
     )
+    fee_environment_slot_index = build_fee_environment_slot_index(fee_environment_index)
     counts = Counter()
     total = 0
     matched_wallets = 0
@@ -256,7 +260,8 @@ def run_audit(decisions_path, wallets_path, output_path, summary_path,
                     name for name, value in wallet.items() if value is not None)
             trade_event = _entry_trade_event(decision, trade_events)
             row = audit_decision(decision, wallet or {}, micro, security_records,
-                                 trade_event, fee_environment_index)
+                                 trade_event, fee_environment_index,
+                                 fee_environment_slot_index)
             market_source_status_counts.update([row["market_source_diagnostics"]["status"]])
             wallet_source_status_counts.update([row["wallet_source_diagnostics"]["status"]])
             security_source_status_counts.update([row["security_source_diagnostics"]["status"]])
