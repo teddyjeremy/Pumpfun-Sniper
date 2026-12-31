@@ -150,6 +150,7 @@ jobs:
               --snapshots "$dir/account_snapshots.jsonl" \
               --trade-events "$dir/trade_events.jsonl" \
               --pool-events "$dir/pool_events.jsonl" \
+              --market-snapshots "$dir/market_snapshots.jsonl" \
               --market-metrics "$dir/market_window_metrics.jsonl" \
               --output "$dir/real_world_replay_evidence_audit.json"
           done
