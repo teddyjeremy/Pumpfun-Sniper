@@ -38,7 +38,7 @@ const report = {
     launch_filter_passes: decisions.length,
     raw_account_snapshots: snapshots.length,
     passed_launches_without_snapshot: decisions.filter(x => !snapshotMints.has(x.mint)).length,
-    account_snapshots_same_trigger_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.decision_slot).length,
+    account_snapshots_same_decision_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && x.rpc_context_slot === x.decision_slot).length,
     account_snapshots_later_context_slot: snapshots.filter(x => Number.isInteger(x.triggering_slot) && Number.isInteger(x.rpc_context_slot) && x.rpc_context_slot > x.decision_slot).length,
     trade_events: trades.length,
     point_in_time_market_snapshots: market.length,
@@ -56,7 +56,7 @@ const report = {
 };
 if (!market.length) report.blockers.push("point_in_time_market_snapshots_missing");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
-if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_triggering_slot");
+if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_decision_slot");
 if (report.counts.passed_launches_without_snapshot) report.blockers.push("some_first_stage_passes_have_no_account_snapshot");
 if (!measuredConfirmedFills.length) report.blockers.push("no_measured_confirmed_strategy_fills");
 if (!executionTypes.has("quote")) report.blockers.push("no_execution_quote_telemetry");
