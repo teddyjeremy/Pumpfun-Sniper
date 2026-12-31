@@ -6,7 +6,7 @@ on:
       duration_minutes:
         description: Launch discovery window (1–180 minutes); per-mint capture may extend the run
         required: true
-        default: "30"
+        default: "60"
         type: string
       collector_mode:
         description: Parsed Streams is recommended; standard mode is retained for comparison
@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 360
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+      HELIUS_API_KEY_2: ${{ secrets.HELIUS_API_KEY_2 }}
+      HELIUS_API_KEY_3: ${{ secrets.HELIUS_API_KEY_3 }}
       COLLECTION_MINUTES: ${{ github.event.inputs.duration_minutes || '15' }}
       TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '1800' }}
       # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
@@ -60,10 +62,15 @@ jobs:
 
       - name: Validate configuration
         run: |
-          if [ -z "$HELIUS_API_KEY" ]; then
-            echo "::error::Add HELIUS_API_KEY in Settings > Secrets and variables > Actions."
+          if [ -z "$HELIUS_API_KEY" ] && [ -z "$HELIUS_API_KEY_2" ] && [ -z "$HELIUS_API_KEY_3" ]; then
+            echo "::error::Add at least one of HELIUS_API_KEY, HELIUS_API_KEY_2, or HELIUS_API_KEY_3 in Settings > Secrets and variables > Actions."
             exit 1
           fi
+          KEY_COUNT=0
+          for key in "$HELIUS_API_KEY" "$HELIUS_API_KEY_2" "$HELIUS_API_KEY_3"; do
+            [ -n "$key" ] && KEY_COUNT=$((KEY_COUNT + 1))
+          done
+          echo "Configured Helius key slots: $KEY_COUNT"
           if ! [[ "$COLLECTION_MINUTES" =~ ^[0-9]+$ ]] || [ "$COLLECTION_MINUTES" -lt 1 ] || [ "$COLLECTION_MINUTES" -gt 180 ]; then
             echo "::error::duration_minutes must be between 1 and 180."
             exit 1
