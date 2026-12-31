@@ -162,6 +162,20 @@ class IntegratedRuleStrategyTests(unittest.TestCase):
         self.assertEqual(result["status"], "exit_candidate")
 
 
+    def test_supplemental_family_evidence_must_match_exact_decision_slot(self):
+        for evidence_slot in (99, 101):
+            evidence = family_evidence()
+            evidence["as_of_slot"] = evidence_slot
+            result = classify_entry_families(
+                market_snapshot=market_snapshot(), wallet_snapshot=wallet_snapshot(),
+                causal_z_features=z_features(), supplemental_evidence=evidence)
+            self.assertEqual(result["impulse_continuation"]["status"], "pass")
+            self.assertEqual(result["post_sell_absorption"]["status"], "unknown")
+            self.assertEqual(result["pullback_reclaim"]["status"], "unknown")
+            self.assertIn(
+                "entry_family_slot_mismatch",
+                result["post_sell_absorption"]["reason_codes"])
+
     def test_pressure_route_exposes_strict_and_broad_evidence_tiers(self):
         market = market_snapshot()
         result = classify_entry_families(
