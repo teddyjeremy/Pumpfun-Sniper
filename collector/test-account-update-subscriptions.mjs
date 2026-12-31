@@ -22,7 +22,7 @@ assert.equal(manager.trackedAccountCount, 1);
 assert.equal(sent.length, 0, "subscriptions wait until the parsed stream is acknowledged");
 
 manager.onSocketOpen();
-manager.onParsedSubscriptionAck();
+manager.onSubscriptionReady();
 assert.equal(sent.length, 1);
 assert.equal(sent[0].method, "accountSubscribe");
 assert.deepEqual(sent[0].params, [
@@ -61,7 +61,7 @@ assert.equal(stats.account_updates_received, 1);
 manager.onSocketClose();
 assert.equal(manager.activeSubscriptionCount, 0);
 manager.onSocketOpen();
-manager.onParsedSubscriptionAck();
+manager.onSubscriptionReady();
 assert.equal(sent.length, 2, "tracked accounts are resubscribed after reconnect");
 assert.equal(sent[1].method, "accountSubscribe");
 
