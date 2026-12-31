@@ -98,7 +98,7 @@ class DynamicHoldExitReplayTests(unittest.TestCase):
         entry = {"mint": "momentum", "as_of_chain_component_id": component}
         states = {component: {}}
         decisions = {component: {}}
-        for position in range(1, 15):
+        for position in range(1, 16):
             sol_reserve = 110_000_000_000 if position >= 2 else 100_000_000_000
             states[component][position] = {
                 "slot": 400 + position, "fee_bps": 100,
