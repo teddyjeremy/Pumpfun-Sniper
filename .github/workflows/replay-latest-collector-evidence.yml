@@ -106,7 +106,8 @@ jobs:
             tests.test_integrated_rule_strategy \
             tests.test_dynamic_strategy_evidence_gate \
             tests.test_full_execution_replay \
-            tests.test_sol_wallet_progressive_replay
+            tests.test_sol_wallet_progressive_replay \\
+            tests.test_dynamic_hold_exit_replay
 
       - name: Build causal paired dataset
         run: |
@@ -250,6 +251,47 @@ jobs:
             --network-fee-lamports 65000 \
             --threshold 0.02
 
+      - name: Run dynamic holding-time and exit stress replays
+        run: |
+          python analysis/dynamic_hold_exit_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-exit-1delay-100bps.json \\
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+          python analysis/dynamic_hold_exit_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-exit-2delay-100bps.json \\
+            --entry-delay-events 1 --exit-delay-events 2 --slippage-bps 100
+          python analysis/dynamic_hold_exit_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-exit-1delay-200bps.json \\
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+
+      - name: Run funded wallet dynamic holding-time and exit replays
+        run: |
+          python analysis/dynamic_hold_exit_wallet_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-wallet-1delay-0bps.json \\
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 0
+          python analysis/dynamic_hold_exit_wallet_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-wallet-1delay-100bps.json \\
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 100
+          python analysis/dynamic_hold_exit_wallet_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-wallet-1delay-200bps.json \\
+            --entry-delay-events 1 --exit-delay-events 1 --slippage-bps 200
+          python analysis/dynamic_hold_exit_wallet_replay.py \\
+            --decisions paired/decision_examples.jsonl \\
+            --states paired/chain_states.jsonl \\
+            --output dynamic-hold-wallet-2delay-100bps.json \\
+            --entry-delay-events 1 --exit-delay-events 2 --slippage-bps 100
+
       - name: Write reproducibility manifest
         env:
           ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
@@ -316,6 +358,13 @@ jobs:
             sol-wallet-progressive-replay.json
             full-execution-replay-2pct.json
             sol-wallet-progressive-replay-2pct.json
+            dynamic-hold-exit-1delay-100bps.json
+            dynamic-hold-exit-2delay-100bps.json
+            dynamic-hold-exit-1delay-200bps.json
+            dynamic-hold-wallet-1delay-0bps.json
+            dynamic-hold-wallet-1delay-100bps.json
+            dynamic-hold-wallet-1delay-200bps.json
+            dynamic-hold-wallet-2delay-100bps.json
             full-replay-manifest.json
           if-no-files-found: error
           retention-days: 30
