@@ -7,6 +7,9 @@ on:
         description: Raw collector artifact ID (contains launches.jsonl and trade_events.jsonl)
         required: true
         default: "18197965634"
+      eligibility_artifact_id:
+        description: Artifact containing eligibility.json and eligible_mints.txt from the full fail-closed eligibility gate
+        required: true
 
 permissions:
   contents: read
@@ -42,6 +45,30 @@ jobs:
           echo "LAUNCHES=$launches" >> "$GITHUB_ENV"
           echo "TRADE_EVENTS=$trades" >> "$GITHUB_ENV"
 
+      - name: Download and verify full eligibility allowlist
+        env:
+          ELIGIBILITY_ARTIFACT_ID: ${{ inputs.eligibility_artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ELIGIBILITY_ARTIFACT_ID}/zip" > eligibility.zip
+          mkdir -p artifacts/eligibility
+          unzip -q eligibility.zip -d artifacts/eligibility
+          eligibility_json="$(find artifacts/eligibility -name eligibility.json -print -quit)"
+          eligible_mints="$(find artifacts/eligibility -name eligible_mints.txt -print -quit)"
+          test -s "$eligibility_json"
+          test -f "$eligible_mints"
+          python - "$eligibility_json" "$eligible_mints" <<\x27PY\x27
+          import json, sys
+          report=json.load(open(sys.argv[1], encoding="utf-8"))
+          mints={x.strip() for x in open(sys.argv[2], encoding="utf-8") if x.strip()}
+          assert report.get("schema_version") == "pumpfun-full-eligibility-gate-v1", "wrong eligibility schema"
+          assert len(mints) == report.get("eligible_mints"), "allowlist count does not match eligibility report"
+          assert all(x.get("eligible") == (x.get("mint") in mints) for x in report.get("results", [])), "allowlist/report mismatch"
+          print(f"Verified {len(mints)} fully eligible mints")
+          PY
+          echo "ELIGIBLE_MINTS=$eligible_mints" >> "$GITHUB_ENV"
+
       - name: Build causal paired dataset from raw launch and trade events
         run: |
           set -euo pipefail
@@ -58,7 +85,8 @@ jobs:
           python analysis/run16_combined_family_replay.py \
             --decisions latest-paired-dataset/decision_examples.jsonl \
             --states latest-paired-dataset/chain_states.jsonl \
-            --out latest-combined-family-replay.json
+            --out latest-combined-family-replay.json \\
+            --eligible-mints "$ELIGIBLE_MINTS"
 
       - name: Run entry-quality diagnostics on the same cohort
         run: |
@@ -98,5 +126,6 @@ jobs:
             latest-combined-family-replay.json
             latest-entry-quality-ranking.json
             latest-cohort-manifest.json
+            artifacts/eligibility/
           if-no-files-found: error
           retention-days: 30
