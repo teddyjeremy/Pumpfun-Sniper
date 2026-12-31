@@ -59,7 +59,7 @@ const report = {
   },
   blockers: []
 };
-if (!market.length) report.blockers.push("point_in_time_usd_market_snapshots_missing");
+if (!market.length) report.blockers.push("point_in_time_sol_market_snapshots_missing");
 if (!marketMetrics.length) report.blockers.push("measured_sol_volume_window_metrics_missing");
 if (!snapshots.length) report.blockers.push("raw_account_snapshots_missing");
 if (report.counts.account_snapshots_later_context_slot) report.blockers.push("account_reads_returned_after_decision_slot");
