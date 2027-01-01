@@ -27,6 +27,9 @@ const invalid = tracker.onNotification({ slot: 119, signature: "out-of-order" })
 assert.equal(invalid.status, "unknown_invalid_or_missing_slot_bounds");
 
 tracker.onDisconnect({ lastSlot: 130 });
+tracker.onDisconnect({ lastSlot: 131, code: 1001, reason: "restart before notification" });
+assert.equal(tracker.getPending().last_context_slot_before_disconnect, 130);
+assert.equal(tracker.getPending().additional_disconnects, 1);
 const pending = tracker.onShutdown();
 assert.equal(pending.status, "unknown_no_first_post_reconnect_slot");
 assert.equal(tracker.getPending(), null);
