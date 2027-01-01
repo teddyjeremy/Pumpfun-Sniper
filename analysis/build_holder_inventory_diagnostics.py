@@ -135,11 +135,66 @@ def apply_asof_account_updates(snapshot, updates, decision_at, decision_slot):
     }
 
 
-def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None):
+def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_slot):
+    """Find token-account addresses seen in observed mint transfers after the baseline.
+
+    This is address discovery only. It never changes balances because the
+    transfer tape is not complete and may omit ordinary SPL transfers.
+    """
+    baseline_slot = snapshot.get("rpc_context_slot")
+    baseline_accounts = {
+        row.get("address") for row in snapshot.get("accounts", [])
+        if isinstance(row, dict) and isinstance(row.get("address"), str)
+    }
+    found = {}
+    for row in transfer_events:
+        if row.get("mint") != snapshot.get("mint") or row.get("transaction_status") != "successful":
+            continue
+        received = epoch(row.get("received_at"))
+        slot = row.get("slot")
+        if received is None or received > decision_at:
+            continue
+        if (not isinstance(slot, int) or isinstance(slot, bool)
+                or not isinstance(decision_slot, int) or slot > decision_slot
+                or not isinstance(baseline_slot, int) or slot <= baseline_slot):
+            continue
+        signature = row.get("signature")
+        for field, owner_field, direction in (
+            ("from_token_account", "from_user_account", "source"),
+            ("to_token_account", "to_user_account", "destination"),
+        ):
+            account = row.get(field)
+            if not isinstance(account, str) or not account or account in baseline_accounts:
+                continue
+            item = found.setdefault(account, {
+                "token_account": account, "owner_candidates": set(),
+                "first_seen_slot": slot, "first_seen_signature": signature,
+                "directions": set(), "observed_transfer_rows": 0,
+            })
+            owner = row.get(owner_field)
+            if isinstance(owner, str) and owner:
+                item["owner_candidates"].add(owner)
+            item["first_seen_slot"] = min(item["first_seen_slot"], slot)
+            item["directions"].add(direction)
+            item["observed_transfer_rows"] += 1
+    output = []
+    for account, item in sorted(found.items()):
+        owners = sorted(item.pop("owner_candidates"))
+        output.append({
+            **item,
+            "observed_token_account_authority": owners[0] if len(owners) == 1 else None,
+            "owner_attribution_status": "single_provider_owner_value_observed" if len(owners) == 1 else "unknown_or_conflicting",
+            "directions": sorted(item["directions"]),
+        })
+    return output
+
+
+def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None, holder_transfers=None):
     decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
     launch_by_mint = {x.get("mint"): x for x in (launches or []) if isinstance(x.get("mint"), str)}
     output, rejects = [], defaultdict(int)
     account_updates = account_updates or []
+    holder_transfers = holder_transfers or []
     for snap in snapshots:
         mint = snap.get("mint")
         decision = decision_by_mint.get(mint)
@@ -161,6 +216,7 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None, account_up
         accounts_asof, update_audit = apply_asof_account_updates(
             snap, account_updates, decided, decision_slot
         )
+        transfer_discoveries = discover_transfer_accounts(snap, holder_transfers, decided, decision_slot)
         decoded, malformed = [], 0
         seen = set()
         for account in accounts_asof:
@@ -213,6 +269,8 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None, account_up
             "snapshot_id": snap.get("capture_id"),
             "token_accounts_returned": len(snap.get("accounts", [])),
             **update_audit,
+            "transfer_discovered_token_account_count": len(transfer_discoveries),
+            "transfer_discovered_token_accounts": transfer_discoveries,
             "token_accounts_decoded": len(decoded),
             "malformed_or_duplicate_accounts": malformed,
             "unique_token_account_owners": len(owner_totals),
@@ -246,7 +304,9 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None, account_up
                 "All balance and concentration metrics are lower-bound diagnostics over the returned account rows only.",
                 "RPC getProgramAccounts enumeration has no independent proof here that provider output was not truncated.",
                 "The SPL token-account owner field identifies an authority, not ultimate beneficial ownership; the creator metric is an exact authority match only.",
-                "Only accounts present in the initial inventory can be updated; token accounts created later are not discovered by this subscription set.",
+                "Transfer observations may reveal later-used token-account addresses, but do not prove account creation time or initial balance.",
+                "The transfer tape only includes transactions delivered through the Pump.fun/PumpSwap Parsed Streams subscription; ordinary SPL transfers outside those transactions are absent.",
+                "Transfer-discovered accounts are not added to balance or concentration totals because complete transfer history and account initialization evidence are unavailable.",
                 "The latest received notification is not proof that no intermediate notification or update was missed; stream and account-subscription coverage remain unproven.",
                 "Locked, treasury, vesting, creator, fee-recipient and other non-circulating balances are not classified.",
                 "No distribution PASS, circulating supply or USD market cap is inferred.",
@@ -269,6 +329,7 @@ def main():
     p.add_argument("--events", required=True)
     p.add_argument("--launches")
     p.add_argument("--account-updates")
+    p.add_argument("--holder-transfers")
     p.add_argument("--out", required=True)
     p.add_argument("--audit-out", required=True)
     a = p.parse_args()
@@ -278,6 +339,7 @@ def main():
         read_jsonl(a.snapshots), decisions,
         read_jsonl(a.launches) if a.launches else [],
         read_jsonl(a.account_updates) if a.account_updates else [],
+        read_jsonl(a.holder_transfers) if a.holder_transfers else [],
     )
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     Path(a.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
