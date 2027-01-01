@@ -1,0 +1,236 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const ENDPOINT = "https://mainnet.helius-rpc.com/v1/parsed-events/scan";
+
+export async function scanMintHolderHistory({
+  apiKey, mint, startSlot, endSlot, fetchImpl = fetch,
+  maxPages = 1000, maxScannedTransactions = 10000,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+}) {
+  if (!apiKey) throw new Error("helius_api_key_missing");
+  if (typeof mint !== "string" || !mint) throw new Error("mint_invalid");
+  if (!Number.isSafeInteger(startSlot) || !Number.isSafeInteger(endSlot)
+      || startSlot < 0 || endSlot < startSlot) throw new Error("slot_bounds_invalid");
+  const url = ENDPOINT + "?api-key=" + encodeURIComponent(apiKey);
+  const seenTokens = new Set();
+  const transactions = [];
+  const pages = [];
+  let paginationToken = null;
+  let terminalStop = null;
+  let parserErrors = 0;
+  let localMismatches = 0;
+  let pagesRead = 0;
+  let creditsCharged = 0;
+  do {
+    if (pagesRead >= maxPages) throw new Error("holder_history_page_limit_exceeded");
+    const body = {
+      address: mint,
+      match: { mints: [{ mint }] },
+      slot: { gte: startSlot, lte: endSlot },
+      tokenAccounts: "all",
+      commitment: "confirmed",
+      status: "succeeded",
+      sortOrder: "asc",
+      returnShape: "transactions",
+      limit: 100,
+      budget: { maxScannedTransactions },
+      ...(paginationToken ? { paginationToken } : {}),
+    };
+    let response;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        response = await fetchImpl(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (response.ok) break;
+        const error = new Error("helius_holder_history_http_" + response.status + ":" + (await response.text()).slice(0, 300));
+        if (![429, 500, 502, 503, 504].includes(response.status) || attempt >= 4) throw error;
+      } catch (error) {
+        if (attempt >= 4 || !/429|500|502|503|504/.test(String(error))) throw error;
+      }
+      await sleep(Math.min(500 * (2 ** attempt), 8000));
+    }
+    const payload = await response.json();
+    if (payload?.error) throw new Error("helius_holder_history_rpc_error:" + JSON.stringify(payload.error));
+    const data = payload?.result ?? payload;
+    if (!Array.isArray(data?.data) || !data?.scan || typeof data.scan.stoppedOn !== "string") {
+      throw new Error("helius_holder_history_response_schema_invalid");
+    }
+    pagesRead++;
+    const scanned = data.scan.scannedTransactions;
+    if (Number.isFinite(scanned)) creditsCharged += Number(data.scan.creditsCharged ?? 0);
+    pages.push({
+      page: pagesRead,
+      scanned_transactions: scanned ?? null,
+      matched_transactions: data.scan.matchedTransactions ?? null,
+      scanned_through_slot: data.scan.scannedThrough?.slot ?? null,
+      stopped_on: data.scan.stoppedOn,
+      credits_charged: data.scan.creditsCharged ?? null,
+    });
+    for (const item of data.data) {
+      if (item?.parserStatus !== "OK" || !item?.parsed) {
+        parserErrors++;
+        continue;
+      }
+      const parsed = item.parsed;
+      const signature = item.signature ?? parsed.signature ?? null;
+      const slot = parsed.slot;
+      if (!signature || !Number.isSafeInteger(slot) || slot < startSlot || slot > endSlot) {
+        localMismatches++;
+        continue;
+      }
+      // Keep full parsed transaction evidence. Transfer extraction is separate
+      // and only accepts provider-decoded transfers explicitly tied to this mint.
+      transactions.push({
+        signature, slot,
+        transaction_index: Number.isSafeInteger(parsed.transactionIndex) ? parsed.transactionIndex : null,
+        block_time: parsed.blockTime ?? null,
+        parser_status: item.parserStatus,
+        parsed,
+        source: "helius_parsed_events_scan_mint_token_accounts_all",
+      });
+    }
+    terminalStop = data.scan.stoppedOn;
+    const next = data.paginationToken ?? null;
+    if (next && seenTokens.has(next)) throw new Error("holder_history_repeated_pagination_token");
+    if (next) seenTokens.add(next);
+    paginationToken = next;
+    if (!paginationToken && terminalStop !== "windowEnd") {
+      throw new Error("holder_history_scan_stopped_without_window_end:" + terminalStop);
+    }
+  } while (paginationToken);
+
+  const transferRows = [];
+  const accountCreationRows = [];
+  for (const tx of transactions) {
+    const parsed = tx.parsed;
+    const transfers = Array.isArray(parsed.tokenTransfers) ? parsed.tokenTransfers : [];
+    transfers.forEach((transfer, transferIndex) => {
+      if (transfer?.mint !== mint) return;
+      const from = transfer.fromTokenAccount ?? null;
+      const to = transfer.toTokenAccount ?? null;
+      if (!from && !to) return;
+      transferRows.push({
+        schema_version: "pumpfun-holder-transfer-history-v1",
+        mint, signature: tx.signature, slot: tx.slot,
+        transaction_index: tx.transaction_index,
+        transfer_index: transferIndex,
+        block_time: tx.block_time,
+        from_token_account: from,
+        to_token_account: to,
+        from_user_account: transfer.fromUserAccount ?? null,
+        to_user_account: transfer.toUserAccount ?? null,
+        token_amount: transfer.tokenAmount ?? null,
+        raw_token_amount: transfer.rawTokenAmount ?? null,
+        token_standard: transfer.tokenStandard ?? null,
+        source: tx.source,
+        history_status: "bounded_scan_row",
+      });
+    });
+    // Preserve account-creation instructions for subsequent schema-aware
+    // decoding; do not guess account/owner positions from generic account arrays.
+    for (const ix of parsed.instructions ?? []) {
+      const name = String(ix?.instructionName ?? "").toLowerCase();
+      if (!/(initialize_account|create_associated_token_account)/.test(name)) continue;
+      accountCreationRows.push({
+        mint, signature: tx.signature, slot: tx.slot,
+        transaction_index: tx.transaction_index,
+        instruction_index: ix.instructionIndex ?? null,
+        inner_instruction_index: ix.innerInstructionIndex ?? null,
+        program_id: ix.programId ?? null,
+        instruction_name: ix.instructionName,
+        accounts: ix.accounts ?? null,
+        decoded: ix.decoded ?? null,
+        source: tx.source,
+        account_owner_decoding_status: "not_decoded_by_this_adapter",
+      });
+    }
+  }
+  const complete = terminalStop === "windowEnd" && parserErrors === 0 && localMismatches === 0;
+  return {
+    schema_version: "helius-mint-holder-history-scan-v1",
+    mint, start_slot: startSlot, end_slot: endSlot,
+    pages: pagesRead, terminal_stop: terminalStop,
+    parser_errors: parserErrors, local_filter_mismatches: localMismatches,
+    scanned_transactions: pages.reduce((n, p) => n + (Number(p.scanned_transactions) || 0), 0),
+    matched_transactions: transactions.length,
+    credits_charged: creditsCharged,
+    history_scan_status: complete ? "bounded_history_exhausted_no_parser_errors" : "unknown",
+    history_scan_complete: complete,
+    token_accounts_filter: "all",
+    transactions, transfer_rows: transferRows,
+    account_creation_instruction_rows: accountCreationRows,
+    limitations: [
+      "A bounded scan only proves the provider exhausted this mint-address history within the supplied slot range; it does not prove correct provider parsing or chain-wide archive completeness.",
+      "Only provider-decoded tokenTransfers explicitly carrying this mint are normalized as transfers.",
+      "Account initialization instructions are preserved but not decoded into token-account/authority pairs by this adapter.",
+      "No balances are replayed; missing account creation, closure, transfer, or ownership evidence prevents a complete holder ledger.",
+      "Same-slot transaction ordering is retained only when transactionIndex is present; instruction ordering is not inferred from transfer array index.",
+    ],
+  };
+}
+
+function readJsonl(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
+}
+function writeJsonl(file, rows) {
+  fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : ""));
+}
+
+async function main() {
+  const [dir] = process.argv.slice(2);
+  if (!dir) throw new Error("usage: node analysis/holder-history-scan.mjs <data-directory>");
+  const launches = readJsonl(path.join(dir, "launches.jsonl"));
+  const events = readJsonl(path.join(dir, "events.jsonl"));
+  const snapshots = readJsonl(path.join(dir, "holder_snapshots.jsonl"));
+  const decisions = events.filter(row => row.type === "launch_filter_decision");
+  const keys = [process.env.HELIUS_API_KEY, process.env.HELIUS_API_KEY_2, process.env.HELIUS_API_KEY_3].filter(Boolean);
+  if (!keys.length) throw new Error("helius_api_key_missing");
+  const launchByMint = new Map(launches.map(row => [row.mint, row]));
+  const snapshotByMint = new Map(snapshots.map(row => [row.mint, row]));
+  const decisionByMint = new Map(decisions.map(row => [row.mint, row]));
+  const audits = [], transfers = [], creations = [], transactions = [];
+  let keyIndex = 0;
+  for (const [mint, launch] of launchByMint) {
+    const snapshot = snapshotByMint.get(mint);
+    const decision = decisionByMint.get(mint);
+    const baselineSlot = snapshot?.rpc_context_slot;
+    const decisionSlot = decision?.decision_slot;
+    if (!Number.isSafeInteger(baselineSlot) || !Number.isSafeInteger(decisionSlot)
+        || decisionSlot <= baselineSlot) {
+      audits.push({ mint, history_scan_status: "unknown", reason: "missing_or_empty_comparable_post_snapshot_slot_range",
+        baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null });
+      continue;
+    }
+    const result = await scanMintHolderHistory({
+      apiKey: keys[keyIndex++ % keys.length], mint,
+      startSlot: baselineSlot + 1, endSlot: decisionSlot,
+    });
+    const { transactions: txRows, transfer_rows: transferRows, account_creation_instruction_rows: creationRows, ...audit } = result;
+    audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
+      baseline_context_slot: baselineSlot, decision_slot: decisionSlot });
+    transactions.push(...txRows);
+    transfers.push(...transferRows);
+    creations.push(...creationRows);
+  }
+  writeJsonl(path.join(dir, "holder_history_scan_audit.jsonl"), audits);
+  writeJsonl(path.join(dir, "holder_history_transactions.jsonl"), transactions);
+  writeJsonl(path.join(dir, "holder_history_transfers.jsonl"), transfers);
+  writeJsonl(path.join(dir, "holder_history_account_creation_instructions.jsonl"), creations);
+  console.log(JSON.stringify({
+    mints: audits.length,
+    bounded_history_exhausted: audits.filter(x => x.history_scan_complete).length,
+    unknown: audits.filter(x => !x.history_scan_complete).length,
+    transfer_rows: transfers.length,
+    account_creation_instruction_rows: creations.length,
+    status: "diagnostic_only_no_balance_replay",
+  }, null, 2));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(error => { console.error(error); process.exitCode = 1; });
+}
