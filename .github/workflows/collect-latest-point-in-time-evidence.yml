@@ -214,6 +214,16 @@ jobs:
             node analysis/holder-history-scan.mjs "$dir"
           done
 
+      - name: Decode IDL-named post-snapshot token-account initialization evidence
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/holder_history_account_creation_instructions.jsonl" ] || continue
+            node analysis/decode-holder-account-initializations.mjs "$dir"
+          done
+
       - name: Decode point-in-time token holder inventory diagnostics
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: |
