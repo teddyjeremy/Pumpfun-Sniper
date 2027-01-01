@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { decodeAccountInitializationInstruction, decodeRows } from "./decode_holder_account_initializations.mjs";
+import { decodeAccountInitializationInstruction, decodeRows } from "./decode-holder-account-initializations.mjs";
 
 const token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const base = {
