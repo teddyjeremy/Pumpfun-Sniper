@@ -452,6 +452,18 @@ function recordNotification(message) {
         requestedAt: holderRequestedAt,
         apiKeys
       }).then(snapshot => {
+        // Subscribe to every account returned by the launch-time inventory so
+        // later balance changes are retained. This does not cover token
+        // accounts created after the inventory or prove gap-free delivery.
+        for (const account of snapshot.accounts ?? []) {
+          if (account?.address) accountUpdateManager?.trackAccount({
+            account: account.address,
+            mint: launchState.mint,
+            role: "holder_token_account",
+            sourceSignature: launchState.launchSignature,
+            sourceSlot: launchState.launchSlot
+          });
+        }
         writeJsonl(streams.holderSnapshots, {
           ...snapshot,
           capture_basis: "launch_detection_pre_decision_diagnostic",
