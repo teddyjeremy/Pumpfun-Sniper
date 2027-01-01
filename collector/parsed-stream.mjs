@@ -749,12 +749,14 @@ function recordNotification(message) {
   // accounts created after the initial inventory. It remains a partial tape:
   // Parsed Streams is subscribed to Pump.fun/PumpSwap, not every SPL transfer.
   if (!failed && tokenTransfers.length) {
-    for (const state of launchStates.values()) {
-      if (state.mayhemMode !== false) continue;
+    const transferMints = new Set(tokenTransfers.map(item => item?.mint).filter(Boolean));
+    for (const mint of transferMints) {
+      const state = launchStates.get(mint);
+      if (!state || state.mayhemMode !== false) continue;
       const elapsed = Date.parse(receivedAt) - state.startedAt;
       if (!withinLaunchCaptureWindow(elapsed, tradeEventCaptureMs)) continue;
       const rows = holderTransferEvents({
-        mint: state.mint, transfers: tokenTransfers, signature: tx.signature,
+        mint, transfers: tokenTransfers, signature: tx.signature,
         slot: Number.isInteger(slot) ? slot : null,
         transactionIndex: txMetadata?.transaction_index ?? null,
         receivedAt, blockTime: tx.blockTime ?? null,
