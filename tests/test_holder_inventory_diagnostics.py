@@ -147,6 +147,43 @@ class HolderInventoryTests(unittest.TestCase):
         self.assertEqual(row["inventory_completeness"], "unknown")
         self.assertEqual(row["circulating_supply_status"], "unknown")
 
+    def test_discovers_complete_historical_scan_transfer_without_counting_balance(self):
+        historical = [{
+            "mint": MINT, "signature": "HistoricalTransfer", "slot": 101,
+            "block_time": 1798761601,
+            "from_token_account": snapshot()["accounts"][0]["address"],
+            "to_token_account": "HistoricalBuyerAta",
+            "from_user_account": "CurveAuthority", "to_user_account": OWNER_B,
+            "source": "helius_parsed_events_scan_mint_token_accounts_all",
+            "history_scan_complete": True,
+        }]
+        rows, _ = build_holder_inventory_audit(
+            [snapshot()], [decision(at="2027-01-01T00:00:02Z", slot=102)],
+            [], [], [], historical
+        )
+        discovered = rows[0]["transfer_discovered_token_accounts"]
+        self.assertEqual(len(discovered), 1)
+        self.assertEqual(discovered[0]["token_account"], "HistoricalBuyerAta")
+        self.assertEqual(discovered[0]["historical_scan_rows"], 1)
+        self.assertEqual(rows[0]["observed_total_token_balance_raw"], "1000")
+        self.assertEqual(rows[0]["inventory_completeness"], "unknown")
+
+    def test_historical_transfer_scan_excludes_same_decision_slot_and_incomplete_scan(self):
+        base = {
+            "mint": MINT, "signature": "Historical", "block_time": 1798761601,
+            "from_token_account": "SourceAta", "to_token_account": "NewAta",
+            "to_user_account": OWNER_B,
+            "source": "helius_parsed_events_scan_mint_token_accounts_all",
+        }
+        rows, _ = build_holder_inventory_audit(
+            [snapshot()], [decision(at="2027-01-01T00:00:02Z", slot=102)],
+            [], [], [], [
+                {**base, "slot": 102, "history_scan_complete": True},
+                {**base, "signature": "Incomplete", "slot": 101, "history_scan_complete": False},
+            ]
+        )
+        self.assertEqual(rows[0]["transfer_discovered_token_account_count"], 0)
+
     def test_transfer_discovery_excludes_future_and_baseline_slot_events(self):
         transfer_events = [
             {"mint": MINT, "signature": "Future", "slot": 102,
