@@ -84,6 +84,16 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
             if not isinstance(decision_slot, int) or decision_slot < 0:
                 reasons.append("actual_decision_slot_missing")
 
+        stream_coverage = (d or {}).get("stream_coverage_status")
+        if stream_coverage == "pass":
+            stream_coverage_status = "PASS"
+        elif stream_coverage == "fail":
+            stream_coverage_status = "FAIL"
+            reasons.append("stream_coverage_gap_or_provider_failure")
+        else:
+            stream_coverage_status = "UNKNOWN"
+            reasons.append("stream_gap_free_coverage_not_proven")
+
         # The entry boundary is the recorded strategy decision, never the first
         # later trade in the archive. Require a launch block-time anchor and
         # the decision timestamp; notification receipt alone is not chain age.
@@ -246,6 +256,7 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
             "mayhem_mode": "PASS" if launch.get("mayhem_mode") is False else ("FAIL" if launch.get("mayhem_mode") is True else "UNKNOWN"),
             "first_stage_filter": status_for("first_2s_filter"),
             "decision_boundary": "PASS" if decision_at is not None and isinstance(decision_slot, int) else "UNKNOWN",
+            "stream_coverage": stream_coverage_status,
             "launch_age": status_for("launch_age_"),
             "market_cap_and_rolling_volume": market_status,
             "security": status_for("security_"),
@@ -267,7 +278,7 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
         "schema_version": "pumpfun-full-eligibility-gate-v2",
         "policy": policy,
         "age_basis": "launch block_time to recorded strategy decision_at; notification receipt is not accepted as chain launch time",
-        "evidence_selection": "latest per-mint market/security evidence with observed_at <= decision_at and observed_slot <= decision_slot",
+        "evidence_selection": "latest per-mint evidence with observed_at <= decision_at and observed_slot <= decision_slot; stream completeness must be independently proven",
         "launches_evaluated": len(results),
         "eligible_mints": sum(row["eligible"] for row in results),
         "blocked_mints": sum(not row["eligible"] for row in results),
