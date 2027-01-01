@@ -96,6 +96,22 @@ export function createAccountUpdateSubscriptionManager({
   }
 
   function onSocketClose() {
+    const closedAt = now();
+    const affected = new Map();
+    for (const meta of active.values()) affected.set(meta.account, meta);
+    for (const meta of pending.values()) affected.set(meta.account, meta);
+    for (const meta of affected.values()) {
+      increment("account_subscription_coverage_gaps");
+      emit("account_subscription_coverage_gap", {
+        account: meta.account,
+        associations: meta.associations,
+        acknowledged_at: meta.acknowledgedAt ?? null,
+        last_context_slot: meta.lastContextSlot ?? null,
+        last_received_at: meta.lastReceivedAt ?? null,
+        disconnected_at: closedAt,
+        reason: "websocket_closed_account_notification_continuity_unproven"
+      });
+    }
     socketOpen = false;
     parsedSubscriptionActive = false;
     pending.clear();
@@ -114,7 +130,9 @@ export function createAccountUpdateSubscriptionManager({
           error: message.error ?? "Missing account subscription id"
         });
       } else {
-        active.set(String(message.result), meta);
+        active.set(String(message.result), {
+          ...meta, acknowledgedAt: now(), lastContextSlot: null, lastReceivedAt: null
+        });
         stats.account_subscriptions_active = active.size;
         increment("account_subscriptions_acknowledged");
         emit("account_subscription_ack", {
@@ -139,6 +157,8 @@ export function createAccountUpdateSubscriptionManager({
     const value = result?.value ?? null;
     const data = Array.isArray(value?.data) ? value.data : [];
     increment("account_updates_received");
+    meta.lastContextSlot = Number.isInteger(contextSlot) ? contextSlot : meta.lastContextSlot;
+    meta.lastReceivedAt = now();
     for (const association of meta.associations) {
       writeAccountUpdate({
         schema_version: "pumpfun-live-account-update-v1",
