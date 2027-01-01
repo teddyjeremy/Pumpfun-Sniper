@@ -43,8 +43,7 @@ export function decodeTokenTransferInstruction({ mint, signature, slot, transact
     mint_binding: name === "transfer_checked" ? "explicit_instruction_mint" : "requires_account_initialization_or_baseline_binding",
     ordering_usable: Number.isSafeInteger(slot) && Number.isSafeInteger(transaction_index)
       && Number.isSafeInteger(instruction.instructionIndex)
-      && (instruction.innerInstructionIndex === undefined || instruction.innerInstructionIndex === null
-        || Number.isSafeInteger(instruction.innerInstructionIndex)),
+      && (instruction.innerInstructionIndex === null || Number.isSafeInteger(instruction.innerInstructionIndex)),
     source_evidence: "helius_parsed_events_scan_decoded_token_instruction",
   };
 }
