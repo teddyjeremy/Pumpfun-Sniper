@@ -72,10 +72,72 @@ def decode_inventory_account(row):
     }
 
 
-def build_holder_inventory_audit(snapshots, decisions, launches=None):
+def apply_asof_account_updates(snapshot, updates, decision_at, decision_slot):
+    """Apply the latest observed account notification before the decision boundary.
+
+    This only updates accounts discovered in the initial inventory. It cannot
+    discover later-created token accounts or prove notification completeness.
+    """
+    by_account = defaultdict(list)
+    for row in updates:
+        if row.get("mint") != snapshot.get("mint") or row.get("role") != "holder_token_account":
+            continue
+        account = row.get("account")
+        received = epoch(row.get("received_at"))
+        slot = row.get("context_slot", row.get("slot"))
+        if not isinstance(account, str) or received is None or received > decision_at:
+            continue
+        if not isinstance(slot, int) or isinstance(slot, bool) or slot > decision_slot:
+            continue
+        by_account[account].append(row)
+
+    accounts = {x.get("address"): dict(x) for x in snapshot.get("accounts", [])
+                if isinstance(x, dict) and isinstance(x.get("address"), str)}
+    applied, ambiguous, missing = 0, 0, 0
+    for address, rows in by_account.items():
+        rows.sort(key=lambda x: (x.get("context_slot", x.get("slot")), epoch(x.get("received_at"))))
+        latest_slot = rows[-1].get("context_slot", rows[-1].get("slot"))
+        same_slot = [x for x in rows if x.get("context_slot", x.get("slot")) == latest_slot]
+        fingerprints = {
+            json.dumps(x.get("value"), sort_keys=True, separators=(",", ":"))
+            for x in same_slot
+        }
+        if len(fingerprints) > 1:
+            ambiguous += 1
+            continue
+        update = same_slot[-1]
+        value = update.get("value")
+        if update.get("status") != "present" or not isinstance(value, dict):
+            missing += 1
+            continue
+        data = value.get("data_base64")
+        if not isinstance(data, str):
+            ambiguous += 1
+            continue
+        accounts[address] = {
+            "address": address,
+            "token_program": "token-2022" if value.get("owner") == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" else "spl_token",
+            "account_program_owner": value.get("owner"),
+            "lamports": value.get("lamports"),
+            "data_base64": data,
+            "data_length": len(base64.b64decode(data)),
+            "update_context_slot": latest_slot,
+            "update_received_at": update.get("received_at"),
+        }
+        applied += 1
+    return list(accounts.values()), {
+        "account_updates_applied": applied,
+        "account_updates_ambiguous": ambiguous,
+        "account_updates_missing_or_closed": missing,
+        "accounts_with_updates": len(by_account),
+    }
+
+
+def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None):
     decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
     launch_by_mint = {x.get("mint"): x for x in (launches or []) if isinstance(x.get("mint"), str)}
     output, rejects = [], defaultdict(int)
+    account_updates = account_updates or []
     for snap in snapshots:
         mint = snap.get("mint")
         decision = decision_by_mint.get(mint)
@@ -94,9 +156,12 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None):
         if snap.get("context_slots_match") is not True or snap.get("status") != "captured_diagnostic":
             rejects["program_snapshots_not_comparable"] += 1
             continue
+        accounts_asof, update_audit = apply_asof_account_updates(
+            snap, account_updates, decided, decision_slot
+        )
         decoded, malformed = [], 0
         seen = set()
-        for account in snap.get("accounts", []):
+        for account in accounts_asof:
             if not isinstance(account, dict):
                 malformed += 1
                 continue
@@ -145,6 +210,7 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None):
             "decision_slot": decision_slot,
             "snapshot_id": snap.get("capture_id"),
             "token_accounts_returned": len(snap.get("accounts", [])),
+            **update_audit,
             "token_accounts_decoded": len(decoded),
             "malformed_or_duplicate_accounts": malformed,
             "unique_token_account_owners": len(owner_totals),
@@ -178,7 +244,8 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None):
                 "All balance and concentration metrics are lower-bound diagnostics over the returned account rows only.",
                 "RPC getProgramAccounts enumeration has no independent proof here that provider output was not truncated.",
                 "The SPL token-account owner field identifies an authority, not ultimate beneficial ownership; the creator metric is an exact authority match only.",
-                "A launch-time inventory is not a decision-time inventory unless all intervening account creations and updates are completely reconstructed.",
+                "Only accounts present in the initial inventory can be updated; token accounts created later are not discovered by this subscription set.",
+                "The latest received notification is not proof that no intermediate notification or update was missed; stream and account-subscription coverage remain unproven.",
                 "Locked, treasury, vesting, creator, fee-recipient and other non-circulating balances are not classified.",
                 "No distribution PASS, circulating supply or USD market cap is inferred.",
             ],
@@ -199,13 +266,16 @@ def main():
     p.add_argument("--snapshots", required=True)
     p.add_argument("--events", required=True)
     p.add_argument("--launches")
+    p.add_argument("--account-updates")
     p.add_argument("--out", required=True)
     p.add_argument("--audit-out", required=True)
     a = p.parse_args()
     events = read_jsonl(a.events)
     decisions = [x for x in events if x.get("type") == "launch_filter_decision"]
     rows, audit = build_holder_inventory_audit(
-        read_jsonl(a.snapshots), decisions, read_jsonl(a.launches) if a.launches else []
+        read_jsonl(a.snapshots), decisions,
+        read_jsonl(a.launches) if a.launches else [],
+        read_jsonl(a.account_updates) if a.account_updates else [],
     )
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     Path(a.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
