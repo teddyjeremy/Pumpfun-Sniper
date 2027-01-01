@@ -116,3 +116,10 @@ The workflow supplies the collected curve snapshots and generated security evide
 A policy file, `strategy/full-eligibility-policy-v1.json`, sets the requested $5,000–$10,000 market-cap band and 300-second age limit. The 30-second USD volume minimum is intentionally null pending evidence-based calibration, so the market gate cannot pass merely because a native-SOL volume figure exists.
 
 The collection workflow is not automatically dispatched by this code change. A deliberate `workflow_dispatch` is required to collect fresh live evidence.
+
+## 8. Final validation after expanded gate changes
+
+- Expanded full eligibility gate tests, including missing route, missing execution quote, unknown creator distribution, future quote exclusion, and verified non-curve route rejection: [Run 53158202671](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53158202671) — successful.
+- Collector validation after the final gate and route-classification changes: [Run 53158202689](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53158202689) — successful.
+
+The full eligibility gate and collector syntax/test workflows are green. This does not mean a live collection has been performed with the new pipeline or that any mint currently qualifies.
