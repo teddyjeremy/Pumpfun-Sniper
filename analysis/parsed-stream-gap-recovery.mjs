@@ -15,7 +15,7 @@ export const INSTRUCTIONS = {
     "migrate_bonding_curve_creator",
   ],
   [PROGRAMS.pumpswap]: [
-    "multi_hop_curve_swap", "create_pool", "deposit", "withdraw",
+    "buy", "sell", "multi_hop_curve_swap", "create_pool", "deposit", "withdraw",
   ],
 };
 const ENDPOINT = "https://mainnet.helius-rpc.com/v1/parsed-events/scan";
@@ -224,6 +224,7 @@ export async function recoverGapRanges({
         const prior = recovered.get(item.signature);
         if (prior) {
           prior.matched_programs = [...new Set([...(prior.matched_programs ?? [prior.matched_program]), programId])];
+          prior.gap_ids = [...new Set([...(prior.gap_ids ?? []), gap.gap_id])];
         } else {
           recovered.set(item.signature, {
             ...item,
@@ -245,7 +246,7 @@ export async function recoverGapRanges({
   const complete = ledger.every(row => row.complete);
   return {
     schema_version: "helius-parsed-stream-gap-recovery-v1",
-    recovery_status: complete ? "pass" : "unknown",
+    recovery_status: gaps.length === 0 ? "not_required" : complete ? "pass" : "unknown",
     stream_coverage_status: "unknown",
     stream_coverage_reason: "gap recovery does not independently prove complete provider delivery outside the measured disconnect intervals",
     gaps_processed: ledger.length,
@@ -286,7 +287,9 @@ async function main() {
     apiKeys: parseKeys(process.env), gaps: ranges, liveSignatures,
   });
   result.unresolved_gap_records = unresolved;
-  result.recovery_status = unresolved.length || result.recovery_status !== "pass" ? "unknown" : "pass";
+  result.recovery_status = unresolved.length ? "unknown"
+    : result.recovery_status === "not_required" ? "not_required"
+    : result.recovery_status === "pass" ? "pass" : "unknown";
   result.finished_at = new Date().toISOString();
   fs.writeFileSync(path.join(sessionDir, "recovered_parsed_transactions.jsonl"),
     result.recovered_transactions.map(row => JSON.stringify(row)).join("\n") + (result.recovered_transactions.length ? "\n" : ""));
@@ -304,8 +307,19 @@ async function main() {
   }, null, 2));
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (process.argv[1] && import.meta.url === new URL("file://" + path.resolve(process.argv[1])).href) {
   main().catch(error => {
+    const sessionDir = process.argv[2];
+    if (sessionDir) {
+      fs.mkdirSync(sessionDir, { recursive: true });
+      fs.writeFileSync(path.join(sessionDir, "gap_recovery_ledger.json"), JSON.stringify({
+        schema_version: "helius-parsed-stream-gap-recovery-v1",
+        recovery_status: "unknown",
+        stream_coverage_status: "unknown",
+        error: String(error?.message ?? error),
+        finished_at: new Date().toISOString(),
+      }, null, 2) + "\\n");
+    }
     console.error("Parsed Streams gap recovery failed:", error);
     process.exitCode = 1;
   });
