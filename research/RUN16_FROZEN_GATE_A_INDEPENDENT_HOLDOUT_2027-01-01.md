@@ -127,3 +127,17 @@ Before considering deployment, address the following evidence gaps:
 - Manifest: `results/holdout-manifest.json`
 
 All outputs are research-only. No live signing or trading was performed.
+
+## Exit-trigger-to-fill failure diagnostic
+
+The adaptive execution-grid trade records expose why the protective boundary is not a guaranteed maximum loss:
+
+| Example | Trigger mark net | Realised exit net | Adverse trigger-to-fill gap |
+|---|---:|---:|---:|
+| Worst adaptive trade | -8.92% | -49.77% | 40.85 percentage points |
+| Another severe loss after a profitable peak | +22.50% | -21.25% | 43.75 percentage points |
+| Weak-tier loss after a large peak | -16.73% | -20.97% | 4.24 percentage points |
+
+The first case triggered near the nominal -8% protective level, but the next observed fill state was roughly 40.85 percentage points worse. The second case had a strong positive trigger mark before the delayed exit fill crossed into a loss. These are modelled reserve-chain transitions, not proof of a real transaction's attainable fill, but they show that a one-event exit delay can overwhelm the controller boundary.
+
+This is a structural execution risk, not something that can be fixed by merely changing the displayed stop percentage. The next execution work must test faster/earlier sell submission, multiple exit-latency states, and conservative adverse-move assumptions while keeping decision marks separate from realised fills. Do not tune the Run16 policy on these diagnostics; use them to define the next experiment and reserve a fresh holdout for any changed policy.
