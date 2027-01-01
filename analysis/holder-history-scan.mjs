@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ENDPOINT = "https://mainnet.helius-rpc.com/v1/parsed-events/scan";
+const TOKEN_PROGRAMS = new Set([
+  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+]);
+const ASSOCIATED_TOKEN_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 
 export async function scanMintHolderHistory({
   apiKey, mint, startSlot, endSlot, fetchImpl = fetch,
@@ -134,7 +139,12 @@ export async function scanMintHolderHistory({
     // decoding; do not guess account/owner positions from generic account arrays.
     for (const ix of parsed.instructions ?? []) {
       const name = String(ix?.instructionName ?? "").toLowerCase();
-      if (!/(initialize_account|create_associated_token_account)/.test(name)) continue;
+      const tokenInitialize = TOKEN_PROGRAMS.has(ix?.programId)
+        && ["initialize_account", "initialize_account2", "initialize_account3"].includes(name);
+      const associatedCreate = (ix?.programId === ASSOCIATED_TOKEN_PROGRAM
+        && ["create", "create_idempotent"].includes(name))
+        || /create_associated_token_account/.test(name);
+      if (!tokenInitialize && !associatedCreate) continue;
       accountCreationRows.push({
         mint, signature: tx.signature, slot: tx.slot,
         transaction_index: tx.transaction_index,
