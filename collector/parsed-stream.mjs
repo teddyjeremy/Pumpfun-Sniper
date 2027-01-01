@@ -57,7 +57,24 @@ function evaluateLaunch(state) {
   stats.launches_evaluated = filterStats.launches_evaluated;
   stats.launches_passed = filterStats.launches_passed;
   stats.launches_rejected = filterStats.launches_rejected;
-  writeJsonl(streams.events, { type: "launch_filter_decision", mint: state.mint, decision_elapsed_ms: rule.decision_time_ms, successful_buy_transactions_2s: state.buyTransactions, distinct_buyers_2s: state.buyers.size, successful_sell_transactions_2s: state.sellTransactions, passed: state.passed, filter_version: collectionFilter.strategy_id });
+  state.decisionAt = now();
+  state.decisionSlot = Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : null;
+  writeJsonl(streams.events, {
+    type: "launch_filter_decision",
+    mint: state.mint,
+    launch_signature: state.launchSignature,
+    launch_slot: state.launchSlot,
+    launch_notification_received_at: new Date(state.startedAt).toISOString(),
+    decision_at: state.decisionAt,
+    decision_slot: state.decisionSlot,
+    decision_slot_basis: "last_delivered_parsed_stream_slot_at_local_decision_boundary",
+    decision_elapsed_ms: rule.decision_time_ms,
+    successful_buy_transactions_2s: state.buyTransactions,
+    distinct_buyers_2s: state.buyers.size,
+    successful_sell_transactions_2s: state.sellTransactions,
+    passed: state.passed,
+    filter_version: collectionFilter.strategy_id
+  });
   if (state.passed) {
     for (const [account, role] of [
       [state.mint, "mint"],
@@ -79,14 +96,16 @@ function evaluateLaunch(state) {
       snapshotKind: "post_first_stage_launch",
       signature: state.launchSignature,
       launchSlot: state.launchSlot,
-      decisionSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : null,
-      minimumContextSlot: Number.isInteger(lastDeliveredSlot) ? lastDeliveredSlot : state.launchSlot,
+      decisionSlot: state.decisionSlot,
+      minimumContextSlot: Number.isInteger(state.decisionSlot) ? state.decisionSlot : state.launchSlot,
       observedAt: now(),
       apiKeys
     }).then(snapshot => writeJsonl(streams.accountSnapshots, {
       ...snapshot,
       first_stage_filter: { passed: true, filter_version: collectionFilter.strategy_id },
-      decision_elapsed_ms: rule.decision_time_ms
+      decision_elapsed_ms: rule.decision_time_ms,
+      decision_at: state.decisionAt,
+      decision_slot: state.decisionSlot
     })).catch(error => writeJsonl(streams.accountSnapshots, {
       schema_version: "pumpfun-raw-account-state-snapshot-v1",
       mint: state.mint,
