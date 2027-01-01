@@ -11,6 +11,7 @@ import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-
 import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
 import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
 import { createPythSolUsdPoller } from "./pyth-sol-usd.mjs";
+import { createStreamGapTracker } from "./stream-gap-tracker.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -113,6 +114,10 @@ const streams = {
   sdkQuotes: fs.createWriteStream(path.join(outputDir, "sdk_quote_observations.jsonl"), { flags: "a" }),
   solUsd: fs.createWriteStream(path.join(outputDir, "sol_usd_observations.jsonl"), { flags: "a" })
 };
+const streamGapTracker = createStreamGapTracker({
+  writeEvent: row => writeJsonl(streams.events, row),
+  now
+});
 const pythSolUsdPoller = createPythSolUsdPoller({
   feedId: process.env.PYTH_SOL_USD_FEED_ID,
   apiKey: process.env.PYTH_API_KEY,
@@ -186,6 +191,7 @@ let watchdogTimer = null;
 let ackTimer = null;
 let lastNotificationMs = Date.now();
 let lastDeliveredSlot = null;
+let lastNotificationSlot = null;
 accountUpdateManager = createAccountUpdateSubscriptionManager({
   send: payload => {
     if (!accountSocket || accountSocket.readyState !== WebSocket.OPEN) {
@@ -294,6 +300,12 @@ function recordNotification(message) {
     return;
   }
   const receivedAt = now();
+  const notificationSlot = tx.slot ?? result.context?.slot ?? null;
+  if (Number.isInteger(notificationSlot)) {
+    lastNotificationSlot = notificationSlot;
+    streamGapTracker.onNotification({ slot: notificationSlot, signature: tx.signature });
+    lastDeliveredSlot = Math.max(lastDeliveredSlot ?? 0, notificationSlot);
+  }
   stats.notifications_received += 1;
   stats.last_notification_at = receivedAt;
   lastNotificationMs = Date.now();
@@ -981,7 +993,12 @@ function connect() {
       reconnectAttempt += 1;
       const delay = usageCapReached ? 1000 : Math.min(1000 * (2 ** Math.min(reconnectAttempt - 1, 5)), 30000);
       stats.reconnects += 1;
-      writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay, last_delivered_slot: lastDeliveredSlot, connection_duration_ms: connectionDurationMs });
+      streamGapTracker.onDisconnect({
+        lastSlot: lastNotificationSlot,
+        code: event.code,
+        reason: event.reason ?? ""
+      });
+      writeJsonl(streams.events, { type: "reconnect_scheduled", at: now(), attempt: reconnectAttempt, delay_ms: delay, last_delivered_slot: lastDeliveredSlot, last_notification_slot: lastNotificationSlot, connection_duration_ms: connectionDurationMs });
       reconnectTimer = setTimeout(connect, delay);
     }
   });
@@ -996,6 +1013,8 @@ function writeStatus(phase) {
     tail_deadline_at: tailDeadline.toISOString(),
     latest_launch_capture_deadline_at: latestLaunchCaptureDeadlineMs ? new Date(latestLaunchCaptureDeadlineMs).toISOString() : null,
     last_delivered_slot: lastDeliveredSlot,
+    last_notification_slot: lastNotificationSlot,
+    pending_stream_gap: streamGapTracker.getPending(),
     notification_silence_seconds: Math.round((Date.now() - lastNotificationMs) / 1000),
     subscription_id: subscriptionId,
     helius_api_key_count: apiKeys.length,
@@ -1025,6 +1044,7 @@ async function shutdown(reason) {
   clearInterval(statusTimer);
   accountUpdateManager?.onSocketClose();
   pythSolUsdPoller.stop();
+  streamGapTracker.onShutdown();
   writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
   try { socket?.close(); } catch {}
   try { accountSocket?.close(); } catch {}
