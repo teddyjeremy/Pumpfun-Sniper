@@ -5,6 +5,8 @@ on:
     paths:
       - "analysis/full_eligibility_gate.py"
       - "tests/test_full_eligibility_gate.py"
+      - "strategy/full-eligibility-policy-v1.json"
+      - ".github/workflows/collect-latest-point-in-time-evidence.yml"
       - ".github/workflows/validate-full-eligibility-gate.yml"
   workflow_dispatch:
 
