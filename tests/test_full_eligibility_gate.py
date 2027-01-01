@@ -47,6 +47,7 @@ class EligibilityGateTests(unittest.TestCase):
                "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         out=self.run_gate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],1)
+        self.assertTrue(all(value == "PASS" for value in out["results"][0]["gate_status"].values()))
 
     def test_missing_first_stage_decision_blocks(self):
         market, security = self.evidence()
@@ -132,6 +133,17 @@ class EligibilityGateTests(unittest.TestCase):
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("normal_curve_route_point_in_time_evidence_missing",out["results"][0]["reasons"])
         self.assertEqual(out["results"][0]["gate_status"]["normal_pumpfun_curve_route"],"UNKNOWN")
+
+    def test_unknown_creator_distribution_blocks(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100}
+        creator=[{"mint":self.launch()["mint"],"observed_at":"2026-01-01T00:00:01Z",
+                  "observed_slot":100,"distribution_status":"unknown"}]
+        out=self.run_gate([self.launch()],[event],[],[market],[security],self.policy(),creator_rows=creator)
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertEqual(out["results"][0]["gate_status"]["creator_distribution"],"UNKNOWN")
+        self.assertIn("creator_distribution_evidence_unknown",out["results"][0]["reasons"])
 
     def test_missing_exact_size_quotes_blocks(self):
         market, security = self.evidence()
