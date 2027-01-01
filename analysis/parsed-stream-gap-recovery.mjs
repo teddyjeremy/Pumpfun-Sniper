@@ -177,8 +177,10 @@ export async function scanGapProgram({
     }
   } while (paginationToken);
 
+  // windowEnd is the provider's terminal proof that the bounded address history
+  // was exhausted. scannedThrough may legitimately be below end_slot when the
+  // address had no later transactions (or no transactions in this interval).
   const complete = terminalStop === "windowEnd"
-    && scannedThroughSlot !== null && scannedThroughSlot >= gap.end_slot
     && parserErrors === 0 && localFilterMismatches === 0;
   return {
     program_id: programId,
