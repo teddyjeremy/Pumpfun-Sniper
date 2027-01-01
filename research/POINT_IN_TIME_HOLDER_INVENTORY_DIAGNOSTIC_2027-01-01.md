@@ -12,7 +12,9 @@ Add a raw token-account inventory observation to the Parsed Streams collector so
 - The collector records the returned context slot for each token program, each token-account address, account program owner, lamports, raw base64 account bytes, byte length and SHA-256.
 - The two program scans run concurrently. Their context slots must match before the snapshot can be considered comparable. If they differ, the diagnostic is retained but not decoded as one coherent inventory.
 - Added `holder_snapshots.jsonl` to the Parsed Streams output.
-- The collector also subscribes to each token account discovered in the launch-time inventory and writes subsequent account notifications to the existing `account_updates.jsonl` stream. This improves observation of later changes to those accounts, but it does not discover token accounts created after the inventory and does not prove gap-free account notifications.
+- The collector also subscribes to each token account discovered in the launch-time inventory and writes subsequent account notifications to the existing `account_updates.jsonl` stream.
+- The diagnostic builder applies the latest unambiguous account notification received before the strategy decision, requiring its context slot to be between the inventory context slot and the decision slot. Updates received after the decision, from future slots, or with conflicting data at the same slot are excluded.
+- On account WebSocket disconnect, the subscription manager now records per-account coverage-gap events with the last observed context slot and receipt time. Tracked accounts are resubscribed after reconnect, but the gap remains explicitly visible and is not treated as repaired.
 - Added `analysis/build_holder_inventory_diagnostics.py`, which decodes token-account authority and raw amount, deduplicates account addresses, aggregates balances by token-account authority and preserves per-account evidence.
 - It also reports lower-bound observed top-1/top-5 authority concentration and an exact match against the immutable launch creator authority. Curve authority/reserve balances are separately labelled where the launch metadata identifies the curve. These are diagnostics over returned rows only, never proof of complete holder distribution.
 - Added JavaScript and Python tests and integrated them into collection and repository validation workflows.
@@ -34,6 +36,8 @@ The collector validation workflows now check:
 - both token-program inventory requests and context-slot mismatch handling;
 - missing RPC/error handling;
 - decoding and authority-level balance aggregation;
+- applying pre-decision account notifications to known holder accounts, excluding future updates and rejecting conflicting same-slot observations;
+- recording account subscription disconnect gaps and verifying reconnect behaviour;
 - exclusion of future observations, future/uncomparable context slots and mismatched program snapshots;
 - explicit UNKNOWN status for completeness, beneficial ownership, creator distribution and circulating supply.
 
