@@ -254,3 +254,24 @@ The test does not identify a new preferred exit delay or justify changing the st
 - Source Run16 artifact: 18197965634
 - Output: results/exit-latency-stress-summary.json
 - Rebuilt paired dataset: paired-run16/summary.json
+
+
+## Important scope correction — Gate A is not the production candidate filter
+
+The Run16 latency and exit-slippage experiments in this report are conditional tests of the frozen Gate A pressure cohort. They are **not** a replay of the full intended live-trading universe and must not be described as performance on production-eligible coins.
+
+The latency workflow selected candidates with only the frozen pressure condition (external pressure >0.02 and <=0.04), then applied its replay capacity filter. The paired dataset builder separately excluded non-normal-mode rows, non-SOL quote rows, invalid reserves and ambiguous/non-linear reserve components. Those data-integrity exclusions are not equivalent to the complete trader eligibility gates.
+
+In particular, this replay did not establish for each candidate, at the historical decision timestamp:
+
+- verified $5,000–$10,000 market cap using token supply and contemporaneous SOL/USD;
+- explicit rolling USD/SOL volume in a defined window;
+- <=300-second token age at actual entry;
+- point-in-time mint/freeze authority and complete security evidence;
+- creator/early-wallet distribution vetoes using validated attribution;
+- actual-route, exact-size buy and sell quotes with quote freshness;
+- size-dependent impact, no-fill probability and transaction-level execution feasibility.
+
+Missing evidence for any of these must be classified UNKNOWN/FAIL-CLOSED, not assumed to pass. The report's 127 Gate A candidates and all latency metrics are therefore research diagnostics for the pressure-filtered reserve-chain cohort only. They cannot be used as production-strategy win rate, expected return or portfolio performance.
+
+The next production-relevant replay must first construct a point-in-time eligibility ledger for every launch/candidate, with one row per mint and explicit PASS/FAIL/UNKNOWN for each hard gate. Only candidates passing every required hard gate may enter the paired strategy replay. The report must show attrition by gate, the final eligible count, rejected-candidate outcomes for diagnostic purposes, and strategy results on the eligible set only. Where Run16 lacks historical evidence (especially USD market cap/volume, security snapshots or executable quotes), those candidates remain UNKNOWN and must not be silently included. If the required evidence cannot be reconstructed, a separate adequately instrumented cohort must be collected before making production claims.
