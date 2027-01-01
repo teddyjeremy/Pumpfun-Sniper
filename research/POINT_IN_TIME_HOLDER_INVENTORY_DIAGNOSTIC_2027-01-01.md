@@ -12,6 +12,7 @@ Add a raw token-account inventory observation to the Parsed Streams collector so
 - The collector records the returned context slot for each token program, each token-account address, account program owner, lamports, raw base64 account bytes, byte length and SHA-256.
 - The two program scans run concurrently. Their context slots must match before the snapshot can be considered comparable. If they differ, the diagnostic is retained but not decoded as one coherent inventory.
 - Added `holder_snapshots.jsonl` to the Parsed Streams output.
+- The collector also subscribes to each token account discovered in the launch-time inventory and writes subsequent account notifications to the existing `account_updates.jsonl` stream. This improves observation of later changes to those accounts, but it does not discover token accounts created after the inventory and does not prove gap-free account notifications.
 - Added `analysis/build_holder_inventory_diagnostics.py`, which decodes token-account authority and raw amount, deduplicates account addresses, aggregates balances by token-account authority and preserves per-account evidence.
 - Added JavaScript and Python tests and integrated them into collection and repository validation workflows.
 
@@ -20,8 +21,9 @@ Add a raw token-account inventory observation to the Parsed Streams collector so
 1. **No completeness proof.** A successful `getProgramAccounts` response is not accompanied here by an independent proof that the provider did not truncate or omit results. The output therefore remains `inventory_completeness=unknown`.
 2. **Not a decision-time snapshot by default.** Capture begins at launch detection. The downstream adapter excludes an observation that arrives after the strategy decision or whose context slot is after/uncomparable to the decision slot. Even an accepted earlier snapshot is only a launch-time inventory; token accounts created or changed before the decision must be reconstructed from a complete account-update/transaction history.
 3. **No beneficial-ownership inference.** The SPL token-account owner field is the authority controlling that token account, not necessarily the ultimate beneficial owner. No wallet funding or correlation heuristics are used.
-4. **No classification of non-circulating balances.** Treasury, locked, vesting, creator, fee-recipient, protocol and other allocations are not classified.
-5. **No market cap.** This adapter does not claim circulating supply, token/USD price, USD market cap, or a creator-distribution PASS.
+4. **Subscription coverage remains partial.** Subscribing to accounts found in the launch-time inventory cannot see accounts created later unless another discovery path adds them. Reconnects, subscription acknowledgements and provider delivery gaps still prevent treating the update tape as a complete balance ledger.
+5. **No classification of non-circulating balances.** Treasury, locked, vesting, creator, fee-recipient, protocol and other allocations are not classified.
+6. **No market cap.** This adapter does not claim circulating supply, token/USD price, USD market cap, or a creator-distribution PASS.
 
 Consequently, this work cannot turn the current 0 fully eligible Run16 mints into eligible candidates. It supplies an additional evidence stream for a future fresh collection; current production eligibility remains fail-closed.
 
