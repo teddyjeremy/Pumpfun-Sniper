@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "collector/account-state-snapshot.mjs"
+      - "collector/token-holder-inventory.mjs"
+      - "collector/test-token-holder-inventory.mjs"
+      - "analysis/build_holder_inventory_diagnostics.py"
+      - "tests/test_holder_inventory_diagnostics.py"
       - "collector/market-window-metrics.mjs"
       - "analysis/real_world_replay_evidence_audit.mjs"
       - "analysis/test_real_world_replay_evidence_audit.mjs"
@@ -45,13 +49,15 @@ jobs:
       - name: Syntax checks
         run: |
           node --check collector/account-state-snapshot.mjs
+          node --check collector/token-holder-inventory.mjs
+          node collector/test-token-holder-inventory.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/stream-gap-tracker.mjs
           node --check collector/test-stream-gap-tracker.mjs
           node --check analysis/parsed-stream-gap-recovery.mjs
           node --check analysis/test-parsed-stream-gap-recovery.mjs
-          python -m py_compile analysis/normalize_recovered_trade_events.py analysis/merge_recovered_trade_tape.py
+          python -m py_compile analysis/normalize_recovered_trade_events.py analysis/merge_recovered_trade_tape.py analysis/build_holder_inventory_diagnostics.py
           node --check collector/test-real-world-replay-evidence.mjs
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
@@ -64,5 +70,6 @@ jobs:
           python -m unittest discover -s tests -p 'test_merge_recovered_trade_tape.py' -v
           python -m unittest discover -s tests -p 'test_event_usd_volume.py' -v
           python -m unittest discover -s tests -p 'test_token_supply_diagnostics.py' -v
+          python -m unittest discover -s tests -p 'test_holder_inventory_diagnostics.py' -v
           node collector/test-real-world-replay-evidence.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
