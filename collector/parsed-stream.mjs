@@ -9,6 +9,7 @@ import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
+import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -107,7 +108,8 @@ const streams = {
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
-  accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" })
+  accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" }),
+  sdkQuotes: fs.createWriteStream(path.join(outputDir, "sdk_quote_observations.jsonl"), { flags: "a" })
 };
 const stats = {
   session_id: sessionId,
@@ -387,6 +389,37 @@ function recordNotification(message) {
     // response timestamp are preserved; any response arriving after the
     // decision is rejected by the downstream as-of gate.
     if (mayhemMode === false && Number.isInteger(slot)) {
+      const quoteBuyLamports = Number.parseInt(process.env.SDK_QUOTE_BUY_LAMPORTS ?? "15000000", 10);
+      const quoteApiKey = apiKeys[activeApiKeyIndex] ?? apiKeys[0];
+      void capturePumpSdkQuote({
+        mint: launchState.mint,
+        buyLamports: quoteBuyLamports,
+        apiKey: quoteApiKey,
+        timeoutMs: 2500
+      }).then(observation => {
+        writeJsonl(streams.sdkQuotes, {
+          ...observation,
+          mint: launchState.mint,
+          triggering_signature: launchState.launchSignature,
+          triggering_slot: launchState.launchSlot,
+          requested_at: receivedAt,
+          requested_slot: Number.isInteger(slot) ? slot : null,
+          quote_size_lamports: quoteBuyLamports,
+          collector_capture: "read_only_official_pump_sdk_at_launch_detection"
+        });
+      }).catch(error => {
+        writeJsonl(streams.sdkQuotes, {
+          schema_version: "pumpfun-sdk-live-quote-observation-v1",
+          mint: launchState.mint,
+          triggering_signature: launchState.launchSignature,
+          triggering_slot: launchState.launchSlot,
+          requested_at: receivedAt,
+          requested_slot: Number.isInteger(slot) ? slot : null,
+          capture_status: "unknown",
+          reason: "quote_capture_unhandled_error",
+          detail: error?.message ?? String(error)
+        });
+      });
       launchState.securitySnapshotStarted = true;
       const requestedAt = now();
       void captureAccountStateSnapshot({
