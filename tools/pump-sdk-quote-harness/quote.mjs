@@ -92,11 +92,12 @@ async function main() {
       bondingCurve: curve, amount: buyTokenOut,
     });
   }
+  const effectiveSellInput = sellInput ?? (buyTokenOut ? buyTokenOut : null);
   let sellLamportsOut = null;
-  if (sellInput) {
+  if (effectiveSellInput) {
     sellLamportsOut = getSellSolAmountFromTokenAmount({
       global, feeConfig, mintSupply: curve.tokenTotalSupply,
-      bondingCurve: curve, amount: sellInput,
+      bondingCurve: curve, amount: effectiveSellInput,
     });
   }
   let snapshotBlockhash = null;
