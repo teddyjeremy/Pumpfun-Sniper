@@ -13,6 +13,7 @@ import { createAccountUpdateSubscriptionManager } from "./account-update-subscri
 import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
 import { createPythSolUsdPoller } from "./pyth-sol-usd.mjs";
 import { createStreamGapTracker } from "./stream-gap-tracker.mjs";
+import { holderTransferEvents } from "./holder-transfer-events.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -114,7 +115,8 @@ const streams = {
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
   accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" }),
   sdkQuotes: fs.createWriteStream(path.join(outputDir, "sdk_quote_observations.jsonl"), { flags: "a" }),
-  solUsd: fs.createWriteStream(path.join(outputDir, "sol_usd_observations.jsonl"), { flags: "a" })
+  solUsd: fs.createWriteStream(path.join(outputDir, "sol_usd_observations.jsonl"), { flags: "a" }),
+  holderTransfers: fs.createWriteStream(path.join(outputDir, "holder_transfer_events.jsonl"), { flags: "a" })
 };
 const streamGapTracker = createStreamGapTracker({
   writeEvent: row => writeJsonl(streams.events, row),
@@ -742,6 +744,25 @@ function recordNotification(message) {
 
   const tokenTransfers = value.tokenTransfers ?? tx.tokenTransfers ?? [];
   const nativeTransfers = value.nativeTransfers ?? tx.nativeTransfers ?? [];
+  // Retain compact transfer observations for every known launch mint, including
+  // launches rejected by the first-stage entry filter. This may reveal token
+  // accounts created after the initial inventory. It remains a partial tape:
+  // Parsed Streams is subscribed to Pump.fun/PumpSwap, not every SPL transfer.
+  if (!failed && tokenTransfers.length) {
+    for (const state of launchStates.values()) {
+      if (state.mayhemMode !== false) continue;
+      const elapsed = Date.parse(receivedAt) - state.startedAt;
+      if (!withinLaunchCaptureWindow(elapsed, tradeEventCaptureMs)) continue;
+      const rows = holderTransferEvents({
+        mint: state.mint, transfers: tokenTransfers, signature: tx.signature,
+        slot: Number.isInteger(slot) ? slot : null,
+        transactionIndex: txMetadata?.transaction_index ?? null,
+        receivedAt, blockTime: tx.blockTime ?? null,
+        transactionStatus: "successful"
+      });
+      for (const row of rows) writeJsonl(streams.holderTransfers, row);
+    }
+  }
   let retainDetailed = false;
   for (const state of matchedStates) {
     if (state.mayhemMode !== false) continue;
