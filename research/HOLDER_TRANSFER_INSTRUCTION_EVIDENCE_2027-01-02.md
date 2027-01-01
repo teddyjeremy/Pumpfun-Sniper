@@ -61,7 +61,7 @@ These events are essential before any balance replay: transfers alone cannot exp
 - Token-program instruction inventory / real-world replay evidence validation run `53202181786`: success.
 - Full eligibility gate validation run `53202181747`: success.
 - Collector validation run `53202181860`: success.
-- Causal USD volume validation run `53202181793`: still running at report update.
-- Additional collector validation run `53202178595` for the latest mint/burn decoder: still running at report update.
+- Causal USD volume validation run `53202181793`: success.
+- Additional collector validation run `53202178595` for the latest mint/burn decoder: success.
 
-The passing replay-evidence workflow includes the closure decoder, token-instruction inventory and mint/burn decoder test paths as committed. The collector validation is tracked separately and is not reported as passed until its run completes.
+The closure decoder, token-instruction inventory and mint/burn decoder passed both their dedicated evidence tests and the collector syntax/reconstruction validation path. These are code/fixture validations only; they do not mean a live Helius scan or holder ledger replay has run.
