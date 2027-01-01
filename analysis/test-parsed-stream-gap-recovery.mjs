@@ -107,4 +107,22 @@ const gap = { gap_id: 1, start_slot: 100, end_slot: 105 };
   assert.equal(result.scanned_through_slot, null);
 }
 
-console.log("Parsed Streams historical gap-recovery tests passed.");
+
+{
+  // Parsed transaction payloads can omit transactionIndex. The recovery adapter
+  // performs a second signatures-shape scan only when same-slot ordering needs it.
+  const fetchImpl = mockFetch([
+    page({ data: [parsedItem("same-slot-a", 101), parsedItem("same-slot-b", 101)], stoppedOn: "windowEnd", scannedThrough: 105 }),
+    page({ data: [
+      { signature: "same-slot-a", slot: 101, transactionIndex: 7 },
+      { signature: "same-slot-b", slot: 101, transactionIndex: 9 },
+    ], stoppedOn: "windowEnd", scannedThrough: 105 }),
+  ]);
+  const result = await scanGapProgram({ apiKey: "test", gap, programId: PROGRAMS.pumpfun, fetchImpl, sleep: async () => {} });
+  assert.equal(result.complete, true);
+  assert.equal(result.signature_order_enrichment.needed, true);
+  assert.equal(result.signature_order_enrichment.complete, true);
+  assert.equal(result.results.find(x => x.signature === "same-slot-a").parsed.transactionIndex, 7);
+  assert.equal(result.results.find(x => x.signature === "same-slot-b").parsed.transactionIndex, 9);
+}
+\nconsole.log("Parsed Streams historical gap-recovery tests passed.");
