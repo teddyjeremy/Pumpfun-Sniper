@@ -184,6 +184,27 @@ jobs:
               --out "$dir/security_evidence.jsonl"
           done
 
+      - name: Build fail-closed per-launch production eligibility ledger
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/launches.jsonl" ] || continue
+            python -m analysis.full_eligibility_gate \
+              --launches "$dir/launches.jsonl" \
+              --events "$dir/events.jsonl" \
+              --trade-events "$dir/trade_events.jsonl" \
+              --market-evidence "$dir/market_snapshots.jsonl" \
+              --security-evidence "$dir/security_evidence.jsonl" \
+              --route-evidence "$dir/route_evidence.jsonl" \
+              --creator-evidence "$dir/creator_evidence.jsonl" \
+              --execution-evidence "$dir/execution_evidence.jsonl" \
+              --policy strategy/full-eligibility-policy-v1.json \
+              --out "$dir/production_eligibility_gate.json" \
+              --eligible-out "$dir/production_eligible_mints.txt"
+          done
+
       - name: Skip automatic RPC recovery in Parsed mode
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: echo "Automatic RPC gap recovery is disabled for Parsed mode. Reconnect gaps will be reported for later targeted recovery."
