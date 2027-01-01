@@ -125,4 +125,5 @@ const gap = { gap_id: 1, start_slot: 100, end_slot: 105 };
   assert.equal(result.results.find(x => x.signature === "same-slot-a").parsed.transactionIndex, 7);
   assert.equal(result.results.find(x => x.signature === "same-slot-b").parsed.transactionIndex, 9);
 }
-\nconsole.log("Parsed Streams historical gap-recovery tests passed.");
+
+console.log("Parsed Streams historical gap-recovery tests passed.");
