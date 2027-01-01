@@ -1,0 +1,16 @@
+{
+  "schema_version": "pumpfun-full-eligibility-policy-v1",
+  "policy_status": "research_collection_policy_incomplete",
+  "max_launch_age_seconds": 300,
+  "min_market_cap_usd": 5000,
+  "max_market_cap_usd": 10000,
+  "min_volume_30s_usd": null,
+  "volume_window_seconds": 30,
+  "volume_unit": "USD",
+  "notes": [
+    "The USD market-cap band reflects the requested candidate universe.",
+    "The minimum 30-second USD volume threshold is intentionally null pending evidence-based calibration; the gate must return UNKNOWN rather than invent a threshold.",
+    "No market-cap value may be derived from reserve-price proxies.",
+    "This policy is a research collection policy, not approval for live trading."
+  ]
+}
