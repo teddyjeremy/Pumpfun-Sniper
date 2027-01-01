@@ -16,6 +16,10 @@ function parsed(signature, slot, extra = {}) {
     instructions: [{
       programId: "ATokenProgram", instructionName: "create_associated_token_account",
       instructionIndex: 2, accounts: { mint: "MintA", account: "NewAta", wallet: "Buyer" }
+    }, {
+      programId: "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      instructionName: "create_idempotent", instructionIndex: 3,
+      accounts: { mint: "MintA", account: "NewAta", wallet: "Buyer" }
     }],
     ...extra
   }};
@@ -49,7 +53,7 @@ assert.equal(result.matched_transactions, 1);
 assert.equal(result.transfer_rows.length, 1);
 assert.equal(result.transfer_rows[0].to_token_account, "NewAta");
 assert.equal(result.transfer_rows[0].raw_token_amount.tokenAmount, "125");
-assert.equal(result.account_creation_instruction_rows.length, 1);
+assert.equal(result.account_creation_instruction_rows.length, 2);
 assert.equal(result.account_creation_instruction_rows[0].account_owner_decoding_status, "not_decoded_by_this_adapter");
 
 await assert.rejects(() => scanMintHolderHistory({
