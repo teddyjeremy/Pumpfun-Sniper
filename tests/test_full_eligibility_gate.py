@@ -125,6 +125,16 @@ class EligibilityGateTests(unittest.TestCase):
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("launch_age_unverified",out["results"][0]["reasons"])
 
+    def test_verified_non_curve_route_fails(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100}
+        route=[{"mint":self.launch()["mint"],"observed_at":"2026-01-01T00:00:01Z",
+                "observed_slot":100,"status":"pass","route_type":"migrated_pumpswap_pool"}]
+        out=self.run_gate([self.launch()],[event],[],[market],[security],self.policy(),route_rows=route)
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertEqual(out["results"][0]["gate_status"]["normal_pumpfun_curve_route"],"FAIL")
+
     def test_missing_route_evidence_blocks(self):
         market, security = self.evidence()
         event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
