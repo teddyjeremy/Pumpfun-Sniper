@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "analysis/full_eligibility_gate.py"
+      - "collector/parsed-stream.mjs"
       - "tests/test_full_eligibility_gate.py"
       - "analysis/build_route_evidence.py"
       - "analysis/build_creator_distribution_evidence.py"
