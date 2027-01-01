@@ -79,3 +79,6 @@ No live Helius history scan or new collection was initiated during this implemen
 
 
 A follow-up hardening change isolates failures per mint: an exhausted retry budget or provider/parser error now writes an UNKNOWN audit row for that mint and continues processing the remaining mints. It does not abort the entire dataset batch or convert the failed mint to an empty successful scan.
+
+
+Account-creation evidence was narrowed to explicit SPL Token and Token-2022 `initialize_account`, `initialize_account2`, and `initialize_account3` instructions, plus Associated Token Account Program `create` and `create_idempotent` instructions. These rows preserve decoded account structures for a later schema-aware pass; the current adapter still does not infer token-account or authority positions from generic account arrays.
