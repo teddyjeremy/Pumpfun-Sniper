@@ -206,16 +206,25 @@ async function main() {
         baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null });
       continue;
     }
-    const result = await scanMintHolderHistory({
-      apiKey: keys[keyIndex++ % keys.length], mint,
-      startSlot: baselineSlot + 1, endSlot: decisionSlot,
-    });
-    const { transactions: txRows, transfer_rows: transferRows, account_creation_instruction_rows: creationRows, ...audit } = result;
-    audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
-      baseline_context_slot: baselineSlot, decision_slot: decisionSlot });
-    transactions.push(...txRows);
-    transfers.push(...transferRows.map(row => ({ ...row, history_scan_complete: result.history_scan_complete })));
-    creations.push(...creationRows);
+    try {
+      const result = await scanMintHolderHistory({
+        apiKey: keys[keyIndex++ % keys.length], mint,
+        startSlot: baselineSlot + 1, endSlot: decisionSlot,
+      });
+      const { transactions: txRows, transfer_rows: transferRows, account_creation_instruction_rows: creationRows, ...audit } = result;
+      audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
+        baseline_context_slot: baselineSlot, decision_slot: decisionSlot });
+      transactions.push(...txRows);
+      transfers.push(...transferRows.map(row => ({ ...row, history_scan_complete: result.history_scan_complete })));
+      creations.push(...creationRows);
+    } catch (error) {
+      audits.push({
+        mint, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
+        baseline_context_slot: baselineSlot, decision_slot: decisionSlot,
+        history_scan_status: "unknown", history_scan_complete: false,
+        reason: "mint_history_scan_failed", error: error?.message ?? String(error),
+      });
+    }
   }
   writeJsonl(path.join(dir, "holder_history_scan_audit.jsonl"), audits);
   writeJsonl(path.join(dir, "holder_history_transactions.jsonl"), transactions);
