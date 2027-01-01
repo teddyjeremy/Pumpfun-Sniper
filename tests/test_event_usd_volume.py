@@ -8,8 +8,8 @@ def event(ts,lamports=1_000_000_000,sig="s",mint="M",slot=10,tx=1,ix=0,inner=0):
       "is_buy":True,"status":"successful","source_tape":"live"}
 
 def oracle(ts,price=100):
-    return {"status":"pass","provider":"pyth_hermes","observed_at":f"2027-01-01T00:00:{ts:02d}Z",
-      "price_usd":price,"feed_id":"a"*64,"received_at":f"2027-01-01T00:00:{ts:02d}Z"}
+    return {"status":"pass","provider":"pyth_hermes","observed_at":f"1970-01-01T00:00:{ts:02d}Z",
+      "price_usd":price,"feed_id":"a"*64,"received_at":f"1970-01-01T00:00:{ts:02d}Z"}
 
 class EventUsdVolumeTests(unittest.TestCase):
     def test_converts_lamports_using_latest_prior_oracle(self):
@@ -41,8 +41,8 @@ class EventUsdVolumeTests(unittest.TestCase):
         self.assertTrue(all(r["usd_volume"] is None for r in rows))
         self.assertEqual(windows[-1]["sample_coverage"],"fail")
     def test_independent_coverage_proof_required(self):
-        proof={"mint":"M","window_start":"2027-01-01T00:00:00Z",
-          "window_end":"2027-01-01T00:00:10Z","status":"pass",
+        proof={"mint":"M","window_start":"1970-01-01T00:00:00Z",
+          "window_end":"1970-01-01T00:00:10Z","status":"pass",
           "proof_type":"provider_bounded_scan_and_live_watermark","source_record_id":"proof-1"}
         _,windows,_=reconstruct([event(10)],[oracle(10)],[proof])
         self.assertEqual(windows[0]["sample_coverage"],"complete")
