@@ -32,3 +32,20 @@ The official Parsed Events response model exposes a flat `parsed.instructions[]`
 The bounded scan now also preserves SPL Token / Token-2022 `close_account` instructions in the same instruction evidence file. A dedicated decoder emits the closed token account, lamport destination, authority, program and exact ordering fields. It deliberately does not assume the account's token balance was zero, does not infer the account's mint from the mint-scoped scan alone, and does not change any ledger balance. Closure rows require a prior baseline or initialization account-to-mint binding before they can be applied.
 
 This is still not a complete holder ledger: token-account lifecycle reconciliation, token-2022 extensions/withheld fees, pre/post transaction balance reconciliation, archive/parser completeness and full account enumeration remain unresolved. No live Helius scan or trading replay was performed.
+
+## Follow-up: complete token-program instruction inventory
+
+Added `analysis/inventory-holder-token-instructions.mjs`. For every bounded-scan-complete mint, it inventories every SPL Token and Token-2022 instruction in Helius's flat parsed instruction tape, retaining exact transaction, top-level and inner indices, decoded payload, and raw fallback fields. It explicitly highlights undecoded instructions and instructions outside the currently understood balance/lifecycle set. This is designed to expose minting, burning, native sync, lifecycle and future Token-2022 operations before attempting balance replay.
+
+The inventory is a coverage diagnostic, not a ledger. Unknown instructions, missing ordering, Token-2022 extensions and incomplete archive/parser evidence remain blockers. It does not infer balances or circulating supply.
+
+## Validation
+
+- Collector validation run `53202018138`: success (closure decoder and scan changes).
+- Real-world replay evidence validation run `53202009649`: success.
+- Full eligibility gate run `53202029669`: success.
+- Causal USD volume run `53202029672`: success.
+- Collector validation run `53202029678`: success.
+- Real-world replay evidence validation run `53202029663`: success.
+- Closure decoder validation run `53202025138`: success.
+- Collector validation run `53202025176`: success.
