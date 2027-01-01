@@ -30,3 +30,19 @@ The outputs are not fed into \`market_usd_source.jsonl\` or the production gate.
 ## Validation
 
 Tests cover conversion, future/stale oracle rejection, non-SOL exclusion, missing oracle coverage, ambiguous same-slot order, coverage proof requirements, and gross buy+sell volume.
+
+## Additional integrity checks and CI results
+
+The implementation was hardened after the first test run:
+
+- A missing `quote_mint` is no longer assumed to mean native SOL; it is rejected.
+- Conflicting Pyth prices at the same publication timestamp are rejected rather than selecting one.
+- Rows are ordered by chain slot/transaction/instruction position, not timestamp. A chain-order timestamp regression fails the affected windows instead of silently re-sorting the events by wall-clock time.
+- The coverage proof must span the entire trailing 30-second interval, not merely end at the final event.
+
+Validation:
+- [Replay evidence validation — run 53181847690](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53181847690): successful; syntax and evidence contract tests passed.
+- [Collector validation — run 53181847743](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53181847743): successful; source syntax and reconstruction tests passed.
+- An earlier run failed because the test coverage proof covered only the final 10 seconds rather than the full 30-second window. The fixture was corrected to span the full interval. The first run also used oracle timestamps from 2027 against epoch-second test events; those fixtures were corrected. The final runs above include the corrected fixtures and additional fail-closed tests.
+
+The collection workflow runs this adapter after building the ordered live/recovered tape and uploads the resulting files under `data/`. This is code/fixture validation only. No fresh live collection or Pyth-configured provider run was performed in this batch.
