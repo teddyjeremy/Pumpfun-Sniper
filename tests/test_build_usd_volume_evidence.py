@@ -15,7 +15,7 @@ class VolumeEvidenceTests(unittest.TestCase):
         }]
         self.trade = {
             "mint": "MintA", "status": "successful", "quote_mint": WSOL,
-            "timestamp": 20, "slot": 200, "sol_amount": "1000000000",
+            "timestamp": 1798761620, "slot": 200, "sol_amount": "1000000000",
             "signature": "sig1", "instruction_index": 2,
         }
 
@@ -61,7 +61,7 @@ class VolumeEvidenceTests(unittest.TestCase):
         self.assertEqual(rejected["failed_trade_event"], 1)
 
     def test_events_outside_30_second_window_excluded(self):
-        trade = {**self.trade, "timestamp": -20}
+        trade = {**self.trade, "timestamp": 1798761560}
         rows, _ = build_volume_records([trade], self.oracle, [self.decision])
         self.assertEqual(rows[0]["observed_trade_event_count"], 0)
 
