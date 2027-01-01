@@ -139,8 +139,9 @@ async function main() {
     mayhemMode: curve.isMayhemMode, cashbackCoin: curve.isCashbackCoin,
     slotBefore: context.context.slot, slotAfter: context.context.slot,
     accountHashes, accountState, snapshotBlockhash, snapshotBlockhashStatus,
+    observedAt: new Date().toISOString(),
     buyLamports: str(buyInput), buyTokenOut: str(buyTokenOut),
-    exactBuyCostLamports: str(exactBuyCost), sellTokenIn: str(sellInput),
+    exactBuyCostLamports: str(exactBuyCost), sellTokenIn: str(effectiveSellInput),
     sellLamportsOut: str(sellLamportsOut),
   });
   process.stdout.write(JSON.stringify(observation, null, 2) + "\n");
