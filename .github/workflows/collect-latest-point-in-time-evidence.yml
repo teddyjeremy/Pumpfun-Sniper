@@ -23,11 +23,6 @@ on:
         default: "1800"
         type: string
 
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/collect-latest-point-in-time-evidence.yml"
-
 permissions:
   contents: read
 
