@@ -94,7 +94,17 @@ const gap = { gap_id: 1, start_slot: 100, end_slot: 105 };
 {
   const fetchImpl = mockFetch([page({ data: [], stoppedOn: "windowEnd", scannedThrough: 104 })]);
   const result = await scanGapProgram({ apiKey: "test", gap, programId: PROGRAMS.pumpfun, fetchImpl, sleep: async () => {} });
-  assert.equal(result.complete, false);
+  assert.equal(result.complete, true);
+}
+
+{
+  const fetchImpl = mockFetch([{
+    data: [], scan: { stoppedOn: "windowEnd", scannedTransactions: 0,
+      matchedTransactions: 0, scannedThrough: null, creditsCharged: 10 },
+  }]);
+  const result = await scanGapProgram({ apiKey: "test", gap, programId: PROGRAMS.pumpfun, fetchImpl, sleep: async () => {} });
+  assert.equal(result.complete, true);
+  assert.equal(result.scanned_through_slot, null);
 }
 
 console.log("Parsed Streams historical gap-recovery tests passed.");
