@@ -186,27 +186,32 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
             execution_status = "UNKNOWN"
         else:
             execution_reasons = []
-            if execution.get("buy_quote_status") != "pass":
-                execution_reasons.append("buy_quote_not_valid")
-            if execution.get("sell_quote_status") != "pass":
-                execution_reasons.append("sell_quote_not_valid")
+            for side in ("buy", "sell"):
+                quote_status = execution.get(side + "_quote_status")
+                if quote_status != "pass":
+                    execution_reasons.append(
+                        side + "_quote_failed" if quote_status == "fail" else side + "_quote_status_unknown"
+                    )
             quote_age = execution.get("quote_age_ms")
-            if not isinstance(quote_age, (int, float)) or quote_age < 0 or quote_age > 1000:
-                execution_reasons.append("quote_stale_or_age_unknown")
+            if not isinstance(quote_age, (int, float)) or quote_age < 0:
+                execution_reasons.append("quote_age_unknown")
+            elif quote_age > 1000:
+                execution_reasons.append("quote_stale")
             for key, limit in (("buy_price_impact_bps", 300), ("sell_price_impact_bps", 300),
                                ("round_trip_impact_bps", 600)):
                 value = execution.get(key)
-                if not isinstance(value, (int, float)) or value < 0 or value > limit:
-                    execution_reasons.append(key + "_over_limit_or_unknown")
+                if not isinstance(value, (int, float)) or value < 0:
+                    execution_reasons.append(key + "_unknown")
+                elif value > limit:
+                    execution_reasons.append(key + "_over_limit")
             rr = execution.get("net_reward_risk")
-            if not isinstance(rr, (int, float)) or rr < 1.30:
-                execution_reasons.append("net_reward_risk_below_1_30_or_unknown")
+            if not isinstance(rr, (int, float)) or rr < 0:
+                execution_reasons.append("net_reward_risk_unknown")
+            elif rr < 1.30:
+                execution_reasons.append("net_reward_risk_below_1_30")
             if execution_reasons:
                 reasons.extend("execution_" + item for item in execution_reasons)
-                execution_status = "FAIL" if all(
-                    not item.endswith("_unknown") and "unknown" not in item
-                    for item in execution_reasons
-                ) else "UNKNOWN"
+                execution_status = "UNKNOWN" if any("unknown" in item for item in execution_reasons) else "FAIL"
             else:
                 execution_status = "PASS"
 
@@ -218,12 +223,25 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
             unknown_terms = ("missing", "unknown", "unverified", "not_verified")
             return "UNKNOWN" if any(any(term in reason for term in unknown_terms) for reason in matched) else "FAIL"
 
+        market_reasons = [reason for reason in reasons if reason.startswith(
+            ("market_cap_", "volume_", "rolling_volume_")
+        )]
+        if not market:
+            market_status = "UNKNOWN"
+        elif not market_reasons:
+            market_status = "PASS"
+        else:
+            market_status = "UNKNOWN" if any(
+                any(term in reason for term in ("missing", "unknown", "unverified"))
+                for reason in market_reasons
+            ) else "FAIL"
+
         gate_status = {
-            "mayhem_mode": "PASS" if launch.get("mayhem_mode") is False else "UNKNOWN",
+            "mayhem_mode": "PASS" if launch.get("mayhem_mode") is False else ("FAIL" if launch.get("mayhem_mode") is True else "UNKNOWN"),
             "first_stage_filter": status_for("first_2s_filter"),
             "decision_boundary": "PASS" if decision_at is not None and isinstance(decision_slot, int) else "UNKNOWN",
             "launch_age": status_for("launch_age_"),
-            "market_cap_and_rolling_volume": status_for("market_cap_") if market else "UNKNOWN",
+            "market_cap_and_rolling_volume": market_status,
             "security": status_for("security_"),
             "normal_pumpfun_curve_route": route_status,
             "creator_distribution": creator_status,
