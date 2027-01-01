@@ -65,4 +65,9 @@ class SupplyDiagnosticTests(unittest.TestCase):
         rows,audit=build_supply_diagnostics([snapshot()],[])
         self.assertEqual(rows,[])
         self.assertEqual(audit["rejection_reasons"]["launch_decision_missing_or_mint_invalid"],1)
-if __name__=="__main__":unittest.main()
+
+    def test_equivalent_timezone_offsets_are_compared_as_instants(self):
+        rows,_=build_supply_diagnostics(
+            [snapshot(observed="2027-01-01T02:00:01+02:00")],[decision()])
+        self.assertEqual(len(rows),1)
+\nif __name__=="__main__":unittest.main()
