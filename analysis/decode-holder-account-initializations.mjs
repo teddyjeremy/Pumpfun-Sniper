@@ -61,13 +61,13 @@ export function decodeRows(rows) {
 
 function readJsonl(file) {
   if (!fs.existsSync(file)) return [];
-  return fs.readFileSync(file, "utf8").split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
+  return fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
 }
 function writeJsonl(file, rows) {
-  fs.writeFileSync(file, rows.map(x => JSON.stringify(x)).join("\\n") + (rows.length ? "\\n" : ""));
+  fs.writeFileSync(file, rows.map(x => JSON.stringify(x)).join("\n") + (rows.length ? "\n" : ""));
 }
 const dir = process.argv[2];
-if (dir && import.meta.url === `file://${process.argv[1]}`) {
+if (dir && import.meta.url === \`file://\${process.argv[1]}\`) {
   const input = readJsonl(path.join(dir, "holder_history_account_creation_instructions.jsonl"));
   const decoded = decodeRows(input);
   writeJsonl(path.join(dir, "holder_history_account_initializations.jsonl"), decoded);
