@@ -122,6 +122,46 @@ class HolderInventoryTests(unittest.TestCase):
         self.assertEqual(rows[0]["account_updates_ambiguous"], 1)
         self.assertEqual(rows[0]["observed_total_token_balance_raw"], "1000")
 
+    def test_discovers_post_snapshot_transfer_accounts_without_inventing_balances(self):
+        transfer_events = [{
+            "mint": MINT, "signature": "TransferSig", "slot": 101,
+            "transaction_index": 4, "received_at": "2027-01-01T00:00:01.700Z",
+            "transaction_status": "successful",
+            "from_token_account": "CurveAta", "to_token_account": "NewBuyerAta",
+            "from_user_account": "CurveAuthority", "to_user_account": OWNER_B,
+            "raw_token_amount": {"tokenAmount": "900", "decimals": 0},
+        }]
+        rows, _ = build_holder_inventory_audit(
+            [snapshot()], [decision()], [], [], transfer_events
+        )
+        row = rows[0]
+        self.assertEqual(row["transfer_discovered_token_account_count"], 1)
+        discovered = row["transfer_discovered_token_accounts"][0]
+        self.assertEqual(discovered["token_account"], "NewBuyerAta")
+        self.assertEqual(discovered["observed_token_account_authority"], OWNER_B)
+        self.assertEqual(discovered["first_seen_slot"], 101)
+        # The transfer is evidence of an address/authority, not a complete
+        # account ledger. It must not be added to baseline balances.
+        self.assertEqual(row["observed_total_token_balance_raw"], "1000")
+        self.assertEqual(row["inventory_completeness"], "unknown")
+        self.assertEqual(row["circulating_supply_status"], "unknown")
+
+    def test_transfer_discovery_excludes_future_and_baseline_slot_events(self):
+        transfer_events = [
+            {"mint": MINT, "signature": "Future", "slot": 102,
+             "received_at": "2027-01-01T00:00:01.500Z",
+             "transaction_status": "successful",
+             "to_token_account": "FutureAta", "to_user_account": OWNER_B},
+            {"mint": MINT, "signature": "Baseline", "slot": 100,
+             "received_at": "2027-01-01T00:00:01.500Z",
+             "transaction_status": "successful",
+             "to_token_account": "BaselineAta", "to_user_account": OWNER_B},
+        ]
+        rows, _ = build_holder_inventory_audit(
+            [snapshot()], [decision()], [], [], transfer_events
+        )
+        self.assertEqual(rows[0]["transfer_discovered_token_account_count"], 0)
+
     def test_missing_decision_is_excluded(self):
         rows, audit = build_holder_inventory_audit([snapshot()], [])
         self.assertEqual(rows, [])
