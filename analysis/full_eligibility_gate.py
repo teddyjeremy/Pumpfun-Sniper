@@ -161,9 +161,15 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
         if not route:
             reasons.append("normal_curve_route_point_in_time_evidence_missing")
             route_status = "UNKNOWN"
-        elif route.get("status") != "pass" or route.get("route_type") != "normal_pumpfun_bonding_curve":
+        elif route.get("status") == "fail":
             reasons.append("normal_curve_route_not_verified")
-            route_status = "FAIL" if route.get("status") == "fail" else "UNKNOWN"
+            route_status = "FAIL"
+        elif route.get("status") != "pass" or route.get("route_type") is None:
+            reasons.append("normal_curve_route_not_verified")
+            route_status = "UNKNOWN"
+        elif route.get("route_type") != "normal_pumpfun_bonding_curve":
+            reasons.append("normal_curve_route_not_verified")
+            route_status = "FAIL"
         else:
             route_status = "PASS"
 
