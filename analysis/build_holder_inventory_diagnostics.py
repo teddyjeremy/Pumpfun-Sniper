@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Decode token-account inventory snapshots as diagnostics, never as circulating supply.
+
+The RPC inventory is useful for identifying token-account owners and raw balances.
+It is not independently proven complete, and token-account owner is not the same
+as beneficial owner. Therefore this adapter cannot emit a distribution PASS or
+a circulating-supply estimate.
+"""
+from __future__ import annotations
+import argparse, base64, json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+from analysis.security_fixture_decoder import decode_token_account
+
+
+def read_jsonl(path):
+    p = Path(path)
+    if not p.exists():
+        return []
+    rows = []
+    for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{n}: invalid JSON: {exc}") from exc
+    return rows
+
+
+def epoch(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            return None
+        return dt.timestamp()
+    except ValueError:
+        return None
+
+
+def decode_inventory_account(row):
+    encoded = row.get("data_base64")
+    if not isinstance(encoded, str):
+        return None
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        return None
+    decoded = decode_token_account({
+        "owner": row.get("account_program_owner"),
+        "data": [encoded, "base64"],
+        "space": row.get("data_length", len(raw)),
+    })
+    if decoded.get("status") not in {"decoded_base_only", "decoded"}:
+        return None
+    try:
+        amount = int(decoded["amount_raw"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {
+        "token_account": row.get("address"),
+        "token_program": row.get("token_program"),
+        "account_program_owner": row.get("account_program_owner"),
+        "token_owner": decoded.get("token_owner"),
+        "amount_raw": str(amount),
+        "delegate_state": decoded.get("delegate", {}).get("state") if isinstance(decoded.get("delegate"), dict) else None,
+        "close_authority_state": decoded.get("close_authority", {}).get("state") if isinstance(decoded.get("close_authority"), dict) else None,
+        "data_length": len(raw),
+    }
+
+
+def build_holder_inventory_audit(snapshots, decisions):
+    decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
+    output, rejects = [], defaultdict(int)
+    for snap in snapshots:
+        mint = snap.get("mint")
+        decision = decision_by_mint.get(mint)
+        if not decision:
+            rejects["decision_missing"] += 1
+            continue
+        observed, decided = epoch(snap.get("observed_at")), epoch(decision.get("decision_at"))
+        decision_slot = decision.get("decision_slot")
+        context = snap.get("rpc_context_slot")
+        if observed is None or decided is None or observed > decided:
+            rejects["inventory_not_observed_by_decision_time"] += 1
+            continue
+        if not isinstance(context, int) or isinstance(context, bool) or not isinstance(decision_slot, int) or context > decision_slot:
+            rejects["inventory_context_after_or_uncomparable_to_decision"] += 1
+            continue
+        if snap.get("context_slots_match") is not True or snap.get("status") != "captured_diagnostic":
+            rejects["program_snapshots_not_comparable"] += 1
+            continue
+        decoded, malformed = [], 0
+        seen = set()
+        for account in snap.get("accounts", []):
+            if not isinstance(account, dict):
+                malformed += 1
+                continue
+            address = account.get("address")
+            if not isinstance(address, str) or address in seen:
+                malformed += 1
+                continue
+            seen.add(address)
+            item = decode_inventory_account(account)
+            if item is None:
+                malformed += 1
+                continue
+            if item["token_account"] and item["token_owner"]:
+                decoded.append(item)
+            else:
+                malformed += 1
+        owner_totals = defaultdict(int)
+        owner_accounts = defaultdict(int)
+        for item in decoded:
+            owner_totals[item["token_owner"]] += int(item["amount_raw"])
+            owner_accounts[item["token_owner"]] += 1
+        ranked = sorted(owner_totals, key=lambda owner: (-owner_totals[owner], owner))
+        output.append({
+            "schema_version": "pumpfun-holder-inventory-diagnostic-v1",
+            "mint": mint,
+            "observed_at": snap.get("observed_at"),
+            "observed_slot": context,
+            "decision_at": decision.get("decision_at"),
+            "decision_slot": decision_slot,
+            "snapshot_id": snap.get("capture_id"),
+            "token_accounts_returned": len(snap.get("accounts", [])),
+            "token_accounts_decoded": len(decoded),
+            "malformed_or_duplicate_accounts": malformed,
+            "unique_token_account_owners": len(owner_totals),
+            "holder_accounts": decoded,
+            "owner_balance_summary": [
+                {"token_owner": owner, "token_account_count": owner_accounts[owner],
+                 "aggregate_balance_raw": str(owner_totals[owner])}
+                for owner in ranked
+            ],
+            "inventory_completeness": "unknown",
+            "beneficial_ownership_status": "unknown",
+            "creator_distribution_status": "unknown",
+            "circulating_supply_status": "unknown",
+            "market_cap_usd": None,
+            "evidence_class": "point_in_time_token_account_inventory_diagnostic",
+            "limitations": [
+                "RPC getProgramAccounts enumeration has no independent proof here that provider output was not truncated.",
+                "The SPL token-account owner field identifies an authority, not ultimate beneficial ownership.",
+                "A launch-time inventory is not a decision-time inventory unless all intervening account creations and updates are completely reconstructed.",
+                "Locked, treasury, vesting, creator, fee-recipient and other non-circulating balances are not classified.",
+                "No distribution PASS, circulating supply or USD market cap is inferred.",
+            ],
+        })
+    return output, {
+        "schema_version": "pumpfun-holder-inventory-audit-v1",
+        "snapshots_seen": len(snapshots),
+        "diagnostic_rows_written": len(output),
+        "rejected_snapshots": sum(rejects.values()),
+        "rejection_reasons": dict(sorted(rejects.items())),
+        "distribution_pass_rows": 0,
+        "circulating_supply_rows": 0,
+    }
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--snapshots", required=True)
+    p.add_argument("--events", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--audit-out", required=True)
+    a = p.parse_args()
+    events = read_jsonl(a.events)
+    decisions = [x for x in events if x.get("type") == "launch_filter_decision"]
+    rows, audit = build_holder_inventory_audit(read_jsonl(a.snapshots), decisions)
+    Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
+    Path(a.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(audit, indent=2))
+
+
+if __name__ == "__main__":
+    main()
