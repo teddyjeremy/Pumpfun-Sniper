@@ -53,7 +53,8 @@ def latest_asof_by_mint(rows, decision_at, decision_slot=None):
     return out
 
 
-def evaluate(launches, events, trade_events, market_rows, security_rows, policy):
+def evaluate(launches, events, trade_events, market_rows, security_rows, policy,
+             route_rows=None, creator_rows=None, execution_rows=None):
     decisions = {}
     for row in events:
         if row.get("type") == "launch_filter_decision" and row.get("mint"):
@@ -154,11 +155,86 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy)
                         continue
                 reasons.append("security_" + name + "_" + (status or "missing"))
 
+        # These are independent production gates. The reserve-chain research
+        # replay did not contain enough evidence to infer any of them.
+        route = latest_asof_by_mint(route_rows or [], decision_at, decision_slot).get(mint)
+        if not route:
+            reasons.append("normal_curve_route_point_in_time_evidence_missing")
+            route_status = "UNKNOWN"
+        elif route.get("status") != "pass" or route.get("route_type") != "normal_pumpfun_bonding_curve":
+            reasons.append("normal_curve_route_not_verified")
+            route_status = "FAIL" if route.get("status") == "fail" else "UNKNOWN"
+        else:
+            route_status = "PASS"
+
+        creator = latest_asof_by_mint(creator_rows or [], decision_at, decision_slot).get(mint)
+        if not creator:
+            reasons.append("creator_distribution_point_in_time_evidence_missing")
+            creator_status = "UNKNOWN"
+        elif creator.get("distribution_status") == "pass":
+            creator_status = "PASS"
+        elif creator.get("distribution_status") == "fail":
+            reasons.append("creator_distribution_veto")
+            creator_status = "FAIL"
+        else:
+            reasons.append("creator_distribution_evidence_unknown")
+            creator_status = "UNKNOWN"
+
+        execution = latest_asof_by_mint(execution_rows or [], decision_at, decision_slot).get(mint)
+        if not execution:
+            reasons.append("fresh_exact_size_execution_quotes_missing")
+            execution_status = "UNKNOWN"
+        else:
+            execution_reasons = []
+            if execution.get("buy_quote_status") != "pass":
+                execution_reasons.append("buy_quote_not_valid")
+            if execution.get("sell_quote_status") != "pass":
+                execution_reasons.append("sell_quote_not_valid")
+            quote_age = execution.get("quote_age_ms")
+            if not isinstance(quote_age, (int, float)) or quote_age < 0 or quote_age > 1000:
+                execution_reasons.append("quote_stale_or_age_unknown")
+            for key, limit in (("buy_price_impact_bps", 300), ("sell_price_impact_bps", 300),
+                               ("round_trip_impact_bps", 600)):
+                value = execution.get(key)
+                if not isinstance(value, (int, float)) or value < 0 or value > limit:
+                    execution_reasons.append(key + "_over_limit_or_unknown")
+            rr = execution.get("net_reward_risk")
+            if not isinstance(rr, (int, float)) or rr < 1.30:
+                execution_reasons.append("net_reward_risk_below_1_30_or_unknown")
+            if execution_reasons:
+                reasons.extend("execution_" + item for item in execution_reasons)
+                execution_status = "FAIL" if all(
+                    not item.endswith("_unknown") and "unknown" not in item
+                    for item in execution_reasons
+                ) else "UNKNOWN"
+            else:
+                execution_status = "PASS"
+
+        # Convert every gate into an auditable PASS/FAIL/UNKNOWN status.
+        def status_for(prefix):
+            matched = [reason for reason in reasons if reason.startswith(prefix)]
+            if not matched:
+                return "PASS"
+            unknown_terms = ("missing", "unknown", "unverified", "not_verified")
+            return "UNKNOWN" if any(any(term in reason for term in unknown_terms) for reason in matched) else "FAIL"
+
+        gate_status = {
+            "mayhem_mode": "PASS" if launch.get("mayhem_mode") is False else "UNKNOWN",
+            "first_stage_filter": status_for("first_2s_filter"),
+            "decision_boundary": "PASS" if decision_at is not None and isinstance(decision_slot, int) else "UNKNOWN",
+            "launch_age": status_for("launch_age_"),
+            "market_cap_and_rolling_volume": status_for("market_cap_") if market else "UNKNOWN",
+            "security": status_for("security_"),
+            "normal_pumpfun_curve_route": route_status,
+            "creator_distribution": creator_status,
+            "fresh_exact_size_execution": execution_status,
+        }
         results.append({
             "mint": mint,
             "eligible": not reasons,
             "decision_at": d.get("decision_at") if d else None,
             "decision_slot": decision_slot,
+            "gate_status": gate_status,
             "reasons": reasons,
         })
 
@@ -182,13 +258,18 @@ def main():
     p.add_argument("--trade-events", required=True)
     p.add_argument("--market-evidence", required=True)
     p.add_argument("--security-evidence", required=True)
+    p.add_argument("--route-evidence", required=False)
+    p.add_argument("--creator-evidence", required=False)
+    p.add_argument("--execution-evidence", required=False)
     p.add_argument("--policy", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--eligible-out", required=True)
     a = p.parse_args()
     policy = json.loads(Path(a.policy).read_text(encoding="utf-8"))
     result = evaluate(read_jsonl(a.launches), read_jsonl(a.events), read_jsonl(a.trade_events),
-                      read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy)
+                      read_jsonl(a.market_evidence), read_jsonl(a.security_evidence), policy,
+                      read_jsonl(a.route_evidence), read_jsonl(a.creator_evidence),
+                      read_jsonl(a.execution_evidence))
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     eligible = [row["mint"] for row in result["results"] if row["eligible"]]
     Path(a.eligible_out).write_text("".join(mint + "\n" for mint in eligible), encoding="utf-8")
