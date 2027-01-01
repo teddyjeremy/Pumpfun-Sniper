@@ -123,3 +123,17 @@ The collection workflow is not automatically dispatched by this code change. A d
 - Collector validation after the final gate and route-classification changes: [Run 53158202689](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53158202689) — successful.
 
 The full eligibility gate and collector syntax/test workflows are green. This does not mean a live collection has been performed with the new pipeline or that any mint currently qualifies.
+
+## 9. Normal bonding-curve route evidence is now derived
+
+Added `analysis/build_route_evidence.py` and integrated it into the parsed collection workflow after security evidence generation.
+
+The adapter passes a normal Pump.fun bonding-curve route only when:
+- The pinned security policy reports the bonding-curve check as PASS.
+- The migration check is PASS.
+- The migration evidence explicitly states `not_migrated`.
+- The launch record contains both bonding-curve and associated curve token-account addresses.
+
+A verified migrated state fails this normal-curve route gate; it is not silently treated as a normal curve. Missing, completed-but-unlinked, or ambiguous migration evidence remains UNKNOWN. The route record preserves the security observation timestamp and context slot, so the full gate still applies decision-time filtering.
+
+Route evidence unit tests and the full eligibility gate suite passed in [Run 53158319902](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53158319902). Collector validation for the integrated route-evidence workflow is still being checked separately.
