@@ -43,3 +43,13 @@ The collection workflow now runs this adapter after raw account snapshots and la
 An earlier validation attempt exposed a literal newline in the USD-volume test module. That was corrected before these final successful runs. The current validation includes both the USD-volume and token-supply diagnostic test suites.
 
 No fresh live collection was performed. These runs validate code and fixtures, not actual Helius snapshot availability or real token supply records.
+
+## Time-comparison hardening
+
+Snapshot response time and decision time are now parsed as timezone-aware instants rather than compared as ISO strings. This prevents equivalent timestamps with different UTC offsets from being misordered.
+
+- [Replay evidence validation — run 53182137421](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182137421): successful.
+- [Collector validation — run 53182137468](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182137468): successful.
+- The timezone-offset regression test passed in both workflows.
+
+One intermediate collector run failed because the new test file contained a literal newline escape before its `__main__` guard. The test file was corrected; the two successful runs above are from the corrected commit.
