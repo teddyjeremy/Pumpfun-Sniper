@@ -24,3 +24,11 @@ Provider-decoded `tokenTransfers[]` ordering is not used as instruction order. T
 Added tests for large integer raw amounts (without floating-point conversion), wrong mint, wrong program, malformed amount, missing instruction order, legacy transfer mint-binding uncertainty and transaction-level extraction.
 
 No live Helius scan, new production eligibility result, or trading replay was run. Inventory completeness, beneficial ownership and circulating supply remain UNKNOWN.
+
+## Follow-up: account closure evidence and instruction-order contract
+
+The official Parsed Events response model exposes a flat `parsed.instructions[]` tape containing top-level and inner instructions in execution order. Each row carries `instructionIndex`; top-level instructions use `innerInstructionIndex: null`, while CPI instructions carry an integer inner index. The transfer decoder now treats a missing inner index as UNKNOWN rather than silently treating it as top-level. This schema is documented by Helius: https://helius.mintlify.app/docs/parsed-events/guides/migrate-from-enhanced-transactions and https://helius.mintlify.app/docs/parsed-events/quickstart.
+
+The bounded scan now also preserves SPL Token / Token-2022 `close_account` instructions in the same instruction evidence file. A dedicated decoder emits the closed token account, lamport destination, authority, program and exact ordering fields. It deliberately does not assume the account's token balance was zero, does not infer the account's mint from the mint-scoped scan alone, and does not change any ledger balance. Closure rows require a prior baseline or initialization account-to-mint binding before they can be applied.
+
+This is still not a complete holder ledger: token-account lifecycle reconciliation, token-2022 extensions/withheld fees, pre/post transaction balance reconciliation, archive/parser completeness and full account enumeration remain unresolved. No live Helius scan or trading replay was performed.
