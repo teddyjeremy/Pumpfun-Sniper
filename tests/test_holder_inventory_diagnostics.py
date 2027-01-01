@@ -37,13 +37,19 @@ def decision(at="2027-01-01T00:00:02Z", slot=101):
 
 class HolderInventoryTests(unittest.TestCase):
     def test_decodes_accounts_and_aggregates_authorities_but_never_claims_supply(self):
-        rows, audit = build_holder_inventory_audit([snapshot()], [decision()])
+        rows, audit = build_holder_inventory_audit(
+            [snapshot()], [decision()],
+            [{"mint": MINT, "creator_arg": OWNER_A}]
+        )
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual(row["token_accounts_decoded"], 3)
         self.assertEqual(row["unique_token_account_owners"], 2)
         self.assertEqual(row["owner_balance_summary"][0]["token_owner"], OWNER_A)
         self.assertEqual(row["owner_balance_summary"][0]["aggregate_balance_raw"], "700")
+        self.assertEqual(row["immutable_launch_creator"], OWNER_A)
+        self.assertEqual(row["observed_creator_authority_balance_raw"], "700")
+        self.assertAlmostEqual(row["observed_creator_share_of_non_curve_balance"], 0.7)
         self.assertEqual(row["inventory_completeness"], "unknown")
         self.assertEqual(row["beneficial_ownership_status"], "unknown")
         self.assertEqual(row["circulating_supply_status"], "unknown")
