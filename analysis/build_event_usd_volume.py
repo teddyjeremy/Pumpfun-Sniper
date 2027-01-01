@@ -44,13 +44,14 @@ def normalize_oracles(rows, max_age_seconds):
             rejected["oracle_timestamp_or_price_invalid"]+=1; continue
         valid.append((ts,float(price),row.get("feed_id"),row.get("received_at")))
     valid.sort(key=lambda x:x[0])
+    grouped=defaultdict(list)
+    for item in valid: grouped[item[0]].append(item)
     dedup=[]
-    for item in valid:
-        if dedup and item[0]==dedup[-1][0]:
-            # Conflicting prices at the same publication timestamp are not silently selected.
-            if item[1]!=dedup[-1][1]: rejected["conflicting_oracle_publication_timestamp"]+=1
+    for ts,items in sorted(grouped.items()):
+        if len({x[1] for x in items})>1:
+            rejected["conflicting_oracle_publication_timestamp"]+=len(items)
             continue
-        dedup.append(item)
+        dedup.append(items[0])
     return dedup,dict(rejected)
 
 def oracle_for(event_time, oracle_times, oracles, max_age_seconds):
@@ -80,7 +81,7 @@ def reconstruct(events, oracle_rows, coverage_rows=None, max_oracle_age_seconds=
         mint=row.get("mint")
         if not isinstance(mint,str) or not mint: rejected["event_mint_missing"]+=1; continue
         if row.get("status")!="successful": rejected["event_not_successful"]+=1; continue
-        if row.get("quote_mint") not in (None,"So11111111111111111111111111111111111111112"):
+        if row.get("quote_mint") != "So11111111111111111111111111111111111111112":
             rejected["non_sol_quote_event"]+=1; continue
         t=parse_epoch(row.get("chain_timestamp_seconds",row.get("timestamp")))
         if t is None: rejected["event_chain_timestamp_missing"]+=1; continue
@@ -115,10 +116,14 @@ def reconstruct(events, oracle_rows, coverage_rows=None, max_oracle_age_seconds=
 
     output=[]; windows=[]; window_rejects=Counter()
     for mint,rows in by_mint.items():
-        rows.sort(key=lambda r:(r["chain_timestamp_seconds"],r["slot"] if isinstance(r["slot"],int) else -1,
+        # Establish chain order first. Timestamps are used for window membership,
+        # never to reorder transactions inside or across slots.
+        rows.sort(key=lambda r:(r["slot"] if isinstance(r["slot"],int) else -1,
             r["transaction_index"] if isinstance(r["transaction_index"],int) else -1,
             r["instruction_index"] if isinstance(r["instruction_index"],int) else -1,
             r["inner_instruction_index"] if isinstance(r["inner_instruction_index"],int) else -1))
+        timestamp_regression = any(rows[i]["chain_timestamp_seconds"] < rows[i-1]["chain_timestamp_seconds"]
+                                   for i in range(1,len(rows)))
         # Same-slot multi-transaction ordering must be known before a causal tape is trusted.
         slot_groups=defaultdict(list)
         for r in rows:
@@ -132,7 +137,10 @@ def reconstruct(events, oracle_rows, coverage_rows=None, max_oracle_age_seconds=
             if r["slot"] in ambiguous_slots:
                 r["ordering_status"]="ambiguous_same_slot_transaction_order"
                 r["usd_volume"]=None
-            else: r["ordering_status"]="observed_order_fields_sufficient"
+            elif timestamp_regression:
+                r["ordering_status"]="chain_timestamp_regression_in_slot_order"
+                r["usd_volume"]=None
+            else: r["ordering_status"]="observed_chain_order_fields_sufficient"
             output.append(r)
 
         # Rolling windows are calculated by chain timestamp, inclusive lower bound.
@@ -157,6 +165,8 @@ def reconstruct(events, oracle_rows, coverage_rows=None, max_oracle_age_seconds=
             if not proofs: window_rejects["independent_gap_free_chain_coverage_proof_missing"]+=1
             if ambiguous_slots and any(rows[k]["slot"] in ambiguous_slots for k in range(left,right+1)):
                 coverage_status="fail"; window_rejects["ambiguous_same_slot_order"]+=1
+            if timestamp_regression:
+                coverage_status="fail"; window_rejects["chain_timestamp_regression_in_slot_order"]+=1
             windows.append({
                 "schema_version":"pumpfun-event-usd-volume-window-v1","mint":mint,
                 "window_start_epoch":lower,"window_end_epoch":upper,"window_seconds":window_seconds,
