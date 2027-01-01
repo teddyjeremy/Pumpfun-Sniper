@@ -5,6 +5,8 @@ on:
     paths:
       - "analysis/full_eligibility_gate.py"
       - "tests/test_full_eligibility_gate.py"
+      - "analysis/build_route_evidence.py"
+      - "tests/test_route_evidence.py"
       - "strategy/full-eligibility-policy-v1.json"
       - ".github/workflows/collect-latest-point-in-time-evidence.yml"
       - ".github/workflows/validate-full-eligibility-gate.yml"
@@ -23,5 +25,5 @@ jobs:
           python-version: "3.12"
       - name: Compile and test fail-closed eligibility gate
         run: |
-          python -m py_compile analysis/full_eligibility_gate.py
-          python -m unittest tests.test_full_eligibility_gate -v
+          python -m py_compile analysis/full_eligibility_gate.py analysis/build_route_evidence.py
+          python -m unittest tests.test_full_eligibility_gate tests.test_route_evidence -v
