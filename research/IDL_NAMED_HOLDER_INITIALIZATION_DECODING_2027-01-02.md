@@ -31,3 +31,7 @@ This is evidence of an explicit SPL Token account initialization instruction, no
 - Beneficial ownership, circulating supply, and inventory completeness remain UNKNOWN.
 
 No real-world history scan or strategy replay was run. This is a schema-aware decoder and fixture test only.
+
+## Validation follow-up
+
+The first automated validation attempt exposed a test import path typo (underscore versus hyphen in the module filename). The test import was corrected in commit `bc6b0ad0d2c81be87ab0b8cad381f7e5142a546a`. The earlier failed runs predate that correction and are not treated as validation of the corrected code. A fresh push validation is pending.
