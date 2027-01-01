@@ -14,6 +14,7 @@ Add a raw token-account inventory observation to the Parsed Streams collector so
 - Added `holder_snapshots.jsonl` to the Parsed Streams output.
 - The collector also subscribes to each token account discovered in the launch-time inventory and writes subsequent account notifications to the existing `account_updates.jsonl` stream. This improves observation of later changes to those accounts, but it does not discover token accounts created after the inventory and does not prove gap-free account notifications.
 - Added `analysis/build_holder_inventory_diagnostics.py`, which decodes token-account authority and raw amount, deduplicates account addresses, aggregates balances by token-account authority and preserves per-account evidence.
+- It also reports lower-bound observed top-1/top-5 authority concentration and an exact match against the immutable launch creator authority. Curve authority/reserve balances are separately labelled where the launch metadata identifies the curve. These are diagnostics over returned rows only, never proof of complete holder distribution.
 - Added JavaScript and Python tests and integrated them into collection and repository validation workflows.
 
 ## Critical interpretation limits
