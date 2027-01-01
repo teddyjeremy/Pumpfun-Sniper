@@ -32,6 +32,8 @@ jobs:
           python -m analysis.decode_live_account_snapshots --help
           node --check collector/token-holder-inventory.mjs
           node collector/test-token-holder-inventory.mjs
+          node --check collector/holder-transfer-events.mjs
+          node collector/test-holder-transfer-events.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/transaction-metadata.mjs
           node --check collector/test-transaction-metadata.mjs
