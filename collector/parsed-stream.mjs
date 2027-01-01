@@ -10,6 +10,7 @@ import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
 import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
+import { createPythSolUsdPoller } from "./pyth-sol-usd.mjs";
 
 const apiKeys = parseApiKeys([
   process.env.HELIUS_API_KEY,
@@ -109,8 +110,16 @@ const streams = {
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
   accountUpdates: fs.createWriteStream(path.join(outputDir, "account_updates.jsonl"), { flags: "a" }),
-  sdkQuotes: fs.createWriteStream(path.join(outputDir, "sdk_quote_observations.jsonl"), { flags: "a" })
+  sdkQuotes: fs.createWriteStream(path.join(outputDir, "sdk_quote_observations.jsonl"), { flags: "a" }),
+  solUsd: fs.createWriteStream(path.join(outputDir, "sol_usd_observations.jsonl"), { flags: "a" })
 };
+const pythSolUsdPoller = createPythSolUsdPoller({
+  feedId: process.env.PYTH_SOL_USD_FEED_ID,
+  apiKey: process.env.PYTH_API_KEY,
+  writeObservation: row => writeJsonl(streams.solUsd, row),
+  intervalMs: 1000
+});
+pythSolUsdPoller.start();
 const stats = {
   session_id: sessionId,
   collector_mode: "helius_parsed_stream",
@@ -1015,6 +1024,7 @@ async function shutdown(reason) {
   clearTimeout(accountReconnectTimer);
   clearInterval(statusTimer);
   accountUpdateManager?.onSocketClose();
+  pythSolUsdPoller.stop();
   writeJsonl(streams.events, { type: "collector_stopping", reason, at: now() });
   try { socket?.close(); } catch {}
   try { accountSocket?.close(); } catch {}
