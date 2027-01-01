@@ -40,7 +40,7 @@ export async function captureAccountStateSnapshot({
     triggering_signature: signature, triggering_slot: Number.isInteger(launchSlot) ? launchSlot : null,
     decision_slot: Number.isInteger(decisionSlot) ? decisionSlot : null,
     minimum_context_slot: Number.isInteger(minimumContextSlot) ? minimumContextSlot : (Number.isInteger(decisionSlot) ? decisionSlot : launchSlot),
-    observed_at: observedAt, rpc_context_slot: null, launch_block_time_seconds: null,
+    requested_at: observedAt, observed_at: null, rpc_context_slot: null, launch_block_time_seconds: null,
     launch_block_time_source: "solana_getBlockTime",
     account_state_semantics: "getMultipleAccounts_confirmed_at_returned_context_slot_not_guaranteed_to_equal_triggering_slot",
     status: "unknown", reason_codes: [], accounts: []
@@ -85,6 +85,10 @@ export async function captureAccountStateSnapshot({
       return {
         ...base,
         rpc_context_slot: contextSlot,
+        // Observation time is when the RPC response was received, not when the
+        // request was initiated. This prevents a delayed response from being
+        // backdated to the strategy decision boundary.
+        observed_at: new Date().toISOString(),
         rpc_key_index: index,
         launch_block_time_seconds: Number.isInteger(blockTime) ? blockTime : null,
         accounts,
@@ -102,7 +106,7 @@ export async function captureAccountStateSnapshot({
       if (!quota) break;
     }
   }
-  return { ...base, reason_codes: ["account_state_rpc_failed"], error: lastError };
+  return { ...base, observed_at: new Date().toISOString(), reason_codes: ["account_state_rpc_failed"], error: lastError };
 }
 
 export function validateAccountStateSnapshot(row, { expectedMint, decisionSlot = null } = {}) {
