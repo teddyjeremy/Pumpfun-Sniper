@@ -250,6 +250,21 @@ jobs:
               --audit-out "$dir/market_usd_evidence_audit.json"
           done
 
+      - name: Build causal event-level USD gross-volume evidence
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/launches.jsonl" ] || continue
+            python -m analysis.build_usd_volume_evidence \
+              --trade-events "$dir/trade_events.jsonl" \
+              --sol-usd "$dir/sol_usd_observations.jsonl" \
+              --events "$dir/events.jsonl" \
+              --out "$dir/volume_usd_evidence.jsonl" \
+              --audit-out "$dir/volume_usd_evidence_audit.json"
+          done
+
       - name: Build fail-closed per-launch production eligibility ledger
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: |
