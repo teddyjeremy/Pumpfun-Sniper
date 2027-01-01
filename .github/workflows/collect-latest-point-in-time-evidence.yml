@@ -115,6 +115,8 @@ jobs:
           node --check analysis/build-coin-windows.mjs
           node --check analysis/enrich-parsed-events.mjs
           node --check analysis/recover-parsed-gaps.mjs
+          node --check analysis/parsed-stream-gap-recovery.mjs
+          node analysis/test-parsed-stream-gap-recovery.mjs
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
@@ -136,6 +138,16 @@ jobs:
           else
             node collector/index.mjs
           fi
+
+      - name: Recover and decode measured Parsed Streams reconnect gaps
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/events.jsonl" ] || continue
+            node analysis/recover-parsed-stream-gaps.mjs "$dir"
+          done
 
       - name: Audit Parsed Streams transaction metadata coverage
         if: always() && env.COLLECTOR_MODE == 'parsed'
