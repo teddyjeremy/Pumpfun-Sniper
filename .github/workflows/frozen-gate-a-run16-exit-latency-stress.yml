@@ -95,7 +95,7 @@ jobs:
           }
           reference_signatures = {}
           for delay in (0, 1, 2):
-              scenario = {"exit_delay_events": delay, "execution_grid": {}, "funded_wallet": {}}
+              scenario = {"exit_delay_events": delay, "execution_grid": {}, "funded_wallet": {}, "trigger_path_invariance": {}}
               raw_by_policy = {}
               for name, replay_fn in (
                   ("baseline", replay_baseline), ("adaptive", replay_adaptive)
