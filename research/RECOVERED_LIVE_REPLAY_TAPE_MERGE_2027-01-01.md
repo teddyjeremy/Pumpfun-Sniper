@@ -34,3 +34,12 @@ The adapter does not prove provider stream completeness or complete historical t
 - Collection workflow now writes `ordered_replay_trade_events.jsonl` and `ordered_replay_trade_event_audit.json` for each collection directory after live/recovered normalization.
 
 No live collection was started in this batch, so no real gap-recovered tape or new strategy replay result is being claimed.
+
+## Same-slot transaction-index recovery
+
+The gap-recovery adapter now detects when parsed transaction results omit `transactionIndex` while multiple matched transactions share a slot. Only in that case, it performs a second bounded Parsed Events scan using `returnShape: "signatures"`, joins indexes by exact signature + slot, and attaches the index to the parsed transaction. Missing or conflicting indexes leave the affected slot ambiguous and make the recovery scan incomplete. This avoids paying for the extra scan when all observed slots already have sufficient ordering information.
+
+- Validation after the enrichment test fix: [run 53180601131](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53180601131) — successful. Syntax checks and all evidence contract tests passed.
+- The first attempt at the new test had a literal newline syntax error; it was corrected and the successful run above includes the corrected test.
+
+No fresh Helius collection was performed; this verifies the code path with mocked responses, not provider behavior or recovered real transactions.
