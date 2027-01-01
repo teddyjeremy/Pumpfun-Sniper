@@ -127,6 +127,8 @@ jobs:
           node analysis/test-decode-holder-account-initializations.mjs
           node --check analysis/decode-holder-token-transfers.mjs
           node analysis/test-decode-holder-token-transfers.mjs
+          node --check analysis/decode-holder-account-closures.mjs
+          node analysis/test-decode-holder-account-closures.mjs
           python -m py_compile analysis/normalize_recovered_trade_events.py analysis/merge_recovered_trade_tape.py analysis/build_event_usd_volume.py analysis/build_token_supply_diagnostics.py analysis/build_holder_inventory_diagnostics.py
           python -m unittest discover -s tests -p 'test_normalize_recovered_trade_events.py' -v
           python -m unittest discover -s tests -p 'test_merge_recovered_trade_tape.py' -v
@@ -236,6 +238,7 @@ jobs:
           for dir in data/*; do
             [ -s "$dir/holder_history_transactions.jsonl" ] || continue
             node analysis/decode-holder-token-transfers.mjs "$dir"
+            node analysis/decode-holder-account-closures.mjs "$dir"
           done
 
       - name: Decode point-in-time token holder inventory diagnostics
