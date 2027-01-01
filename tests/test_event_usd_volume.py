@@ -68,4 +68,5 @@ class EventUsdVolumeTests(unittest.TestCase):
         rows,windows,_=reconstruct([first,second],[oracle(8),oracle(9),oracle(10)])
         self.assertTrue(all(r["usd_volume"] is None for r in rows))
         self.assertTrue(all(w["sample_coverage"]=="fail" for w in windows))
-\nif __name__=="__main__":unittest.main()
+
+if __name__=="__main__":unittest.main()
