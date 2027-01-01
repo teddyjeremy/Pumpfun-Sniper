@@ -32,3 +32,14 @@ No row is promoted into the production market-cap evidence source.
 ## Validation
 
 Tests cover consistent account state, future snapshot time, future RPC context slot, mint/curve supply mismatch, curve reserve/token-account mismatch, and missing decision boundary.
+
+## Workflow integration and validation
+
+The collection workflow now runs this adapter after raw account snapshots and launch decision events have been collected. It writes `token_supply_diagnostics.jsonl` and `token_supply_diagnostics_audit.json` into each collection directory, and the existing artifact upload retains both.
+
+- [Replay evidence validation — run 53182045787](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182045787): successful; syntax and evidence contract tests passed.
+- [Collector validation — run 53182045804](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182045804): successful; source syntax and reconstruction tests passed.
+
+An earlier validation attempt exposed a literal newline in the USD-volume test module. That was corrected before these final successful runs. The current validation includes both the USD-volume and token-supply diagnostic test suites.
+
+No fresh live collection was performed. These runs validate code and fixtures, not actual Helius snapshot availability or real token supply records.
