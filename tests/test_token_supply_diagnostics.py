@@ -70,4 +70,5 @@ class SupplyDiagnosticTests(unittest.TestCase):
         rows,_=build_supply_diagnostics(
             [snapshot(observed="2027-01-01T02:00:01+02:00")],[decision()])
         self.assertEqual(len(rows),1)
-\nif __name__=="__main__":unittest.main()
+
+if __name__=="__main__":unittest.main()
