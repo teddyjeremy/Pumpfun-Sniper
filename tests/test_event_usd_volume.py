@@ -52,4 +52,20 @@ class EventUsdVolumeTests(unittest.TestCase):
         self.assertAlmostEqual(windows[-1]["volume_30s_usd_observed"],300)
         self.assertEqual({r["trade_side"] for r in rows},{"buy","sell"})
 
-if __name__=="__main__":unittest.main()
+
+    def test_missing_quote_mint_is_not_assumed_to_be_sol(self):
+        row=event(10);row["quote_mint"]=None
+        rows,_,audit=reconstruct([row],[oracle(10)])
+        self.assertEqual(rows,[])
+        self.assertEqual(audit["event_rejections"]["non_sol_quote_event"],1)
+    def test_conflicting_oracle_prices_at_same_publish_time_are_rejected(self):
+        rows,_,audit=reconstruct([event(10)],[oracle(9,100),oracle(9,101)])
+        self.assertIsNone(rows[0]["usd_volume"])
+        self.assertEqual(audit["oracle_rejections"]["conflicting_oracle_publication_timestamp"],2)
+    def test_chain_timestamp_regression_fails_window_instead_of_resorting_by_time(self):
+        first=event(10,sig="first",slot=10,tx=1)
+        second=event(9,sig="second",slot=11,tx=1,ix=0)
+        rows,windows,_=reconstruct([first,second],[oracle(8),oracle(9),oracle(10)])
+        self.assertTrue(all(r["usd_volume"] is None for r in rows))
+        self.assertTrue(all(w["sample_coverage"]=="fail" for w in windows))
+\nif __name__=="__main__":unittest.main()
