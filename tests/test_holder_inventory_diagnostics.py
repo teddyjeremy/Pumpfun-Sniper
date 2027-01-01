@@ -123,16 +123,17 @@ class HolderInventoryTests(unittest.TestCase):
         self.assertEqual(rows[0]["observed_total_token_balance_raw"], "1000")
 
     def test_discovers_post_snapshot_transfer_accounts_without_inventing_balances(self):
+        initial = snapshot()
         transfer_events = [{
             "mint": MINT, "signature": "TransferSig", "slot": 101,
             "transaction_index": 4, "received_at": "2027-01-01T00:00:01.700Z",
             "transaction_status": "successful",
-            "from_token_account": "CurveAta", "to_token_account": "NewBuyerAta",
+            "from_token_account": initial["accounts"][0]["address"], "to_token_account": "NewBuyerAta",
             "from_user_account": "CurveAuthority", "to_user_account": OWNER_B,
             "raw_token_amount": {"tokenAmount": "900", "decimals": 0},
         }]
         rows, _ = build_holder_inventory_audit(
-            [snapshot()], [decision()], [], [], transfer_events
+            [initial], [decision()], [], [], transfer_events
         )
         row = rows[0]
         self.assertEqual(row["transfer_discovered_token_account_count"], 1)
