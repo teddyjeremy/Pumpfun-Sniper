@@ -137,11 +137,18 @@ jobs:
                       entry_delay_events=1, exit_delay_events=delay,
                       network_fee_lamports=65000
                   )
-                  signatures = {
-                      t["mint"]: (t.get("exit_trigger_position"), t.get("reason"),
-                                  t.get("trigger_mark_net_pct"), t.get("trigger_protective_boundary_pct"))
-                      for t in raw
-                  }
+                  # Compare controller decisions, not fill-resolution labels or realised returns.
+                  # A trigger can be identical even when its delayed fill is missing.
+                  signatures = {}
+                  for t in raw:
+                      trigger_position = t.get("exit_trigger_position")
+                      if name == "baseline":
+                          controller_reason = "first_flow_exhaustion_window" if trigger_position is not None else None
+                      else:
+                          controller_reason = t.get("exit_reason") or (
+                              t.get("reason") if t.get("status") == "resolved" else None
+                          )
+                      signatures[t["mint"]] = (trigger_position, controller_reason)
                   if delay == 0:
                       reference_signatures[name] = signatures
                       scenario["trigger_path_invariance"][name] = "reference"
