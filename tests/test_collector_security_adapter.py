@@ -51,6 +51,25 @@ class CollectorSecurityAdapterTests(unittest.TestCase):
         self.assertEqual(record["observed_slot"], 105)
         self.assertEqual(record["contract_evaluation"]["status"], "abstain")
 
+    def test_predecoded_collector_rows_are_used_without_changing_context(self):
+        row = self.snapshot()
+        decoded = {
+            "mint": MINT,
+            "triggering_signature": "launch-signature",
+            "rpc_context_slot": 105,
+            "observed_at": "2027-01-01T10:00:03Z",
+            "items": [{
+                "address": MINT,
+                "role": "mint",
+                "decoded": {"status": "unknown", "reason": "fixture_unknown"},
+            }],
+        }
+        record = build_records([row], [decoded])[0]
+        self.assertEqual(record["observed_slot"], 105)
+        self.assertEqual(record["observed_at"], "2027-01-01T10:00:03Z")
+        self.assertEqual(record["checks"]["mint_authority"]["status"], "unknown")
+        self.assertEqual(record["contract_evaluation"]["status"], "abstain")
+
 
 if __name__ == "__main__":
     unittest.main()
