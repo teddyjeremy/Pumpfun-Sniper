@@ -49,3 +49,9 @@ The inventory is a coverage diagnostic, not a ledger. Unknown instructions, miss
 - Real-world replay evidence validation run `53202029663`: success.
 - Closure decoder validation run `53202025138`: success.
 - Collector validation run `53202025176`: success.
+
+## Follow-up: explicit mint and burn evidence
+
+Added `analysis/decode-holder-token-supply-mutations.mjs` to decode SPL Token and Token-2022 `mint_to`, `mint_to_checked`, `burn` and `burn_checked` instructions. It requires the instruction's named mint to equal the mint-scoped scan, extracts exact integer raw amounts as strings, records the target token account and authority, and preserves transaction/CPI ordering. Unknown or malformed payloads are not converted into supply changes.
+
+These events are essential before any balance replay: transfers alone cannot explain balance changes when tokens are minted or burned. The decoder remains evidence-only and does not update balances. Token-2022 transfer fees/extensions, account-owner authority changes, unsupported instructions, closure reconciliation and provider completeness remain blockers.
