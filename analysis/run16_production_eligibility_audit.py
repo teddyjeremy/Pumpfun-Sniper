@@ -37,7 +37,7 @@ def main():
     for mint, rows in sorted(by_mint.items()):
         fee_ok=all(isinstance(r.get("entry_fee_bps"),int) and 0 <= r["entry_fee_bps"] < 10000 for r in rows)
         creator_known=all(bool(r.get("launch_creator")) for r in rows)
-        route="PASS" # dataset builder already admits normal-mode SOL-quote events only
+        route="UNKNOWN" # archive schema does not independently prove program/curve route identity
         continuity="PASS" if mint in state_mints and all(r.get("feature_basis")=="exact_linear_reserve_chain_order" for r in rows) else "UNKNOWN"
         gates={
           "normal_pumpfun_sol_curve_route":route,
