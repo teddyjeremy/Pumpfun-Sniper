@@ -117,6 +117,7 @@ jobs:
           node --check analysis/test_real_world_replay_evidence_audit.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
           python -m py_compile analysis/decode_live_account_snapshots.py
+          python -m py_compile analysis/build_collector_security_evidence.py
 
       - name: Collect transactions
         run: |
