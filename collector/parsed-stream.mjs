@@ -87,35 +87,6 @@ function evaluateLaunch(state) {
         sourceSignature: state.launchSignature, sourceSlot: state.launchSlot
       });
     }
-    void captureAccountStateSnapshot({
-      mint: state.mint,
-      bondingCurve: state.bondingCurve,
-      associatedBondingCurve: state.associatedBondingCurve,
-      extraAccounts: [state.metadataAccount].filter(Boolean),
-      extraAccountRoles: state.metadataAccount ? { [state.metadataAccount]: "metaplex_metadata" } : {},
-      snapshotKind: "post_first_stage_launch",
-      signature: state.launchSignature,
-      launchSlot: state.launchSlot,
-      decisionSlot: state.decisionSlot,
-      minimumContextSlot: Number.isInteger(state.decisionSlot) ? state.decisionSlot : state.launchSlot,
-      observedAt: now(),
-      apiKeys
-    }).then(snapshot => writeJsonl(streams.accountSnapshots, {
-      ...snapshot,
-      first_stage_filter: { passed: true, filter_version: collectionFilter.strategy_id },
-      decision_elapsed_ms: rule.decision_time_ms,
-      decision_at: state.decisionAt,
-      decision_slot: state.decisionSlot
-    })).catch(error => writeJsonl(streams.accountSnapshots, {
-      schema_version: "pumpfun-raw-account-state-snapshot-v1",
-      mint: state.mint,
-      triggering_signature: state.launchSignature,
-      triggering_slot: state.launchSlot,
-      observed_at: now(),
-      status: "unknown",
-      reason_codes: ["snapshot_capture_unhandled_error"],
-      error: String(error?.message ?? error).slice(0, 240)
-    }));
   }
 }
 const startedAt = new Date();
@@ -407,6 +378,59 @@ function recordNotification(message) {
     const launchState = { mint: launch.mint, bondingCurve: launch.bonding_curve, associatedBondingCurve: launch.associated_bonding_curve, metadataAccount: launch.metadata_account, pumpswapSnapshotCaptured: false, launchSignature: tx.signature, launchSlot: Number.isInteger(slot) ? slot : null, accounts: new Set([launch.mint, launch.bonding_curve, launch.associated_bonding_curve].filter(Boolean)), startedAt: Date.parse(receivedAt), buyTransactions: 0, sellTransactions: 0, buyers: new Set(), decided: false, passed: false, mayhemMode, decisionTimer: null };
     launchStates.set(launch.mint, launchState);
     extendTailForLaunch(launchState);
+    // Start the security/account-state read immediately on launch detection,
+    // before the two-second strategy decision. The returned RPC context and
+    // response timestamp are preserved; any response arriving after the
+    // decision is rejected by the downstream as-of gate.
+    if (mayhemMode === false && Number.isInteger(slot)) {
+      launchState.securitySnapshotStarted = true;
+      const requestedAt = now();
+      void captureAccountStateSnapshot({
+        mint: launchState.mint,
+        bondingCurve: launchState.bondingCurve,
+        associatedBondingCurve: launchState.associatedBondingCurve,
+        extraAccounts: [launchState.metadataAccount].filter(Boolean),
+        extraAccountRoles: launchState.metadataAccount
+          ? { [launchState.metadataAccount]: "metaplex_metadata" } : {},
+        snapshotKind: "pre_decision_launch",
+        signature: launchState.launchSignature,
+        launchSlot: launchState.launchSlot,
+        decisionSlot: null,
+        minimumContextSlot: launchState.launchSlot,
+        observedAt: requestedAt,
+        apiKeys
+      }).then(snapshot => {
+        writeJsonl(streams.accountSnapshots, {
+          ...snapshot,
+          first_stage_filter: "pending_at_capture_request",
+          strategy_decision_at_capture_request: null,
+          decision_boundary_note: "Snapshot was requested at launch detection; compare actual observed_at and rpc_context_slot with the later launch_filter_decision before using it."
+        });
+        writeJsonl(streams.events, {
+          type: "launch_block_time_observation",
+          mint: launchState.mint,
+          launch_signature: launchState.launchSignature,
+          launch_slot: launchState.launchSlot,
+          launch_block_time_seconds: snapshot.launch_block_time_seconds,
+          observed_at: snapshot.observed_at,
+          observed_slot: snapshot.rpc_context_slot,
+          source: "helius_getBlockTime_and_getMultipleAccounts_response",
+          usable_only_if_asof_decision: true
+        });
+      }).catch(error => {
+        writeJsonl(streams.accountSnapshots, {
+          schema_version: "pumpfun-raw-account-state-snapshot-v1",
+          mint: launchState.mint,
+          triggering_signature: launchState.launchSignature,
+          triggering_slot: launchState.launchSlot,
+          requested_at: requestedAt,
+          observed_at: now(),
+          status: "unknown",
+          reason_codes: ["snapshot_capture_unhandled_error"],
+          error: String(error?.message ?? error).slice(0, 240)
+        });
+      });
+    }
     // Evaluate at the fixed decision boundary even if no later transaction arrives.
     // A short grace lets notifications received at the 2-second boundary finish processing;
     // events received after the configured window are still excluded by the elapsed check below.
