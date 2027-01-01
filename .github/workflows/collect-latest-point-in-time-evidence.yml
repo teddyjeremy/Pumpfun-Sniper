@@ -99,6 +99,8 @@ jobs:
           node --check collector/account-state-snapshot.mjs
           node --check collector/token-holder-inventory.mjs
           node collector/test-token-holder-inventory.mjs
+          node --check collector/holder-transfer-events.mjs
+          node collector/test-holder-transfer-events.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/market-window-metrics.mjs
           node --check collector/test-market-window-metrics.mjs
@@ -212,6 +214,7 @@ jobs:
               --events "$dir/events.jsonl" \
               --launches "$dir/launches.jsonl" \
               --account-updates "$dir/account_updates.jsonl" \
+              --holder-transfers "$dir/holder_transfer_events.jsonl" \
               --out "$dir/holder_inventory_diagnostics.jsonl" \
               --audit-out "$dir/holder_inventory_diagnostics_audit.json"
           done
