@@ -52,7 +52,7 @@ class EligibilityGateTests(unittest.TestCase):
 
     def test_unverified_launch_age_blocks(self):
         market, security = self.evidence()
-        launch=self.launch(); launch.pop("notification_received_at")
+        launch=self.launch(); launch.pop("notification_received_at"); launch.pop("block_time")
         event={"type":"launch_filter_decision","mint":launch["mint"],"passed":True,
                "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         out=evaluate([launch],[event],[],[market],[security],self.policy())
@@ -82,8 +82,7 @@ class EligibilityGateTests(unittest.TestCase):
 
     def test_missing_decision_boundary_blocks_even_if_later_evidence_exists(self):
         market, security = self.evidence()
-        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
-               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
         out=evaluate([self.launch()],[event],[],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("actual_decision_timestamp_missing",out["results"][0]["reasons"])
