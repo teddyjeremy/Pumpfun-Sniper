@@ -11,7 +11,7 @@ export function makeQuoteObservation({
   mint, quoteMint, tokenProgram, curveComplete, mayhemMode, cashbackCoin,
   slotBefore, slotAfter, accountHashes, buyLamports, buyTokenOut,
   exactBuyCostLamports, sellTokenIn, sellLamportsOut, accountState,
-  snapshotBlockhash = null, snapshotBlockhashStatus = "unavailable", sdkVersion = SDK_VERSION,
+  snapshotBlockhash = null, snapshotBlockhashStatus = "unavailable", observedAt = null, sdkVersion = SDK_VERSION,
 }) {
   const uint = (v) => Number.isSafeInteger(v) && v >= 0;
   const decimal = (v) => typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v);
@@ -81,6 +81,7 @@ export function makeQuoteObservation({
     mayhem_mode: Boolean(mayhemMode),
     cashback_coin: Boolean(cashbackCoin),
     rpc_commitment: "confirmed",
+    observed_at: observedAt,
     snapshot_slot: slotBefore,
     snapshot_blockhash: snapshotBlockhash,
     snapshot_blockhash_status: snapshotBlockhashStatus,
