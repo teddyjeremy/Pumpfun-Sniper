@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 const TOKEN_PROGRAMS = new Set([
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
@@ -55,4 +58,32 @@ export function decodeTransactionTransfers(tx, mint) {
     if (row) rows.push(row);
   }
   return rows;
+}
+
+function readJsonl(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
+}
+function writeJsonl(file, rows) {
+  fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : ""));
+}
+const dir = process.argv[2];
+if (dir && process.argv[1]?.endsWith("/analysis/decode-holder-token-transfers.mjs")) {
+  const transactions = readJsonl(path.join(dir, "holder_history_transactions.jsonl"));
+  const audits = readJsonl(path.join(dir, "holder_history_scan_audit.jsonl"));
+  const completeMints = new Set(audits.filter(x => x.history_scan_complete === true).map(x => x.mint));
+  const rows = [];
+  for (const tx of transactions) {
+    if (!completeMints.has(tx.parsed?.tokenTransfers?.[0]?.mint) && !tx.parsed) continue;
+    const mintCandidates = [...new Set((tx.parsed?.tokenTransfers ?? []).map(x => x?.mint).filter(Boolean))];
+    for (const mint of mintCandidates) {
+      if (!completeMints.has(mint)) continue;
+      rows.push(...decodeTransactionTransfers(tx, mint));
+    }
+  }
+  writeJsonl(path.join(dir, "holder_history_transfer_instructions.jsonl"), rows);
+  console.log(JSON.stringify({ transaction_rows: transactions.length,
+    complete_mint_count: completeMints.size, decoded_transfer_instructions: rows.length,
+    ordering_usable: rows.filter(x => x.ordering_usable).length,
+    status: "instruction_level_transfer_evidence_only_no_balance_replay" }, null, 2));
 }
