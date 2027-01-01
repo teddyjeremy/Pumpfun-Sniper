@@ -1,5 +1,9 @@
 name: Frozen Gate A Run16 exit-slippage stress
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/frozen-gate-a-run16-slippage-stress.yml"
   workflow_dispatch:
     inputs:
       source_artifact_id:
