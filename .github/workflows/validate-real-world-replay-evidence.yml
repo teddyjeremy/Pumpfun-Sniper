@@ -20,6 +20,7 @@ on:
       - "analysis/merge_recovered_trade_tape.py"
       - "tests/test_merge_recovered_trade_tape.py"
       - ".github/workflows/validate-real-world-replay-evidence.yml"
+      - ".github/workflows/collect-latest-point-in-time-evidence.yml"
   workflow_dispatch:
 
 permissions:
