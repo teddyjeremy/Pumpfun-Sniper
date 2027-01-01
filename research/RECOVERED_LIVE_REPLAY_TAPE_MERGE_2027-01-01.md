@@ -26,3 +26,11 @@ Tests cover ordering independent of timestamps, exact deduplication, ambiguous s
 ## Limits
 
 The adapter does not prove provider stream completeness or complete historical token coverage. An ordered output only means retained observed rows have sufficient order metadata; it does not certify that no events are missing. It is not an execution or fill model.
+
+## CI verification
+
+- Dedicated replay evidence validation: run [53180459241](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53180459241) — successful. Syntax checks and evidence contract tests passed, including the new merge tests.
+- Collection/collector validation: run [53180459286](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53180459286) — successful. The source syntax and reconstruction-test step passed. Its historical Run 13 replay stages were skipped because this was a push validation, not a manually dispatched replay.
+- Collection workflow now writes `ordered_replay_trade_events.jsonl` and `ordered_replay_trade_event_audit.json` for each collection directory after live/recovered normalization.
+
+No live collection was started in this batch, so no real gap-recovered tape or new strategy replay result is being claimed.
