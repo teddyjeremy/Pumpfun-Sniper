@@ -60,6 +60,11 @@ assert.equal(stats.account_updates_received, 1);
 
 manager.onSocketClose();
 assert.equal(manager.activeSubscriptionCount, 0);
+assert.equal(stats.account_subscription_coverage_gaps, 1);
+const gap = events.find(x => x.type === "account_subscription_coverage_gap");
+assert.equal(gap.account, "mint-account");
+assert.equal(gap.last_context_slot, 105);
+assert.equal(gap.reason, "websocket_closed_account_notification_continuity_unproven");
 manager.onSocketOpen();
 manager.onSubscriptionReady();
 assert.equal(sent.length, 2, "tracked accounts are resubscribed after reconnect");
