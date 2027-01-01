@@ -59,16 +59,47 @@ def collector_snapshot_to_decoder_input(snapshot: dict) -> dict:
     }
 
 
-def build_records(snapshots: list[dict]) -> list[dict]:
+def build_records(snapshots: list[dict], decoded_rows: list[dict] | None = None) -> list[dict]:
     records = []
+    decoded_by_key = {
+        (row.get("mint"), row.get("triggering_signature"), row.get("rpc_context_slot")): row
+        for row in (decoded_rows or [])
+        if isinstance(row, dict)
+    }
     for snapshot in snapshots:
         if not isinstance(snapshot, dict):
             continue
+        mint = snapshot.get("mint")
+        key = (mint, snapshot.get("triggering_signature"), snapshot.get("rpc_context_slot"))
+        decoded_row = decoded_by_key.get(key)
         try:
-            adapted = collector_snapshot_to_decoder_input(snapshot)
-            records.extend(build_security_evidence_records(adapted))
+            if decoded_row is None:
+                adapted = collector_snapshot_to_decoder_input(snapshot)
+                records.extend(build_security_evidence_records(adapted))
+                continue
+            context_slot = decoded_row.get("rpc_context_slot")
+            captured_at = decoded_row.get("observed_at")
+            decoded = {
+                "items": [{
+                    **item,
+                    "mint": mint,
+                    "context_slot": context_slot,
+                    "captured_at": captured_at,
+                } for item in decoded_row.get("items", [])],
+            }
+            raw = {
+                "capture_kind": "collector_rpc_context_snapshot_not_historical_decision_state",
+                "provider": "Helius Mainnet RPC",
+                "method": "getMultipleAccounts",
+                "captured_at": captured_at,
+                "context": {"slot": context_slot},
+                "selection": [{
+                    "mint": mint,
+                    "launch_signature": snapshot.get("triggering_signature"),
+                }],
+            }
+            records.extend(build_security_evidence_records(raw, decoded))
         except (TypeError, ValueError, KeyError) as exc:
-            mint = snapshot.get("mint") if isinstance(snapshot, dict) else None
             if not mint:
                 continue
             records.append({
@@ -97,14 +128,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--snapshots", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--decoded", required=False)
     args = parser.parse_args()
-    records = build_records(read_jsonl(args.snapshots))
+    decoded_rows = read_jsonl(args.decoded) if args.decoded else None
+    records = build_records(read_jsonl(args.snapshots), decoded_rows)
     Path(args.out).write_text(
         "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in records),
         encoding="utf-8",
     )
     print(json.dumps({
         "snapshots": len(read_jsonl(args.snapshots)),
+        "decoded_snapshots": len(decoded_rows or []),
         "security_records": len(records),
         "eligible_for_strategy_screen": sum(
             row.get("contract_evaluation", {}).get("status") == "eligible_for_strategy_screen"
