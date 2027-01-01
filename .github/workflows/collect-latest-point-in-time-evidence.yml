@@ -114,7 +114,7 @@ jobs:
           node analysis/test_real_world_replay_evidence_audit.mjs
           python -m py_compile analysis/decode_live_account_snapshots.py
           python -m py_compile analysis/build_collector_security_evidence.py
-          python -m py_compile analysis/build_route_evidence.py analysis/build_creator_distribution_evidence.py analysis/build_sdk_execution_evidence.py analysis/full_eligibility_gate.py
+          python -m py_compile analysis/build_route_evidence.py analysis/build_creator_distribution_evidence.py analysis/build_sdk_execution_evidence.py analysis/build_market_usd_evidence.py analysis/full_eligibility_gate.py
 
       - name: Install pinned official Pump SDK quote dependencies
         if: ${{ env.COLLECTOR_MODE == 'parsed' }}
@@ -233,6 +233,19 @@ jobs:
               --out "$dir/execution_evidence.jsonl"
           done
 
+      - name: Validate source-attributed point-in-time USD market evidence
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/launches.jsonl" ] || continue
+            python -m analysis.build_market_usd_evidence \
+              --source "$dir/market_usd_source.jsonl" \
+              --out "$dir/market_evidence.jsonl" \
+              --audit-out "$dir/market_usd_evidence_audit.json"
+          done
+
       - name: Build fail-closed per-launch production eligibility ledger
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: |
@@ -244,7 +257,7 @@ jobs:
               --launches "$dir/launches.jsonl" \
               --events "$dir/events.jsonl" \
               --trade-events "$dir/trade_events.jsonl" \
-              --market-evidence "$dir/market_snapshots.jsonl" \
+              --market-evidence "$dir/market_evidence.jsonl" \
               --security-evidence "$dir/security_evidence.jsonl" \
               --route-evidence "$dir/route_evidence.jsonl" \
               --creator-evidence "$dir/creator_evidence.jsonl" \
