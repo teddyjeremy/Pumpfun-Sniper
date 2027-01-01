@@ -195,3 +195,62 @@ The stress does not prove that 0, 100 or 200 bps is the true live slippage distr
 - Source Run16 workflow: 52637027253
 - Source Run16 artifact: 18197965634
 - Output files: results/execution-exit-0bps.json, results/execution-exit-100bps.json, results/execution-exit-200bps.json, results/wallet-exit-0bps.json, results/wallet-exit-100bps.json, results/wallet-exit-200bps.json, and results/slippage-stress-summary.json.
+
+
+## Exit-latency sensitivity (zero, one and two observed events)
+
+A further stress workflow replayed the same immutable Run16 source artifact (18197965634), the same 127 frozen Gate A candidates, and the unchanged baseline/adaptive controller policies. It varied only the delay between controller exit trigger and realised exit fill: zero, one or two observed events. Entry delay remained one event; entry-fill and decision-mark slippage remained 100 bps; realised exit slippage remained 100 bps; network fees remained 65,000 lamports per side. The quote model remained constant-product reserve reconstruction. No threshold or policy parameter was tuned.
+
+### Execution-grid results
+
+| Exit delay | Policy | Resolved | Wins / losses | W/L ratio | Mean net | Median net | P10 | Worst | CVaR10 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 events | Baseline | 39 | 23 / 16 | 1.44:1 | +20.12% | +9.51% | -19.90% | -29.04% | -23.44% |
+| 0 events | Adaptive | 121 | 60 / 61 | 0.98:1 | +11.68% | -0.19% | -17.43% | -32.43% | -21.59% |
+| 1 event | Baseline | 23 | 12 / 11 | 1.09:1 | +8.18% | +0.29% | -24.48% | -49.77% | -36.02% |
+| 1 event | Adaptive | 46 | 25 / 21 | 1.19:1 | +9.84% | +2.91% | -18.89% | -49.77% | -26.21% |
+| 2 events | Baseline | 17 | 9 / 8 | 1.13:1 | +8.10% | +0.83% | -30.36% | -49.95% | -40.15% |
+| 2 events | Adaptive | 23 | 12 / 11 | 1.09:1 | +11.53% | +1.41% | -21.25% | -49.95% | -31.89% |
+
+Capacity accepted/blocked changed materially with delay. Baseline accepted 42/127, 26/127 and 20/127 at zero, one and two events respectively. Adaptive accepted 122/127, 48/127 and 26/127. The zero-delay adaptive replay's 121 resolved trades are therefore not a like-for-like trade-count comparison with the baseline's 39. Adaptive mean return was lower than baseline at zero delay, higher at one event, and higher at two events; its W/L ratio stayed around 1:1 and never reached the 3:1 target. At two events, adaptive CVaR10 was -31.89%, still materially adverse.
+
+### Funded-wallet replay
+
+| Exit delay | Policy | Accepted positions | Closed | Wins / losses | W/L ratio | Realised PnL | Ending cost-basis equity | Max drawdown | Worst closed |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 events | Baseline | 10 | 9 | 6 / 3 | 2.00:1 | +0.019400 SOL | 0.119335 SOL | 0.005203 SOL | -28.90% |
+| 0 events | Adaptive | 119 | 119 | 60 / 59 | 1.02:1 | +0.622296 SOL | 0.722296 SOL | 0.114329 SOL | -31.94% |
+| 1 event | Baseline | 22 | 21 | 11 / 10 | 1.10:1 | +0.020796 SOL | 0.120731 SOL | 0.016730 SOL | -49.72% |
+| 1 event | Adaptive | 11 | 10 | 6 / 4 | 1.50:1 | +0.030578 SOL | 0.130513 SOL | 0.007121 SOL | -21.09% |
+| 2 events | Baseline | 5 | 4 | 3 / 1 | 3.00:1 | +0.017940 SOL | 0.117875 SOL | 0.003145 SOL | -18.50% |
+| 2 events | Adaptive | 4 | 3 | 3 / 0 | Not estimable (zero losses) | +0.029171 SOL | 0.129106 SOL | 0.000065 SOL | +17.26% |
+
+These wallet figures are especially path- and capacity-sensitive. The zero-delay adaptive result (119 accepted and closed trades, +0.622296 SOL realised PnL) is an extreme discontinuity relative to one-event adaptive (10 closed trades, +0.030578 SOL). It must not be interpreted as evidence of a robust live edge: the model is a reserve-chain reconstruction, zero delay is an idealised execution assumption, and the zero-delay replay has a 0.114329 SOL maximum drawdown. The two-event adaptive wallet result has only three closed trades, all winners; it is far too small to establish a meaningful win/loss ratio or 3:1 edge. In all cases, ending cost-basis equity includes unresolved positions at cost basis where present and is not liquidation value.
+
+### Controller-trigger invariance audit
+
+The first audit implementation incorrectly included fill-resolution labels in the controller signature. A missing or out-of-archive delayed fill can change a trade's resolution reason without changing the controller's trigger. The corrected audit compares the controller trigger position and controller reason independently of fill-resolution status.
+
+| Exit delay | Baseline candidates compared | Baseline mismatches | Adaptive candidates compared | Adaptive mismatches |
+|---:|---:|---:|---:|---:|
+| 0 events | 127 | 0 | 127 | 0 |
+| 1 event | 127 | 0 | 127 | 0 |
+| 2 events | 127 | 0 | 127 | 0 |
+
+The corrected audit confirms that the controller trigger paths are invariant across the three fill-delay scenarios for all 127 candidates under each policy. The earlier reported mismatch concern was an audit-definition problem, not evidence that realised fill delay changed the controller decisions. Delayed fills still change realised returns, unresolved outcomes and funded-wallet capital recycling.
+
+### Interpretation and decision
+
+Exit latency is a first-order variable in this replay. At one event, the adaptive policy's execution-grid mean and CVaR10 exceed the baseline; at zero events, baseline mean is substantially higher; at two events, both policies have severe tails and adaptive W/L remains only 1.09:1. The large zero-delay adaptive wallet PnL is coupled to much higher turnover and drawdown and is not a defensible deployment estimate. These are not proof of attainable transaction-level fills because the underlying model is still constant-product reserve reconstruction rather than official SDK quotes or signed transaction fills.
+
+The test does not identify a new preferred exit delay or justify changing the strategy. Zero delay is an idealised lower bound, while one- and two-event delays show how quickly outcomes can deteriorate. Keep the adaptive controller as a research comparator only. Do not tune Gate A or the exit policy on consumed Run16. Any changed policy must be assessed on a third untouched chronological cohort with calibrated transaction-level latency, priority-fee, failure and size-dependent impact evidence.
+
+### Latency-stress reproducibility
+
+- Corrected stress workflow: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53130223755
+- Corrected result artifact: 18397244198
+- Workflow commit: bbfa99993b5e7d9ba320b58e38c0ece85f0825dc
+- Source Run16 workflow: 52637027253
+- Source Run16 artifact: 18197965634
+- Output: results/exit-latency-stress-summary.json
+- Rebuilt paired dataset: paired-run16/summary.json
