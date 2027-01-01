@@ -74,12 +74,8 @@ if (dir && process.argv[1]?.endsWith("/analysis/decode-holder-token-transfers.mj
   const completeMints = new Set(audits.filter(x => x.history_scan_complete === true).map(x => x.mint));
   const rows = [];
   for (const tx of transactions) {
-    if (!completeMints.has(tx.parsed?.tokenTransfers?.[0]?.mint) && !tx.parsed) continue;
-    const mintCandidates = [...new Set((tx.parsed?.tokenTransfers ?? []).map(x => x?.mint).filter(Boolean))];
-    for (const mint of mintCandidates) {
-      if (!completeMints.has(mint)) continue;
-      rows.push(...decodeTransactionTransfers(tx, mint));
-    }
+    if (!completeMints.has(tx.mint)) continue;
+    rows.push(...decodeTransactionTransfers(tx, tx.mint));
   }
   writeJsonl(path.join(dir, "holder_history_transfer_instructions.jsonl"), rows);
   console.log(JSON.stringify({ transaction_rows: transactions.length,
