@@ -36,17 +36,19 @@ class EligibilityGateTests(unittest.TestCase):
     def test_unknown_security_check_blocks(self):
         market, security = self.evidence()
         security["checks"]["mint_authority"]={"status":"unknown"}
-        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         out=evaluate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("security_mint_authority_unknown",out["results"][0]["reasons"])
 
     def test_missing_market_evidence_blocks(self):
         _, security = self.evidence()
-        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         out=evaluate([self.launch()],[event],[{"mint":self.launch()["mint"],"notification_received_at":"2026-01-01T00:00:10Z"}],[],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
-        self.assertIn("market_cap_volume_evidence_missing",out["results"][0]["reasons"])
+        self.assertIn("market_cap_volume_point_in_time_evidence_missing",out["results"][0]["reasons"])
 
     def test_unverified_launch_age_blocks(self):
         market, security = self.evidence()
@@ -59,7 +61,8 @@ class EligibilityGateTests(unittest.TestCase):
 
     def test_unknown_volume_threshold_blocks(self):
         market, security = self.evidence()
-        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         policy=self.policy(); policy["min_volume_30s_usd"]=None
         trade=[{"mint":self.launch()["mint"],"received_at":"2026-01-01T00:00:10Z"}]
         out=evaluate([self.launch()],[event],trade,[market],[security],policy)
@@ -79,7 +82,8 @@ class EligibilityGateTests(unittest.TestCase):
 
     def test_missing_decision_boundary_blocks_even_if_later_evidence_exists(self):
         market, security = self.evidence()
-        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,"decision_elapsed_ms":2000}
         out=evaluate([self.launch()],[event],[],[market],[security],self.policy())
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("actual_decision_timestamp_missing",out["results"][0]["reasons"])
