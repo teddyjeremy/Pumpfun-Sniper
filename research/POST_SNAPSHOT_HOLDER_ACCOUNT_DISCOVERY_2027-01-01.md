@@ -63,3 +63,12 @@ Added regression coverage for:
 - confirmation that discovered transfers do not alter baseline token balances.
 
 The collector, holder diagnostic and workflow validation results are recorded in the subsequent repository Actions runs. No live Helius collection or strategy replay was initiated by this code change.
+
+
+## Validation outcome
+
+- The first full regression attempt exposed a fixture issue: the test's simulated curve source account was not part of its baseline inventory, so the correct diagnostic found both source and destination accounts. The fixture was corrected to use an actual baseline account as the source.
+- `53186277154` — Validate real-world replay evidence: **success**.
+- `53186277211` — Validate collector: **success**.
+- Both successful runs include the holder transfer discovery tests. The collector validation also checks the new module's syntax and focused JavaScript tests.
+- No live collection was run. The new output schema is validated with fixtures only.
