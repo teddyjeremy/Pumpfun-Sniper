@@ -123,6 +123,8 @@ jobs:
           node analysis/test-parsed-stream-gap-recovery.mjs
           node --check analysis/holder-history-scan.mjs
           node analysis/test-holder-history-scan.mjs
+          node --check analysis/decode-holder-account-initializations.mjs
+          node analysis/test-decode-holder-account-initializations.mjs
           python -m py_compile analysis/normalize_recovered_trade_events.py analysis/merge_recovered_trade_tape.py analysis/build_event_usd_volume.py analysis/build_token_supply_diagnostics.py analysis/build_holder_inventory_diagnostics.py
           python -m unittest discover -s tests -p 'test_normalize_recovered_trade_events.py' -v
           python -m unittest discover -s tests -p 'test_merge_recovered_trade_tape.py' -v
