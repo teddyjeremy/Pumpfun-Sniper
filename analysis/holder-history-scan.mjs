@@ -214,7 +214,7 @@ async function main() {
     audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
       baseline_context_slot: baselineSlot, decision_slot: decisionSlot });
     transactions.push(...txRows);
-    transfers.push(...transferRows);
+    transfers.push(...transferRows.map(row => ({ ...row, history_scan_complete: result.history_scan_complete })));
     creations.push(...creationRows);
   }
   writeJsonl(path.join(dir, "holder_history_scan_audit.jsonl"), audits);
