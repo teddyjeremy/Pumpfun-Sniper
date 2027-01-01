@@ -41,7 +41,7 @@ class EventUsdVolumeTests(unittest.TestCase):
         self.assertTrue(all(r["usd_volume"] is None for r in rows))
         self.assertEqual(windows[-1]["sample_coverage"],"fail")
     def test_independent_coverage_proof_required(self):
-        proof={"mint":"M","window_start":"1970-01-01T00:00:00Z",
+        proof={"mint":"M","window_start":"1969-12-31T23:59:40Z",
           "window_end":"1970-01-01T00:00:10Z","status":"pass",
           "proof_type":"provider_bounded_scan_and_live_watermark","source_record_id":"proof-1"}
         _,windows,_=reconstruct([event(10)],[oracle(10)],[proof])
