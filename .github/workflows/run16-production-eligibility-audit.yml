@@ -1,0 +1,56 @@
+name: Run16 fail-closed production eligibility audit
+on:
+  workflow_dispatch:
+    inputs:
+      source_artifact_id:
+        description: Immutable Run16 raw artifact ID
+        required: true
+        default: "18197965634"
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate and extract immutable Run16 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_ARTIFACT_ID" == "18197965634" ]]
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID" > source-artifact.json
+          python - <<'PY'
+          import json
+          m=json.load(open("source-artifact.json"))
+          assert not m.get("expired")
+          assert m["workflow_run"]["id"] == 52637027253
+          assert m["name"] == "pumpfun-raw-52637027253-1"
+          PY
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > run16-raw.zip
+          mkdir -p imported/run16
+          unzip -q run16-raw.zip -d imported/run16
+          echo "TRADE_EVENTS=$(find imported/run16 -type f -name trade_events.jsonl -print -quit)" >> "$GITHUB_ENV"
+          echo "LAUNCHES=$(find imported/run16 -type f -name launches.jsonl -print -quit)" >> "$GITHUB_ENV"
+      - name: Build exact reserve-chain dataset
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py --trade-events "$TRADE_EVENTS" --launches "$LAUNCHES" --output-dir paired-run16 --session-id run16-eligibility-audit --session-index 16
+      - name: Run fail-closed production eligibility audit
+        run: |
+          python analysis/run16_production_eligibility_audit.py --decisions paired-run16/decision_examples.jsonl --states paired-run16/chain_states.jsonl --output results/run16-production-eligibility-audit.json
+      - name: Upload audit and reconstruction summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: run16-production-eligibility-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            results/run16-production-eligibility-audit.json
+            paired-run16/summary.json
+          retention-days: 90
