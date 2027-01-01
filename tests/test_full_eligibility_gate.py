@@ -20,6 +20,11 @@ class EligibilityGateTests(unittest.TestCase):
                                "quote_age_ms":250,"buy_price_impact_bps":100,
                                "sell_price_impact_bps":100,"round_trip_impact_bps":200,
                                "net_reward_risk":1.5} for row in mint_rows]
+        # Existing fixtures model a verified provider watermark unless a
+        # test explicitly sets coverage to unknown/fail.
+        events = [({**row, "stream_coverage_status": "pass"}
+                   if row.get("type") == "launch_filter_decision"
+                   and "stream_coverage_status" not in row else row) for row in events]
         return evaluate(launches, events, trade_events, market_rows, security_rows, policy,
                         route_rows, creator_rows, execution_rows)
 
@@ -182,6 +187,24 @@ class EligibilityGateTests(unittest.TestCase):
         self.assertEqual(out["eligible_mints"],0)
         self.assertIn("actual_decision_timestamp_missing",out["results"][0]["reasons"])
         self.assertIn("actual_decision_slot_missing",out["results"][0]["reasons"])
+
+    def test_unproven_stream_coverage_blocks_even_when_other_gates_pass(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,
+               "stream_coverage_status":"unknown"}
+        out=self.run_gate([self.launch()],[event],[],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertEqual(out["results"][0]["gate_status"]["stream_coverage"],"UNKNOWN")
+        self.assertIn("stream_gap_free_coverage_not_proven",out["results"][0]["reasons"])
+
+    def test_verified_stream_coverage_can_pass(self):
+        market, security = self.evidence()
+        event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True,
+               "decision_at":"2026-01-01T00:00:02Z","decision_slot":100,
+               "stream_coverage_status":"pass"}
+        out=self.run_gate([self.launch()],[event],[],[market],[security],self.policy())
+        self.assertEqual(out["results"][0]["gate_status"]["stream_coverage"],"PASS")
 
 if __name__ == "__main__":
     unittest.main()
