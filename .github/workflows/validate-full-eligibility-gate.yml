@@ -11,7 +11,6 @@ on:
       - "tools/pump-sdk-quote-harness/**"
       - "collector/sdk-quote-capture.mjs"
       - "tests/test_sdk_execution_evidence.py"
-      - "analysis/build_sdk_execution_evidence.py analysis/build_market_usd_evidence.py"
       - "tests/test_market_usd_evidence.py"
       - "analysis/build_market_usd_evidence.py"
       - "tests/test_creator_distribution_evidence.py"
@@ -34,5 +33,5 @@ jobs:
           python-version: "3.12"
       - name: Compile and test fail-closed eligibility gate
         run: |
-          python -m py_compile analysis/full_eligibility_gate.py analysis/build_route_evidence.py analysis/build_creator_distribution_evidence.py analysis/build_sdk_execution_evidence.py
+          python -m py_compile analysis/full_eligibility_gate.py analysis/build_route_evidence.py analysis/build_creator_distribution_evidence.py analysis/build_sdk_execution_evidence.py analysis/build_market_usd_evidence.py
           python -m unittest tests.test_full_eligibility_gate tests.test_route_evidence tests.test_creator_distribution_evidence tests.test_sdk_execution_evidence tests.test_market_usd_evidence -v
