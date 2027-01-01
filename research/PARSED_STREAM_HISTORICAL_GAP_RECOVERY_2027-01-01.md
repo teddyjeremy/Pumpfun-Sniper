@@ -10,7 +10,7 @@ The recovery implementation:
 - Applies inclusive `slot.gte` / `slot.lte` bounds.
 - Requests parsed transactions (not signatures-only) so decoded top-level and CPI instruction details are retained.
 - Continues pagination for `budget`, `deadline`, and `limit` stops, including empty pages with a cursor.
-- Requires terminal `windowEnd`, a scanned-through slot at or beyond the gap end, zero parser errors, and local verification of every returned instruction match.
+- Requires the provider's terminal `windowEnd`, zero parser errors, and local verification of every returned instruction match. The API may legitimately report its last scanned transaction below the requested end slot when the address has no later transactions; `windowEnd` is the terminal proof that the bounded history was exhausted, while `scannedThrough` remains a progress diagnostic.
 - Deduplicates against live `raw_transactions.jsonl` and across program scans.
 - Writes `recovered_parsed_transactions.jsonl` and `gap_recovery_ledger.json`.
 - Records unresolved or unbounded gaps as UNKNOWN.
