@@ -65,7 +65,10 @@ jobs:
           mkdir -p results
           python - <<'PY'
           import json
+          import sys
           from pathlib import Path
+          # Resolve sibling imports used by the wallet replay module.
+          sys.path.insert(0, str(Path("analysis").resolve()))
           from analysis.per_coin_adaptive_hold_replay import (
               load_inputs, replay_adaptive, replay_baseline, capacity_filter, summarize
           )
