@@ -45,7 +45,7 @@ def build_execution_record(quote, decision):
                      and quote.get("curve_complete") is False
                      and quote.get("mayhem_mode") is False
                      and quote.get("cashback_coin") is False)
-    usable = asof and valid_buy and valid_sell and valid_context
+    usable = asof and age_ms <= 1000 and valid_buy and valid_sell and valid_context
     return {
         "schema_version": "pumpfun-sdk-execution-evidence-v1",
         "mint": quote.get("mint"),
