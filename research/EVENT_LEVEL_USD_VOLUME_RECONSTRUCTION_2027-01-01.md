@@ -46,3 +46,12 @@ Validation:
 - An earlier run failed because the test coverage proof covered only the final 10 seconds rather than the full 30-second window. The fixture was corrected to span the full interval. The first run also used oracle timestamps from 2027 against epoch-second test events; those fixtures were corrected. The final runs above include the corrected fixtures and additional fail-closed tests.
 
 The collection workflow runs this adapter after building the ordered live/recovered tape and uploads the resulting files under `data/`. This is code/fixture validation only. No fresh live collection or Pyth-configured provider run was performed in this batch.
+
+## Final validation after edge-case additions
+
+The final validation runs include the additional tests for unknown quote-mint rejection, conflicting Pyth observations at the same publication time, and timestamp regression in chain order:
+
+- [Replay evidence validation — run 53182045787](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182045787): successful.
+- [Collector validation — run 53182045804](https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53182045804): successful.
+
+The earlier intermediate run failed on a literal newline inserted while adding tests; the test module was corrected and both final runs passed. No live provider collection was performed.
