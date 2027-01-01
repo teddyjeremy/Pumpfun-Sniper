@@ -7,6 +7,7 @@ import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow }
 
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
+import { captureTokenHolderSnapshot } from "./token-holder-inventory.mjs";
 import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
 import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
@@ -107,6 +108,7 @@ const streams = {
   launches: fs.createWriteStream(path.join(outputDir, "launches.jsonl"), { flags: "a" }),
   tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
+  holderSnapshots: fs.createWriteStream(path.join(outputDir, "holder_snapshots.jsonl"), { flags: "a" }),
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
@@ -442,6 +444,30 @@ function recordNotification(message) {
         });
       });
       launchState.securitySnapshotStarted = true;
+      const holderRequestedAt = now();
+      void captureTokenHolderSnapshot({
+        mint: launchState.mint,
+        launchSlot: launchState.launchSlot,
+        launchSignature: launchState.launchSignature,
+        requestedAt: holderRequestedAt,
+        apiKeys
+      }).then(snapshot => {
+        writeJsonl(streams.holderSnapshots, {
+          ...snapshot,
+          capture_basis: "launch_detection_pre_decision_diagnostic",
+          decision_boundary_note: "Inventory is only a provider RPC diagnostic. It is not a historical completeness proof or a circulating-supply classification."
+        });
+      }).catch(error => writeJsonl(streams.holderSnapshots, {
+        schema_version: "pumpfun-token-holder-inventory-v1",
+        mint: launchState.mint,
+        launch_slot: launchState.launchSlot,
+        requested_at: holderRequestedAt,
+        observed_at: now(),
+        status: "unknown",
+        enumeration_completeness: "unknown",
+        reason_codes: ["token_account_inventory_capture_unhandled_error"],
+        error: String(error?.message ?? error).slice(0, 240)
+      }));
       const requestedAt = now();
       void captureAccountStateSnapshot({
         mint: launchState.mint,
