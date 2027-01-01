@@ -6,6 +6,8 @@ on:
       - "collector/account-state-snapshot.mjs"
       - "collector/token-holder-inventory.mjs"
       - "collector/test-token-holder-inventory.mjs"
+      - "collector/holder-transfer-events.mjs"
+      - "collector/test-holder-transfer-events.mjs"
       - "analysis/build_holder_inventory_diagnostics.py"
       - "tests/test_holder_inventory_diagnostics.py"
       - "collector/market-window-metrics.mjs"
@@ -51,6 +53,8 @@ jobs:
           node --check collector/account-state-snapshot.mjs
           node --check collector/token-holder-inventory.mjs
           node collector/test-token-holder-inventory.mjs
+          node --check collector/holder-transfer-events.mjs
+          node collector/test-holder-transfer-events.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/stream-gap-tracker.mjs
