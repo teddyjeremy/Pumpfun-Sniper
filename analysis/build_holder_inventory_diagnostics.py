@@ -87,7 +87,9 @@ def apply_asof_account_updates(snapshot, updates, decision_at, decision_slot):
         slot = row.get("context_slot", row.get("slot"))
         if not isinstance(account, str) or received is None or received > decision_at:
             continue
-        if not isinstance(slot, int) or isinstance(slot, bool) or slot > decision_slot:
+        snapshot_slot = snapshot.get("rpc_context_slot")
+        if (not isinstance(slot, int) or isinstance(slot, bool) or slot > decision_slot
+                or not isinstance(snapshot_slot, int) or slot < snapshot_slot):
             continue
         by_account[account].append(row)
 
