@@ -104,3 +104,15 @@ The collector currently measures gross native-SOL volume from observed Pump.fun 
 The newly required route, creator-distribution, and exact-size execution evidence contracts are not yet fully produced by the live collector. The gate therefore blocks candidates until those records are actually available.
 
 No historical Run16 row is upgraded to production eligibility. No reserve proxy is relabelled as market cap, USD volume, executable liquidity, or a fill. No live trading is enabled.
+
+## 7. Collection workflow now writes the gate ledger
+
+The parsed collection workflow now invokes `analysis.full_eligibility_gate` for each launch cohort after raw account decoding and security policy evidence generation. It writes:
+- `production_eligibility_gate.json` — per-mint reasons and PASS/FAIL/UNKNOWN status for each required gate.
+- `production_eligible_mints.txt` — only mints that pass every configured gate.
+
+The workflow supplies the collected curve snapshots and generated security evidence. Route, creator-distribution, and execution evidence paths are included as separate inputs; if those records are not produced, the gate records UNKNOWN and blocks the mint.
+
+A policy file, `strategy/full-eligibility-policy-v1.json`, sets the requested $5,000–$10,000 market-cap band and 300-second age limit. The 30-second USD volume minimum is intentionally null pending evidence-based calibration, so the market gate cannot pass merely because a native-SOL volume figure exists.
+
+The collection workflow is not automatically dispatched by this code change. A deliberate `workflow_dispatch` is required to collect fresh live evidence.
