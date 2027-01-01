@@ -36,6 +36,8 @@ jobs:
           node collector/test-holder-transfer-events.mjs
           node --check analysis/holder-history-scan.mjs
           node analysis/test-holder-history-scan.mjs
+          node --check analysis/decode-holder-account-initializations.mjs
+          node analysis/test-decode-holder-account-initializations.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/transaction-metadata.mjs
           node --check collector/test-transaction-metadata.mjs
