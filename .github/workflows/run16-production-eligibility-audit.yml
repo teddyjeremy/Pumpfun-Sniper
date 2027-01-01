@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id }}
+      SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id || '18197965634' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
