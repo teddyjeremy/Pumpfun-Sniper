@@ -90,7 +90,7 @@ export async function scanMintHolderHistory({
       // Keep full parsed transaction evidence. Transfer extraction is separate
       // and only accepts provider-decoded transfers explicitly tied to this mint.
       transactions.push({
-        signature, slot,
+        mint, signature, slot,
         transaction_index: Number.isSafeInteger(parsed.transactionIndex) ? parsed.transactionIndex : null,
         block_time: parsed.blockTime ?? null,
         parser_status: item.parserStatus,
