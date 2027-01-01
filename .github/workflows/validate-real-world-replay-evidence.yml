@@ -15,6 +15,8 @@ on:
       - "collector/test-stream-gap-tracker.mjs"
       - "analysis/parsed-stream-gap-recovery.mjs"
       - "analysis/test-parsed-stream-gap-recovery.mjs"
+      - "analysis/normalize_recovered_trade_events.py"
+      - "tests/test_normalize_recovered_trade_events.py"
       - ".github/workflows/validate-real-world-replay-evidence.yml"
   workflow_dispatch:
 
@@ -42,6 +44,7 @@ jobs:
           node --check collector/test-stream-gap-tracker.mjs
           node --check analysis/parsed-stream-gap-recovery.mjs
           node --check analysis/test-parsed-stream-gap-recovery.mjs
+          python -m py_compile analysis/normalize_recovered_trade_events.py
           node --check collector/test-real-world-replay-evidence.mjs
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
@@ -50,5 +53,6 @@ jobs:
         run: |
           node collector/test-stream-gap-tracker.mjs
           node analysis/test-parsed-stream-gap-recovery.mjs
+          python -m unittest discover -s tests -p 'test_normalize_recovered_trade_events.py' -v
           node collector/test-real-world-replay-evidence.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
