@@ -92,6 +92,25 @@ def evaluate(launches, events, trade_events, market_rows, security_rows, policy)
             launch_epoch = float(launch_block_time)
         elif isinstance(launch_block_time, str):
             launch_epoch = parse_time(launch_block_time)
+        # Parsed Streams may omit transaction blockTime. In that case accept
+        # only a separately observed getBlockTime result that itself arrived
+        # no later than the strategy decision and whose RPC context is not
+        # ahead of the decision slot. Never backdate a later RPC response.
+        if launch_epoch is None and decision_at is not None:
+            launch_time_rows = [
+                row for row in events
+                if row.get("type") == "launch_block_time_observation"
+                and row.get("mint") == mint
+                and row.get("launch_block_time_seconds") is not None
+            ]
+            launch_time_asof = latest_asof_by_mint(launch_time_rows, decision_at, decision_slot).get(mint)
+            if launch_time_asof:
+                try:
+                    value = float(launch_time_asof.get("launch_block_time_seconds"))
+                    if value > 0:
+                        launch_epoch = value
+                except (TypeError, ValueError):
+                    launch_epoch = None
         if decision_at is None or launch_epoch is None:
             reasons.append("launch_age_unverified")
         else:
