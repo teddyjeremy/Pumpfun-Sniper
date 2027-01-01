@@ -252,6 +252,8 @@ jobs:
               --launches "$dir/launches.jsonl" \
               --events "$dir/events.jsonl" \
               --trade-events "$dir/trade_events.jsonl" \
+              --raw-transactions "$dir/raw_transactions.jsonl" \
+              --recovered-parsed "$dir/recovered_parsed_transactions.jsonl" \
               --out "$dir/creator_evidence.jsonl"
           done
 
