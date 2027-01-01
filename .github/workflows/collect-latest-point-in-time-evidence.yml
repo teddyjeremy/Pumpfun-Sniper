@@ -91,6 +91,8 @@ jobs:
         run: |
           node --check collector/index.mjs
           node --check collector/parsed-stream.mjs
+          node --check collector/stream-gap-tracker.mjs
+          node collector/test-stream-gap-tracker.mjs
           node --check collector/sdk-quote-capture.mjs
           node --check collector/pyth-sol-usd.mjs
           node collector/test-pyth-sol-usd.mjs
