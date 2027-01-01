@@ -89,6 +89,53 @@ async function requestJson(fetchImpl, url, body, { retries = 5, sleep = ms => ne
   throw lastError ?? new Error("helius_scan_retries_exhausted");
 }
 
+async function scanSignatureOrder({ apiKey, gap, programId, fetchImpl = fetch, maxPages = 1000, sleep }) {
+  const url = ENDPOINT + "?api-key=" + encodeURIComponent(apiKey);
+  const seenTokens = new Set();
+  const indexes = new Map();
+  let token = null, pages = 0, terminalStop = null, errors = 0;
+  do {
+    if (pages >= maxPages) throw new Error("signature_order_page_limit_exceeded");
+    const body = {
+      address: programId,
+      match: { programs: [{ programId, instructions: INSTRUCTIONS[programId] }] },
+      slot: { gte: gap.start_slot, lte: gap.end_slot },
+      commitment: "confirmed", status: "succeeded", sortOrder: "asc",
+      returnShape: "signatures", limit: 100,
+      budget: { maxScannedTransactions: 10000 },
+      ...(token ? { paginationToken: token } : {}),
+    };
+    const response = await requestJson(fetchImpl, url, body, { sleep });
+    const data = response?.result ?? response;
+    if (!Array.isArray(data?.data) || !data?.scan || typeof data.scan.stoppedOn !== "string") {
+      throw new Error("helius_signature_scan_response_schema_invalid");
+    }
+    pages++;
+    for (const row of data.data) {
+      if (!row?.signature || !Number.isSafeInteger(row.slot)
+          || row.slot < gap.start_slot || row.slot > gap.end_slot
+          || !Number.isSafeInteger(row.transactionIndex) || row.transactionIndex < 0) {
+        errors++;
+        continue;
+      }
+      const key = row.signature + ":" + row.slot;
+      const prior = indexes.get(key);
+      if (prior !== undefined && prior !== row.transactionIndex) errors++;
+      else indexes.set(key, row.transactionIndex);
+    }
+    terminalStop = data.scan.stoppedOn;
+    const next = data.paginationToken ?? null;
+    if (next && seenTokens.has(next)) throw new Error("helius_signature_scan_repeated_pagination_token");
+    if (next) seenTokens.add(next);
+    token = next;
+    if (!token && terminalStop !== "windowEnd") {
+      throw new Error("helius_signature_scan_stopped_without_terminal_window_end:" + terminalStop);
+    }
+  } while (token);
+  return { indexes, pages, terminal_stop: terminalStop, errors,
+    complete: terminalStop === "windowEnd" && errors === 0 };
+}
+
 export async function scanGapProgram({
   apiKey, gap, programId, fetchImpl = fetch, maxPages = 1000,
   sleep = ms => new Promise(r => setTimeout(r, ms)),
@@ -177,11 +224,42 @@ export async function scanGapProgram({
     }
   } while (paginationToken);
 
+  // Parsed Events signatures shape is the authoritative source of transactionIndex.
+  // Only pay for a second bounded scan if the parsed transaction payload omitted it
+  // and multiple transactions share a slot, where cross-transaction order matters.
+  const bySlot = new Map();
+  for (const row of results) {
+    if (!row?.parsed || !Number.isSafeInteger(row.parsed.slot)) continue;
+    const list = bySlot.get(row.parsed.slot) ?? [];
+    list.push(row);
+    bySlot.set(row.parsed.slot, list);
+  }
+  const needsIndex = [...bySlot.values()].some(list =>
+    new Set(list.map(x => x.signature).filter(Boolean)).size > 1
+      && list.some(x => !Number.isSafeInteger(x.parsed?.transactionIndex)));
+  let signatureOrder = { needed: false, pages: 0, errors: 0, complete: true, terminal_stop: "not_required" };
+  if (needsIndex) {
+    signatureOrder = { ...(await scanSignatureOrder({ apiKey, gap, programId, fetchImpl, maxPages, sleep })), needed: true };
+    for (const row of results) {
+      if (!row?.parsed || !row.signature) continue;
+      const index = signatureOrder.indexes.get(row.signature + ":" + row.parsed.slot);
+      if (Number.isSafeInteger(index)) {
+        row.parsed.transactionIndex = index;
+        row.transaction_index_source = "parsed_events_signatures_return_shape";
+      }
+    }
+    // Any still-missing index in a shared slot remains ambiguous and blocks a complete scan.
+    for (const list of bySlot.values()) {
+      if (new Set(list.map(x => x.signature).filter(Boolean)).size > 1
+          && list.some(x => !Number.isSafeInteger(x.parsed?.transactionIndex))) {
+        signatureOrder.complete = false;
+      }
+    }
+  }
   // windowEnd is the provider's terminal proof that the bounded address history
-  // was exhausted. scannedThrough may legitimately be below end_slot when the
-  // address had no later transactions (or no transactions in this interval).
+  // was exhausted. scannedThrough may legitimately be below end_slot when empty.
   const complete = terminalStop === "windowEnd"
-    && parserErrors === 0 && localFilterMismatches === 0;
+    && parserErrors === 0 && localFilterMismatches === 0 && signatureOrder.complete;
   return {
     program_id: programId,
     gap_id: gap.gap_id,
@@ -192,6 +270,11 @@ export async function scanGapProgram({
     terminal_stop: terminalStop,
     parser_errors: parserErrors,
     local_filter_mismatches: localFilterMismatches,
+    signature_order_enrichment: {
+      needed: signatureOrder.needed, pages: signatureOrder.pages,
+      errors: signatureOrder.errors, complete: signatureOrder.complete,
+      terminal_stop: signatureOrder.terminal_stop,
+    },
     matched_rows: results.length,
     complete,
     status: complete ? "pass" : "unknown",
