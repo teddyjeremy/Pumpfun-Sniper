@@ -80,6 +80,29 @@ class EligibilityGateTests(unittest.TestCase):
         self.assertIn("market_cap_volume_point_in_time_evidence_missing",out["results"][0]["reasons"])
         self.assertIn("security_point_in_time_evidence_missing",out["results"][0]["reasons"])
 
+    def test_launch_block_time_rpc_observation_can_anchor_age_when_asof(self):
+        market, security = self.evidence()
+        launch = self.launch(); launch["block_time"] = None
+        event = {"type":"launch_filter_decision","mint":launch["mint"],"passed":True,
+                 "decision_at":"2026-01-01T00:00:02Z","decision_slot":100}
+        block_time = {"type":"launch_block_time_observation","mint":launch["mint"],
+                      "launch_block_time_seconds":1767225600,
+                      "observed_at":"2026-01-01T00:00:01Z","observed_slot":100}
+        out=evaluate([launch],[event,block_time],[],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],1)
+
+    def test_late_launch_block_time_rpc_observation_cannot_anchor_age(self):
+        market, security = self.evidence()
+        launch = self.launch(); launch["block_time"] = None
+        event = {"type":"launch_filter_decision","mint":launch["mint"],"passed":True,
+                 "decision_at":"2026-01-01T00:00:02Z","decision_slot":100}
+        block_time = {"type":"launch_block_time_observation","mint":launch["mint"],
+                      "launch_block_time_seconds":1767225600,
+                      "observed_at":"2026-01-01T00:00:03Z","observed_slot":101}
+        out=evaluate([launch],[event,block_time],[],[market],[security],self.policy())
+        self.assertEqual(out["eligible_mints"],0)
+        self.assertIn("launch_age_unverified",out["results"][0]["reasons"])
+
     def test_missing_decision_boundary_blocks_even_if_later_evidence_exists(self):
         market, security = self.evidence()
         event={"type":"launch_filter_decision","mint":self.launch()["mint"],"passed":True}
