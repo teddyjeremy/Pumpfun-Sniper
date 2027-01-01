@@ -210,6 +210,7 @@ jobs:
             python -m analysis.build_holder_inventory_diagnostics \
               --snapshots "$dir/holder_snapshots.jsonl" \
               --events "$dir/events.jsonl" \
+              --launches "$dir/launches.jsonl" \
               --out "$dir/holder_inventory_diagnostics.jsonl" \
               --audit-out "$dir/holder_inventory_diagnostics_audit.json"
           done
