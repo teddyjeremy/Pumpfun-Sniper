@@ -4,7 +4,7 @@
  * source publication time separately from local receipt time; it does not
  * backfill historical prices or claim gap-free oracle coverage.
  */
-const BASE = "https://hermes.pyth.network/v2/updates/price/latest";
+const BASE = "https://pyth.dourolabs.app/hermes/v2/updates/price/latest";
 
 export function normalizePythSolUsd(payload, { feedId, receivedAt = new Date().toISOString() } = {}) {
   const target = String(feedId ?? "").replace(/^0x/i, "").toLowerCase();
