@@ -117,6 +117,8 @@ jobs:
           node --check analysis/recover-parsed-gaps.mjs
           node --check analysis/parsed-stream-gap-recovery.mjs
           node analysis/test-parsed-stream-gap-recovery.mjs
+          python -m py_compile analysis/normalize_recovered_trade_events.py
+          python -m unittest discover -s tests -p 'test_normalize_recovered_trade_events.py' -v
           node --check analysis/real_world_replay_evidence_audit.mjs
           node --check analysis/test_real_world_replay_evidence_audit.mjs
           node analysis/test_real_world_replay_evidence_audit.mjs
@@ -147,6 +149,21 @@ jobs:
           for dir in data/*; do
             [ -s "$dir/events.jsonl" ] || continue
             node analysis/recover-parsed-stream-gaps.mjs "$dir"
+          done
+
+      - name: Normalize recovered Pump.fun TradeEvents without fabricating receipt timestamps
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/events.jsonl" ] || continue
+            python -m analysis.normalize_recovered_trade_events \
+              --recovered "$dir/recovered_parsed_transactions.jsonl" \
+              --launches "$dir/launches.jsonl" \
+              --events "$dir/events.jsonl" \
+              --out "$dir/recovered_trade_events.jsonl" \
+              --audit-out "$dir/recovered_trade_event_audit.json"
           done
 
       - name: Audit Parsed Streams transaction metadata coverage
