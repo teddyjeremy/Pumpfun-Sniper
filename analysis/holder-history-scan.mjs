@@ -141,10 +141,11 @@ export async function scanMintHolderHistory({
       const name = String(ix?.instructionName ?? "").toLowerCase();
       const tokenInitialize = TOKEN_PROGRAMS.has(ix?.programId)
         && ["initialize_account", "initialize_account2", "initialize_account3"].includes(name);
+      const tokenClose = TOKEN_PROGRAMS.has(ix?.programId) && name === "close_account";
       const associatedCreate = (ix?.programId === ASSOCIATED_TOKEN_PROGRAM
         && ["create", "create_idempotent"].includes(name))
         || /create_associated_token_account/.test(name);
-      if (!tokenInitialize && !associatedCreate) continue;
+      if (!tokenInitialize && !tokenClose && !associatedCreate) continue;
       accountCreationRows.push({
         mint, signature: tx.signature, slot: tx.slot,
         transaction_index: tx.transaction_index,
