@@ -72,8 +72,9 @@ def decode_inventory_account(row):
     }
 
 
-def build_holder_inventory_audit(snapshots, decisions):
+def build_holder_inventory_audit(snapshots, decisions, launches=None):
     decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
+    launch_by_mint = {x.get("mint"): x for x in (launches or []) if isinstance(x.get("mint"), str)}
     output, rejects = [], defaultdict(int)
     for snap in snapshots:
         mint = snap.get("mint")
@@ -117,7 +118,24 @@ def build_holder_inventory_audit(snapshots, decisions):
         for item in decoded:
             owner_totals[item["token_owner"]] += int(item["amount_raw"])
             owner_accounts[item["token_owner"]] += 1
-        ranked = sorted(owner_totals, key=lambda owner: (-owner_totals[owner], owner))
+        launch = launch_by_mint.get(mint, {})
+        creator = launch.get("creator_arg") or launch.get("creator")
+        curve = launch.get("bonding_curve")
+        curve_ata = launch.get("associated_bonding_curve")
+        curve_owner_balance = owner_totals.get(curve, 0) if curve else 0
+        creator_balance = owner_totals.get(creator, 0) if creator else 0
+        observed_total = sum(owner_totals.values())
+        observed_non_curve = sum(
+            int(item["amount_raw"]) for item in decoded
+            if item["token_account"] != curve_ata and item["token_owner"] != curve
+        )
+        ranked = sorted(
+            ((owner, balance) for owner, balance in owner_totals.items() if owner != curve),
+            key=lambda pair: (-pair[1], pair[0])
+        )
+        ranked_non_curve_total = sum(balance for _, balance in ranked)
+        top1 = ranked[0][1] if ranked else 0
+        top5 = sum(balance for _, balance in ranked[:5])
         output.append({
             "schema_version": "pumpfun-holder-inventory-diagnostic-v1",
             "mint": mint,
@@ -130,11 +148,25 @@ def build_holder_inventory_audit(snapshots, decisions):
             "token_accounts_decoded": len(decoded),
             "malformed_or_duplicate_accounts": malformed,
             "unique_token_account_owners": len(owner_totals),
+            "observed_total_token_balance_raw": str(observed_total),
+            "observed_curve_authority_balance_raw": str(curve_owner_balance),
+            "observed_non_curve_token_balance_raw": str(observed_non_curve),
+            "immutable_launch_creator": creator,
+            "observed_creator_authority_balance_raw": str(creator_balance),
+            "observed_creator_share_of_non_curve_balance": (
+                creator_balance / ranked_non_curve_total if creator and ranked_non_curve_total else None
+            ),
+            "observed_top1_non_curve_authority_share": (
+                top1 / ranked_non_curve_total if ranked_non_curve_total else None
+            ),
+            "observed_top5_non_curve_authority_share": (
+                top5 / ranked_non_curve_total if ranked_non_curve_total else None
+            ),
             "holder_accounts": decoded,
             "owner_balance_summary": [
                 {"token_owner": owner, "token_account_count": owner_accounts[owner],
-                 "aggregate_balance_raw": str(owner_totals[owner])}
-                for owner in ranked
+                 "aggregate_balance_raw": str(balance)}
+                for owner, balance in ranked
             ],
             "inventory_completeness": "unknown",
             "beneficial_ownership_status": "unknown",
@@ -143,8 +175,9 @@ def build_holder_inventory_audit(snapshots, decisions):
             "market_cap_usd": None,
             "evidence_class": "point_in_time_token_account_inventory_diagnostic",
             "limitations": [
+                "All balance and concentration metrics are lower-bound diagnostics over the returned account rows only.",
                 "RPC getProgramAccounts enumeration has no independent proof here that provider output was not truncated.",
-                "The SPL token-account owner field identifies an authority, not ultimate beneficial ownership.",
+                "The SPL token-account owner field identifies an authority, not ultimate beneficial ownership; the creator metric is an exact authority match only.",
                 "A launch-time inventory is not a decision-time inventory unless all intervening account creations and updates are completely reconstructed.",
                 "Locked, treasury, vesting, creator, fee-recipient and other non-circulating balances are not classified.",
                 "No distribution PASS, circulating supply or USD market cap is inferred.",
@@ -165,12 +198,15 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--snapshots", required=True)
     p.add_argument("--events", required=True)
+    p.add_argument("--launches")
     p.add_argument("--out", required=True)
     p.add_argument("--audit-out", required=True)
     a = p.parse_args()
     events = read_jsonl(a.events)
     decisions = [x for x in events if x.get("type") == "launch_filter_decision"]
-    rows, audit = build_holder_inventory_audit(read_jsonl(a.snapshots), decisions)
+    rows, audit = build_holder_inventory_audit(
+        read_jsonl(a.snapshots), decisions, read_jsonl(a.launches) if a.launches else []
+    )
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     Path(a.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(audit, indent=2))
