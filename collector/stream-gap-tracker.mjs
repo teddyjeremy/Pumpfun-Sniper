@@ -4,18 +4,26 @@ export function createStreamGapTracker({ writeEvent, now = () => new Date().toIS
   let sequence = 0;
   return {
     onDisconnect({ lastSlot, code = null, reason = null } = {}) {
-      sequence += 1;
-      pending = {
-        gap_id: sequence,
-        disconnected_at: now(),
-        last_context_slot_before_disconnect: Number.isInteger(lastSlot) ? lastSlot : null,
-        close_code: code,
-        close_reason: reason,
-      };
+      if (pending) {
+        pending.additional_disconnects = (pending.additional_disconnects ?? 0) + 1;
+        pending.last_disconnect_at = now();
+        pending.last_close_code = code;
+        pending.last_close_reason = reason;
+      } else {
+        sequence += 1;
+        pending = {
+          gap_id: sequence,
+          disconnected_at: now(),
+          last_context_slot_before_disconnect: Number.isInteger(lastSlot) ? lastSlot : null,
+          close_code: code,
+          close_reason: reason,
+          additional_disconnects: 0,
+        };
+      }
       writeEvent?.({
         type: "parsed_stream_gap_opened",
         ...pending,
-        status: Number.isInteger(lastSlot) ? "awaiting_first_post_reconnect_slot" : "unknown_missing_pre_disconnect_slot",
+        status: Number.isInteger(pending.last_context_slot_before_disconnect) ? "awaiting_first_post_reconnect_slot" : "unknown_missing_pre_disconnect_slot",
         recovery_policy: "helius_parsed_streams_inclusive_slot_backfill",
       });
       return { ...pending };
