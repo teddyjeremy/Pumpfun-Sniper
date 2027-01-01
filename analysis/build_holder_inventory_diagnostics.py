@@ -136,28 +136,15 @@ def apply_asof_account_updates(snapshot, updates, decision_at, decision_slot):
 
 
 def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_slot, historical_transfers=None):
-    """Find token-account addresses seen in observed mint transfers after the baseline.
-
-    This is address discovery only. It never changes balances because the
-    transfer tape is not complete and may omit ordinary SPL transfers.
-    """
+    """Discover later-used token accounts without treating partial transfers as balances."""
     baseline_slot = snapshot.get("rpc_context_slot")
     baseline_accounts = {
         row.get("address") for row in snapshot.get("accounts", [])
         if isinstance(row, dict) and isinstance(row.get("address"), str)
     }
     found = {}
-    for row in transfer_events:
-        if row.get("mint") != snapshot.get("mint") or row.get("transaction_status") != "successful":
-            continue
-        received = epoch(row.get("received_at"))
-        slot = row.get("slot")
-        if received is None or received > decision_at:
-            continue
-        if (not isinstance(slot, int) or isinstance(slot, bool)
-                or not isinstance(decision_slot, int) or slot > decision_slot
-                or not isinstance(baseline_slot, int) or slot <= baseline_slot):
-            continue
+
+    def add(row, slot, historical=False):
         signature = row.get("signature")
         for field, owner_field, direction in (
             ("from_token_account", "from_user_account", "source"),
@@ -170,6 +157,7 @@ def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_
                 "token_account": account, "owner_candidates": set(),
                 "first_seen_slot": slot, "first_seen_signature": signature,
                 "directions": set(), "observed_transfer_rows": 0,
+                "historical_scan_rows": 0,
             })
             owner = row.get(owner_field)
             if isinstance(owner, str) and owner:
@@ -177,6 +165,36 @@ def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_
             item["first_seen_slot"] = min(item["first_seen_slot"], slot)
             item["directions"].add(direction)
             item["observed_transfer_rows"] += 1
+            if historical:
+                item["historical_scan_rows"] += 1
+
+    for row in transfer_events:
+        if row.get("mint") != snapshot.get("mint") or row.get("transaction_status") != "successful":
+            continue
+        received, slot = epoch(row.get("received_at")), row.get("slot")
+        if received is None or received > decision_at:
+            continue
+        if (not isinstance(slot, int) or isinstance(slot, bool)
+                or not isinstance(decision_slot, int) or slot > decision_slot
+                or not isinstance(baseline_slot, int) or slot <= baseline_slot):
+            continue
+        add(row, slot)
+
+    for row in historical_transfers or []:
+        if (row.get("mint") != snapshot.get("mint")
+                or row.get("history_scan_complete") is not True
+                or not str(row.get("source", "")).startswith("helius_parsed_events_scan")):
+            continue
+        slot, block_time = row.get("slot"), row.get("block_time")
+        # Strictly earlier than decision_slot because the scan cannot establish
+        # transaction order relative to the local decision boundary in that slot.
+        if (not isinstance(slot, int) or isinstance(slot, bool)
+                or not isinstance(decision_slot, int) or slot >= decision_slot
+                or not isinstance(baseline_slot, int) or slot <= baseline_slot
+                or not isinstance(block_time, (int, float)) or block_time > decision_at):
+            continue
+        add(row, slot, historical=True)
+
     output = []
     for account, item in sorted(found.items()):
         owners = sorted(item.pop("owner_candidates"))
@@ -186,41 +204,7 @@ def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_
             "owner_attribution_status": "single_provider_owner_value_observed" if len(owners) == 1 else "unknown_or_conflicting",
             "directions": sorted(item["directions"]),
         })
-    for row in historical_transfers or []:
-        if (row.get("mint") != snapshot.get("mint")
-                or row.get("history_scan_complete") is not True
-                or not str(row.get("source", "")).startswith("helius_parsed_events_scan")):
-            continue
-        slot = row.get("slot")
-        block_time = row.get("block_time")
-        # Same-slot order relative to the local decision boundary is unknown.
-        if (not isinstance(slot, int) or isinstance(slot, bool)
-                or not isinstance(decision_slot, int) or slot >= decision_slot
-                or not isinstance(baseline_slot, int) or slot <= baseline_slot
-                or not isinstance(block_time, (int, float)) or block_time > decision_at):
-            continue
-        for field, owner_field, direction in (
-            ("from_token_account", "from_user_account", "source"),
-            ("to_token_account", "to_user_account", "destination"),
-        ):
-            account = row.get(field)
-            if not isinstance(account, str) or not account or account in baseline_accounts:
-                continue
-            item = found.setdefault(account, {
-                "token_account": account, "owner_candidates": set(),
-                "first_seen_slot": slot, "first_seen_signature": row.get("signature"),
-                "directions": set(), "observed_transfer_rows": 0,
-                "historical_scan_rows": 0,
-            })
-            owner = row.get(owner_field)
-            if isinstance(owner, str) and owner:
-                item["owner_candidates"].add(owner)
-            item["first_seen_slot"] = min(item["first_seen_slot"], slot)
-            item["directions"].add(direction)
-            item["observed_transfer_rows"] += 1
-            item["historical_scan_rows"] += 1
     return output
-
 
 def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None, holder_transfers=None, holder_history_transfers=None):
     decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
