@@ -72,6 +72,56 @@ class HolderInventoryTests(unittest.TestCase):
         self.assertEqual(rows, [])
         self.assertEqual(audit["rejection_reasons"]["program_snapshots_not_comparable"], 1)
 
+
+    def test_applies_latest_pre_decision_account_update(self):
+        initial = snapshot()
+        first = initial["accounts"][0]
+        raw = token_account(OWNER_B, 50)
+        update = {
+            "mint": MINT, "account": first["address"], "role": "holder_token_account",
+            "received_at": "2027-01-01T00:00:01.500Z", "context_slot": 101,
+            "status": "present",
+            "value": {"owner": TOKEN_LEGACY, "lamports": 2039280,
+                      "data_base64": base64.b64encode(raw).decode(), "data_encoding": "base64"}
+        }
+        rows, _ = build_holder_inventory_audit([initial], [decision()], [], [update])
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["account_updates_applied"], 1)
+        self.assertEqual(row["observed_total_token_balance_raw"], "450")
+        self.assertEqual(row["owner_balance_summary"][0]["token_owner"], OWNER_B)
+        self.assertEqual(row["owner_balance_summary"][0]["aggregate_balance_raw"], "350")
+        self.assertEqual(row["inventory_completeness"], "unknown")
+
+    def test_excludes_account_update_received_after_decision(self):
+        initial = snapshot()
+        raw = token_account(OWNER_B, 50)
+        update = {
+            "mint": MINT, "account": initial["accounts"][0]["address"],
+            "role": "holder_token_account", "received_at": "2027-01-01T00:00:03Z",
+            "context_slot": 101, "status": "present",
+            "value": {"owner": TOKEN_LEGACY, "data_base64": base64.b64encode(raw).decode()}
+        }
+        rows, _ = build_holder_inventory_audit([initial], [decision()], [], [update])
+        self.assertEqual(rows[0]["account_updates_applied"], 0)
+        self.assertEqual(rows[0]["observed_total_token_balance_raw"], "1000")
+
+    def test_rejects_conflicting_same_slot_account_updates(self):
+        initial = snapshot()
+        raw_a, raw_b = token_account(OWNER_A, 50), token_account(OWNER_B, 75)
+        base = {
+            "mint": MINT, "account": initial["accounts"][0]["address"],
+            "role": "holder_token_account", "received_at": "2027-01-01T00:00:01.500Z",
+            "context_slot": 101, "status": "present", "value": {"owner": TOKEN_LEGACY}
+        }
+        updates = [
+            {**base, "value": {**base["value"], "data_base64": base64.b64encode(raw_a).decode()}},
+            {**base, "value": {**base["value"], "data_base64": base64.b64encode(raw_b).decode()}}
+        ]
+        rows, _ = build_holder_inventory_audit([initial], [decision()], [], updates)
+        self.assertEqual(rows[0]["account_updates_ambiguous"], 1)
+        self.assertEqual(rows[0]["observed_total_token_balance_raw"], "1000")
+
     def test_missing_decision_is_excluded(self):
         rows, audit = build_holder_inventory_audit([snapshot()], [])
         self.assertEqual(rows, [])
