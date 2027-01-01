@@ -175,6 +175,19 @@ jobs:
               --output "$dir/security_decoded_snapshots.jsonl"
           done
 
+      - name: Build source-attributed fail-closed security evidence
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/account_snapshots.jsonl" ] || continue
+            python -m analysis.build_collector_security_evidence \
+              --snapshots "$dir/account_snapshots.jsonl" \
+              --decoded "$dir/security_decoded_snapshots.jsonl" \
+              --out "$dir/security_evidence.jsonl"
+          done
+
       - name: Skip automatic RPC recovery in Parsed mode
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: echo "Automatic RPC gap recovery is disabled for Parsed mode. Reconnect gaps will be reported for later targeted recovery."
