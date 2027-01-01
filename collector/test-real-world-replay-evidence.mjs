@@ -31,6 +31,8 @@ const snapshot = await captureAccountStateSnapshot({
 });
 assert.equal(snapshot.status, "captured");
 assert.equal(snapshot.rpc_context_slot, 101);
+assert.equal(snapshot.minimum_context_slot, 100);
+assert.ok(Date.parse(snapshot.observed_at) >= Date.parse(snapshot.requested_at));
 assert(snapshot.reason_codes.includes("rpc_state_context_after_minimum_context_slot"));
 assert.equal(validateAccountStateSnapshot(snapshot, { expectedMint: "mint" }).length, 0);
 assert(validateAccountStateSnapshot(snapshot, { expectedMint: "mint", decisionSlot: 100 }).includes("account_state_after_decision_slot"));
