@@ -67,7 +67,7 @@ function writeJsonl(file, rows) {
   fs.writeFileSync(file, rows.map(x => JSON.stringify(x)).join("\n") + (rows.length ? "\n" : ""));
 }
 const dir = process.argv[2];
-if (dir && import.meta.url === \`file://\${process.argv[1]}\`) {
+if (dir && process.argv[1]?.endsWith("/analysis/decode-holder-account-initializations.mjs")) {
   const input = readJsonl(path.join(dir, "holder_history_account_creation_instructions.jsonl"));
   const decoded = decodeRows(input);
   writeJsonl(path.join(dir, "holder_history_account_initializations.jsonl"), decoded);
