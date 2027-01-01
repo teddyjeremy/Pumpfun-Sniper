@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { normalizePythSolUsd } from "./pyth-sol-usd.mjs";
+const id="a".repeat(64);
+const payload={parsed:[{id,price:{price:"15000",conf:"10",expo:-2,publish_time:1798800000},metadata:{symbol:"SOL/USD",slot:99}}]};
+const good=normalizePythSolUsd(payload,{feedId:id,receivedAt:"2027-01-01T00:00:01.000Z"});
+assert.equal(good.status,"pass");
+assert.equal(good.price_usd,150);
+assert.equal(good.source_slot,99);
+assert.equal(normalizePythSolUsd(payload,{feedId:"",receivedAt:"2027-01-01T00:00:01Z"}).status,"unknown");
+assert.equal(normalizePythSolUsd({parsed:[]},{feedId:id,receivedAt:"2027-01-01T00:00:01Z"}).status,"unknown");
+const stale=normalizePythSolUsd(payload,{feedId:id,receivedAt:"2027-01-01T00:01:00Z"});
+assert.equal(stale.reason,"pyth_sol_usd_price_stale_or_future");
+console.log("Pyth SOL/USD observation tests passed.");
