@@ -14,6 +14,8 @@ on:
       - "analysis/test-decode-holder-account-initializations.mjs"
       - "analysis/decode-holder-token-transfers.mjs"
       - "analysis/test-decode-holder-token-transfers.mjs"
+      - "analysis/decode-holder-account-closures.mjs"
+      - "analysis/test-decode-holder-account-closures.mjs"
       - "analysis/build_holder_inventory_diagnostics.py"
       - "tests/test_holder_inventory_diagnostics.py"
       - "analysis/build_holder_inventory_diagnostics.py"
@@ -69,6 +71,8 @@ jobs:
           node analysis/test-decode-holder-account-initializations.mjs
           node --check analysis/decode-holder-token-transfers.mjs
           node analysis/test-decode-holder-token-transfers.mjs
+          node --check analysis/decode-holder-account-closures.mjs
+          node analysis/test-decode-holder-account-closures.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/stream-gap-tracker.mjs
