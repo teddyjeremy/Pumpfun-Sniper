@@ -141,3 +141,57 @@ The adaptive execution-grid trade records expose why the protective boundary is 
 The first case triggered near the nominal -8% protective level, but the next observed fill state was roughly 40.85 percentage points worse. The second case had a strong positive trigger mark before the delayed exit fill crossed into a loss. These are modelled reserve-chain transitions, not proof of a real transaction's attainable fill, but they show that a one-event exit delay can overwhelm the controller boundary.
 
 This is a structural execution risk, not something that can be fixed by merely changing the displayed stop percentage. The next execution work must test faster/earlier sell submission, multiple exit-latency states, and conservative adverse-move assumptions while keeping decision marks separate from realised fills. Do not tune the Run16 policy on these diagnostics; use them to define the next experiment and reserve a fresh holdout for any changed policy.
+
+## Exit-fill slippage sensitivity (same frozen Run16 policy)
+
+A follow-up stress workflow replayed the exact same immutable Run16 source artifact (18197965634) and the same frozen Gate A/adaptive policy. It changed only realised exit-fill slippage. Entry-fill slippage and controller decision-mark slippage remained fixed at 100 bps each; entry and exit delays remained one observed event; network fees remained 65,000 lamports per side. No thresholds or policy parameters were changed.
+
+### Adaptive execution-grid sensitivity
+
+| Realised exit slippage | Resolved | Wins / losses | W/L ratio | Mean net | Median net | 10th percentile | Worst trade | CVaR10 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 bps | 46 | 26 / 20 | 1.30:1 | +10.96% | +3.96% | -18.06% | -49.26% | -25.45% |
+| 100 bps | 46 | 25 / 21 | 1.19:1 | +9.84% | +2.91% | -18.89% | -49.77% | -26.21% |
+| 200 bps | 46 | 24 / 22 | 1.09:1 | +8.73% | +1.86% | -19.71% | -50.29% | -26.96% |
+
+The same 48 candidates were capacity-accepted at every slippage level, with 46 resolved and two unresolved. The W/L ratio fell from 1.30:1 at zero realised exit slippage to 1.09:1 at 200 bps. Mean return fell by 2.24 percentage points and median return by 2.10 points from 0 to 200 bps. CVaR10 worsened by 1.51 points. The worst loss also deteriorated, from -49.26% to -50.29%.
+
+### Baseline execution-grid sensitivity
+
+| Realised exit slippage | Resolved | Wins / losses | W/L ratio | Mean net | Median net | 10th percentile | Worst trade | CVaR10 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 bps | 23 | 13 / 10 | 1.30:1 | +9.28% | +1.31% | -23.70% | -49.26% | -35.37% |
+| 100 bps | 23 | 12 / 11 | 1.09:1 | +8.18% | +0.29% | -24.48% | -49.77% | -36.02% |
+| 200 bps | 23 | 11 / 12 | 0.92:1 | +7.08% | -0.73% | -25.25% | -50.29% | -36.68% |
+
+The baseline W/L ratio falls below 1:1 at 200 bps. Adaptive is more resilient than baseline on mean return and CVaR10 at each tested slippage level, but neither policy approaches the 3:1 target.
+
+### Funded-wallet sensitivity
+
+| Exit slippage | Policy | Closed W/L | W/L ratio | Realised PnL | Ending cost-basis equity | Max drawdown | Worst closed trade |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 0 bps | Baseline | 11 / 10 | 1.10:1 | +0.024077 SOL | 0.124012 SOL | 0.015009 SOL | -49.20% |
+| 0 bps | Adaptive | 6 / 4 | 1.50:1 | +0.033127 SOL | 0.133062 SOL | 0.006817 SOL | -20.29% |
+| 100 bps | Baseline | 11 / 10 | 1.10:1 | +0.020796 SOL | 0.120731 SOL | 0.016730 SOL | -49.72% |
+| 100 bps | Adaptive | 6 / 4 | 1.50:1 | +0.030578 SOL | 0.130513 SOL | 0.007121 SOL | -21.09% |
+| 200 bps | Baseline | 9 / 12 | 0.75:1 | +0.017035 SOL | 0.116970 SOL | 0.018629 SOL | -50.24% |
+| 200 bps | Adaptive | 6 / 4 | 1.50:1 | +0.028661 SOL | 0.128596 SOL | 0.007213 SOL | -21.93% |
+
+The wallet replay kept the same accepted-position counts at all three slippage levels: 22 baseline positions and 11 adaptive positions, with one unresolved position in each policy. Adaptive realised PnL remained higher and modelled drawdown lower at each level, but it did so with fewer completed trades. Its 1.50:1 wallet W/L ratio is still not the required 3:1. Ending equity includes the unresolved position at cost basis and must not be represented as liquidation value.
+
+### Invariance and interpretation
+
+The stress run kept the adaptive execution-grid candidate set, capacity acceptance, resolved/unresolved count, entry fills, exit trigger positions, exit fill positions and exit reasons unchanged across the three exit-slippage scenarios. The controller did not react to the realised-fill stress; only realised proceeds and return classification changed. This confirms that the stress isolates fill-price sensitivity rather than silently changing the strategy's decisions.
+
+The stress does not prove that 0, 100 or 200 bps is the true live slippage distribution. The replay remains a constant-product reserve reconstruction, not an official Pump.fun SDK quote or transaction-level fill simulation. It does show that the current result depends materially on exit execution quality, and that a nominal stop cannot cap losses when the next available exit state is much worse.
+
+**Decision:** retain the adaptive policy as a research comparator, not a deployable strategy. Do not tune it on this consumed Run16 holdout. The next experiment should isolate exit latency (zero-, one- and two-event delay) using the same frozen policy and separately record controller trigger mark versus realised fill. Any policy change selected from these results must be validated on a third untouched chronological cohort.
+
+### Stress-run reproducibility
+
+- Stress workflow: https://github.com/teddyjeremy/Pumpfun-Sniper/actions/runs/53109047382
+- Stress result artifact: 18389462556
+- Stress workflow commit: 32ee202314f18babe2654d068f29567d98074ca1
+- Source Run16 workflow: 52637027253
+- Source Run16 artifact: 18197965634
+- Output files: results/execution-exit-0bps.json, results/execution-exit-100bps.json, results/execution-exit-200bps.json, results/wallet-exit-0bps.json, results/wallet-exit-100bps.json, results/wallet-exit-200bps.json, and results/slippage-stress-summary.json.
