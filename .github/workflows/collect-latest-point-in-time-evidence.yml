@@ -121,6 +121,8 @@ jobs:
           node --check analysis/recover-parsed-gaps.mjs
           node --check analysis/parsed-stream-gap-recovery.mjs
           node analysis/test-parsed-stream-gap-recovery.mjs
+          node --check analysis/holder-history-scan.mjs
+          node analysis/test-holder-history-scan.mjs
           python -m py_compile analysis/normalize_recovered_trade_events.py analysis/merge_recovered_trade_tape.py analysis/build_event_usd_volume.py analysis/build_token_supply_diagnostics.py analysis/build_holder_inventory_diagnostics.py
           python -m unittest discover -s tests -p 'test_normalize_recovered_trade_events.py' -v
           python -m unittest discover -s tests -p 'test_merge_recovered_trade_tape.py' -v
@@ -202,6 +204,16 @@ jobs:
               --audit-out "$dir/token_supply_diagnostics_audit.json"
           done
 
+      - name: Scan bounded post-snapshot mint holder history
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/holder_snapshots.jsonl" ] || continue
+            node analysis/holder-history-scan.mjs "$dir"
+          done
+
       - name: Decode point-in-time token holder inventory diagnostics
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: |
@@ -215,6 +227,7 @@ jobs:
               --launches "$dir/launches.jsonl" \
               --account-updates "$dir/account_updates.jsonl" \
               --holder-transfers "$dir/holder_transfer_events.jsonl" \
+              --holder-history-transfers "$dir/holder_history_transfers.jsonl" \
               --out "$dir/holder_inventory_diagnostics.jsonl" \
               --audit-out "$dir/holder_inventory_diagnostics_audit.json"
           done
