@@ -1,5 +1,10 @@
 name: Run16 fail-closed production eligibility audit
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/run16-production-eligibility-audit.yml"
+      - "analysis/run16_production_eligibility_audit.py"
   workflow_dispatch:
     inputs:
       source_artifact_id:
