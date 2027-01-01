@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 from analysis.build_creator_distribution_evidence import build_creator_record
 
 
@@ -42,6 +43,53 @@ class CreatorDistributionEvidenceTests(unittest.TestCase):
         row = build_creator_record({"mint":"MINT"}, self.decision, [])
         self.assertEqual(row["distribution_status"], "unknown")
         self.assertEqual(row["creator_identity_source"], "missing")
+
+    def test_live_direct_creator_token_outflow_is_veto(self):
+        raw = {"signature":"TRANSFER","slot":101,"transaction_status":"successful",
+               "notification_received_at":"2027-01-01T10:00:01Z",
+               "facts":{"token_transfers":[{"mint":"MINT","fromUserAccount":"CREATOR",
+                       "toUserAccount":"RECIPIENT","rawTokenAmount":"100"}]}}
+        row = build_creator_record(self.launch, self.decision, [], [raw])
+        self.assertEqual(row["distribution_status"], "fail")
+        self.assertEqual(row["evidence"][0]["evidence_kind"], "live_direct_creator_token_outflow")
+
+    def test_live_transfer_to_verified_bonding_curve_is_not_creator_distribution_veto(self):
+        launch = {**self.launch, "bonding_curve":"CURVE"}
+        raw = {"signature":"SEED","slot":101,"transaction_status":"successful",
+               "notification_received_at":"2027-01-01T10:00:01Z",
+               "facts":{"token_transfers":[{"mint":"MINT","fromUserAccount":"CREATOR",
+                       "toUserAccount":"CURVE","rawTokenAmount":"100"}]}}
+        row = build_creator_record(launch, self.decision, [], [raw])
+        self.assertEqual(row["distribution_status"], "unknown")
+
+    def test_recovered_creator_outflow_uses_strictly_prior_slot_and_chain_time(self):
+        block_time = int(datetime(2027, 1, 1, 10, 0, 1, tzinfo=timezone.utc).timestamp())
+        recovered = [{"signature":"RECOVERED","recovery_source":"helius_parsed_events_scan",
+                      "gap_ids":[1],"parsed":{"slot":100,"blockTime":block_time,
+                      "transactionStatus":"OK","tokenTransfers":[{"mint":"MINT",
+                      "fromUserAccount":"CREATOR","toUserAccount":"RECIPIENT",
+                      "rawTokenAmount":"50"}],"instructions":[]}}]
+        row = build_creator_record(self.launch, self.decision, [], [], recovered)
+        self.assertEqual(row["distribution_status"], "fail")
+        self.assertEqual(row["evidence"][0]["evidence_kind"], "recovered_direct_creator_token_outflow")
+
+    def test_recovered_same_slot_creator_outflow_is_not_used(self):
+        block_time = int(datetime(2027, 1, 1, 10, 0, 1, tzinfo=timezone.utc).timestamp())
+        recovered = [{"signature":"SAME-SLOT","parsed":{"slot":101,"blockTime":block_time,
+                      "transactionStatus":"OK","tokenTransfers":[{"mint":"MINT",
+                      "fromUserAccount":"CREATOR","toUserAccount":"RECIPIENT",
+                      "rawTokenAmount":"50"}],"instructions":[]}}]
+        row = build_creator_record(self.launch, self.decision, [], [], recovered)
+        self.assertEqual(row["distribution_status"], "unknown")
+
+    def test_recovered_creator_outflow_after_decision_time_is_not_used(self):
+        block_time = int(datetime(2027, 1, 1, 10, 0, 3, tzinfo=timezone.utc).timestamp())
+        recovered = [{"signature":"FUTURE","parsed":{"slot":100,"blockTime":block_time,
+                      "transactionStatus":"OK","tokenTransfers":[{"mint":"MINT",
+                      "fromUserAccount":"CREATOR","toUserAccount":"RECIPIENT",
+                      "rawTokenAmount":"50"}],"instructions":[]}}]
+        row = build_creator_record(self.launch, self.decision, [], [], recovered)
+        self.assertEqual(row["distribution_status"], "unknown")
 
 
 if __name__ == "__main__":
