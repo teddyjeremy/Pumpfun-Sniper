@@ -44,6 +44,10 @@ export function createPythSolUsdPoller({ feedId, apiKey, writeObservation, inter
   let stopped = false;
   async function poll() {
     if (stopped || busy) return;
+    if (!apiKey) {
+      writeObservation?.({ schema_version: "pyth-sol-usd-observation-v1", status: "unknown", reason: "pyth_api_key_not_configured", received_at: new Date().toISOString() });
+      return;
+    }
     if (!/^[0-9a-f]{64}$/i.test(String(feedId ?? "").replace(/^0x/i, ""))) {
       writeObservation?.({ schema_version: "pyth-sol-usd-observation-v1", status: "unknown", reason: "pyth_sol_usd_feed_id_not_configured", received_at: new Date().toISOString() });
       return;
