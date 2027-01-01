@@ -1,0 +1,175 @@
+name: Frozen Gate A independent Run16 holdout
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/frozen-gate-a-run16-holdout.yml"
+      - "analysis/per_coin_adaptive_hold_replay.py"
+      - "analysis/per_coin_adaptive_hold_wallet_replay.py"
+      - "analysis/dynamic_strategy_paired_dataset.py"
+      - "tests/test_per_coin_adaptive_hold_replay.py"
+  workflow_dispatch:
+    inputs:
+      source_artifact_id:
+        description: "Immutable Run16 raw artifact ID"
+        required: true
+        default: "18197965634"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: frozen-gate-a-run16-holdout
+  cancel-in-progress: false
+
+jobs:
+  holdout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONPATH: .
+      SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id || '18197965634' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate immutable independent source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID" > source-artifact.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          meta = json.loads(Path("source-artifact.json").read_text())
+          assert not meta.get("expired"), "Run16 source artifact is expired"
+          run_id = meta["workflow_run"]["id"]
+          assert run_id == 52637027253, f"Unexpected source run: {run_id}"
+          assert meta["name"] == "pumpfun-raw-52637027253-1", meta["name"]
+          print(json.dumps({
+              "source_run_id": run_id,
+              "source_artifact_id": meta["id"],
+              "source_artifact_name": meta["name"],
+              "source_bytes": meta["size_in_bytes"],
+              "created_at": meta["created_at"],
+          }, indent=2))
+          PY
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > run16-raw.zip
+          mkdir -p imported/run16
+          unzip -q run16-raw.zip -d imported/run16
+          TRADE_EVENTS="$(find imported/run16 -type f -name trade_events.jsonl -print -quit)"
+          LAUNCHES="$(find imported/run16 -type f -name launches.jsonl -print -quit)"
+          test -s "$TRADE_EVENTS"
+          test -s "$LAUNCHES"
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          echo "LAUNCHES=$LAUNCHES" >> "$GITHUB_ENV"
+
+      - name: Run frozen replay regression tests
+        run: python -m unittest -v tests.test_per_coin_adaptive_hold_replay
+
+      - name: Build Run16 paired causal dataset without changing policy
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py \
+            --trade-events "$TRADE_EVENTS" \
+            --launches "$LAUNCHES" \
+            --output-dir paired-run16 \
+            --session-id run16-independent-holdout \
+            --session-index 16
+          test -s paired-run16/decision_examples.jsonl
+          test -s paired-run16/chain_states.jsonl
+          cat paired-run16/summary.json
+
+      - name: Run frozen Gate A execution replay
+        run: |
+          python analysis/per_coin_adaptive_hold_replay.py \
+            --decisions paired-run16/decision_examples.jsonl \
+            --states paired-run16/chain_states.jsonl \
+            --output results/gate-a-execution.json \
+            --threshold 0.02 \
+            --max-entry-pressure 0.04 \
+            --entry-delay-events 1 --exit-delay-events 1 \
+            --entry-slippage-bps 100 \
+            --decision-slippage-bps 100 \
+            --exit-slippage-bps 100
+
+      - name: Run frozen Gate A funded-wallet replay
+        run: |
+          python analysis/per_coin_adaptive_hold_wallet_replay.py \
+            --decisions paired-run16/decision_examples.jsonl \
+            --states paired-run16/chain_states.jsonl \
+            --output results/gate-a-funded-wallet.json \
+            --threshold 0.02 \
+            --max-entry-pressure 0.04 \
+            --entry-delay-events 1 --exit-delay-events 1 \
+            --entry-slippage-bps 100 \
+            --decision-slippage-bps 100 \
+            --exit-slippage-bps 100 \
+            --network-fee-lamports 65000
+
+      - name: Write holdout result summary and frozen-policy manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          execution = json.loads(Path("results/gate-a-execution.json").read_text())
+          wallet = json.loads(Path("results/gate-a-funded-wallet.json").read_text())
+          dataset = json.loads(Path("paired-run16/summary.json").read_text())
+          manifest = {
+              "status": "research_only_independent_holdout",
+              "source_run_id": 52637027253,
+              "source_artifact_id": int(__import__("os").environ["SOURCE_ARTIFACT_ID"]),
+              "source_collection_date": "2026-12-29",
+              "training_or_tuning_source": "Run13 only",
+              "holdout_source": "Run16",
+              "gate_a": {
+                  "base_pressure_threshold_exclusive": 0.02,
+                  "maximum_entry_pressure_inclusive": 0.04,
+                  "minimum_entry_fee_bps": None
+              },
+              "execution": {
+                  "entry_delay_events": 1,
+                  "exit_delay_events": 1,
+                  "entry_slippage_bps": 100,
+                  "controller_decision_slippage_bps": 100,
+                  "realized_exit_slippage_bps": 100,
+                  "network_fee_lamports_each_side": 65000
+              },
+              "dataset": dataset,
+              "execution_grid": execution,
+              "funded_wallet": wallet,
+              "interpretation_guardrails": [
+                  "Run16 is evaluated once with the Run13 Gate A threshold frozen.",
+                  "No threshold or exit-policy tuning is performed on Run16.",
+                  "Reserve-chain quotes remain modelled, not official SDK quotes or signed fills.",
+                  "This holdout does not satisfy the full real-world replay acceptance standard.",
+                  "Do not promote to live trading from this result alone."
+              ]
+          }
+          Path("results/holdout-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          print(json.dumps({
+              "dataset": dataset,
+              "execution_summary": execution.get("summary"),
+              "baseline_comparison": execution.get("same_assumption_baseline_comparison"),
+              "wallet_baseline": wallet.get("baseline"),
+              "wallet_adaptive": wallet.get("adaptive")
+          }, indent=2))
+          PY
+
+      - name: Upload immutable holdout results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-gate-a-run16-holdout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            paired-run16/summary.json
+            results/gate-a-execution.json
+            results/gate-a-funded-wallet.json
+            results/holdout-manifest.json
+          if-no-files-found: warn
+          retention-days: 90
