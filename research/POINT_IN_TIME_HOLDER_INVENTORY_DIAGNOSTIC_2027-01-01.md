@@ -42,3 +42,29 @@ The collector validation workflows now check:
 - explicit UNKNOWN status for completeness, beneficial ownership, creator distribution and circulating supply.
 
 No live Helius collection was performed as part of this code change. Actual response sizes, latency, provider completeness, token-account count distribution and as-of-decision acceptance rates remain unmeasured until a fresh workflow collection is run with configured Helius credentials.
+
+
+## Follow-on holder-ledger reconstruction
+
+The first version only reported launch-time balances. The follow-on now reconstructs a *known-account diagnostic* at the launch-filter decision boundary:
+
+- Account notifications are filtered by mint and `holder_token_account` role.
+- Receipt time must be no later than `decision_at`.
+- Notification context slot must be at or before `decision_slot`, and no earlier than the inventory's RPC context slot.
+- The latest unambiguous notification per known account replaces its launch-time state.
+- Conflicting account data at the same context slot is not resolved by arbitrary file order; that account update is rejected.
+- Updates with missing/closed values are not converted into zero balances.
+- Token accounts created after the initial inventory remain undiscovered by this subscription set.
+
+The subscription manager also emits an `account_subscription_coverage_gap` event for each active or pending account subscription when the account WebSocket closes. It records the last observed context slot and receipt time. Reconnect resubscription does not erase the gap.
+
+This is an improvement in the ledger's observable state, not a completeness proof. The holder inventory and creator concentration statuses remain UNKNOWN. A successful unit test of update ordering does not establish provider delivery continuity in a real session.
+
+### Additional validation runs
+
+- `53183721333`: holder update replay and decision-time exclusions passed.
+- `53183730467`: holder update context-slot checks passed.
+- `53183761110`: account subscription reconnect-gap telemetry passed.
+- `53183761074`: repository validation passed.
+- `53183775894`: final documentation/repository validation passed.
+
