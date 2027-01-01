@@ -135,7 +135,7 @@ def apply_asof_account_updates(snapshot, updates, decision_at, decision_slot):
     }
 
 
-def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_slot):
+def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_slot, historical_transfers=None):
     """Find token-account addresses seen in observed mint transfers after the baseline.
 
     This is address discovery only. It never changes balances because the
@@ -186,15 +186,49 @@ def discover_transfer_accounts(snapshot, transfer_events, decision_at, decision_
             "owner_attribution_status": "single_provider_owner_value_observed" if len(owners) == 1 else "unknown_or_conflicting",
             "directions": sorted(item["directions"]),
         })
+    for row in historical_transfers or []:
+        if (row.get("mint") != snapshot.get("mint")
+                or row.get("history_scan_complete") is not True
+                or not str(row.get("source", "")).startswith("helius_parsed_events_scan")):
+            continue
+        slot = row.get("slot")
+        block_time = row.get("block_time")
+        # Same-slot order relative to the local decision boundary is unknown.
+        if (not isinstance(slot, int) or isinstance(slot, bool)
+                or not isinstance(decision_slot, int) or slot >= decision_slot
+                or not isinstance(baseline_slot, int) or slot <= baseline_slot
+                or not isinstance(block_time, (int, float)) or block_time > decision_at):
+            continue
+        for field, owner_field, direction in (
+            ("from_token_account", "from_user_account", "source"),
+            ("to_token_account", "to_user_account", "destination"),
+        ):
+            account = row.get(field)
+            if not isinstance(account, str) or not account or account in baseline_accounts:
+                continue
+            item = found.setdefault(account, {
+                "token_account": account, "owner_candidates": set(),
+                "first_seen_slot": slot, "first_seen_signature": row.get("signature"),
+                "directions": set(), "observed_transfer_rows": 0,
+                "historical_scan_rows": 0,
+            })
+            owner = row.get(owner_field)
+            if isinstance(owner, str) and owner:
+                item["owner_candidates"].add(owner)
+            item["first_seen_slot"] = min(item["first_seen_slot"], slot)
+            item["directions"].add(direction)
+            item["observed_transfer_rows"] += 1
+            item["historical_scan_rows"] += 1
     return output
 
 
-def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None, holder_transfers=None):
+def build_holder_inventory_audit(snapshots, decisions, launches=None, account_updates=None, holder_transfers=None, holder_history_transfers=None):
     decision_by_mint = {x.get("mint"): x for x in decisions if isinstance(x.get("mint"), str)}
     launch_by_mint = {x.get("mint"): x for x in (launches or []) if isinstance(x.get("mint"), str)}
     output, rejects = [], defaultdict(int)
     account_updates = account_updates or []
     holder_transfers = holder_transfers or []
+    holder_history_transfers = holder_history_transfers or []
     for snap in snapshots:
         mint = snap.get("mint")
         decision = decision_by_mint.get(mint)
@@ -216,7 +250,7 @@ def build_holder_inventory_audit(snapshots, decisions, launches=None, account_up
         accounts_asof, update_audit = apply_asof_account_updates(
             snap, account_updates, decided, decision_slot
         )
-        transfer_discoveries = discover_transfer_accounts(snap, holder_transfers, decided, decision_slot)
+        transfer_discoveries = discover_transfer_accounts(snap, holder_transfers, decided, decision_slot, holder_history_transfers)
         decoded, malformed = [], 0
         seen = set()
         for account in accounts_asof:
@@ -330,6 +364,7 @@ def main():
     p.add_argument("--launches")
     p.add_argument("--account-updates")
     p.add_argument("--holder-transfers")
+    p.add_argument("--holder-history-transfers")
     p.add_argument("--out", required=True)
     p.add_argument("--audit-out", required=True)
     a = p.parse_args()
@@ -340,6 +375,7 @@ def main():
         read_jsonl(a.launches) if a.launches else [],
         read_jsonl(a.account_updates) if a.account_updates else [],
         read_jsonl(a.holder_transfers) if a.holder_transfers else [],
+        read_jsonl(a.holder_history_transfers) if a.holder_history_transfers else [],
     )
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     Path(a.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
