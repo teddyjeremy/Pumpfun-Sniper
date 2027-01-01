@@ -5,6 +5,8 @@ on:
     paths:
       - "collector/**"
       - "collector/test-market-window-metrics.mjs"
+      - "collector/stream-gap-tracker.mjs"
+      - "collector/test-stream-gap-tracker.mjs"
       - "strategy/collection-filter-v0.2.json"
       - ".github/workflows/validate-collector.yml"
   push:
@@ -34,6 +36,8 @@ jobs:
           node --check collector/test-launch-decision-timer.mjs
           node --check collector/capture-window.mjs
           node --check collector/test-capture-window.mjs
+          node --check collector/stream-gap-tracker.mjs
+          node --check collector/test-stream-gap-tracker.mjs
           node --check collector/market-window-metrics.mjs
           node --check collector/test-market-window-metrics.mjs
           node --check collector/account-update-subscriptions.mjs
@@ -44,6 +48,8 @@ jobs:
         run: node collector/test-launch-decision-timer.mjs
       - name: Test per-mint capture windows
         run: node collector/test-capture-window.mjs
+      - name: Test Parsed Streams reconnect gap boundaries
+        run: node collector/test-stream-gap-tracker.mjs
       - name: Test measured market window and curve snapshots
         run: node collector/test-market-window-metrics.mjs
       - name: Test live account update subscriptions
