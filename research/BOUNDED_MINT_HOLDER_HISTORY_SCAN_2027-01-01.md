@@ -76,3 +76,6 @@ GitHub Actions results recorded after the code was committed:
 The full evidence-validation workflow `53188868505` was queued at the time of this report update; its result must be checked separately.
 
 No live Helius history scan or new collection was initiated during this implementation. No strategy replay was run.
+
+
+A follow-up hardening change isolates failures per mint: an exhausted retry budget or provider/parser error now writes an UNKNOWN audit row for that mint and continues processing the remaining mints. It does not abort the entire dataset batch or convert the failed mint to an empty successful scan.
