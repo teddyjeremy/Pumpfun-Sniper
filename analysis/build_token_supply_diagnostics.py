@@ -7,6 +7,7 @@ and emits a diagnostic record only. Market cap remains UNKNOWN.
 """
 from __future__ import annotations
 import argparse, base64, json
+from datetime import datetime
 from pathlib import Path
 from analysis.security_fixture_decoder import (
     TOKEN_LEGACY, TOKEN_2022, PUMP_PROGRAM,
@@ -22,6 +23,14 @@ def read_jsonl(path):
         try: rows.append(json.loads(line))
         except json.JSONDecodeError as exc: raise ValueError(f"{path}:{n}: invalid JSON: {exc}") from exc
     return rows
+
+def parse_time(value):
+    if not isinstance(value,str): return None
+    try:
+        parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
+        if parsed.tzinfo is None: return None
+        return parsed.timestamp()
+    except (ValueError,OverflowError): return None
 
 def account_view(row):
     encoded=row.get("data_base64")
@@ -42,11 +51,11 @@ def build_supply_diagnostics(snapshots, events):
             reject("launch_decision_missing_or_mint_invalid"); continue
         observed=snap.get("observed_at")
         decision_at=decision.get("decision_at")
-        try:
-            if not isinstance(observed,str) or not isinstance(decision_at,str) or observed>decision_at:
-                reject("snapshot_not_observed_by_decision_time"); continue
-        except TypeError:
+        observed_epoch=parse_time(observed); decision_epoch=parse_time(decision_at)
+        if observed_epoch is None or decision_epoch is None:
             reject("snapshot_decision_time_invalid"); continue
+        if observed_epoch>decision_epoch:
+            reject("snapshot_not_observed_by_decision_time"); continue
         context=snap.get("rpc_context_slot")
         decision_slot=decision.get("decision_slot")
         if not isinstance(context,int) or isinstance(context,bool) or not isinstance(decision_slot,int) or context>decision_slot:
