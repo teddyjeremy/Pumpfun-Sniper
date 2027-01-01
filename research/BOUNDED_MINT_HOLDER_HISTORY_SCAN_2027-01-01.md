@@ -82,3 +82,16 @@ A follow-up hardening change isolates failures per mint: an exhausted retry budg
 
 
 Account-creation evidence was narrowed to explicit SPL Token and Token-2022 `initialize_account`, `initialize_account2`, and `initialize_account3` instructions, plus Associated Token Account Program `create` and `create_idempotent` instructions. These rows preserve decoded account structures for a later schema-aware pass; the current adapter still does not infer token-account or authority positions from generic account arrays.
+
+
+## Final validation after hardening
+
+- `53188973167` — Validate real-world replay evidence: success.
+- `53188973059` — Validate collector: success.
+- `53189028195` — Validate real-world replay evidence after SPL/ATA instruction filtering: success.
+- `53189028214` — Validate collector after SPL/ATA instruction filtering: success.
+- `53189047361` — Validate real-world replay evidence including associated-token `create_idempotent` fixture: success.
+- `53189047455` — Validate collector including the same fixture: success.
+- `53189057393` — Validate collector after documentation update: success.
+
+No failed validation remains for this batch. These are code and fixture validations only; they do not establish that a live Helius scan returns complete history for any real mint.
