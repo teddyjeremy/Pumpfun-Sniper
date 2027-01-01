@@ -211,6 +211,7 @@ jobs:
               --snapshots "$dir/holder_snapshots.jsonl" \
               --events "$dir/events.jsonl" \
               --launches "$dir/launches.jsonl" \
+              --account-updates "$dir/account_updates.jsonl" \
               --out "$dir/holder_inventory_diagnostics.jsonl" \
               --audit-out "$dir/holder_inventory_diagnostics_audit.json"
           done
