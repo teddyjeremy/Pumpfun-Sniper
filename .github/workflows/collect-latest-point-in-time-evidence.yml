@@ -39,6 +39,8 @@ jobs:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       HELIUS_API_KEY_2: ${{ secrets.HELIUS_API_KEY_2 }}
       HELIUS_API_KEY_3: ${{ secrets.HELIUS_API_KEY_3 }}
+      PYTH_API_KEY: ${{ secrets.PYTH_API_KEY }}
+      PYTH_SOL_USD_FEED_ID: ${{ vars.PYTH_SOL_USD_FEED_ID }}
       COLLECTION_MINUTES: ${{ github.event.inputs.duration_minutes || '15' }}
       TRADE_EVENT_CAPTURE_SECONDS: ${{ github.event.inputs.trade_event_capture_seconds || '1800' }}
       # Parsed Streams is confirmed-only; standard logsSubscribe may use processed.
@@ -90,6 +92,8 @@ jobs:
           node --check collector/index.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/sdk-quote-capture.mjs
+          node --check collector/pyth-sol-usd.mjs
+          node collector/test-pyth-sol-usd.mjs
           node --check collector/account-state-snapshot.mjs
           node --check collector/execution-ledger.mjs
           node --check collector/market-window-metrics.mjs
