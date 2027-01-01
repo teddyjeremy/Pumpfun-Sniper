@@ -1,0 +1,166 @@
+name: Frozen Gate A Run16 exit-latency stress
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/frozen-gate-a-run16-exit-latency-stress.yml"
+  workflow_dispatch:
+    inputs:
+      source_artifact_id:
+        description: "Immutable Run16 raw artifact ID"
+        required: true
+        default: "18197965634"
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: frozen-gate-a-run16-exit-latency-stress
+  cancel-in-progress: false
+jobs:
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONPATH: .
+      SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id || '18197965634' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify and download immutable Run16 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID" > source-artifact.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          m=json.loads(Path("source-artifact.json").read_text())
+          assert not m.get("expired"), "source artifact expired"
+          assert m["workflow_run"]["id"] == 52637027253, "unexpected source run"
+          assert m["name"] == "pumpfun-raw-52637027253-1", "unexpected artifact"
+          print("Verified immutable Run16 source", os.environ["SOURCE_ARTIFACT_ID"])
+          PY
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > run16-raw.zip
+          mkdir -p imported/run16
+          unzip -q run16-raw.zip -d imported/run16
+          TRADE_EVENTS="$(find imported/run16 -type f -name trade_events.jsonl -print -quit)"
+          LAUNCHES="$(find imported/run16 -type f -name launches.jsonl -print -quit)"
+          test -s "$TRADE_EVENTS" && test -s "$LAUNCHES"
+          echo "TRADE_EVENTS=$TRADE_EVENTS" >> "$GITHUB_ENV"
+          echo "LAUNCHES=$LAUNCHES" >> "$GITHUB_ENV"
+      - name: Regression tests
+        run: python -m unittest -v tests.test_per_coin_adaptive_hold_replay
+      - name: Rebuild paired Run16 dataset
+        run: |
+          python analysis/dynamic_strategy_paired_dataset.py --trade-events "$TRADE_EVENTS" --launches "$LAUNCHES" --output-dir paired-run16 --session-id run16-independent-holdout --session-index 16
+          test -s paired-run16/decision_examples.jsonl
+          test -s paired-run16/chain_states.jsonl
+      - name: Run zero, one and two event exit-delay replays
+        run: |
+          mkdir -p results
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from analysis.per_coin_adaptive_hold_replay import (
+              load_inputs, replay_adaptive, replay_baseline, capacity_filter, summarize
+          )
+          from analysis.per_coin_adaptive_hold_wallet_replay import wallet_replay
+
+          decisions_path = "paired-run16/decision_examples.jsonl"
+          states_path = "paired-run16/chain_states.jsonl"
+          candidates, decisions, states = load_inputs(
+              decisions_path, states_path, 0.02, max_entry_pressure=0.04
+          )
+          out = {
+              "research_only": True,
+              "source_run_id": 52637027253,
+              "source_artifact_id": int(__import__("os").environ["SOURCE_ARTIFACT_ID"]),
+              "gate_a": {"min_pressure_exclusive": 0.02, "max_pressure_inclusive": 0.04},
+              "fixed_execution": {
+                  "entry_delay_events": 1, "entry_slippage_bps": 100,
+                  "decision_slippage_bps": 100, "realized_exit_slippage_bps": 100,
+                  "network_fee_lamports_each_side": 65000,
+                  "quote_model": "constant_product_reserve_reconstruction"
+              },
+              "candidate_count": len(candidates),
+              "scenarios": []
+          }
+          reference_signatures = {}
+          for delay in (0, 1, 2):
+              scenario = {"exit_delay_events": delay, "execution_grid": {}, "funded_wallet": {}}
+              raw_by_policy = {}
+              for name, replay_fn in (
+                  ("baseline", replay_baseline), ("adaptive", replay_adaptive)
+              ):
+                  raw = [
+                      replay_fn(
+                          c, decisions, states, entry_delay_events=1,
+                          exit_delay_events=delay, entry_slippage_bps=100,
+                          decision_slippage_bps=100, exit_slippage_bps=100,
+                          network_fee_lamports=65000
+                      ) for c in candidates
+                  ]
+                  accepted, blocked = capacity_filter(raw, 3)
+                  raw_by_policy[name] = raw
+                  scenario["execution_grid"][name] = {
+                      "capacity_accepted": len(accepted),
+                      "capacity_blocked": len(blocked),
+                      "summary": summarize(accepted),
+                      "unresolved_reasons": {
+                          reason: sum(t.get("reason") == reason for t in accepted if t.get("status") != "resolved")
+                          for reason in sorted({t.get("reason") for t in accepted if t.get("status") != "resolved"})
+                      },
+                      "worst_five": [
+                          {k:t.get(k) for k in (
+                              "mint","status","reason","net_return_pct","exit_trigger_position",
+                              "exit_fill_position","trigger_mark_net_pct",
+                              "trigger_protective_boundary_pct","gap_loss_from_trigger_pct_points"
+                          )}
+                          for t in sorted(
+                              (t for t in accepted if t.get("status") == "resolved"),
+                              key=lambda x:x["net_return_pct"]
+                          )[:5]
+                      ]
+                  }
+                  scenario["funded_wallet"][name] = wallet_replay(
+                      candidates, decisions, states, replay_fn,
+                      slippage_bps=100, entry_slippage_bps=100,
+                      decision_slippage_bps=100, exit_slippage_bps=100,
+                      entry_delay_events=1, exit_delay_events=delay,
+                      network_fee_lamports=65000
+                  )
+                  signatures = {
+                      t["mint"]: (t.get("exit_trigger_position"), t.get("reason"),
+                                  t.get("trigger_mark_net_pct"), t.get("trigger_protective_boundary_pct"))
+                      for t in raw
+                  }
+                  if delay == 0:
+                      reference_signatures[name] = signatures
+                      scenario["trigger_path_invariance"][name] = "reference"
+                  else:
+                      common = set(reference_signatures[name]) & set(signatures)
+                      mismatches = [m for m in common if reference_signatures[name][m] != signatures[m]]
+                      scenario.setdefault("trigger_path_invariance", {})[name] = {
+                          "compared_candidates": len(common),
+                          "mismatches": len(mismatches),
+                          "examples": mismatches[:5]
+                      }
+              out["scenarios"].append(scenario)
+          Path("results/exit-latency-stress-summary.json").write_text(json.dumps(out, indent=2)+"\n")
+          print(json.dumps(out, indent=2))
+          PY
+      - name: Upload latency stress results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-gate-a-run16-exit-latency-stress-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            paired-run16/summary.json
+            results/exit-latency-stress-summary.json
+          if-no-files-found: warn
+          retention-days: 90
