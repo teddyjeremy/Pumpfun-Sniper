@@ -9,7 +9,7 @@
 const ENDPOINT = "https://mainnet.helius-rpc.com/?api-key=";
 
 function exactAmount(value) {
-  if (typeof value === "string" && /^\\d+$/.test(value)) return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) return value;
   if (Number.isSafeInteger(value) && value >= 0) return String(value);
   return null;
 }
@@ -76,7 +76,7 @@ export async function captureDasTokenAccountInventory({
         break;
       } catch (error) {
         pageError = String(error?.message ?? error).slice(0, 240);
-        const retryable = /das_http_(429|5\\d\\d)|timeout|network|fetch failed|temporar/i.test(pageError);
+        const retryable = /das_http_(429|5\d\d)|timeout|network|fetch failed|temporar/i.test(pageError);
         if (!retryable || attempt + 1 >= maxAttemptsPerPage) break;
         retries++;
         await new Promise(resolve => setTimeout(resolve, Math.min(2000, 200 * (2 ** attempt))));
