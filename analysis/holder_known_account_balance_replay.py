@@ -337,8 +337,46 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
 
     final_accounts = {}
     snapshot_comparison_status = "unknown_blocked"
-    for raw in reconciliation_snapshot.get("accounts", []):
-        if not isinstance(raw, dict) or raw.get("token_program") != "spl_token":
+    final_rows = reconciliation_snapshot.get("accounts")
+    programs = reconciliation_snapshot.get("programs")
+    if not isinstance(final_rows, list):
+        reasons.append("independent_reconciliation_snapshot_accounts_missing_or_invalid")
+        final_rows = []
+    if not isinstance(programs, dict) or set(programs) != {"spl_token", "token_2022"}:
+        reasons.append("independent_reconciliation_snapshot_program_inventory_missing")
+    else:
+        for program_name, program_id in (("spl_token", LEGACY_TOKEN),
+                ("token_2022", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")):
+            metadata = programs.get(program_name)
+            if (not isinstance(metadata, dict)
+                    or metadata.get("rpc_method") != "getProgramAccounts"
+                    or not isinstance(metadata.get("context_slot"), int)
+                    or metadata.get("context_slot") != final_snapshot_slot
+                    or not isinstance(metadata.get("returned_account_count"), int)
+                    or metadata.get("returned_account_count") < 0):
+                reasons.append("independent_reconciliation_snapshot_program_metadata_invalid:" + program_name)
+        if isinstance(final_rows, list):
+            counts = {"spl_token": 0, "token_2022": 0}
+            for raw in final_rows:
+                if not isinstance(raw, dict):
+                    reasons.append("independent_reconciliation_snapshot_account_row_invalid")
+                    continue
+                program_name = raw.get("token_program")
+                if program_name not in counts:
+                    reasons.append("independent_reconciliation_snapshot_unknown_token_program")
+                    continue
+                counts[program_name] += 1
+            for program_name, count in counts.items():
+                metadata = programs.get(program_name)
+                if isinstance(metadata, dict) and metadata.get("returned_account_count") != count:
+                    reasons.append("independent_reconciliation_snapshot_program_count_mismatch:" + program_name)
+    for raw in final_rows:
+        if not isinstance(raw, dict):
+            continue
+        if raw.get("token_program") != "spl_token":
+            # A mint is owned by one token program. Never silently discard
+            # Token-2022 or unknown rows while declaring legacy inventory matched.
+            reasons.append("independent_reconciliation_snapshot_nonlegacy_account_present")
             continue
         item = decode_inventory_account(raw)
         if item is None or item.get("account_program_owner") != LEGACY_TOKEN:
