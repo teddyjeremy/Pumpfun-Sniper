@@ -12,6 +12,8 @@ const row=decodeTokenTransferInstruction(base);
 assert.equal(row.amount_raw,"9007199254740993000");
 assert.equal(row.source_token_account,"Src");
 assert.equal(row.ordering_usable,true);
+const idlAuthority = decodeTokenTransferInstruction({...base,instruction:{...base.instruction,decoded:{...base.instruction.decoded,accounts:base.instruction.decoded.accounts.map(x=>x.name==="authority"?{...x,name:"owner_or_delegate"}:x)}}});
+assert.equal(idlAuthority.authority,"Auth");
 assert.equal(decodeTokenTransferInstruction({...base,instruction:{...base.instruction,decoded:{...base.instruction.decoded,accounts:base.instruction.decoded.accounts.map(x=>x.name==="mint"?{...x,pubkey:"Other"}:x)}}}),null);
 assert.equal(decodeTokenTransferInstruction({...base,instruction:{...base.instruction,programId:"Unknown"}}),null);
 assert.equal(decodeTokenTransferInstruction({...base,instruction:{...base.instruction,decoded:{args:{amount:"1.2"},accounts:base.instruction.decoded.accounts}}}),null);
