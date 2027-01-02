@@ -87,3 +87,5 @@ The validation workflow is being rerun after this correction. Until the rerun pa
 - Collector validation run `53269705350`: success, including the holder replay module's unit tests.
 - Additional integrity checks now compare every decoded event's slot, transaction index, token program and instruction name against the preserved instruction inventory, reject orphan decoded events, and require a baseline timestamp no later than the actual decision timestamp.
 - The extra regression tests and explicit bytecode compilation check are being added and rerun. No live scan has been executed.
+
+The next validation attempt exposed a syntax issue in the added timestamp-boundary check (an `elif` followed a completed `else`). This was corrected, and the replay fixtures now include explicit timezone-aware baseline and decision timestamps. The workflow is being rerun against these exact fixes; earlier passing replay tests predate this last integrity hardening and are not used as validation for it.
