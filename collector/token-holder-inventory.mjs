@@ -65,6 +65,9 @@ export async function captureTokenHolderSnapshot({
         if (!Number.isInteger(contextSlot) || !Array.isArray(values)) {
           throw new Error("token_account_inventory_response_shape_invalid:" + name);
         }
+        if (contextSlot < minimumContextSlot) {
+          throw new Error("token_account_inventory_context_below_minimum:" + name);
+        }
         return { name, contextSlot, values };
       }));
       const slots = results.map(x => x.contextSlot);
