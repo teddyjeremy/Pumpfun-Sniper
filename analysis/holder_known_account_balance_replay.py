@@ -336,6 +336,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         reasons.append("independent_reconciliation_snapshot_time_missing")
 
     final_accounts = {}
+    snapshot_comparison_status = "unknown_blocked"
     for raw in reconciliation_snapshot.get("accounts", []):
         if not isinstance(raw, dict) or raw.get("token_program") != "spl_token":
             continue
@@ -368,6 +369,8 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                     or replayed["token_owner"] != observed["token_owner"]):
                 reasons.append("independent_reconciliation_snapshot_balance_or_owner_mismatch")
                 break
+        if not reasons:
+            snapshot_comparison_status = "all_known_legacy_accounts_match_independent_snapshot"
 
     by_owner = defaultdict(int)
     active_total = 0
@@ -385,6 +388,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         "decision_slot": decision_slot,
         "reconciliation_snapshot_slot": final_snapshot_slot,
         "reconciliation_snapshot_accounts": len(final_accounts),
+        "independent_snapshot_reconciliation_status": snapshot_comparison_status,
         "baseline_accounts": len(snapshot.get("accounts", [])),
         "instruction_count": len(instruction_inventory),
         "decoded_event_count": len(events),
