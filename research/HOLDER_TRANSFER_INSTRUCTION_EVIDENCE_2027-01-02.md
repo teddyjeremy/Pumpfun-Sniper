@@ -102,3 +102,13 @@ After fixing the unsupported-instruction dispatch and the timestamp-boundary syn
 The test suite now checks exact transfer arithmetic, post-snapshot account initialization, underflow, unknown instruction blocking, Token-2022 blocking, duplicate conflicts, nonzero closure blocking, incomplete scans, future baseline exclusion, decoded-event metadata mismatch and orphan decoded events.
 
 A final workflow adjustment separates balance replay from the non-empty transaction decoder loop. This ensures a mint with a valid baseline snapshot but zero post-snapshot token transactions still receives an explicit replay audit row rather than silently producing no output. The replay will still be blocked if the scan audit is missing or incomplete.
+
+## Independent transaction pre/post token-balance reconciliation
+
+The mint-scoped Parsed Events Scan now requests the original getTransaction-shaped payload (`rawTransaction: "json"`) and preserves it alongside each parsed transaction. The adapter exposes the raw payload as a separate field; the reconciliation reads its `meta.preTokenBalances`, `meta.postTokenBalances`, and transaction account keys. Parsed Events documentation confirms that raw transactions are returned when requested and that parsed instructions include top-level and inner instructions in execution order: https://helius.mintlify.app/docs/parsed-events/parsed-response.
+
+Added `analysis/holder_transaction_balance_reconciliation.py`. For each successful scanned transaction it calculates the net balance delta per token account from transaction metadata, then compares those values with the aggregate deltas implied by decoded initialization, transfer, mint/burn and closure instructions. Differences are emitted per account without rounding or auto-correction. Missing raw metadata is unavailable; unsupported decoded mutations block; discrepancies remain mismatches.
+
+This can expose transfer-fee or otherwise unmodelled behavior where instruction amounts differ from actual account deltas. It does not prove complete holder coverage or historical account state. Token-2022 balance replay remains unsupported and blocked.
+
+Regression fixtures cover exact match, unmodelled fee delta, missing raw payload, unsupported instruction, incomplete-scan exclusion and mint/burn/initialization changes. No live Helius collection was performed by this code change.
