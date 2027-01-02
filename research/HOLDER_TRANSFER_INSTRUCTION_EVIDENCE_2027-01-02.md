@@ -186,4 +186,10 @@ Any account-set, balance or owner mismatch blocks the reconstructed holder total
 
 This is stronger than checking individual transaction deltas alone: it compares the final reconstructed ledger against a separate mint-wide account inventory. It still does **not** prove the RPC's `getProgramAccounts` response was complete, does not establish beneficial ownership, and does not calculate circulating supply. It is a reconciliation against the provider-returned snapshot, not a claim of complete holder enumeration.
 
-Validation of the new path is pending. No live Helius collection has been run, so there are no real-world snapshot reconciliation counts yet.
+Validation of the new path passed:
+- Collector syntax and reconstruction validation run `53283366905`: success.
+- Real-world replay evidence validation run `53283366924`: success.
+- Holder-history scan bound and replay validation runs `53283357865` and `53283343446`: success.
+- Parsed collector validation run `53283314421`: success for the minimum-context-slot snapshot capture and regression fixture.
+
+These are code and fixture checks. No live Helius collection has been run, so there are no real-world snapshot reconciliation counts yet.
