@@ -73,3 +73,9 @@ Added `analysis/holder_known_account_balance_replay.py`. It starts from the pre-
 This deliberately does not replay Token-2022. It does not claim the bounded scan proves archive completeness, and it never upgrades account-universe completeness, beneficial ownership, circulating supply or the production distribution gate. Output is explicitly labelled `conditional_known_token_account_balance_reconstruction`.
 
 Tests cover transfer arithmetic, post-snapshot initialization, underflow, unknown instructions, Token-2022 blocking, duplicate conflicts, nonzero close and incomplete scan blocking. This is a first conservative ledger layer, not a production-grade full-holder ledger.
+
+## Replay validation correction
+
+The first known-account replay test run (`53269650332`) exposed a fail-closed handling bug: an unsupported instruction name such as `set_authority` raised a KeyError while selecting a decoder, instead of returning a blocked audit result. The dispatcher now explicitly detects instruction names outside its supported decoder map and records `unsupported_or_undecoded_token_instruction`. It does not attempt a balance update.
+
+The validation workflow is being rerun after this correction. Until the rerun passes, the deterministic replay layer should be treated as implemented but not yet validated.
