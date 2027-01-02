@@ -193,3 +193,15 @@ Validation of the new path passed:
 - Parsed collector validation run `53283314421`: success for the minimum-context-slot snapshot capture and regression fixture.
 
 These are code and fixture checks. No live Helius collection has been run, so there are no real-world snapshot reconciliation counts yet.
+
+
+## Snapshot capture completion and shutdown safety
+
+Holder inventory RPC calls now have a 15-second timeout. Both the launch-baseline inventory and post-decision reconciliation inventory are tracked as pending collector tasks. Shutdown waits for those tasks to settle before ending JSONL streams, so a late RPC result cannot be silently lost because the output stream was already closed.
+
+The latest validation after this change passed:
+- Collector validation `53283455137`: success.
+- Parsed collector validation `53283455136`: success.
+- Real-world replay evidence validation `53283455092`: success.
+
+No live collection was triggered by these validation workflows.
