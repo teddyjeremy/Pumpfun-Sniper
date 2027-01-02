@@ -113,38 +113,84 @@ export async function scanMintHolderHistory({
   // The Scan endpoint returns parsed transaction envelopes. Fetch the documented
   // Parse Transactions payload separately in batches to obtain getTransaction
   // metadata (pre/post token balances) without relying on undocumented Scan fields.
-  const rawAudit = { requested_transactions: transactions.length, batches: 0, returned: 0, missing: 0, errors: [] };
+  const rawAudit = {
+    requested_transactions: transactions.length, batches: 0, returned: 0, missing: 0,
+    retries: 0, errors: [], duplicate_signatures: [],
+    unexpected_signatures: [], conflicting_duplicate_signatures: [],
+  };
   const rawBySignature = new Map();
+  const conflictingRawSignatures = new Set();
   for (let offset = 0; offset < transactions.length; offset += 100) {
     const batch = transactions.slice(offset, offset + 100);
+    const requested = new Set(batch.map(x => x.signature));
     rawAudit.batches++;
     try {
-      const response = await fetchImpl(url.replace("/scan?", "/transactions?"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transactions: batch.map(x => x.signature),
-          commitment: "confirmed",
-          rawTransaction: "json",
-        }),
+      const endpoint = url.replace("/scan?", "/transactions?");
+      const requestBody = JSON.stringify({
+        transactions: batch.map(x => x.signature),
+        commitment: "confirmed",
+        rawTransaction: "json",
       });
-      if (!response.ok) throw new Error("helius_parse_transactions_http_" + response.status);
+      let response = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          response = await fetchImpl(endpoint, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: requestBody,
+          });
+          if (response.ok) break;
+          const status = response.status;
+          const detail = await response.text();
+          if (![429, 500, 502, 503, 504].includes(status) || attempt === 4) {
+            throw new Error("helius_parse_transactions_http_" + status + ":" + detail.slice(0, 240));
+          }
+        } catch (error) {
+          const message = String(error?.message ?? error);
+          const retryable = /429|500|502|503|504|fetch failed|network|timeout/i.test(message);
+          if (!retryable || attempt === 4) throw error;
+        }
+        rawAudit.retries++;
+        await sleep(Math.min(500 * (2 ** attempt), 8000));
+      }
+      if (!response?.ok) throw new Error("helius_parse_transactions_response_unavailable");
       const payload = await response.json();
       if (!Array.isArray(payload)) throw new Error("helius_parse_transactions_response_schema_invalid");
       for (const item of payload) {
-        if (item?.signature && item?.parserStatus === "OK" && item.rawTransaction) {
-          rawBySignature.set(item.signature, item.rawTransaction);
-          rawAudit.returned++;
+        const signature = item?.signature;
+        if (!signature || !requested.has(signature)) {
+          if (signature && !rawAudit.unexpected_signatures.includes(signature)) {
+            rawAudit.unexpected_signatures.push(signature);
+          }
+          continue;
         }
+        if (item?.parserStatus !== "OK" || !item.rawTransaction) continue;
+        if (conflictingRawSignatures.has(signature)) continue;
+        if (rawBySignature.has(signature)) {
+          const prior = JSON.stringify(rawBySignature.get(signature));
+          const current = JSON.stringify(item.rawTransaction);
+          if (prior !== current) {
+            rawBySignature.delete(signature);
+            conflictingRawSignatures.add(signature);
+            rawAudit.conflicting_duplicate_signatures.push(signature);
+          } else if (!rawAudit.duplicate_signatures.includes(signature)) {
+            rawAudit.duplicate_signatures.push(signature);
+          }
+          continue;
+        }
+        rawBySignature.set(signature, item.rawTransaction);
       }
     } catch (error) {
       rawAudit.errors.push(String(error?.message ?? error).slice(0, 240));
     }
   }
+  rawAudit.returned = rawBySignature.size;
   rawAudit.missing = transactions.length - rawBySignature.size;
   for (const tx of transactions) {
     tx.rawTransaction = rawBySignature.get(tx.signature) ?? null;
-    tx.raw_transaction_status = tx.rawTransaction ? "returned_by_parse_transactions" : "missing";
+    tx.raw_transaction_status = conflictingRawSignatures.has(tx.signature)
+      ? "conflicting_duplicate_raw_transaction_payload"
+      : tx.rawTransaction ? "returned_by_parse_transactions" : "missing";
   }
   const transferRows = [];
   const accountCreationRows = [];
