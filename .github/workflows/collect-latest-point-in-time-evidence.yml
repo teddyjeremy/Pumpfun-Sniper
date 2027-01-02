@@ -482,4 +482,5 @@ jobs:
               --transfers "$dir/holder_history_transfer_instructions.jsonl" \
               --supply-mutations "$dir/holder_history_supply_mutations.jsonl" \
               --closures "$dir/holder_history_account_closures.jsonl" \
+              --transaction-reconciliation "$dir/holder_transaction_balance_reconciliation.jsonl" \
               --out "$dir/holder_known_account_balance_replay.jsonl"
