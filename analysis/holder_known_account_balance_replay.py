@@ -124,7 +124,11 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
     }
     for key, row in inventory_by_key.items():
         name = row.get("instruction_name")
-        _, decoded_rows = expected[name]
+        mapping = expected.get(name)
+        if mapping is None:
+            reasons.append("unsupported_or_undecoded_token_instruction:" + str(name))
+            break
+        _, decoded_rows = mapping
         match = next((x for x in decoded_rows if event_key(x) == key), None)
         if match is None:
             reasons.append("required_instruction_not_decoded:" + str(name))
