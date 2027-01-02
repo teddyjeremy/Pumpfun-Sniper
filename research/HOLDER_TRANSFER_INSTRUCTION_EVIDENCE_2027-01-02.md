@@ -159,3 +159,6 @@ The independent reconciler now verifies that each Parse Transactions raw payload
 - Missing or conflicting identity is marked unavailable and blocks the holder replay.
 
 Added regression fixtures for signature mismatch and slot mismatch. The first validation attempt used synthetic raw payloads without these identity fields and correctly failed closed; the fixtures were updated to model the documented raw getTransaction envelope. The corrected real-world replay evidence validation run `53278252102` and collector validation run `53278252059` both passed, including the identity-binding tests.
+
+
+The raw pre/post balance parser also rejects duplicate account-index rows within either token-balance list rather than summing them. Added a regression fixture for duplicate indices. The resulting validation runs `53278313576` (real-world replay evidence) and `53278313533` (collector) both passed.
