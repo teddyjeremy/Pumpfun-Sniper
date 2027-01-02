@@ -205,3 +205,27 @@ The latest validation after this change passed:
 - Real-world replay evidence validation `53283455092`: success.
 
 No live collection was triggered by these validation workflows.
+
+
+## Independent inventory reconciliation hardening — 2027-01-02
+
+A follow-up review found that the prior comparison could silently treat a missing `accounts` field as an empty inventory and skip rows tagged as Token-2022. That could produce a false account-set match in an empty or mixed-program response.
+
+The replay now fails closed unless:
+- the final snapshot explicitly contains an `accounts` array;
+- both legacy SPL and Token-2022 program scan metadata are present;
+- each program reports `getProgramAccounts`, the same context slot as the coherent snapshot, and a non-negative returned count;
+- per-program returned counts exactly match the raw rows preserved in the snapshot;
+- every final row is explicitly classified as legacy SPL or Token-2022;
+- no non-legacy account row is silently discarded by the legacy-only replay;
+- decoded legacy rows still pass program-owner and mint-byte checks, with duplicate account addresses rejected.
+
+Regression tests cover missing account arrays, non-legacy rows, and per-program count mismatches. The existing success fixtures now include both program scan records.
+
+This is an integrity hardening step, not an account-universe completeness proof. Even matching counts and a second RPC snapshot cannot independently establish that the provider returned every token account. The result remains conditional known-account reconciliation only; beneficial ownership, circulating supply, and production distribution eligibility remain UNKNOWN/BLOCKED.
+
+Commits:
+- Replay hardening: `a99b720bbd4ff5eb2b5143dea562079db8d07599`
+- Regression tests: `65863c425af4f750c8eb2123da756d534456980e`
+
+The validation workflow has not yet returned a run for the latest test commit at the time of this report update. No live Helius collection or new strategy replay was performed.
