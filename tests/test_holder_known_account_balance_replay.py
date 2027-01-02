@@ -1,0 +1,93 @@
+import base64, struct, unittest
+from analysis.holder_known_account_balance_replay import replay_known_legacy_accounts
+from analysis.security_fixture_decoder import TOKEN_LEGACY, _b58encode
+
+MINT = _b58encode(bytes(range(1,33)))
+OWNER_A = _b58encode(bytes(range(33,65)))
+OWNER_B = _b58encode(bytes(range(65,97)))
+def token_account(mint, owner, amount):
+    raw=bytearray(165)
+    from analysis.security_fixture_decoder import _b58decode
+    raw[:32]=_b58decode(mint); raw[32:64]=_b58decode(owner)
+    struct.pack_into("<Q",raw,64,amount); raw[108]=1
+    return {"address":_b58encode(bytes([amount%250+1])*32),"token_program":"spl_token",
+      "account_program_owner":TOKEN_LEGACY,"data_base64":base64.b64encode(raw).decode(),
+      "data_length":165}
+def fixture():
+    a=token_account(MINT,OWNER_A,100); a["address"]="AtaA"
+    b=token_account(MINT,OWNER_B,0); b["address"]="AtaB"
+    snap={"mint":MINT,"rpc_context_slot":100,"context_slots_match":True,
+      "status":"captured_diagnostic","accounts":[a,b]}
+    decision={"mint":MINT,"decision_slot":103}
+    launch={"mint":MINT}
+    audit={"mint":MINT,"history_scan_complete":True}
+    def inv(name,idx):
+      return {"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+       "instruction_index":idx,"inner_instruction_index":None,"ordering_usable":True,
+       "token_program":TOKEN_LEGACY,"instruction_name":name}
+    return snap,decision,launch,audit,inv
+class ReplayTests(unittest.TestCase):
+ def test_replays_exact_transfer_and_owner_balances(self):
+    snap,dec,launch,audit,inv=fixture()
+    instruction=[inv("transfer_checked",0)]
+    transfer=[{"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"ordering_usable":True,
+      "instruction_name":"transfer_checked","source_token_account":"AtaA",
+      "destination_token_account":"AtaB","amount_raw":"40","token_program":TOKEN_LEGACY,
+      "mint_binding":"explicit_instruction_mint"}]
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],instruction,[],transfer,[],[])
+    self.assertEqual(row["replay_status"],"replayed_known_accounts")
+    self.assertEqual(row["known_account_balance_total_raw"],"100")
+    self.assertEqual(row["known_account_owner_balances"],[
+      {"token_owner":OWNER_A,"balance_raw":"60"},{"token_owner":OWNER_B,"balance_raw":"40"}])
+    self.assertEqual(row["account_universe_completeness"],"unknown")
+    self.assertEqual(row["production_distribution_gate"],"blocked")
+ def test_initializes_then_receives_transfer(self):
+    snap,dec,launch,audit,inv=fixture()
+    snap["accounts"]=snap["accounts"][:1]
+    init={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"balance_replay_usable":True,
+      "token_program":TOKEN_LEGACY,"token_account":"AtaB","token_owner":OWNER_B}
+    tr={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":1,"inner_instruction_index":None,"ordering_usable":True,
+      "instruction_name":"transfer","source_token_account":"AtaA","destination_token_account":"AtaB",
+      "amount_raw":"25","token_program":TOKEN_LEGACY}
+    rows=[inv("initialize_account",0),inv("transfer",1)]
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],rows,[init],[tr],[],[])
+    self.assertEqual(out["replay_status"],"replayed_known_accounts")
+    self.assertEqual(out["known_account_balance_total_raw"],"100")
+ def test_underflow_blocks_and_withholds_balances(self):
+    snap,dec,launch,audit,inv=fixture()
+    tr={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"ordering_usable":True,
+      "instruction_name":"transfer","source_token_account":"AtaA","destination_token_account":"AtaB",
+      "amount_raw":"101","token_program":TOKEN_LEGACY}
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("transfer",0)],[],[tr],[],[])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+    self.assertIsNone(out["known_account_balance_total_raw"])
+ def test_unknown_instruction_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("set_authority",0)],[],[],[],[])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+ def test_token_2022_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    row=inv("transfer",0); row["token_program"]="TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[row],[],[],[],[])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+ def test_duplicate_conflict_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    a=inv("transfer",0); b={**a,"instruction_name":"burn"}
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[a,b],[],[],[],[])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+ def test_nonzero_close_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    row={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"ordering_usable":True,
+      "token_account":"AtaA","token_program":TOKEN_LEGACY}
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("close_account",0)],[],[],[],[row])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+ def test_incomplete_scan_blocks(self):
+    snap,dec,launch,audit,inv=fixture(); audit["history_scan_complete"]=False
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[])
+    self.assertEqual(out["replay_status"],"unknown_blocked")
+if __name__=="__main__": unittest.main()
