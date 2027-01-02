@@ -16,9 +16,9 @@ def token_account(mint, owner, amount):
 def fixture():
     a=token_account(MINT,OWNER_A,100); a["address"]="AtaA"
     b=token_account(MINT,OWNER_B,0); b["address"]="AtaB"
-    snap={"mint":MINT,"rpc_context_slot":100,"context_slots_match":True,
+    snap={"mint":MINT,"observed_at":"2027-01-01T00:00:01Z","rpc_context_slot":100,"context_slots_match":True,
       "status":"captured_diagnostic","accounts":[a,b]}
-    decision={"mint":MINT,"decision_slot":103}
+    decision={"mint":MINT,"decision_at":"2027-01-01T00:00:02Z","decision_slot":103}
     launch={"mint":MINT}
     audit={"mint":MINT,"history_scan_complete":True}
     def inv(name,idx):
