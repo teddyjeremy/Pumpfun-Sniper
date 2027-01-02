@@ -27,7 +27,7 @@ export function decodeTokenTransferInstruction({ mint, signature, slot, transact
   if (!Array.isArray(accounts)) return null;
   const source = uniqueNamed(accounts, ["source", "source_account"]);
   const destination = uniqueNamed(accounts, ["destination", "destination_account"]);
-  const authority = uniqueNamed(accounts, ["authority", "owner", "multisig_authority"]);
+  const authority = uniqueNamed(accounts, ["authority", "owner", "owner_or_delegate", "multisig_authority"]);
   const instructionMint = uniqueNamed(accounts, ["mint"]);
   const amount = rawAmount(decoded);
   if (!source || !destination || !authority || !amount) return null;
