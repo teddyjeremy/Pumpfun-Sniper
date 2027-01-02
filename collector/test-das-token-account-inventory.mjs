@@ -3,7 +3,7 @@ import { captureDasTokenAccountInventory } from "./das-token-account-inventory.m
 
 const mint = "Mint111111111111111111111111111111111111111";
 const mk = (page, rows, total = 3, slot = 500) => ({
-  result: { page, limit: 2, total, last_indexed_slot: slot, token_accounts: rows }
+  page, limit: 2, total, last_indexed_slot: slot, token_accounts: rows
 });
 const row = (address, amount = "12") => ({ address, mint, owner: "Owner111111111111111111111111111111111111", amount });
 const calls = [];
