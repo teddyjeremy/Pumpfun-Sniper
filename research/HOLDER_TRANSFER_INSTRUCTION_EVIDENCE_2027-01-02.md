@@ -89,3 +89,16 @@ The validation workflow is being rerun after this correction. Until the rerun pa
 - The extra regression tests and explicit bytecode compilation check are being added and rerun. No live scan has been executed.
 
 The next validation attempt exposed a syntax issue in the added timestamp-boundary check (an `elif` followed a completed `else`). This was corrected, and the replay fixtures now include explicit timezone-aware baseline and decision timestamps. The workflow is being rerun against these exact fixes; earlier passing replay tests predate this last integrity hardening and are not used as validation for it.
+
+## Final deterministic replay validation
+
+After fixing the unsupported-instruction dispatch and the timestamp-boundary syntax/fixture issues:
+
+- Replay evidence validation `53269822322`: success (includes 11 replay regression tests).
+- Collector validation `53269822353`: success.
+- Replay evidence validation after final workflow test integration `53269829851`: success.
+- Collector validation after final test integration `53269829859`: success.
+
+The test suite now checks exact transfer arithmetic, post-snapshot account initialization, underflow, unknown instruction blocking, Token-2022 blocking, duplicate conflicts, nonzero closure blocking, incomplete scans, future baseline exclusion, decoded-event metadata mismatch and orphan decoded events.
+
+A final workflow adjustment separates balance replay from the non-empty transaction decoder loop. This ensures a mint with a valid baseline snapshot but zero post-snapshot token transactions still receives an explicit replay audit row rather than silently producing no output. The replay will still be blocked if the scan audit is missing or incomplete.
