@@ -86,7 +86,16 @@ def reconcile_transactions(transactions, audits, instruction_inventory, initiali
                     key = (row.get("signature"), row.get("instruction_index"), row.get("inner_instruction_index"))
                     decoded_by_key.setdefault(key, []).append(row)
         inventory_error = None
+        inventory_keys = {(x.get("signature"), x.get("instruction_index"), x.get("inner_instruction_index")) for x in tx_inventory}
+        for group in decoded_groups:
+            if any(x.get("mint") == mint and x.get("signature") == signature
+                   and (x.get("signature"), x.get("instruction_index"), x.get("inner_instruction_index")) not in inventory_keys
+                   for x in group):
+                inventory_error = "orphan_decoded_token_instruction_event"
+                break
         for row in tx_inventory:
+            if inventory_error:
+                break
             name = row.get("instruction_name")
             if name not in supported:
                 inventory_error = "unsupported_or_undecoded_token_instruction:" + str(name)
