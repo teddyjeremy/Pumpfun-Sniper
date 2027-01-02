@@ -267,3 +267,22 @@ Final validation after the fixture correction:
 - `53285468253` — Validate real-world replay evidence: SUCCESS (head `9b6eb2bce8f031abc314636ea2573e9c223f8799`).
 
 The earlier failed run `53285429958` is superseded by the successful full validation above. No live collection or strategy replay was performed.
+
+
+## Independent Helius DAS holder inventory audit — 2027-01-02
+
+Added `collector/das-token-account-inventory.mjs` as a second mint-scoped inventory path using Helius DAS `getTokenAccounts`. The collector uses documented page-based pagination (up to 1,000 rows per page), requests zero-balance accounts, rotates configured Helius API keys between page attempts, retries bounded transient failures, and records the DAS `last_indexed_slot`, reported total, page count, retry count and exact raw balances. Every page must retain the same reported total and index watermark. Duplicate addresses, wrong mint, malformed amounts, inconsistent page metadata, empty premature pages and page-limit exhaustion leave the inventory UNKNOWN.
+
+The collector writes a compact audit JSONL and separate per-account JSONL so large inventories are not duplicated in the audit file. It is invoked only for first-stage-admitted launches, alongside the existing post-decision RPC inventory capture.
+
+Added `analysis/compare_das_rpc_holder_inventories.py`. It always reports address-set differences diagnostically. It compares raw balances only when DAS `last_indexed_slot` exactly equals the coherent RPC `getProgramAccounts` context slot. If slots differ, it explicitly reports `not_slot_aligned_diagnostic_only` and does not treat account or balance differences as state mismatches. A slot-aligned match is still only agreement between two provider-returned views.
+
+**Important limitation:** Helius documents `last_indexed_slot` as an indexing watermark, not as a bank-pinned atomic snapshot. Therefore even a full page-count match and a slot-aligned comparison do not prove either enumeration is complete, do not establish beneficial ownership, and do not calculate circulating supply. The production holder/security gate remains UNKNOWN until independent enumeration and ownership evidence exist.
+
+Regression coverage includes multi-page pagination, zero-balance inclusion, inconsistent index slots, premature empty pages, duplicate addresses, wrong mint, malformed raw amounts, page-limit exhaustion, transient retry/key rotation, slot mismatch diagnostic-only behavior, exact slot-aligned balance match, balance mismatch and invalid RPC program counts.
+
+Helius API references:
+- https://helius.mintlify.app/docs/api-reference/das/gettokenaccounts
+- https://helius.mintlify.app/docs/das/pagination
+
+No live Helius DAS request or collection workflow was run as part of this code change. No new production-eligible mint, holder-completeness result, or strategy replay is claimed.
