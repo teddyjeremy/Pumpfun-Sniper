@@ -1,4 +1,4 @@
-import base64, struct, unittest
+import base64, hashlib, struct, unittest
 from analysis.holder_known_account_balance_replay import replay_known_legacy_accounts
 from analysis.security_fixture_decoder import TOKEN_LEGACY, _b58encode
 
@@ -12,7 +12,7 @@ def token_account(mint, owner, amount):
     struct.pack_into("<Q",raw,64,amount); raw[108]=1
     return {"address":_b58encode(bytes([amount%250+1])*32),"token_program":"spl_token",
       "account_program_owner":TOKEN_LEGACY,"data_base64":base64.b64encode(raw).decode(),
-      "data_length":165}
+      "data_length":165,"data_sha256":hashlib.sha256(raw).hexdigest()}
 def reconciliation(status="match"):
     return [{"mint":MINT,"signature":"S","slot":101,"status":status}]
 def final_snapshot(accounts, slot=104):
@@ -202,5 +202,14 @@ class ReplayTests(unittest.TestCase):
     final['programs']['spl_token']['returned_account_count']=1
     row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation(),[],final)
     self.assertIn('independent_reconciliation_snapshot_program_count_mismatch:spl_token',row['replay_reasons'])
+
+
+ def test_final_snapshot_data_hash_mismatch_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    final=final_snapshot([token_account(MINT,OWNER_A,100)])
+    final["accounts"][0]["address"]="AtaA"
+    final["accounts"][0]["data_sha256"]="0"*64
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation(),[],final)
+    self.assertIn("independent_reconciliation_snapshot_account_data_invalid_or_hash_mismatch",row["replay_reasons"])
 
 if __name__=="__main__": unittest.main()
