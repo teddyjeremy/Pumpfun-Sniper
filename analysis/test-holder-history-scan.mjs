@@ -82,4 +82,52 @@ const bad = await scanMintHolderHistory({
 });
 assert.equal(bad.history_scan_complete, false);
 assert.equal(bad.parser_errors, 1);
-console.log("mint-scoped holder history scan tests passed");
+
+const scanOnce = () => response({
+  data: [parsed("Sig1", 101)],
+  scan: { stoppedOn: "windowEnd", scannedTransactions: 1, matchedTransactions: 1, creditsCharged: 11 }
+});
+let parseAttempts = 0;
+const retried = await scanMintHolderHistory({
+  apiKey: "test-key", mint: "MintA", startSlot: 101, endSlot: 110,
+  fetchImpl: async url => {
+    if (url.includes("/transactions?")) {
+      parseAttempts++;
+      return parseAttempts === 1 ? response({ error: "temporary" }, 503) : response([parsed("Sig1", 101)]);
+    }
+    return scanOnce();
+  },
+  sleep: async () => {}
+});
+assert.equal(parseAttempts, 2);
+assert.equal(retried.raw_transaction_metadata_audit.retries, 1);
+assert.equal(retried.raw_transaction_metadata_audit.returned, 1);
+
+const conflict = await scanMintHolderHistory({
+  apiKey: "test-key", mint: "MintA", startSlot: 101, endSlot: 110,
+  fetchImpl: async url => url.includes("/transactions?")
+    ? response([
+        { signature: "Sig1", parserStatus: "OK", rawTransaction: { marker: "A" } },
+        { signature: "Sig1", parserStatus: "OK", rawTransaction: { marker: "B" } },
+      ])
+    : scanOnce(),
+  sleep: async () => {}
+});
+assert.equal(conflict.transactions[0].rawTransaction, null);
+assert.equal(conflict.transactions[0].raw_transaction_status, "conflicting_duplicate_raw_transaction_payload");
+assert.deepEqual(conflict.raw_transaction_metadata_audit.conflicting_duplicate_signatures, ["Sig1"]);
+
+const unexpected = await scanMintHolderHistory({
+  apiKey: "test-key", mint: "MintA", startSlot: 101, endSlot: 110,
+  fetchImpl: async url => url.includes("/transactions?")
+    ? response([
+        { signature: "OtherSig", parserStatus: "OK", rawTransaction: { marker: "other" } },
+        { signature: "Sig1", parserStatus: "OK", rawTransaction: { marker: "valid" } },
+      ])
+    : scanOnce(),
+  sleep: async () => {}
+});
+assert.equal(unexpected.raw_transaction_metadata_audit.returned, 1);
+assert.deepEqual(unexpected.raw_transaction_metadata_audit.unexpected_signatures, ["OtherSig"]);
+assert.equal(unexpected.transactions[0].rawTransaction.marker, "valid");
+\nconsole.log("mint-scoped holder history scan tests passed");
