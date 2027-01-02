@@ -37,7 +37,8 @@ class ReconcileTests(unittest.TestCase):
  def test_mint_burn_and_initialization_deltas(self):
     tx,audit,_=fixture(); tx[0]["rawTransaction"]=raw([100,0],[80,15])
     init=[{"mint":M,"signature":S,"instruction_name":"initialize_account3","token_account":B}]
-    supply=[{"mint":M,"signature":S,"instruction_name":"burn_checked","token_account":A,"direction":"debit","amount_raw":"20"}]
+    supply=[{"mint":M,"signature":S,"instruction_name":"burn_checked","token_account":A,"direction":"debit","amount_raw":"20"},
+      {"mint":M,"signature":S,"instruction_name":"mint_to_checked","token_account":B,"direction":"credit","amount_raw":"15"}]
     result=reconcile_transactions(tx,audit,init,[],supply,[])
     self.assertEqual(result[0]["status"],"match")
 if __name__=="__main__": unittest.main()
