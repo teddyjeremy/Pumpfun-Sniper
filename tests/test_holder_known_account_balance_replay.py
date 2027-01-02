@@ -90,4 +90,25 @@ class ReplayTests(unittest.TestCase):
     snap,dec,launch,audit,inv=fixture(); audit["history_scan_complete"]=False
     out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[])
     self.assertEqual(out["replay_status"],"unknown_blocked")
+ def test_future_baseline_snapshot_blocks(self):
+    snap,dec,launch,audit,inv=fixture(); snap["observed_at"]="2027-01-01T00:00:03Z"
+    dec["decision_at"]="2027-01-01T00:00:02Z"
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[])
+    self.assertIn("baseline_snapshot_not_point_in_time",out["replay_reasons"])
+ def test_decoded_event_metadata_mismatch_blocks(self):
+    snap,dec,launch,audit,inv=fixture(); i=inv("transfer",0)
+    tr={"mint":MINT,"signature":"S","slot":102,"transaction_index":0,"instruction_index":0,
+      "inner_instruction_index":None,"ordering_usable":True,"instruction_name":"transfer",
+      "source_token_account":"AtaA","destination_token_account":"AtaB","amount_raw":"1",
+      "token_program":TOKEN_LEGACY}
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[i],[],[tr],[],[])
+    self.assertIn("decoded_event_metadata_conflicts_with_instruction_inventory",out["replay_reasons"])
+ def test_orphan_decoded_event_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    tr={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,"instruction_index":4,
+      "inner_instruction_index":None,"ordering_usable":True,"instruction_name":"transfer",
+      "source_token_account":"AtaA","destination_token_account":"AtaB","amount_raw":"1",
+      "token_program":TOKEN_LEGACY}
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[tr],[],[])
+    self.assertIn("orphan_decoded_transfer_event",out["replay_reasons"])
 if __name__=="__main__": unittest.main()
