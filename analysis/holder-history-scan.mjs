@@ -38,7 +38,6 @@ export async function scanMintHolderHistory({
       status: "succeeded",
       sortOrder: "asc",
       returnShape: "transactions",
-      rawTransaction: "json",
       limit: 100,
       budget: { maxScannedTransactions },
       ...(paginationToken ? { paginationToken } : {}),
@@ -111,6 +110,42 @@ export async function scanMintHolderHistory({
     }
   } while (paginationToken);
 
+  // The Scan endpoint returns parsed transaction envelopes. Fetch the documented
+  // Parse Transactions payload separately in batches to obtain getTransaction
+  // metadata (pre/post token balances) without relying on undocumented Scan fields.
+  const rawAudit = { requested_transactions: transactions.length, batches: 0, returned: 0, missing: 0, errors: [] };
+  const rawBySignature = new Map();
+  for (let offset = 0; offset < transactions.length; offset += 100) {
+    const batch = transactions.slice(offset, offset + 100);
+    rawAudit.batches++;
+    try {
+      const response = await fetchImpl(url.replace("/scan?", "/transactions?"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          transactions: batch.map(x => x.signature),
+          commitment: "confirmed",
+          rawTransaction: "json",
+        }),
+      });
+      if (!response.ok) throw new Error("helius_parse_transactions_http_" + response.status);
+      const payload = await response.json();
+      if (!Array.isArray(payload)) throw new Error("helius_parse_transactions_response_schema_invalid");
+      for (const item of payload) {
+        if (item?.signature && item?.parserStatus === "OK" && item.rawTransaction) {
+          rawBySignature.set(item.signature, item.rawTransaction);
+          rawAudit.returned++;
+        }
+      }
+    } catch (error) {
+      rawAudit.errors.push(String(error?.message ?? error).slice(0, 240));
+    }
+  }
+  rawAudit.missing = transactions.length - rawBySignature.size;
+  for (const tx of transactions) {
+    tx.rawTransaction = rawBySignature.get(tx.signature) ?? null;
+    tx.raw_transaction_status = tx.rawTransaction ? "returned_by_parse_transactions" : "missing";
+  }
   const transferRows = [];
   const accountCreationRows = [];
   for (const tx of transactions) {
@@ -172,6 +207,7 @@ export async function scanMintHolderHistory({
     scanned_transactions: pages.reduce((n, p) => n + (Number(p.scanned_transactions) || 0), 0),
     matched_transactions: transactions.length,
     credits_charged: creditsCharged,
+    raw_transaction_metadata_audit: rawAudit,
     history_scan_status: complete ? "bounded_history_exhausted_no_parser_errors" : "unknown",
     history_scan_complete: complete,
     token_accounts_filter: "all",
