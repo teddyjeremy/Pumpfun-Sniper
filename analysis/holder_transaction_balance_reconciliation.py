@@ -66,12 +66,38 @@ def _event_deltas(mint, signature, initializations, transfers, supply, closures)
             return None, "unsupported_decoded_event:" + str(name)
     return dict(delta), None
 
-def reconcile_transactions(transactions, audits, initializations, transfers, supply, closures):
+def reconcile_transactions(transactions, audits, instruction_inventory, initializations, transfers, supply, closures):
     complete = {x.get("mint") for x in audits if x.get("history_scan_complete") is True}
     out = []
     for tx in transactions:
         mint, signature = tx.get("mint"), tx.get("signature")
         if mint not in complete:
+            continue
+        tx_inventory = [x for x in instruction_inventory
+                        if x.get("mint") == mint and x.get("signature") == signature]
+        decoded_groups = (initializations, transfers, supply, closures)
+        supported = {"initialize_account", "initialize_account2", "initialize_account3",
+                     "transfer", "transfer_checked", "mint_to", "mint_to_checked",
+                     "burn", "burn_checked", "close_account"}
+        decoded_by_key = {}
+        for group in decoded_groups:
+            for row in group:
+                if row.get("mint") == mint and row.get("signature") == signature:
+                    key = (row.get("signature"), row.get("instruction_index"), row.get("inner_instruction_index"))
+                    decoded_by_key.setdefault(key, []).append(row)
+        inventory_error = None
+        for row in tx_inventory:
+            name = row.get("instruction_name")
+            if name not in supported:
+                inventory_error = "unsupported_or_undecoded_token_instruction:" + str(name)
+                break
+            key = (row.get("signature"), row.get("instruction_index"), row.get("inner_instruction_index"))
+            if len(decoded_by_key.get(key, [])) != 1:
+                inventory_error = "token_instruction_missing_unique_decoded_event:" + str(name)
+                break
+        if inventory_error:
+            out.append({"mint":mint,"signature":signature,"slot":tx.get("slot"),
+                "status":"blocked","reason":inventory_error})
             continue
         actual, error = _balance_map(tx.get("rawTransaction"), mint)
         if error:
@@ -101,11 +127,11 @@ def reconcile_transactions(transactions, audits, initializations, transfers, sup
 
 def main():
     p=argparse.ArgumentParser()
-    for name in ("transactions","scan_audit","initializations","transfers","supply_mutations","closures","out"):
+    for name in ("transactions","scan_audit","instruction_inventory","initializations","transfers","supply_mutations","closures","out"):
         p.add_argument("--"+name.replace("_","-"),required=True)
     a=p.parse_args()
     rows=reconcile_transactions(read_jsonl(a.transactions),read_jsonl(a.scan_audit),
-        read_jsonl(a.initializations),read_jsonl(a.transfers),
+        read_jsonl(a.instruction_inventory),read_jsonl(a.initializations),read_jsonl(a.transfers),
         read_jsonl(a.supply_mutations),read_jsonl(a.closures))
     Path(a.out).write_text("".join(json.dumps(x,separators=(",",":"))+"\n" for x in rows),encoding="utf-8")
     print(json.dumps({"transactions":len(rows),"matches":sum(x["status"]=="match" for x in rows),
