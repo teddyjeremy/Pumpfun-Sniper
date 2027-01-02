@@ -113,14 +113,15 @@ function evaluateLaunch(state) {
         reconciliation_note: "Snapshot is a later RPC state anchor; it is not treated as the exact decision-time state. Replay must cover through its returned RPC context slot."
       });
       const das = await captureDasTokenAccountInventory({ mint: state.mint, apiKeys });
+      const { accounts: dasAccounts = [], ...dasAudit } = das;
       writeJsonl(streams.holderDasInventoryAudits, {
-        ...das, launch_signature: state.launchSignature,
+        ...dasAudit, launch_signature: state.launchSignature,
         decision_at: state.decisionAt, decision_slot: state.decisionSlot,
         rpc_context_slot: snapshot.rpc_context_slot ?? null,
         rpc_snapshot_status: snapshot.status ?? "unknown",
         comparison_note: "DAS last_indexed_slot is an indexing watermark, not assumed equal to the RPC snapshot bank."
       });
-      for (const account of das.accounts ?? []) writeJsonl(streams.holderDasInventoryAccounts, {
+      for (const account of dasAccounts) writeJsonl(streams.holderDasInventoryAccounts, {
         ...account, launch_signature: state.launchSignature,
         decision_at: state.decisionAt, decision_slot: state.decisionSlot,
         last_indexed_slot: das.last_indexed_slot,
