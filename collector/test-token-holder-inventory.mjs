@@ -62,4 +62,5 @@ const belowMinimum = await captureTokenHolderSnapshot({
 });
 assert.equal(belowMinimum.status, "unknown");
 assert.match(belowMinimum.error, /context_below_minimum/);
-\nconsole.log("token holder inventory capture tests passed");
+
+console.log("token holder inventory capture tests passed");
