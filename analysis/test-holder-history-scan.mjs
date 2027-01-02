@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { scanMintHolderHistory } from "./holder-history-scan.mjs";
+import { scanMintHolderHistory, holderHistoryScanBounds } from "./holder-history-scan.mjs";
 
 function response(body, status = 200) {
   return { ok: status >= 200 && status < 300, status,
@@ -130,5 +130,23 @@ const unexpected = await scanMintHolderHistory({
 assert.equal(unexpected.raw_transaction_metadata_audit.returned, 1);
 assert.deepEqual(unexpected.raw_transaction_metadata_audit.unexpected_signatures, ["OtherSig"]);
 assert.equal(unexpected.transactions[0].rawTransaction.marker, "valid");
+
+
+const bounds = holderHistoryScanBounds({
+  snapshot: { rpc_context_slot: 100 },
+  decision: { decision_slot: 103 },
+  reconciliationSnapshot: { snapshot_kind: "post_decision_reconciliation",
+    status: "captured_diagnostic", context_slots_match: true,
+    decision_slot: 103, rpc_context_slot: 108 }
+});
+assert.deepEqual(bounds, { ok: true, start_slot: 101, end_slot: 108,
+  baseline_context_slot: 100, decision_slot: 103, reconciliation_context_slot: 108 });
+const missingAnchor = holderHistoryScanBounds({
+  snapshot: { rpc_context_slot: 100 }, decision: { decision_slot: 103 },
+  reconciliationSnapshot: { status: "captured_diagnostic", context_slots_match: true,
+    decision_slot: 103, rpc_context_slot: 108 }
+});
+assert.equal(missingAnchor.ok, false);
+assert.equal(missingAnchor.reason, "missing_or_incoherent_post_decision_reconciliation_snapshot");
 
 console.log("mint-scoped holder history scan tests passed");
