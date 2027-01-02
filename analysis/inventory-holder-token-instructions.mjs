@@ -9,12 +9,12 @@ const BALANCE_OR_LIFECYCLE_NAMES = new Set([
   "initialize_account", "initialize_account2", "initialize_account3",
   "transfer", "transfer_checked", "mint_to", "mint_to_checked",
   "burn", "burn_checked", "close_account", "sync_native",
-  "reallocate", "initialize_immutable_owner",
+  "reallocate", "initialize_immutable_owner", "set_authority",
 ]);
 const MUTATION_NAMES = new Set([
   "initialize_account", "initialize_account2", "initialize_account3",
   "transfer", "transfer_checked", "mint_to", "mint_to_checked",
-  "burn", "burn_checked", "close_account", "sync_native",
+  "burn", "burn_checked", "close_account", "sync_native", "set_authority",
 ]);
 
 export function inventoryTokenInstructions(transactions, completeMints) {
