@@ -73,15 +73,31 @@ export async function captureTokenHolderSnapshot({
       }));
       const slots = results.map(x => x.contextSlot);
       const accounts = results.flatMap(({ name, values }) => values.map(row => {
-        const encoded = Array.isArray(row.account?.data) ? row.account.data[0] : null;
-        const bytes = typeof encoded === "string" ? Buffer.from(encoded, "base64") : Buffer.alloc(0);
+        const programId = TOKEN_PROGRAMS[name];
+        const encoded = Array.isArray(row.account?.data) && row.account.data[1] === "base64"
+          ? row.account.data[0] : null;
+        if (typeof row.pubkey !== "string" || !row.pubkey
+            || row.account?.owner !== programId
+            || typeof encoded !== "string"
+            || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+          throw new Error("token_account_inventory_row_invalid:" + name);
+        }
+        const bytes = Buffer.from(encoded, "base64");
+        if (!bytes.length || bytes.toString("base64") !== encoded) {
+          throw new Error("token_account_inventory_account_data_invalid:" + name);
+        }
         return {
-          address: row.pubkey, token_program: name, account_program_owner: row.account?.owner ?? null,
-          lamports: row.account?.lamports ?? null, data_base64: encoded,
+          address: row.pubkey, token_program: name, account_program_owner: row.account.owner,
+          lamports: Number.isSafeInteger(row.account.lamports) ? row.account.lamports : null,
+          data_base64: encoded,
           data_length: bytes.length,
-          data_sha256: bytes.length ? createHash("sha256").update(bytes).digest("hex") : null
+          data_sha256: createHash("sha256").update(bytes).digest("hex")
         };
       }));
+      const addresses = accounts.map(row => row.address);
+      if (new Set(addresses).size !== addresses.length) {
+        throw new Error("token_account_inventory_duplicate_account_address");
+      }
       const observedAt = new Date().toISOString();
       const sameSlot = slots.every(x => x === slots[0]);
       return {
