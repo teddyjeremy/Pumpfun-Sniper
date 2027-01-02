@@ -5,7 +5,7 @@ def raw(pre,post):
     keys=[A,B]
     def rows(values):
         return [{"accountIndex":i,"mint":M,"uiTokenAmount":{"amount":str(v),"decimals":0}} for i,v in enumerate(values) if v is not None]
-    return {"transaction":{"message":{"accountKeys":keys}},"meta":{"preTokenBalances":rows(pre),"postTokenBalances":rows(post)}}
+    return {"slot":101,"transaction":{"signatures":[S],"message":{"accountKeys":keys}},"meta":{"preTokenBalances":rows(pre),"postTokenBalances":rows(post)}}
 def inv(name,index):
     return {"mint":M,"signature":S,"instruction_name":name,"instruction_index":index,"inner_instruction_index":None}
 def fixture():
@@ -64,4 +64,16 @@ class ReconcileTests(unittest.TestCase):
     result=reconcile_transactions(tx,audit,[inv("set_authority",0)],[],[],[],[],authority)
     self.assertEqual(result[0]["status"],"blocked")
     self.assertEqual(result[0]["reason"],"authority_change_post_owner_mismatch")
+ def test_raw_transaction_signature_mismatch_is_unavailable(self):
+    tx,audit,instructions,transfer=fixture()
+    tx[0]["rawTransaction"]["transaction"]["signatures"]=["WrongSignature"]
+    result=reconcile_transactions(tx,audit,instructions,[],transfer,[],[])
+    self.assertEqual(result[0]["status"],"unavailable")
+    self.assertEqual(result[0]["reason"],"raw_transaction_signature_missing_or_mismatch")
+ def test_raw_transaction_slot_mismatch_is_unavailable(self):
+    tx,audit,instructions,transfer=fixture()
+    tx[0]["rawTransaction"]["slot"]=102
+    result=reconcile_transactions(tx,audit,instructions,[],transfer,[],[])
+    self.assertEqual(result[0]["status"],"unavailable")
+    self.assertEqual(result[0]["reason"],"raw_transaction_slot_mismatch")
 if __name__=="__main__": unittest.main()
