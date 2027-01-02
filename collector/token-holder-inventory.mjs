@@ -28,19 +28,23 @@ async function rpc(url, method, params, fetchImpl) {
 
 export async function captureTokenHolderSnapshot({
   mint, launchSlot, launchSignature = null, requestedAt = new Date().toISOString(),
+  minimumContextSlot = launchSlot, snapshotKind = "launch_baseline",
   apiKeys = [], fetchImpl = fetch
 }) {
   const base = {
     schema_version: "pumpfun-token-holder-inventory-v1",
-    capture_id: createHash("sha256").update([mint, launchSlot, requestedAt].join("|")).digest("hex"),
+    snapshot_kind: snapshotKind,
+    capture_id: createHash("sha256").update([mint, launchSlot, minimumContextSlot, snapshotKind, requestedAt].join("|")).digest("hex"),
     mint, launch_slot: Number.isInteger(launchSlot) ? launchSlot : null,
+    minimum_context_slot: Number.isInteger(minimumContextSlot) ? minimumContextSlot : null,
     launch_signature: launchSignature, requested_at: requestedAt,
     observed_at: null, status: "unknown", enumeration_completeness: "unknown",
     completeness_reason: "RPC getProgramAccounts response has no independently verified provider truncation or historical coverage proof",
     programs: {}, accounts: [], beneficial_ownership_status: "unknown",
     circulating_supply_status: "unknown"
   };
-  if (typeof mint !== "string" || !mint || !Number.isInteger(launchSlot) || launchSlot < 0) {
+  if (typeof mint !== "string" || !mint || !Number.isInteger(launchSlot) || launchSlot < 0
+      || !Number.isInteger(minimumContextSlot) || minimumContextSlot < launchSlot) {
     return { ...base, reason_codes: ["mint_or_launch_slot_invalid"] };
   }
   if (!apiKeys.length) return { ...base, reason_codes: ["helius_rpc_key_missing"] };
@@ -53,7 +57,7 @@ export async function captureTokenHolderSnapshot({
           encoding: "base64",
           commitment: "confirmed",
           withContext: true,
-          minContextSlot: launchSlot,
+          minContextSlot: minimumContextSlot,
           filters: [{ memcmp: { offset: 0, bytes: mint } }]
         }], fetchImpl);
         const contextSlot = result?.context?.slot;
