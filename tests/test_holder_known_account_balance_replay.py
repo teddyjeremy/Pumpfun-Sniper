@@ -19,6 +19,8 @@ def final_snapshot(accounts, slot=104):
     return {"mint":MINT,"snapshot_kind":"post_decision_reconciliation",
       "decision_slot":103,"observed_at":"2027-01-01T00:00:03Z",
       "rpc_context_slot":slot,"context_slots_match":True,"status":"captured_diagnostic",
+      "programs":{"spl_token":{"context_slot":slot,"returned_account_count":len(accounts),"rpc_method":"getProgramAccounts"},
+        "token_2022":{"context_slot":slot,"returned_account_count":0,"rpc_method":"getProgramAccounts"}},
       "accounts":accounts}
 def fixture():
     a=token_account(MINT,OWNER_A,100); a["address"]="AtaA"
@@ -179,4 +181,26 @@ class ReplayTests(unittest.TestCase):
        "token_program":TOKEN_LEGACY,"mint_binding":"explicit_instruction_mint"}],[],[],
       reconciliation(),[],final)
     self.assertIn("independent_reconciliation_snapshot_account_set_mismatch",row["replay_reasons"])
+
+ def test_missing_final_accounts_field_blocks(self):
+    snap,dec,launch,audit,inv=fixture(); final=final_snapshot([])
+    del final['accounts']
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation(),[],final)
+    self.assertIn('independent_reconciliation_snapshot_accounts_missing_or_invalid',row['replay_reasons'])
+ def test_nonlegacy_final_account_is_not_silently_ignored(self):
+    snap,dec,launch,audit,inv=fixture()
+    account=token_account(MINT,OWNER_A,100)
+    account['token_program']='token_2022'
+    account['account_program_owner']='TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
+    final=final_snapshot([account])
+    final['programs']['spl_token']['returned_account_count']=0
+    final['programs']['token_2022']['returned_account_count']=1
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation(),[],final)
+    self.assertIn('independent_reconciliation_snapshot_nonlegacy_account_present',row['replay_reasons'])
+ def test_final_program_count_mismatch_blocks(self):
+    snap,dec,launch,audit,inv=fixture(); final=final_snapshot([])
+    final['programs']['spl_token']['returned_account_count']=1
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation(),[],final)
+    self.assertIn('independent_reconciliation_snapshot_program_count_mismatch:spl_token',row['replay_reasons'])
+
 if __name__=="__main__": unittest.main()
