@@ -121,4 +121,26 @@ class ReplayTests(unittest.TestCase):
     snap,dec,launch,audit,inv=fixture()
     row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation("mismatch"))
     self.assertIn("transaction_pre_post_balance_reconciliation_not_all_match",row["replay_reasons"])
+ def test_account_owner_authority_change_updates_owner_at_exact_instruction(self):
+    snap,dec,launch,audit,inv=fixture()
+    change={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"ordering_usable":True,
+      "instruction_name":"set_authority","authority_type":"account_owner",
+      "token_account":"AtaA","current_authority":OWNER_A,"new_authority":OWNER_B,
+      "token_program":TOKEN_LEGACY}
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("set_authority",0)],
+      [],[],[],[],reconciliation(),[change])
+    self.assertEqual(row["replay_status"],"replayed_known_accounts")
+    self.assertEqual(row["known_account_owner_balances"],[
+      {"token_owner":OWNER_B,"balance_raw":"100"}])
+ def test_account_owner_authority_change_wrong_current_owner_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    change={"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
+      "instruction_index":0,"inner_instruction_index":None,"ordering_usable":True,
+      "instruction_name":"set_authority","authority_type":"account_owner",
+      "token_account":"AtaA","current_authority":OWNER_B,"new_authority":OWNER_A,
+      "token_program":TOKEN_LEGACY}
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("set_authority",0)],
+      [],[],[],[],reconciliation(),[change])
+    self.assertIn("authority_change_current_owner_mismatch",row["replay_reasons"])
 if __name__=="__main__": unittest.main()
