@@ -17,7 +17,7 @@ LEGACY_TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 SUPPORTED = {
     "initialize_account", "initialize_account2", "initialize_account3",
     "transfer", "transfer_checked", "mint_to", "mint_to_checked",
-    "burn", "burn_checked", "close_account",
+    "burn", "burn_checked", "close_account", "set_authority",
 }
 MUTATION = {"transfer", "transfer_checked", "mint_to", "mint_to_checked",
             "burn", "burn_checked", "close_account", "initialize_account",
@@ -60,7 +60,8 @@ def _index_unique(rows, kind):
 def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                                  instruction_inventory, initializations,
                                  transfers, supply_mutations, closures,
-                                 transaction_reconciliations=None):
+                                 transaction_reconciliations=None,
+                                 authority_changes=None):
     mint = snapshot.get("mint")
     decision = next((x for x in decisions if x.get("mint") == mint), None)
     launch = next((x for x in launches if x.get("mint") == mint), None)
@@ -113,7 +114,9 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
     if launch and launch.get("mint") != mint:
         reasons.append("launch_mint_mismatch")
 
-    all_rows = [*instruction_inventory, *initializations, *transfers, *supply_mutations, *closures]
+    authority_changes = authority_changes or []
+    all_rows = [*instruction_inventory, *initializations, *transfers, *supply_mutations,
+                *closures, *authority_changes]
     for row in all_rows:
         if row.get("mint") != mint:
             reasons.append("cross_mint_evidence_row")
@@ -138,6 +141,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         "transfer": _index_unique(transfers, "transfer"),
         "supply": _index_unique(supply_mutations, "supply_mutation"),
         "close": _index_unique(closures, "closure"),
+        "authority": _index_unique(authority_changes, "authority_change"),
     }
     for _, conflicts in decoded_sets.values():
         if conflicts:
@@ -154,6 +158,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         "burn": ("supply", supply_mutations),
         "burn_checked": ("supply", supply_mutations),
         "close_account": ("close", closures),
+        "set_authority": ("authority", authority_changes),
     }
     for key, row in inventory_by_key.items():
         name = row.get("instruction_name")
@@ -175,7 +180,8 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
             break
     inventory_keys = set(inventory_by_key)
     for kind, decoded_rows in [("initialization", initializations), ("transfer", transfers),
-                               ("supply_mutation", supply_mutations), ("closure", closures)]:
+                               ("supply_mutation", supply_mutations), ("closure", closures),
+                               ("authority_change", authority_changes)]:
         if any(event_key(row) not in inventory_keys for row in decoded_rows):
             reasons.append("orphan_decoded_" + kind + "_event")
             break
@@ -230,6 +236,8 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         events.append(("supply", row))
     for row in closures:
         events.append(("close", row))
+    for row in authority_changes:
+        events.append(("authority", row))
     events.sort(key=lambda pair: order_key(pair[1]))
 
     if not reasons:
@@ -282,6 +290,17 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                 if accounts[address]["amount"] != 0:
                     reasons.append("close_observed_nonzero_balance"); break
                 accounts[address]["active"] = False
+            elif kind == "authority":
+                address = row.get("token_account")
+                if address not in accounts or not accounts[address]["active"]:
+                    reasons.append("authority_change_references_unbound_or_closed_account"); break
+                if row.get("authority_type") != "account_owner":
+                    reasons.append("unsupported_authority_type"); break
+                if not row.get("current_authority") or not row.get("new_authority"):
+                    reasons.append("authority_change_owner_fields_missing"); break
+                if accounts[address]["token_owner"] != row["current_authority"]:
+                    reasons.append("authority_change_current_owner_mismatch"); break
+                accounts[address]["token_owner"] = row["new_authority"]
             else:
                 reasons.append("unhandled_event_kind"); break
 
@@ -327,7 +346,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
             "Replay covers only baseline accounts plus accounts with decoded post-snapshot initialization.",
             "The bounded scan terminal marker is not proof of provider archive/parser completeness or complete token-account enumeration.",
             "Only legacy SPL Token is replayed; any Token-2022 instruction blocks the mint.",
-            "Unknown token instructions, authority changes, extensions and unsupported lifecycle instructions block replay.",
+            "Unknown token instructions, unsupported authority types, extensions and unsupported lifecycle instructions block replay.",
             "No beneficial ownership or circulating supply is inferred.",
         ],
     }
@@ -345,6 +364,7 @@ def main():
     p.add_argument("--supply-mutations", required=True)
     p.add_argument("--closures", required=True)
     p.add_argument("--transaction-reconciliation", required=True)
+    p.add_argument("--authority-changes", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args()
     decisions = [x for x in read_jsonl(a.events) if x.get("type") == "launch_filter_decision"]
@@ -355,13 +375,15 @@ def main():
         ("inventory", a.instruction_inventory), ("initializations", a.initializations),
         ("transfers", a.transfers), ("supply", a.supply_mutations), ("closures", a.closures)]}
     reconciliations = grouped(a.transaction_reconciliation)
+    authorities = grouped(a.authority_changes)
     for snap in read_jsonl(a.snapshots):
         mint = snap.get("mint")
         rows.append(replay_known_legacy_accounts(
             snap, by_mint.get(mint, {}), decisions, read_jsonl(a.launches),
             inputs["inventory"].get(mint, []), inputs["initializations"].get(mint, []),
             inputs["transfers"].get(mint, []), inputs["supply"].get(mint, []),
-            inputs["closures"].get(mint, []), reconciliations.get(mint, [])))
+            inputs["closures"].get(mint, []), reconciliations.get(mint, []),
+            authorities.get(mint, [])))
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     print(json.dumps({"mints": len(rows),
         "replayed_known_accounts": sum(x["replay_status"] == "replayed_known_accounts" for x in rows),
