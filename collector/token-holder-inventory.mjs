@@ -18,7 +18,8 @@ async function rpc(url, method, params, fetchImpl) {
   const response = await fetchImpl(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(15000)
   });
   if (!response.ok) throw new Error("rpc_http_" + response.status);
   const body = await response.json();
