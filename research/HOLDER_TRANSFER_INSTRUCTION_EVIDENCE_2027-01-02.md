@@ -124,3 +124,28 @@ The raw metadata fetch is separately audited in `raw_transaction_metadata_audit`
 - The transfer decoder now recognizes Helius's documented IDL account name `owner_or_delegate` in addition to authority/owner aliases. Without this, a valid standard Token Program transfer could have been left undecoded.
 
 The reconciler now also requires a one-to-one match between every token-program instruction in the transaction inventory and a decoded event. Unknown instructions, missing decoded events, duplicate decodes, and orphan decoded events block the transaction audit rather than being silently omitted.
+
+
+## Account-owner authority changes and reconciliation gate
+
+Added `analysis/decode-holder-account-authority-changes.mjs`. It recognizes only SPL Token / Token-2022 `set_authority` instructions whose decoded authority type is explicitly `accountOwner`. It requires one named token account, one named current authority, and a non-empty new authority. Other authority types, missing fields and ambiguous account roles are not decoded.
+
+The known-account replay now includes these owner changes in exact slot, transaction, outer-instruction and inner-instruction order. A change is applied only when the token account is already bound to the mint, active, and its reconstructed current owner equals the instruction's current authority. The new owner then replaces the prior owner for subsequent holder aggregation. Unknown authority types and current-owner mismatches block the mint.
+
+The independent transaction reconciler now validates owner transitions against the raw transaction's `preTokenBalances[].owner` and `postTokenBalances[].owner` fields for the affected account. It checks each transition in instruction order and requires the final post-transaction owner to match. If owner metadata is absent for the changed account, reconciliation is unavailable; an observed owner mismatch is blocked. Missing owner metadata on unrelated accounts does not block the check.
+
+The known-account replay is now gated by the independent transaction reconciliation:
+- The scan audit must contain a valid `matched_transactions` count.
+- The number of reconciliation rows must equal that count.
+- Each transaction signature must be present and unique.
+- Every transaction must have status `match`; unavailable raw metadata, unsupported instructions, missing decodes and pre/post mismatches block the mint.
+- The workflow passes the reconciliation output and decoded authority-change output into the replay.
+
+This is still only a conditional legacy SPL known-account ledger. Token-2022 remains blocked by the replay. No beneficial ownership, complete holder universe, or circulating supply is inferred. A bounded Helius history scan is not proof of complete account enumeration or archive/parser completeness. No live Helius scan or trading replay was performed.
+
+### Authority and reconciliation validation
+
+- Owner-authority decoder fixture tests pass in collector validation run `53278078179`.
+- The first integrated owner metadata tests exposed an overly broad fixture assumption: the checker required owner metadata for unrelated token accounts as well as the changed account. The check was narrowed to require owner metadata only for accounts whose authority changed.
+- Collector validation after that correction: `53278132177`, success.
+- Real-world replay evidence validation for the same correction: `53278132057`, queued when this report update was prepared; its final result is not claimed here.
