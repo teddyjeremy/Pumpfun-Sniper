@@ -79,3 +79,11 @@ Tests cover transfer arithmetic, post-snapshot initialization, underflow, unknow
 The first known-account replay test run (`53269650332`) exposed a fail-closed handling bug: an unsupported instruction name such as `set_authority` raised a KeyError while selecting a decoder, instead of returning a blocked audit result. The dispatcher now explicitly detects instruction names outside its supported decoder map and records `unsupported_or_undecoded_token_instruction`. It does not attempt a balance update.
 
 The validation workflow is being rerun after this correction. Until the rerun passes, the deterministic replay layer should be treated as implemented but not yet validated.
+
+## Conditional replay validation checkpoint
+
+- Initial test run `53269650332` failed on an unsupported-instruction KeyError; fixed by explicitly returning a blocked result for unknown instruction names.
+- Corrected replay validation run `53269705424`: success.
+- Collector validation run `53269705350`: success, including the holder replay module's unit tests.
+- Additional integrity checks now compare every decoded event's slot, transaction index, token program and instruction name against the preserved instruction inventory, reject orphan decoded events, and require a baseline timestamp no later than the actual decision timestamp.
+- The extra regression tests and explicit bytecode compilation check are being added and rerun. No live scan has been executed.
