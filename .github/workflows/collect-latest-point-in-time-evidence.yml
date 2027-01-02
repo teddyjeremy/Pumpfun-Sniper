@@ -275,6 +275,7 @@ jobs:
             python -m analysis.holder_transaction_balance_reconciliation \
               --transactions "$dir/holder_history_transactions.jsonl" \
               --scan-audit "$dir/holder_history_scan_audit.jsonl" \
+              --instruction-inventory "$dir/holder_history_token_instruction_inventory.jsonl" \
               --initializations "$dir/holder_history_account_initializations.jsonl" \
               --transfers "$dir/holder_history_transfer_instructions.jsonl" \
               --supply-mutations "$dir/holder_history_supply_mutations.jsonl" \
