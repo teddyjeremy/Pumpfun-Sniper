@@ -21,7 +21,7 @@ def das(slot=500, amount="123"):
     return ({"mint": "MintA", "last_indexed_slot": slot,
              "indexed_view_status": "all_reported_pages_reconciled_through_last_indexed_slot",
              "total_reported": 1, "returned_account_count": 1},
-            [{"mint": "MintA", "address": "AccountA", "amount_raw": amount}])
+            [{"mint": "MintA", "address": "AccountA", "owner": "1" * 32, "amount_raw": amount}])
 
 
 class DasRpcComparisonTests(unittest.TestCase):
@@ -40,6 +40,13 @@ class DasRpcComparisonTests(unittest.TestCase):
 
     def test_aligned_balance_mismatch(self):
         audit, rows = das(amount="124")
+        result = compare_inventory(audit, rows, rpc_snapshot())
+        self.assertEqual(result["comparison_status"], "mismatch")
+        self.assertEqual(result["balance_mismatch_count"], 1)
+
+    def test_aligned_owner_mismatch(self):
+        audit, rows = das()
+        rows[0]["owner"] = "OwnerDifferent"
         result = compare_inventory(audit, rows, rpc_snapshot())
         self.assertEqual(result["comparison_status"], "mismatch")
         self.assertEqual(result["balance_mismatch_count"], 1)
