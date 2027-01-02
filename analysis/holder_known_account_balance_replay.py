@@ -384,9 +384,17 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
             continue
         try:
             from base64 import b64decode
+            from hashlib import sha256
             raw_data = b64decode(raw["data_base64"], validate=True)
+            if raw.get("data_length") != len(raw_data):
+                raise ValueError("data_length_mismatch")
+            digest = sha256(raw_data).hexdigest()
+            if raw.get("data_sha256") != digest:
+                raise ValueError("data_hash_mismatch")
+            if len(raw_data) < 165:
+                raise ValueError("token_account_data_too_short")
         except Exception:
-            reasons.append("independent_reconciliation_snapshot_account_data_invalid")
+            reasons.append("independent_reconciliation_snapshot_account_data_invalid_or_hash_mismatch")
             continue
         if mint_bytes is None or raw_data[:32] != mint_bytes:
             reasons.append("independent_reconciliation_snapshot_account_mint_mismatch")
