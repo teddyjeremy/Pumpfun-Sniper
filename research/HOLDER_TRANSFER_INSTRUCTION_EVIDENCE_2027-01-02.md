@@ -169,3 +169,21 @@ The raw pre/post balance parser also rejects duplicate account-index rows within
 The Parse Transactions batch fetch now retries transient HTTP 429/5xx and network/timeout failures with bounded exponential backoff (up to five attempts per batch). It records retry count, batch errors, missing signatures, duplicate signatures, unexpected signatures and conflicting duplicate payloads. Identical duplicates are audited and deduplicated; conflicting payloads for one signature are discarded so that transaction reconciliation reports them unavailable rather than selecting one arbitrarily. Responses containing signatures not requested in that batch are ignored and recorded.
 
 Added regression tests for a transient 503 followed by success, conflicting duplicate payloads, and unexpected signatures. An initial test-file newline formatting error was fixed; the corrected collector validation run `53278429160` and real-world replay evidence validation run `53278429101` both passed.
+
+
+## Independent post-decision holder inventory reconciliation
+
+The collector now requests a second mint-scoped `getProgramAccounts` inventory for each first-stage-admitted launch. This snapshot is requested at the launch filter decision boundary and uses the decision's last-delivered slot as `minContextSlot`. Its returned RPC context slot is recorded separately; it is **not** treated as an exact decision-time snapshot, because the RPC may return a later bank state.
+
+The bounded Parsed Events scan now runs from the initial launch inventory's context slot + 1 through the second inventory's returned context slot. A missing, incoherent, or pre-baseline second snapshot prevents the scan from being considered complete for holder replay.
+
+The deterministic legacy SPL replay then compares:
+- The complete set of active reconstructed token accounts against the second RPC inventory's legacy SPL account set.
+- Every account's raw integer token balance.
+- Every account's token-account owner.
+
+Any account-set, balance or owner mismatch blocks the reconstructed holder totals. The replay report records the later snapshot slot, number of accounts, and explicit independent-snapshot reconciliation status.
+
+This is stronger than checking individual transaction deltas alone: it compares the final reconstructed ledger against a separate mint-wide account inventory. It still does **not** prove the RPC's `getProgramAccounts` response was complete, does not establish beneficial ownership, and does not calculate circulating supply. It is a reconciliation against the provider-returned snapshot, not a claim of complete holder enumeration.
+
+Validation of the new path is pending. No live Helius collection has been run, so there are no real-world snapshot reconciliation counts yet.
