@@ -114,3 +114,13 @@ This can expose transfer-fee or otherwise unmodelled behavior where instruction 
 Regression fixtures cover exact match, unmodelled fee delta, missing raw payload, unsupported instruction, incomplete-scan exclusion and mint/burn/initialization changes. No live Helius collection was performed by this code change.
 
 The raw metadata fetch is separately audited in `raw_transaction_metadata_audit` (requested signatures, batch count, returned payloads, missing payloads and request errors). This extra Parse Transactions call costs 10 Helius credits per batch according to the current documentation; it is deliberately visible rather than hidden. A missing raw payload does not invalidate the historical scan itself, but its transaction reconciliation status is unavailable and cannot be counted as a match.
+
+### Validation checkpoint for transaction-balance reconciliation
+
+- The first transaction-balance regression run failed because its synthetic fixture omitted the explicit `mint_to_checked` event that explained the destination account's +15 raw balance delta. The reconciliation correctly reported a mismatch. The fixture was corrected; it now models initialization, a burn and a mint as three distinct instructions.
+- Reconciliation and full collector/evidence validation after the corrected fixture: `53270284070` and `53270284079`, both success.
+- Follow-up real-world replay evidence validation after the IDL `owner_or_delegate` alias test: `53270305311`, success.
+- Collector validation `53270305309` was still running when this report update was prepared.
+- The transfer decoder now recognizes Helius's documented IDL account name `owner_or_delegate` in addition to authority/owner aliases. Without this, a valid standard Token Program transfer could have been left undecoded.
+
+The reconciler now also requires a one-to-one match between every token-program instruction in the transaction inventory and a decoded event. Unknown instructions, missing decoded events, duplicate decodes, and orphan decoded events block the transaction audit rather than being silently omitted.
