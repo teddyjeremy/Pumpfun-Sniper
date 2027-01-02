@@ -40,4 +40,28 @@ class ReconcileTests(unittest.TestCase):
     instructions=[inv("initialize_account3",0),inv("burn_checked",1),inv("mint_to_checked",2)]
     result=reconcile_transactions(tx,audit,instructions,init,[],supply,[])
     self.assertEqual(result[0]["status"],"match")
+ def test_account_owner_change_matches_raw_pre_post_owner_metadata(self):
+    tx,audit,instructions,transfer=fixture()
+    raw_tx=raw([100,0],[100,0])
+    raw_tx["meta"]["preTokenBalances"][0]["owner"]="OwnerOld"
+    raw_tx["meta"]["postTokenBalances"][0]["owner"]="OwnerNew"
+    tx[0]["rawTransaction"]=raw_tx
+    authority=[{"mint":M,"signature":S,"slot":101,"instruction_index":0,
+      "inner_instruction_index":None,"authority_type":"account_owner","token_account":A,
+      "current_authority":"OwnerOld","new_authority":"OwnerNew"}]
+    instructions=[inv("set_authority",0)]
+    result=reconcile_transactions(tx,audit,instructions,[],[],[],[],authority)
+    self.assertEqual(result[0]["status"],"match")
+ def test_account_owner_change_post_owner_mismatch_is_blocked(self):
+    tx,audit,instructions,transfer=fixture()
+    raw_tx=raw([100,0],[100,0])
+    raw_tx["meta"]["preTokenBalances"][0]["owner"]="OwnerOld"
+    raw_tx["meta"]["postTokenBalances"][0]["owner"]="OwnerWrong"
+    tx[0]["rawTransaction"]=raw_tx
+    authority=[{"mint":M,"signature":S,"slot":101,"instruction_index":0,
+      "inner_instruction_index":None,"authority_type":"account_owner","token_account":A,
+      "current_authority":"OwnerOld","new_authority":"OwnerNew"}]
+    result=reconcile_transactions(tx,audit,[inv("set_authority",0)],[],[],[],[],authority)
+    self.assertEqual(result[0]["status"],"blocked")
+    self.assertEqual(result[0]["reason"],"authority_change_post_owner_mismatch")
 if __name__=="__main__": unittest.main()
