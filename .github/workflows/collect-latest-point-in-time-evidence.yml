@@ -223,6 +223,7 @@ jobs:
           shopt -s nullglob
           for dir in data/*; do
             [ -s "$dir/holder_snapshots.jsonl" ] || continue
+            [ -s "$dir/holder_reconciliation_snapshots.jsonl" ] || continue
             node analysis/holder-history-scan.mjs "$dir"
           done
 
@@ -488,4 +489,5 @@ jobs:
               --closures "$dir/holder_history_account_closures.jsonl" \
               --transaction-reconciliation "$dir/holder_transaction_balance_reconciliation.jsonl" \
               --authority-changes "$dir/holder_history_authority_changes.jsonl" \
+              --reconciliation-snapshots "$dir/holder_reconciliation_snapshots.jsonl" \
               --out "$dir/holder_known_account_balance_replay.jsonl"
