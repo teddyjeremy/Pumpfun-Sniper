@@ -81,6 +81,7 @@ jobs:
           node analysis/test-inventory-holder-token-instructions.mjs
           node --check analysis/decode-holder-token-supply-mutations.mjs
           node analysis/test-decode-holder-token-supply-mutations.mjs
+          python -m py_compile analysis/holder_known_account_balance_replay.py
           python -m unittest tests.test_holder_known_account_balance_replay
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
