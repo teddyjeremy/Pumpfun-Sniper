@@ -256,3 +256,14 @@ Commits:
 GitHub Actions has not returned a validation run for these newest commits yet. No test pass is claimed here. No live Helius collection, holder-history scan, or strategy replay was performed.
 
 These checks validate consistency of returned bytes, not provider enumeration completeness. The holder-universe and production distribution gates remain UNKNOWN/BLOCKED.
+
+
+## Validation result correction — 2027-01-02
+
+The first full-repository validation after adding hash verification failed because its test fixtures had not yet been updated to include the newly required `data_sha256` field. The failure was in the fixtures, not a production replay result. The fixtures were updated to compute the digest from their exact raw account bytes, and a tampered-hash regression test was added.
+
+Final validation after the fixture correction:
+- `53285479983` — Validate collector / full repository validation: SUCCESS (head `7fb2d5580da205b832b537e9be2a05bd94a19b71`). This includes the full Python unit test suite and collector tests.
+- `53285468253` — Validate real-world replay evidence: SUCCESS (head `9b6eb2bce8f031abc314636ea2573e9c223f8799`).
+
+The earlier failed run `53285429958` is superseded by the successful full validation above. No live collection or strategy replay was performed.
