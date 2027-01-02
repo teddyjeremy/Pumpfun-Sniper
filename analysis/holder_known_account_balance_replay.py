@@ -86,7 +86,8 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                 reasons.append("baseline_snapshot_not_point_in_time")
         except ValueError:
             reasons.append("baseline_or_decision_timestamp_invalid")
-    elif isinstance(decision_slot, int) and snapshot["rpc_context_slot"] > decision_slot:
+    if (isinstance(decision_slot, int) and isinstance(snapshot.get("rpc_context_slot"), int)
+            and snapshot["rpc_context_slot"] > decision_slot):
         reasons.append("baseline_context_after_decision")
     if launch and launch.get("mint") != mint:
         reasons.append("launch_mint_mismatch")
