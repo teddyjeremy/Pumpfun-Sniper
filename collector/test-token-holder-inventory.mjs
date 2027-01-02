@@ -13,7 +13,7 @@ const fetchImpl = async (_url, options) => {
     json: async () => ({ result: {
       context: { slot },
       value: [{
-        pubkey: "TokenAccount1111111111111111111111111111111",
+        pubkey: program === TOKEN_PROGRAMS.spl_token ? "TokenAccount1111111111111111111111111111111" : "TokenAccount2222222222222222222222222222222",
         account: { owner: program, lamports: 2039280, data: [Buffer.alloc(165).toString("base64"), "base64"] }
       }]
     } })
@@ -62,5 +62,36 @@ const belowMinimum = await captureTokenHolderSnapshot({
 });
 assert.equal(belowMinimum.status, "unknown");
 assert.match(belowMinimum.error, /context_below_minimum/);
+
+
+const malformedOwner = await captureTokenHolderSnapshot({
+  mint, launchSlot: 99, apiKeys: ["test-key"],
+  fetchImpl: async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const program = body.params[0];
+    return { ok: true, json: async () => ({ result: { context: { slot: 105 }, value: [{
+      pubkey: "TokenAccount1111111111111111111111111111111",
+      account: { owner: TOKEN_PROGRAMS.spl_token, lamports: 1,
+        data: [Buffer.alloc(165).toString("base64"), "base64"] }
+    }] } }) };
+  }
+});
+assert.equal(malformedOwner.status, "unknown");
+assert.match(malformedOwner.error, /token_account_inventory_row_invalid/);
+
+const wrongEncoding = await captureTokenHolderSnapshot({
+  mint, launchSlot: 99, apiKeys: ["test-key"],
+  fetchImpl: async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const program = body.params[0];
+    return { ok: true, json: async () => ({ result: { context: { slot: 105 }, value: [{
+      pubkey: "TokenAccount3333333333333333333333333333333",
+      account: { owner: program, lamports: 1,
+        data: [Buffer.alloc(165).toString("base64"), "base58"] }
+    }] } }) };
+  }
+});
+assert.equal(wrongEncoding.status, "unknown");
+assert.match(wrongEncoding.error, /token_account_inventory_row_invalid/);
 
 console.log("token holder inventory capture tests passed");
