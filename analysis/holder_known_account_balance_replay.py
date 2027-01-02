@@ -59,7 +59,8 @@ def _index_unique(rows, kind):
 
 def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                                  instruction_inventory, initializations,
-                                 transfers, supply_mutations, closures):
+                                 transfers, supply_mutations, closures,
+                                 transaction_reconciliations=None):
     mint = snapshot.get("mint")
     decision = next((x for x in decisions if x.get("mint") == mint), None)
     launch = next((x for x in launches if x.get("mint") == mint), None)
@@ -68,6 +69,26 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         reasons.append("missing_mint_decision_or_launch")
     if scan_audit.get("mint") != mint or scan_audit.get("history_scan_complete") is not True:
         reasons.append("bounded_history_scan_not_terminal_clean")
+    # A deterministic instruction replay is not accepted unless every transaction
+    # returned by the bounded mint scan independently reconciles to raw pre/post
+    # token balances. Missing raw payloads and mismatches are hard blockers.
+    reconciliation_rows = [x for x in (transaction_reconciliations or [])
+                           if x.get("mint") == mint]
+    expected_transactions = scan_audit.get("matched_transactions")
+    if (not isinstance(expected_transactions, int) or isinstance(expected_transactions, bool)
+            or expected_transactions < 0):
+        reasons.append("scan_transaction_count_missing_or_invalid")
+    elif len(reconciliation_rows) != expected_transactions:
+        reasons.append("transaction_reconciliation_count_incomplete")
+    reconciliation_signatures = [x.get("signature") for x in reconciliation_rows]
+    if (any(not isinstance(x, str) or not x for x in reconciliation_signatures)
+            or len(set(reconciliation_signatures)) != len(reconciliation_signatures)):
+        reasons.append("transaction_reconciliation_signature_missing_or_duplicate")
+    if any(x.get("status") != "match" for x in reconciliation_rows):
+        reasons.append("transaction_pre_post_balance_reconciliation_not_all_match")
+    if any(not isinstance(x.get("slot"), int) or isinstance(x.get("slot"), bool)
+           for x in reconciliation_rows):
+        reasons.append("transaction_reconciliation_slot_missing")
     if snapshot.get("status") != "captured_diagnostic" or snapshot.get("context_slots_match") is not True:
         reasons.append("baseline_snapshot_not_coherent")
     decision_slot = decision.get("decision_slot") if decision else None
@@ -282,6 +303,15 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         "baseline_accounts": len(snapshot.get("accounts", [])),
         "instruction_count": len(instruction_inventory),
         "decoded_event_count": len(events),
+        "transaction_reconciliation_count": len(reconciliation_rows),
+        "transaction_reconciliation_status": (
+            "all_scanned_transactions_match" if not any(
+                reason.startswith("transaction_reconciliation")
+                or reason == "scan_transaction_count_missing_or_invalid"
+                for reason in reasons
+            ) and not any(x.get("status") != "match" for x in reconciliation_rows)
+            else "unknown_blocked"
+        ),
         "active_known_accounts": sum(1 for x in accounts.values() if x["active"]),
         "closed_known_accounts": sum(1 for x in accounts.values() if not x["active"]),
         "known_account_balance_total_raw": str(active_total) if success else None,
@@ -315,6 +345,7 @@ def main():
     p.add_argument("--transfers", required=True)
     p.add_argument("--supply-mutations", required=True)
     p.add_argument("--closures", required=True)
+    p.add_argument("--transaction-reconciliation", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args()
     decisions = [x for x in read_jsonl(a.events) if x.get("type") == "launch_filter_decision"]
@@ -324,13 +355,14 @@ def main():
     inputs = {name: grouped(path) for name, path in [
         ("inventory", a.instruction_inventory), ("initializations", a.initializations),
         ("transfers", a.transfers), ("supply", a.supply_mutations), ("closures", a.closures)]}
+    reconciliations = grouped(a.transaction_reconciliation)
     for snap in read_jsonl(a.snapshots):
         mint = snap.get("mint")
         rows.append(replay_known_legacy_accounts(
             snap, by_mint.get(mint, {}), decisions, read_jsonl(a.launches),
             inputs["inventory"].get(mint, []), inputs["initializations"].get(mint, []),
             inputs["transfers"].get(mint, []), inputs["supply"].get(mint, []),
-            inputs["closures"].get(mint, [])))
+            inputs["closures"].get(mint, []), reconciliations.get(mint, [])))
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     print(json.dumps({"mints": len(rows),
         "replayed_known_accounts": sum(x["replay_status"] == "replayed_known_accounts" for x in rows),
