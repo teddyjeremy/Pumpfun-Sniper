@@ -245,6 +245,7 @@ jobs:
             node analysis/decode-holder-account-closures.mjs "$dir"
             node analysis/inventory-holder-token-instructions.mjs "$dir"
             node analysis/decode-holder-token-supply-mutations.mjs "$dir"
+            python -m analysis.holder_known_account_balance_replay --snapshots "$dir/holder_snapshots.jsonl" --scan-audit "$dir/holder_history_scan_audit.jsonl" --events "$dir/events.jsonl" --launches "$dir/launches.jsonl" --instruction-inventory "$dir/holder_history_token_instruction_inventory.jsonl" --initializations "$dir/holder_history_account_initializations.jsonl" --transfers "$dir/holder_history_transfer_instructions.jsonl" --supply-mutations "$dir/holder_history_supply_mutations.jsonl" --closures "$dir/holder_history_account_closures.jsonl" --out "$dir/holder_known_account_balance_replay.jsonl"
           done
 
       - name: Decode point-in-time token holder inventory diagnostics
