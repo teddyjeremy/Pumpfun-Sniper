@@ -283,33 +283,47 @@ async function main() {
   const launches = readJsonl(path.join(dir, "launches.jsonl"));
   const events = readJsonl(path.join(dir, "events.jsonl"));
   const snapshots = readJsonl(path.join(dir, "holder_snapshots.jsonl"));
+  const reconciliationSnapshots = readJsonl(path.join(dir, "holder_reconciliation_snapshots.jsonl"));
   const decisions = events.filter(row => row.type === "launch_filter_decision");
   const keys = [process.env.HELIUS_API_KEY, process.env.HELIUS_API_KEY_2, process.env.HELIUS_API_KEY_3].filter(Boolean);
   if (!keys.length) throw new Error("helius_api_key_missing");
   const launchByMint = new Map(launches.map(row => [row.mint, row]));
   const snapshotByMint = new Map(snapshots.map(row => [row.mint, row]));
+  const reconciliationByMint = new Map(reconciliationSnapshots.map(row => [row.mint, row]));
   const decisionByMint = new Map(decisions.map(row => [row.mint, row]));
   const audits = [], transfers = [], creations = [], transactions = [];
   let keyIndex = 0;
   for (const [mint, launch] of launchByMint) {
     const snapshot = snapshotByMint.get(mint);
     const decision = decisionByMint.get(mint);
+    const reconciliationSnapshot = reconciliationByMint.get(mint);
     const baselineSlot = snapshot?.rpc_context_slot;
     const decisionSlot = decision?.decision_slot;
+    const reconciliationSlot = reconciliationSnapshot?.rpc_context_slot;
     if (!Number.isSafeInteger(baselineSlot) || !Number.isSafeInteger(decisionSlot)
-        || decisionSlot <= baselineSlot) {
-      audits.push({ mint, history_scan_status: "unknown", reason: "missing_or_empty_comparable_post_snapshot_slot_range",
-        baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null });
+        || !Number.isSafeInteger(reconciliationSlot)
+        || reconciliationSnapshot?.status !== "captured_diagnostic"
+        || reconciliationSnapshot?.context_slots_match !== true
+        || reconciliationSlot <= baselineSlot
+        || reconciliationSnapshot?.decision_slot !== decisionSlot) {
+      audits.push({ mint, history_scan_status: "unknown", history_scan_complete: false,
+        reason: "missing_or_incoherent_post_decision_reconciliation_snapshot",
+        baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null,
+        reconciliation_context_slot: reconciliationSlot ?? null,
+        reconciliation_snapshot_status: reconciliationSnapshot?.status ?? "missing" });
       continue;
     }
     try {
       const result = await scanMintHolderHistory({
         apiKey: keys[keyIndex++ % keys.length], mint,
-        startSlot: baselineSlot + 1, endSlot: decisionSlot,
+        startSlot: baselineSlot + 1, endSlot: reconciliationSlot,
       });
       const { transactions: txRows, transfer_rows: transferRows, account_creation_instruction_rows: creationRows, ...audit } = result;
       audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
-        baseline_context_slot: baselineSlot, decision_slot: decisionSlot });
+        baseline_context_slot: baselineSlot, decision_slot: decisionSlot,
+        reconciliation_context_slot: reconciliationSlot,
+        reconciliation_snapshot_observed_at: reconciliationSnapshot.observed_at,
+        reconciliation_snapshot_kind: reconciliationSnapshot.snapshot_kind });
       transactions.push(...txRows);
       transfers.push(...transferRows.map(row => ({ ...row, history_scan_complete: result.history_scan_complete })));
       creations.push(...creationRows);
@@ -317,6 +331,7 @@ async function main() {
       audits.push({
         mint, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
         baseline_context_slot: baselineSlot, decision_slot: decisionSlot,
+        reconciliation_context_slot: reconciliationSlot,
         history_scan_status: "unknown", history_scan_complete: false,
         reason: "mint_history_scan_failed", error: error?.message ?? String(error),
       });
