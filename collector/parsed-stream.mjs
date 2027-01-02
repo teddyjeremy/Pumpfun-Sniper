@@ -8,6 +8,7 @@ import { launchCaptureDeadline, sessionTailDeadline, withinLaunchCaptureWindow }
 import { parseApiKeys, rotateApiKeyIndex } from "./api-key-rotation.mjs";
 import { captureAccountStateSnapshot } from "./account-state-snapshot.mjs";
 import { captureTokenHolderSnapshot } from "./token-holder-inventory.mjs";
+import { captureDasTokenAccountInventory } from "./das-token-account-inventory.mjs";
 import { createMarketWindowTracker, createCurveReserveSnapshot } from "./market-window-metrics.mjs";
 import { createAccountUpdateSubscriptionManager } from "./account-update-subscriptions.mjs";
 import { capturePumpSdkQuote } from "./sdk-quote-capture.mjs";
@@ -103,13 +104,29 @@ function evaluateLaunch(state) {
       minimumContextSlot: state.decisionSlot,
       snapshotKind: "post_decision_reconciliation",
       apiKeys
-    }).then(snapshot => writeJsonl(streams.holderReconciliationSnapshots, {
-      ...snapshot,
-      capture_basis: "post_first_stage_decision_independent_reconciliation",
-      decision_at: state.decisionAt,
-      decision_slot: state.decisionSlot,
-      reconciliation_note: "Snapshot is a later RPC state anchor; it is not treated as the exact decision-time state. Replay must cover through its returned RPC context slot."
-    })).catch(error => writeJsonl(streams.holderReconciliationSnapshots, {
+    }).then(async snapshot => {
+      writeJsonl(streams.holderReconciliationSnapshots, {
+        ...snapshot,
+        capture_basis: "post_first_stage_decision_independent_reconciliation",
+        decision_at: state.decisionAt,
+        decision_slot: state.decisionSlot,
+        reconciliation_note: "Snapshot is a later RPC state anchor; it is not treated as the exact decision-time state. Replay must cover through its returned RPC context slot."
+      });
+      const das = await captureDasTokenAccountInventory({ mint: state.mint, apiKeys });
+      writeJsonl(streams.holderDasInventoryAudits, {
+        ...das, launch_signature: state.launchSignature,
+        decision_at: state.decisionAt, decision_slot: state.decisionSlot,
+        rpc_context_slot: snapshot.rpc_context_slot ?? null,
+        rpc_snapshot_status: snapshot.status ?? "unknown",
+        comparison_note: "DAS last_indexed_slot is an indexing watermark, not assumed equal to the RPC snapshot bank."
+      });
+      for (const account of das.accounts ?? []) writeJsonl(streams.holderDasInventoryAccounts, {
+        ...account, launch_signature: state.launchSignature,
+        decision_at: state.decisionAt, decision_slot: state.decisionSlot,
+        last_indexed_slot: das.last_indexed_slot,
+        source: "helius_das_getTokenAccounts"
+      });
+    }).catch(error => writeJsonl(streams.holderReconciliationSnapshots, {
       schema_version: "pumpfun-token-holder-inventory-v1",
       snapshot_kind: "post_decision_reconciliation",
       mint: state.mint,
@@ -151,6 +168,8 @@ const streams = {
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
   holderSnapshots: fs.createWriteStream(path.join(outputDir, "holder_snapshots.jsonl"), { flags: "a" }),
   holderReconciliationSnapshots: fs.createWriteStream(path.join(outputDir, "holder_reconciliation_snapshots.jsonl"), { flags: "a" }),
+  holderDasInventoryAudits: fs.createWriteStream(path.join(outputDir, "holder_das_inventory_audits.jsonl"), { flags: "a" }),
+  holderDasInventoryAccounts: fs.createWriteStream(path.join(outputDir, "holder_das_inventory_accounts.jsonl"), { flags: "a" }),
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
