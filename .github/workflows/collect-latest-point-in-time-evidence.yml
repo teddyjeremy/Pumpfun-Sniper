@@ -265,6 +265,23 @@ jobs:
               --audit-out "$dir/holder_inventory_diagnostics_audit.json"
           done
 
+      - name: Reconcile token instruction deltas against transaction pre/post balances
+        if: always() && env.COLLECTOR_MODE == 'parsed'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for dir in data/*; do
+            [ -s "$dir/holder_history_transactions.jsonl" ] || continue
+            python -m analysis.holder_transaction_balance_reconciliation \
+              --transactions "$dir/holder_history_transactions.jsonl" \
+              --scan-audit "$dir/holder_history_scan_audit.jsonl" \
+              --initializations "$dir/holder_history_account_initializations.jsonl" \
+              --transfers "$dir/holder_history_transfer_instructions.jsonl" \
+              --supply-mutations "$dir/holder_history_supply_mutations.jsonl" \
+              --closures "$dir/holder_history_account_closures.jsonl" \
+              --out "$dir/holder_transaction_balance_reconciliation.jsonl"
+          done
+
       - name: Reconstruct event-level USD volume diagnostics
         if: always() && env.COLLECTOR_MODE == 'parsed'
         run: |
