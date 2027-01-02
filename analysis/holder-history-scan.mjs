@@ -277,6 +277,27 @@ function writeJsonl(file, rows) {
   fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : ""));
 }
 
+export function holderHistoryScanBounds({ snapshot, decision, reconciliationSnapshot }) {
+  const baselineSlot = snapshot?.rpc_context_slot;
+  const decisionSlot = decision?.decision_slot;
+  const reconciliationSlot = reconciliationSnapshot?.rpc_context_slot;
+  if (!Number.isSafeInteger(baselineSlot) || !Number.isSafeInteger(decisionSlot)
+      || !Number.isSafeInteger(reconciliationSlot)
+      || reconciliationSnapshot?.status !== "captured_diagnostic"
+      || reconciliationSnapshot?.context_slots_match !== true
+      || reconciliationSlot <= baselineSlot
+      || reconciliationSnapshot?.decision_slot !== decisionSlot
+      || reconciliationSnapshot?.snapshot_kind !== "post_decision_reconciliation") {
+    return { ok: false, reason: "missing_or_incoherent_post_decision_reconciliation_snapshot",
+      baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null,
+      reconciliation_context_slot: reconciliationSlot ?? null,
+      reconciliation_snapshot_status: reconciliationSnapshot?.status ?? "missing" };
+  }
+  return { ok: true, start_slot: baselineSlot + 1, end_slot: reconciliationSlot,
+    baseline_context_slot: baselineSlot, decision_slot: decisionSlot,
+    reconciliation_context_slot: reconciliationSlot };
+}
+
 async function main() {
   const [dir] = process.argv.slice(2);
   if (!dir) throw new Error("usage: node analysis/holder-history-scan.mjs <data-directory>");
@@ -298,26 +319,21 @@ async function main() {
     const decision = decisionByMint.get(mint);
     if (decision?.passed !== true) continue;
     const reconciliationSnapshot = reconciliationByMint.get(mint);
-    const baselineSlot = snapshot?.rpc_context_slot;
-    const decisionSlot = decision?.decision_slot;
-    const reconciliationSlot = reconciliationSnapshot?.rpc_context_slot;
-    if (!Number.isSafeInteger(baselineSlot) || !Number.isSafeInteger(decisionSlot)
-        || !Number.isSafeInteger(reconciliationSlot)
-        || reconciliationSnapshot?.status !== "captured_diagnostic"
-        || reconciliationSnapshot?.context_slots_match !== true
-        || reconciliationSlot <= baselineSlot
-        || reconciliationSnapshot?.decision_slot !== decisionSlot) {
+    const bounds = holderHistoryScanBounds({ snapshot, decision, reconciliationSnapshot });
+    if (!bounds.ok) {
       audits.push({ mint, history_scan_status: "unknown", history_scan_complete: false,
-        reason: "missing_or_incoherent_post_decision_reconciliation_snapshot",
-        baseline_context_slot: baselineSlot ?? null, decision_slot: decisionSlot ?? null,
-        reconciliation_context_slot: reconciliationSlot ?? null,
-        reconciliation_snapshot_status: reconciliationSnapshot?.status ?? "missing" });
+        reason: bounds.reason, baseline_context_slot: bounds.baseline_context_slot,
+        decision_slot: bounds.decision_slot,
+        reconciliation_context_slot: bounds.reconciliation_context_slot,
+        reconciliation_snapshot_status: bounds.reconciliation_snapshot_status });
       continue;
     }
+    const { baseline_context_slot: baselineSlot, decision_slot: decisionSlot,
+      reconciliation_context_slot: reconciliationSlot } = bounds;
     try {
       const result = await scanMintHolderHistory({
         apiKey: keys[keyIndex++ % keys.length], mint,
-        startSlot: baselineSlot + 1, endSlot: reconciliationSlot,
+        startSlot: bounds.start_slot, endSlot: bounds.end_slot,
       });
       const { transactions: txRows, transfer_rows: transferRows, account_creation_instruction_rows: creationRows, ...audit } = result;
       audits.push({ ...audit, launch_signature: launch.signature ?? null, launch_slot: launch.slot ?? null,
