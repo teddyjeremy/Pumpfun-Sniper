@@ -12,6 +12,20 @@ def _pubkey(value):
         return value.get("pubkey") or value.get("pubKey")
     return None
 
+def _raw_identity_error(raw, signature, slot):
+    if not isinstance(raw, dict):
+        return "raw_transaction_missing"
+    tx = raw.get("transaction")
+    signatures = tx.get("signatures") if isinstance(tx, dict) else None
+    if not isinstance(signatures, list) or not signatures or signatures[0] != signature:
+        return "raw_transaction_signature_missing_or_mismatch"
+    raw_slot = raw.get("slot")
+    if not isinstance(raw_slot, int) or isinstance(raw_slot, bool):
+        return "raw_transaction_slot_missing_or_invalid"
+    if raw_slot != slot:
+        return "raw_transaction_slot_mismatch"
+    return None
+
 def _balance_map(raw, mint):
     if not isinstance(raw, dict):
         return None, "raw_transaction_missing"
@@ -171,6 +185,11 @@ def reconcile_transactions(transactions, audits, instruction_inventory, initiali
         if inventory_error:
             out.append({"mint":mint,"signature":signature,"slot":tx.get("slot"),
                 "status":"blocked","reason":inventory_error})
+            continue
+        identity_error = _raw_identity_error(tx.get("rawTransaction"), signature, tx.get("slot"))
+        if identity_error:
+            out.append({"mint":mint,"signature":signature,"slot":tx.get("slot"),
+                "status":"unavailable","reason":identity_error})
             continue
         actual, error = _balance_map(tx.get("rawTransaction"), mint)
         if error:
