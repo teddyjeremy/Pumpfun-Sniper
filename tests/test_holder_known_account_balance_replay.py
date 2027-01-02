@@ -15,6 +15,11 @@ def token_account(mint, owner, amount):
       "data_length":165}
 def reconciliation(status="match"):
     return [{"mint":MINT,"signature":"S","slot":101,"status":status}]
+def final_snapshot(accounts, slot=104):
+    return {"mint":MINT,"snapshot_kind":"post_decision_reconciliation",
+      "decision_slot":103,"observed_at":"2027-01-01T00:00:03Z",
+      "rpc_context_slot":slot,"context_slots_match":True,"status":"captured_diagnostic",
+      "accounts":accounts}
 def fixture():
     a=token_account(MINT,OWNER_A,100); a["address"]="AtaA"
     b=token_account(MINT,OWNER_B,0); b["address"]="AtaB"
@@ -22,7 +27,8 @@ def fixture():
       "status":"captured_diagnostic","accounts":[a,b]}
     decision={"mint":MINT,"decision_at":"2027-01-01T00:00:02Z","decision_slot":103}
     launch={"mint":MINT}
-    audit={"mint":MINT,"history_scan_complete":True,"matched_transactions":1}
+    audit={"mint":MINT,"history_scan_complete":True,"matched_transactions":1,
+      "reconciliation_context_slot":104,"reconciliation_snapshot_kind":"post_decision_reconciliation"}
     def inv(name,idx):
       return {"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
        "instruction_index":idx,"inner_instruction_index":None,"ordering_usable":True,
@@ -37,7 +43,9 @@ class ReplayTests(unittest.TestCase):
       "instruction_name":"transfer_checked","source_token_account":"AtaA",
       "destination_token_account":"AtaB","amount_raw":"40","token_program":TOKEN_LEGACY,
       "mint_binding":"explicit_instruction_mint"}]
-    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],instruction,[],transfer,[],[],reconciliation())
+    final=final_snapshot([token_account(MINT,OWNER_A,60),token_account(MINT,OWNER_B,40)])
+    final["accounts"][0]["address"]="AtaA"; final["accounts"][1]["address"]="AtaB"
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],instruction,[],transfer,[],[],reconciliation(),[],final)
     self.assertEqual(row["replay_status"],"replayed_known_accounts")
     self.assertEqual(row["known_account_balance_total_raw"],"100")
     self.assertEqual(row["known_account_owner_balances"],[
@@ -55,7 +63,9 @@ class ReplayTests(unittest.TestCase):
       "instruction_name":"transfer","source_token_account":"AtaA","destination_token_account":"AtaB",
       "amount_raw":"25","token_program":TOKEN_LEGACY}
     rows=[inv("initialize_account",0),inv("transfer",1)]
-    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],rows,[init],[tr],[],[],reconciliation())
+    final=final_snapshot([token_account(MINT,OWNER_A,75),token_account(MINT,OWNER_B,25)])
+    final["accounts"][0]["address"]="AtaA"; final["accounts"][1]["address"]="AtaB"
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],rows,[init],[tr],[],[],reconciliation(),[],final)
     self.assertEqual(out["replay_status"],"replayed_known_accounts")
     self.assertEqual(out["known_account_balance_total_raw"],"100")
  def test_underflow_blocks_and_withholds_balances(self):
@@ -128,8 +138,10 @@ class ReplayTests(unittest.TestCase):
       "instruction_name":"set_authority","authority_type":"account_owner",
       "token_account":"AtaA","current_authority":OWNER_A,"new_authority":OWNER_B,
       "token_program":TOKEN_LEGACY}
+    final=final_snapshot([token_account(MINT,OWNER_B,100),token_account(MINT,OWNER_B,0)])
+    final["accounts"][0]["address"]="AtaA"; final["accounts"][1]["address"]="AtaB"
     row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("set_authority",0)],
-      [],[],[],[],reconciliation(),[change])
+      [],[],[],[],reconciliation(),[change],final)
     self.assertEqual(row["replay_status"],"replayed_known_accounts")
     self.assertEqual(row["known_account_owner_balances"],[
       {"token_owner":OWNER_B,"balance_raw":"100"}])
@@ -143,4 +155,28 @@ class ReplayTests(unittest.TestCase):
     row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("set_authority",0)],
       [],[],[],[],reconciliation(),[change])
     self.assertIn("authority_change_current_owner_mismatch",row["replay_reasons"])
+
+ def test_independent_snapshot_balance_mismatch_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    final=final_snapshot([token_account(MINT,OWNER_A,99),token_account(MINT,OWNER_B,1)])
+    final["accounts"][0]["address"]="AtaA"; final["accounts"][1]["address"]="AtaB"
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("transfer_checked",0)],[],[
+      {"mint":MINT,"signature":"S","slot":101,"transaction_index":0,"instruction_index":0,
+       "inner_instruction_index":None,"ordering_usable":True,"instruction_name":"transfer_checked",
+       "source_token_account":"AtaA","destination_token_account":"AtaB","amount_raw":"40",
+       "token_program":TOKEN_LEGACY,"mint_binding":"explicit_instruction_mint"}],[],[],
+      reconciliation(),[],final)
+    self.assertIn("independent_reconciliation_snapshot_balance_or_owner_mismatch",row["replay_reasons"])
+    self.assertIsNone(row["known_account_balance_total_raw"])
+ def test_independent_snapshot_account_set_mismatch_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    final=final_snapshot([token_account(MINT,OWNER_A,60)])
+    final["accounts"][0]["address"]="AtaA"
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[inv("transfer_checked",0)],[],[
+      {"mint":MINT,"signature":"S","slot":101,"transaction_index":0,"instruction_index":0,
+       "inner_instruction_index":None,"ordering_usable":True,"instruction_name":"transfer_checked",
+       "source_token_account":"AtaA","destination_token_account":"AtaB","amount_raw":"40",
+       "token_program":TOKEN_LEGACY,"mint_binding":"explicit_instruction_mint"}],[],[],
+      reconciliation(),[],final)
+    self.assertIn("independent_reconciliation_snapshot_account_set_mismatch",row["replay_reasons"])
 if __name__=="__main__": unittest.main()
