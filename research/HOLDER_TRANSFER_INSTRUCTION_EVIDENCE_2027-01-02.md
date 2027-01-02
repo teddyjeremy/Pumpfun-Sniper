@@ -162,3 +162,10 @@ Added regression fixtures for signature mismatch and slot mismatch. The first va
 
 
 The raw pre/post balance parser also rejects duplicate account-index rows within either token-balance list rather than summing them. Added a regression fixture for duplicate indices. The resulting validation runs `53278313576` (real-world replay evidence) and `53278313533` (collector) both passed.
+
+
+## Raw metadata retrieval resilience
+
+The Parse Transactions batch fetch now retries transient HTTP 429/5xx and network/timeout failures with bounded exponential backoff (up to five attempts per batch). It records retry count, batch errors, missing signatures, duplicate signatures, unexpected signatures and conflicting duplicate payloads. Identical duplicates are audited and deduplicated; conflicting payloads for one signature are discarded so that transaction reconciliation reports them unavailable rather than selecting one arbitrarily. Responses containing signatures not requested in that batch are ignored and recorded.
+
+Added regression tests for a transient 503 followed by success, conflicting duplicate payloads, and unexpected signatures. An initial test-file newline formatting error was fixed; the corrected collector validation run `53278429160` and real-world replay evidence validation run `53278429101` both passed.
