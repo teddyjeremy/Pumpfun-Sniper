@@ -7,7 +7,7 @@ const fetchImpl = async (_url, options) => {
   const body = JSON.parse(options.body);
   calls.push(body);
   const program = body.params[0];
-  const slot = program === TOKEN_PROGRAMS.spl_token ? 100 : 100;
+  const slot = body.params[1].minContextSlot;
   return {
     ok: true,
     json: async () => ({ result: {
@@ -20,12 +20,14 @@ const fetchImpl = async (_url, options) => {
   };
 };
 const row = await captureTokenHolderSnapshot({
-  mint, launchSlot: 99, apiKeys: ["test-key"], fetchImpl,
-  requestedAt: "2027-01-01T00:00:00.000Z"
+  mint, launchSlot: 99, minimumContextSlot: 105, snapshotKind: "post_decision_reconciliation",
+  apiKeys: ["test-key"], fetchImpl, requestedAt: "2027-01-01T00:00:00.000Z"
 });
 assert.equal(calls.length, 2);
 assert.equal(row.status, "captured_diagnostic");
-assert.equal(row.rpc_context_slot, 100);
+assert.equal(row.rpc_context_slot, 105);
+assert.equal(row.minimum_context_slot, 105);
+assert.equal(row.snapshot_kind, "post_decision_reconciliation");
 assert.equal(row.accounts.length, 2);
 assert.equal(row.enumeration_completeness, "unknown");
 assert.equal(row.beneficial_ownership_status, "unknown");
@@ -51,4 +53,13 @@ const failed = await captureTokenHolderSnapshot({
 assert.equal(failed.status, "unknown");
 assert.ok(failed.reason_codes.includes("token_account_inventory_rpc_failed"));
 
-console.log("token holder inventory capture tests passed");
+
+const belowMinimum = await captureTokenHolderSnapshot({
+  mint, launchSlot: 99, minimumContextSlot: 105, apiKeys: ["test-key"],
+  fetchImpl: async () => ({ ok: true, json: async () => ({ result: {
+    context: { slot: 104 }, value: []
+  } }) })
+});
+assert.equal(belowMinimum.status, "unknown");
+assert.match(belowMinimum.error, /context_below_minimum/);
+\nconsole.log("token holder inventory capture tests passed");
