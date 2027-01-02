@@ -229,3 +229,30 @@ Commits:
 - Regression tests: `65863c425af4f750c8eb2123da756d534456980e`
 
 The validation workflow has not yet returned a run for the latest test commit at the time of this report update. No live Helius collection or new strategy replay was performed.
+
+
+## Raw holder snapshot integrity hardening — 2027-01-02
+
+A second review tightened the trust boundary around raw account rows.
+
+The replay now recomputes SHA-256 over each final snapshot account's decoded base64 bytes and requires the recorded digest and byte length to match. Token-account data shorter than the legacy SPL base layout is rejected before decoding. A tampered or truncated row blocks reconciliation.
+
+The collector now rejects malformed `getProgramAccounts` rows before writing a captured snapshot:
+- account address must be present;
+- account owner must equal the token program queried;
+- account data must explicitly use base64 encoding and pass canonical base64 validation;
+- decoded data must be non-empty;
+- duplicate account addresses across the two program responses are rejected;
+- byte length and SHA-256 are calculated from the exact stored bytes.
+
+Regression coverage includes malformed program-owner and encoding responses, plus a replay fixture with a corrupted data hash.
+
+Commits:
+- Replay raw-byte verification: `e371431b5140e98a3241daa9fede3fc67624c6e8`
+- Replay hash regression test: `376871177050071995cf5afd9331c520d020dc49`
+- Collector row validation: `a2938aa0cee8f5d91cedc7e4dcdc22f14d7400d5`
+- Collector malformed-row tests: `9b6eb2bce8f031abc314636ea2573e9c223f8799`
+
+GitHub Actions has not returned a validation run for these newest commits yet. No test pass is claimed here. No live Helius collection, holder-history scan, or strategy replay was performed.
+
+These checks validate consistency of returned bytes, not provider enumeration completeness. The holder-universe and production distribution gates remain UNKNOWN/BLOCKED.
