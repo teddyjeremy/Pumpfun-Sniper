@@ -40,12 +40,16 @@ def _balance_map(raw, mint):
         rows = meta.get(field)
         if not isinstance(rows, list):
             return None, field + "_missing"
+        seen_indices = set()
         for row in rows:
             if row.get("mint") != mint:
                 continue
             index = row.get("accountIndex")
             if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(keys):
                 return None, "token_balance_account_index_invalid"
+            if index in seen_indices:
+                return None, "duplicate_token_balance_account_index"
+            seen_indices.add(index)
             account = _pubkey(keys[index])
             amount_text = row.get("uiTokenAmount", {}).get("amount")
             if not account or amount_text is None or not str(amount_text).isdigit():
