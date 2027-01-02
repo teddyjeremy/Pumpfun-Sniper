@@ -148,4 +148,4 @@ This is still only a conditional legacy SPL known-account ledger. Token-2022 rem
 - Owner-authority decoder fixture tests pass in collector validation run `53278078179`.
 - The first integrated owner metadata tests exposed an overly broad fixture assumption: the checker required owner metadata for unrelated token accounts as well as the changed account. The check was narrowed to require owner metadata only for accounts whose authority changed.
 - Collector validation after that correction: `53278132177`, success.
-- Real-world replay evidence validation for the same correction: `53278132057`, queued when this report update was prepared; its final result is not claimed here.
+- Real-world replay evidence validation after the owner-metadata scope correction: `53278132057`, success (24 focused holder replay/reconciliation tests and syntax checks).
