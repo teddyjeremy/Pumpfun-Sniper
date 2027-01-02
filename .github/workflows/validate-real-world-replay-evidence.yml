@@ -22,6 +22,8 @@ on:
       - "analysis/test-decode-holder-token-supply-mutations.mjs"
       - "analysis/holder_known_account_balance_replay.py"
       - "tests/test_holder_known_account_balance_replay.py"
+      - "analysis/holder_transaction_balance_reconciliation.py"
+      - "tests/test_holder_transaction_balance_reconciliation.py"
       - "analysis/build_holder_inventory_diagnostics.py"
       - "tests/test_holder_inventory_diagnostics.py"
       - "collector/market-window-metrics.mjs"
@@ -83,7 +85,8 @@ jobs:
           node analysis/test-decode-holder-token-supply-mutations.mjs
           # Compile the deterministic replay module before exercising its fail-closed fixtures.
           python -m py_compile analysis/holder_known_account_balance_replay.py
-          python -m unittest tests.test_holder_known_account_balance_replay
+          python -m py_compile analysis/holder_transaction_balance_reconciliation.py
+          python -m unittest tests.test_holder_known_account_balance_replay tests.test_holder_transaction_balance_reconciliation
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/stream-gap-tracker.mjs
