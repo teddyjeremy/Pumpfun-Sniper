@@ -111,7 +111,8 @@ def compare_inventory(das_audit, das_accounts, rpc_snapshot):
                 "balance_comparison_performed": False,
                 "note": "Different DAS index watermark and RPC bank slot; address differences are not treated as state mismatches."}
     mismatches = [
-        {"address": address, "das_amount_raw": str(das[address]["amount"]), "rpc_amount_raw": str(rpc[address]["amount"]),\n         "das_owner": das[address]["owner"], "rpc_owner": rpc[address]["owner"]}
+        {"address": address, "das_amount_raw": str(das[address]["amount"]), "rpc_amount_raw": str(rpc[address]["amount"]),
+         "das_owner": das[address]["owner"], "rpc_owner": rpc[address]["owner"]}
         for address in sorted(set(das) & set(rpc)) if das[address] != rpc[address]
     ]
     return {
