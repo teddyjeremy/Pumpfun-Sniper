@@ -83,6 +83,8 @@ jobs:
           node analysis/test-inventory-holder-token-instructions.mjs
           node --check analysis/decode-holder-token-supply-mutations.mjs
           node analysis/test-decode-holder-token-supply-mutations.mjs
+          node --check analysis/decode-holder-account-authority-changes.mjs
+          node analysis/test-decode-holder-account-authority-changes.mjs
           # Compile the deterministic replay module before exercising its fail-closed fixtures.
           python -m py_compile analysis/holder_known_account_balance_replay.py
           python -m py_compile analysis/holder_transaction_balance_reconciliation.py
