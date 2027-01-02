@@ -173,13 +173,12 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                     and match.get("instruction_name") != name)):
             reasons.append("decoded_event_metadata_conflicts_with_instruction_inventory")
             break
-    if not reasons:
-        inventory_keys = set(inventory_by_key)
-        for kind, decoded_rows in [("initialization", initializations), ("transfer", transfers),
-                                   ("supply_mutation", supply_mutations), ("closure", closures)]:
-            if any(event_key(row) not in inventory_keys for row in decoded_rows):
-                reasons.append("orphan_decoded_" + kind + "_event")
-                break
+    inventory_keys = set(inventory_by_key)
+    for kind, decoded_rows in [("initialization", initializations), ("transfer", transfers),
+                               ("supply_mutation", supply_mutations), ("closure", closures)]:
+        if any(event_key(row) not in inventory_keys for row in decoded_rows):
+            reasons.append("orphan_decoded_" + kind + "_event")
+            break
 
     # A token instruction outside the observed scan interval is not applicable.
     # The scan's slot bounds are baseline+1 through decision slot, inclusive.
