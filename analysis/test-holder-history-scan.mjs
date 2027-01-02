@@ -130,4 +130,5 @@ const unexpected = await scanMintHolderHistory({
 assert.equal(unexpected.raw_transaction_metadata_audit.returned, 1);
 assert.deepEqual(unexpected.raw_transaction_metadata_audit.unexpected_signatures, ["OtherSig"]);
 assert.equal(unexpected.transactions[0].rawTransaction.marker, "valid");
-\nconsole.log("mint-scoped holder history scan tests passed");
+
+console.log("mint-scoped holder history scan tests passed");
