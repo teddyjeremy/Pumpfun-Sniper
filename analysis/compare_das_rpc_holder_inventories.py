@@ -20,6 +20,17 @@ def read_jsonl(path):
     return rows
 
 
+def base58_encode(raw):
+    alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    value = int.from_bytes(raw, "big")
+    encoded = ""
+    while value:
+        value, remainder = divmod(value, 58)
+        encoded = alphabet[remainder] + encoded
+    leading_zeroes = len(raw) - len(raw.lstrip(b"\\x00"))
+    return "1" * leading_zeroes + encoded
+
+
 def rpc_balances(snapshot):
     if not isinstance(snapshot.get("accounts"), list):
         raise ValueError("rpc_snapshot_accounts_missing")
@@ -50,7 +61,7 @@ def rpc_balances(snapshot):
         raw = base64.b64decode(row.get("data_base64", ""), validate=True)
         if len(raw) < 72 or len(raw) != row.get("data_length"):
             raise ValueError("rpc_account_data_invalid")
-        balances[address] = int.from_bytes(raw[64:72], "little")
+        balances[address] = {"amount": int.from_bytes(raw[64:72], "little"), "owner": base58_encode(raw[32:64])}
     if counts != expected:
         raise ValueError("rpc_program_count_mismatch")
     return slot, balances
@@ -75,10 +86,10 @@ def compare_inventory(das_audit, das_accounts, rpc_snapshot):
         return {**base, "comparison_status": "unknown_das_account_rows_missing"}
     das = {}
     for row in das_accounts:
-        address, amount = row.get("address"), row.get("amount_raw")
-        if not isinstance(address, str) or not address or address in das or not isinstance(amount, str) or not amount.isdigit():
+        address, amount, owner = row.get("address"), row.get("amount_raw"), row.get("owner")
+        if not isinstance(address, str) or not address or address in das or not isinstance(amount, str) or not amount.isdigit() or not isinstance(owner, str) or not owner:
             return {**base, "comparison_status": "unknown_das_account_rows_invalid"}
-        das[address] = int(amount)
+        das[address] = {"amount": int(amount), "owner": owner}
     try:
         rpc_slot, rpc = rpc_balances(rpc_snapshot)
     except (ValueError, TypeError, KeyError):
@@ -100,7 +111,7 @@ def compare_inventory(das_audit, das_accounts, rpc_snapshot):
                 "balance_comparison_performed": False,
                 "note": "Different DAS index watermark and RPC bank slot; address differences are not treated as state mismatches."}
     mismatches = [
-        {"address": address, "das_amount_raw": str(das[address]), "rpc_amount_raw": str(rpc[address])}
+        {"address": address, "das_amount_raw": str(das[address]["amount"]), "rpc_amount_raw": str(rpc[address]["amount"]),\n         "das_owner": das[address]["owner"], "rpc_owner": rpc[address]["owner"]}
         for address in sorted(set(das) & set(rpc)) if das[address] != rpc[address]
     ]
     return {
