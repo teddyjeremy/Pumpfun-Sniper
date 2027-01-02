@@ -76,4 +76,11 @@ class ReconcileTests(unittest.TestCase):
     result=reconcile_transactions(tx,audit,instructions,[],transfer,[],[])
     self.assertEqual(result[0]["status"],"unavailable")
     self.assertEqual(result[0]["reason"],"raw_transaction_slot_mismatch")
+ def test_duplicate_token_balance_account_index_is_unavailable(self):
+    tx,audit,instructions,transfer=fixture()
+    tx[0]["rawTransaction"]["meta"]["preTokenBalances"].append(
+      {"accountIndex":0,"mint":M,"uiTokenAmount":{"amount":"100","decimals":0}})
+    result=reconcile_transactions(tx,audit,instructions,[],transfer,[],[])
+    self.assertEqual(result[0]["status"],"unavailable")
+    self.assertEqual(result[0]["reason"],"duplicate_token_balance_account_index")
 if __name__=="__main__": unittest.main()
