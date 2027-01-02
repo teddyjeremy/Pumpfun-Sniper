@@ -38,16 +38,19 @@ const second = {
 const result = await scanMintHolderHistory({
   apiKey: "test-key", mint: "MintA", startSlot: 101, endSlot: 110,
   fetchImpl: async (_url, init) => {
-    calls.push(JSON.parse(init.body));
-    return response(calls.length === 1 ? first : second);
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    if (Array.isArray(body.transactions)) return response([parsed("Sig1", 101)]);
+    return response(calls.filter(x => !Array.isArray(x.transactions)).length === 1 ? first : second);
   },
   sleep: async () => {}
 });
-assert.equal(calls.length, 2);
+assert.equal(calls.length, 3);
 assert.equal(calls[0].address, "MintA");
 assert.deepEqual(calls[0].match.mints, [{ mint: "MintA" }]);
 assert.equal(calls[0].tokenAccounts, "all");
-assert.equal(calls[0].rawTransaction, "json");
+assert.equal(calls[2].rawTransaction, "json");
+assert.deepEqual(calls[2].transactions, ["Sig1"]);
 assert.deepEqual(calls[0].slot, { gte: 101, lte: 110 });
 assert.equal(result.history_scan_complete, true);
 assert.equal(result.matched_transactions, 1);
@@ -55,6 +58,8 @@ assert.equal(result.transfer_rows.length, 1);
 assert.equal(result.transfer_rows[0].to_token_account, "NewAta");
 assert.equal(result.transfer_rows[0].raw_token_amount.tokenAmount, "125");
 assert.equal(result.account_creation_instruction_rows.length, 2);
+assert.equal(result.transactions[0].raw_transaction_status, "returned_by_parse_transactions");
+assert.equal(result.raw_transaction_metadata_audit.returned, 1);
 assert.equal(result.account_creation_instruction_rows[0].account_owner_decoding_status, "not_decoded_by_this_adapter");
 
 await assert.rejects(() => scanMintHolderHistory({
