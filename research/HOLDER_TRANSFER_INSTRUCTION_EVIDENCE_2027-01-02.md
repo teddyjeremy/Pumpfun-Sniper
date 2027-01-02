@@ -149,3 +149,13 @@ This is still only a conditional legacy SPL known-account ledger. Token-2022 rem
 - The first integrated owner metadata tests exposed an overly broad fixture assumption: the checker required owner metadata for unrelated token accounts as well as the changed account. The check was narrowed to require owner metadata only for accounts whose authority changed.
 - Collector validation after that correction: `53278132177`, success.
 - Real-world replay evidence validation after the owner-metadata scope correction: `53278132057`, success (24 focused holder replay/reconciliation tests and syntax checks).
+
+
+## Raw transaction identity binding
+
+The independent reconciler now verifies that each Parse Transactions raw payload belongs to the exact scanned transaction before reading its balance metadata:
+- The raw transaction's first signature must equal the signature from the mint-scoped scan.
+- Its slot must equal the slot from that scan.
+- Missing or conflicting identity is marked unavailable and blocks the holder replay.
+
+Added regression fixtures for signature mismatch and slot mismatch. The first validation attempt used synthetic raw payloads without these identity fields and correctly failed closed; the fixtures were updated to model the documented raw getTransaction envelope. The corrected real-world replay evidence validation run `53278252102` passed, including the identity-binding tests.
