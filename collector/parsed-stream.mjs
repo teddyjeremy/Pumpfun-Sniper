@@ -48,6 +48,15 @@ const launchStates = new Map();
 const recordMarketWindow = createMarketWindowTracker();
 const filterStats = { launches_evaluated: 0, launches_passed: 0, launches_rejected: 0, mayhem_launches_excluded: 0, mayhem_trade_events_skipped: 0, mayhem_unknown_events_skipped: 0, detailed_transactions_retained: 0, detailed_transactions_skipped_after_decision: 0 };
 let accountUpdateManager = null;
+const pendingHolderSnapshotTasks = new Set();
+function trackHolderSnapshotTask(task) {
+  pendingHolderSnapshotTasks.add(task);
+  void task.then(
+    () => pendingHolderSnapshotTasks.delete(task),
+    () => pendingHolderSnapshotTasks.delete(task)
+  );
+  return task;
+}
 function evaluateLaunch(state) {
   if (state.decided) return;
   state.decided = true;
@@ -86,7 +95,7 @@ function evaluateLaunch(state) {
   });
   if (state.passed) {
     const reconciliationRequestedAt = state.decisionAt;
-    void captureTokenHolderSnapshot({
+    const reconciliationTask = captureTokenHolderSnapshot({
       mint: state.mint,
       launchSlot: state.launchSlot,
       launchSignature: state.launchSignature,
@@ -115,6 +124,7 @@ function evaluateLaunch(state) {
       reason_codes: ["post_decision_holder_snapshot_unhandled_error"],
       error: String(error?.message ?? error).slice(0, 240)
     }));
+    trackHolderSnapshotTask(reconciliationTask);
     for (const [account, role] of [
       [state.mint, "mint"],
       [state.bondingCurve, "bonding_curve"],
@@ -478,7 +488,7 @@ function recordNotification(message) {
       });
       launchState.securitySnapshotStarted = true;
       const holderRequestedAt = now();
-      void captureTokenHolderSnapshot({
+      const baselineHolderTask = captureTokenHolderSnapshot({
         mint: launchState.mint,
         launchSlot: launchState.launchSlot,
         launchSignature: launchState.launchSignature,
@@ -513,6 +523,7 @@ function recordNotification(message) {
         reason_codes: ["token_account_inventory_capture_unhandled_error"],
         error: String(error?.message ?? error).slice(0, 240)
       }));
+      trackHolderSnapshotTask(baselineHolderTask);
       const requestedAt = now();
       void captureAccountStateSnapshot({
         mint: launchState.mint,
@@ -1143,6 +1154,7 @@ async function shutdown(reason) {
   stats.ended_at = now();
   stats.stop_reason = reason;
   writeStatus("finalizing");
+  await Promise.allSettled([...pendingHolderSnapshotTasks]);
   await Promise.all(Object.values(streams).map((stream) => new Promise((resolve, reject) => {
     stream.end((error) => error ? reject(error) : resolve());
   })));
