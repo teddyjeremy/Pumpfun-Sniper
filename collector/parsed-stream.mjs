@@ -85,6 +85,36 @@ function evaluateLaunch(state) {
     filter_version: collectionFilter.strategy_id
   });
   if (state.passed) {
+    const reconciliationRequestedAt = state.decisionAt;
+    void captureTokenHolderSnapshot({
+      mint: state.mint,
+      launchSlot: state.launchSlot,
+      launchSignature: state.launchSignature,
+      requestedAt: reconciliationRequestedAt,
+      minimumContextSlot: state.decisionSlot,
+      snapshotKind: "post_decision_reconciliation",
+      apiKeys
+    }).then(snapshot => writeJsonl(streams.holderReconciliationSnapshots, {
+      ...snapshot,
+      capture_basis: "post_first_stage_decision_independent_reconciliation",
+      decision_at: state.decisionAt,
+      decision_slot: state.decisionSlot,
+      reconciliation_note: "Snapshot is a later RPC state anchor; it is not treated as the exact decision-time state. Replay must cover through its returned RPC context slot."
+    })).catch(error => writeJsonl(streams.holderReconciliationSnapshots, {
+      schema_version: "pumpfun-token-holder-inventory-v1",
+      snapshot_kind: "post_decision_reconciliation",
+      mint: state.mint,
+      launch_slot: state.launchSlot,
+      launch_signature: state.launchSignature,
+      requested_at: reconciliationRequestedAt,
+      observed_at: now(),
+      decision_at: state.decisionAt,
+      decision_slot: state.decisionSlot,
+      status: "unknown",
+      enumeration_completeness: "unknown",
+      reason_codes: ["post_decision_holder_snapshot_unhandled_error"],
+      error: String(error?.message ?? error).slice(0, 240)
+    }));
     for (const [account, role] of [
       [state.mint, "mint"],
       [state.bondingCurve, "bonding_curve"],
@@ -110,6 +140,7 @@ const streams = {
   tradeEvents: fs.createWriteStream(path.join(outputDir, "trade_events.jsonl"), { flags: "a" }),
   accountSnapshots: fs.createWriteStream(path.join(outputDir, "account_snapshots.jsonl"), { flags: "a" }),
   holderSnapshots: fs.createWriteStream(path.join(outputDir, "holder_snapshots.jsonl"), { flags: "a" }),
+  holderReconciliationSnapshots: fs.createWriteStream(path.join(outputDir, "holder_reconciliation_snapshots.jsonl"), { flags: "a" }),
   poolEvents: fs.createWriteStream(path.join(outputDir, "pool_events.jsonl"), { flags: "a" }),
   marketMetrics: fs.createWriteStream(path.join(outputDir, "market_window_metrics.jsonl"), { flags: "a" }),
   marketSnapshots: fs.createWriteStream(path.join(outputDir, "market_snapshots.jsonl"), { flags: "a" }),
