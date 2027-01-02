@@ -56,8 +56,10 @@ def _owner_map(raw, mint, field):
             return None, "authority_token_balance_account_index_invalid"
         account = _pubkey(keys[index])
         owner = row.get("owner")
-        if not account or not isinstance(owner, str) or not owner:
-            return None, "authority_token_balance_owner_missing"
+        if not account:
+            return None, "authority_token_balance_account_missing"
+        if owner is not None and (not isinstance(owner, str) or not owner):
+            return None, "authority_token_balance_owner_invalid"
         if account in out and out[account] != owner:
             return None, "authority_token_balance_owner_conflict"
         out[account] = owner
@@ -87,7 +89,7 @@ def _validate_owner_authority_changes(raw, mint, rows):
             return "authority_change_order_missing"
         grouped[row["token_account"]].append(row)
     for account, changes in grouped.items():
-        if account not in pre or account not in post:
+        if account not in pre or account not in post or pre[account] is None or post[account] is None:
             return "authority_change_pre_post_owner_unavailable"
         current = pre[account]
         changes.sort(key=lambda x: (x["instruction_index"],
