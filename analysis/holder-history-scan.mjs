@@ -296,6 +296,7 @@ async function main() {
   for (const [mint, launch] of launchByMint) {
     const snapshot = snapshotByMint.get(mint);
     const decision = decisionByMint.get(mint);
+    if (decision?.passed !== true) continue;
     const reconciliationSnapshot = reconciliationByMint.get(mint);
     const baselineSlot = snapshot?.rpc_context_slot;
     const decisionSlot = decision?.decision_slot;
