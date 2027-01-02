@@ -13,6 +13,8 @@ def token_account(mint, owner, amount):
     return {"address":_b58encode(bytes([amount%250+1])*32),"token_program":"spl_token",
       "account_program_owner":TOKEN_LEGACY,"data_base64":base64.b64encode(raw).decode(),
       "data_length":165}
+def reconciliation(status="match"):
+    return [{"mint":MINT,"signature":"S","slot":101,"status":status}]
 def fixture():
     a=token_account(MINT,OWNER_A,100); a["address"]="AtaA"
     b=token_account(MINT,OWNER_B,0); b["address"]="AtaB"
@@ -20,7 +22,7 @@ def fixture():
       "status":"captured_diagnostic","accounts":[a,b]}
     decision={"mint":MINT,"decision_at":"2027-01-01T00:00:02Z","decision_slot":103}
     launch={"mint":MINT}
-    audit={"mint":MINT,"history_scan_complete":True}
+    audit={"mint":MINT,"history_scan_complete":True,"matched_transactions":1}
     def inv(name,idx):
       return {"mint":MINT,"signature":"S","slot":101,"transaction_index":0,
        "instruction_index":idx,"inner_instruction_index":None,"ordering_usable":True,
@@ -35,7 +37,7 @@ class ReplayTests(unittest.TestCase):
       "instruction_name":"transfer_checked","source_token_account":"AtaA",
       "destination_token_account":"AtaB","amount_raw":"40","token_program":TOKEN_LEGACY,
       "mint_binding":"explicit_instruction_mint"}]
-    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],instruction,[],transfer,[],[])
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],instruction,[],transfer,[],[],reconciliation())
     self.assertEqual(row["replay_status"],"replayed_known_accounts")
     self.assertEqual(row["known_account_balance_total_raw"],"100")
     self.assertEqual(row["known_account_owner_balances"],[
@@ -53,7 +55,7 @@ class ReplayTests(unittest.TestCase):
       "instruction_name":"transfer","source_token_account":"AtaA","destination_token_account":"AtaB",
       "amount_raw":"25","token_program":TOKEN_LEGACY}
     rows=[inv("initialize_account",0),inv("transfer",1)]
-    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],rows,[init],[tr],[],[])
+    out=replay_known_legacy_accounts(snap,audit,[dec],[launch],rows,[init],[tr],[],[],reconciliation())
     self.assertEqual(out["replay_status"],"replayed_known_accounts")
     self.assertEqual(out["known_account_balance_total_raw"],"100")
  def test_underflow_blocks_and_withholds_balances(self):
@@ -111,4 +113,12 @@ class ReplayTests(unittest.TestCase):
       "token_program":TOKEN_LEGACY}
     out=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[tr],[],[])
     self.assertIn("orphan_decoded_transfer_event",out["replay_reasons"])
+ def test_missing_transaction_reconciliation_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],[])
+    self.assertIn("transaction_reconciliation_count_incomplete",row["replay_reasons"])
+ def test_mismatched_transaction_reconciliation_blocks(self):
+    snap,dec,launch,audit,inv=fixture()
+    row=replay_known_legacy_accounts(snap,audit,[dec],[launch],[],[],[],[],[],reconciliation("mismatch"))
+    self.assertIn("transaction_pre_post_balance_reconciliation_not_all_match",row["replay_reasons"])
 if __name__=="__main__": unittest.main()
