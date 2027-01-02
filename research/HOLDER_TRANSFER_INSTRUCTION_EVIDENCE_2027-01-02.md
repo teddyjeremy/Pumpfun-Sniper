@@ -65,3 +65,11 @@ These events are essential before any balance replay: transfers alone cannot exp
 - Additional collector validation run `53202178595` for the latest mint/burn decoder: success.
 
 The closure decoder, token-instruction inventory and mint/burn decoder passed both their dedicated evidence tests and the collector syntax/reconstruction validation path. These are code/fixture validations only; they do not mean a live Helius scan or holder ledger replay has run.
+
+## Deterministic known-account balance replay (conditional)
+
+Added `analysis/holder_known_account_balance_replay.py`. It starts from the pre-decision baseline snapshot, then replays decoded legacy SPL Token account initializations, transfers, mint/burn mutations and closures in slot, transaction-index, outer-instruction and inner-instruction order. Raw amounts remain arbitrary-precision integers. Legacy transfers require both source and destination to be bound to baseline or decoded initialized accounts. Underflow, duplicate conflicts, missing event decodes, unsupported instructions, non-legacy programs, invalid baseline mint binding and nonzero close balances block the mint and withhold the resulting balance totals.
+
+This deliberately does not replay Token-2022. It does not claim the bounded scan proves archive completeness, and it never upgrades account-universe completeness, beneficial ownership, circulating supply or the production distribution gate. Output is explicitly labelled `conditional_known_token_account_balance_reconstruction`.
+
+Tests cover transfer arithmetic, post-snapshot initialization, underflow, unknown instructions, Token-2022 blocking, duplicate conflicts, nonzero close and incomplete scan blocking. This is a first conservative ledger layer, not a production-grade full-holder ledger.
