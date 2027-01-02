@@ -75,6 +75,17 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         reasons.append("decision_slot_missing")
     if not isinstance(snapshot.get("rpc_context_slot"), int) or isinstance(snapshot.get("rpc_context_slot"), bool):
         reasons.append("baseline_context_slot_missing")
+    if not isinstance(snapshot.get("observed_at"), str) or not isinstance(decision.get("decision_at") if decision else None, str):
+        reasons.append("baseline_or_decision_timestamp_missing")
+    else:
+        from datetime import datetime
+        try:
+            observed_at = datetime.fromisoformat(snapshot["observed_at"].replace("Z", "+00:00"))
+            decision_at = datetime.fromisoformat(decision["decision_at"].replace("Z", "+00:00"))
+            if observed_at.tzinfo is None or decision_at.tzinfo is None or observed_at > decision_at:
+                reasons.append("baseline_snapshot_not_point_in_time")
+        except ValueError:
+            reasons.append("baseline_or_decision_timestamp_invalid")
     elif isinstance(decision_slot, int) and snapshot["rpc_context_slot"] > decision_slot:
         reasons.append("baseline_context_after_decision")
     if launch and launch.get("mint") != mint:
@@ -133,6 +144,20 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         if match is None:
             reasons.append("required_instruction_not_decoded:" + str(name))
             break
+        if (match.get("slot") != row.get("slot")
+                or match.get("transaction_index") != row.get("transaction_index")
+                or match.get("token_program") != row.get("token_program")
+                or (match.get("instruction_name") is not None
+                    and match.get("instruction_name") != name)):
+            reasons.append("decoded_event_metadata_conflicts_with_instruction_inventory")
+            break
+    if not reasons:
+        inventory_keys = set(inventory_by_key)
+        for kind, decoded_rows in [("initialization", initializations), ("transfer", transfers),
+                                   ("supply_mutation", supply_mutations), ("closure", closures)]:
+            if any(event_key(row) not in inventory_keys for row in decoded_rows):
+                reasons.append("orphan_decoded_" + kind + "_event")
+                break
 
     # A token instruction outside the observed scan interval is not applicable.
     # The scan's slot bounds are baseline+1 through decision slot, inclusive.
