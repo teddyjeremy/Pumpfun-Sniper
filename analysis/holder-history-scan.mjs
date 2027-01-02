@@ -38,6 +38,7 @@ export async function scanMintHolderHistory({
       status: "succeeded",
       sortOrder: "asc",
       returnShape: "transactions",
+      rawTransaction: "json",
       limit: 100,
       budget: { maxScannedTransactions },
       ...(paginationToken ? { paginationToken } : {}),
@@ -95,6 +96,8 @@ export async function scanMintHolderHistory({
         block_time: parsed.blockTime ?? null,
         parser_status: item.parserStatus,
         parsed,
+        rawTransaction: item.rawTransaction ?? null,
+        raw_transaction_status: item.rawTransaction ? "returned" : "missing",
         source: "helius_parsed_events_scan_mint_token_accounts_all",
       });
     }
