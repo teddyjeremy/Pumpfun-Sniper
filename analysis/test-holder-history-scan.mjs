@@ -6,7 +6,7 @@ function response(body, status = 200) {
     text: async () => JSON.stringify(body), json: async () => body };
 }
 function parsed(signature, slot, extra = {}) {
-  return { signature, parserStatus: "OK", parsed: {
+  return { signature, parserStatus: "OK", rawTransaction: { meta: { preTokenBalances: [], postTokenBalances: [] } }, parsed: {
     signature, slot, transactionIndex: 3, blockTime: 1800000000,
     tokenTransfers: [{
       mint: "MintA", fromTokenAccount: "SourceAta", toTokenAccount: "NewAta",
@@ -47,6 +47,7 @@ assert.equal(calls.length, 2);
 assert.equal(calls[0].address, "MintA");
 assert.deepEqual(calls[0].match.mints, [{ mint: "MintA" }]);
 assert.equal(calls[0].tokenAccounts, "all");
+assert.equal(calls[0].rawTransaction, "json");
 assert.deepEqual(calls[0].slot, { gte: 101, lte: 110 });
 assert.equal(result.history_scan_complete, true);
 assert.equal(result.matched_transactions, 1);
