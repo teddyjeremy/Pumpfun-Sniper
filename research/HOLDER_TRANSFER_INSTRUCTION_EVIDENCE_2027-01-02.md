@@ -275,7 +275,7 @@ Added `collector/das-token-account-inventory.mjs` as a second mint-scoped invent
 
 The collector writes a compact audit JSONL and separate per-account JSONL so large inventories are not duplicated in the audit file. It is invoked only for first-stage-admitted launches, alongside the existing post-decision RPC inventory capture.
 
-Added `analysis/compare_das_rpc_holder_inventories.py`. It always reports address-set differences diagnostically. It compares raw balances only when DAS `last_indexed_slot` exactly equals the coherent RPC `getProgramAccounts` context slot. If slots differ, it explicitly reports `not_slot_aligned_diagnostic_only` and does not treat account or balance differences as state mismatches. A slot-aligned match is still only agreement between two provider-returned views.
+Added `analysis/compare_das_rpc_holder_inventories.py`. It always reports address-set differences diagnostically. It compares raw balances and decoded token-account owner authorities only when DAS `last_indexed_slot` exactly equals the coherent RPC `getProgramAccounts` context slot. If slots differ, it explicitly reports `not_slot_aligned_diagnostic_only` and does not treat account or balance differences as state mismatches. A slot-aligned match is still only agreement between two provider-returned views.
 
 **Important limitation:** Helius documents `last_indexed_slot` as an indexing watermark, not as a bank-pinned atomic snapshot. Therefore even a full page-count match and a slot-aligned comparison do not prove either enumeration is complete, do not establish beneficial ownership, and do not calculate circulating supply. The production holder/security gate remains UNKNOWN until independent enumeration and ownership evidence exist.
 
@@ -286,3 +286,19 @@ Helius API references:
 - https://helius.mintlify.app/docs/das/pagination
 
 No live Helius DAS request or collection workflow was run as part of this code change. No new production-eligible mint, holder-completeness result, or strategy replay is claimed.
+
+
+### DAS inventory validation and correction log
+
+The first DAS collector fixture run failed because the synthetic response helper accidentally nested a `result` object. After correcting the response envelope, a second run exposed a separate fixture mismatch: the mocked response page size was 2 while the collector correctly requested its default of 1,000. The tests now explicitly request a page size of 2. These were test-fixture defects; neither failure was a live DAS response.
+
+The later owner-reconciliation extension initially exposed a Python syntax error in the generated mismatch record. It was corrected, and the final validation runs passed:
+- `53287414213` — Parsed Collector validation: SUCCESS (DAS collector tests included).
+- `53287414144` — Real-world replay evidence validation: SUCCESS (DAS collector and comparator tests included).
+- `53287414117` — Full collector validation: SUCCESS (repository Python unit tests and DAS tests included).
+- `53287554148` — Real-world replay evidence validation after owner comparison: SUCCESS.
+- `53287554134` — Full collector validation after owner comparison: SUCCESS.
+
+The final comparator checks both raw token-account amount and token-account owner authority on slot-aligned rows. Slot-mismatched DAS/RPC views remain diagnostic only. Earlier failed validation runs are superseded by the successful runs above.
+
+No collection workflow was dispatched. The new DAS output files have not yet been populated with real mint inventories; there are no observed DAS/RPC agreement rates or newly eligible mints.
