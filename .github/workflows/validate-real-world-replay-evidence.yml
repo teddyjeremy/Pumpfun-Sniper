@@ -20,6 +20,8 @@ on:
       - "analysis/test-inventory-holder-token-instructions.mjs"
       - "analysis/decode-holder-token-supply-mutations.mjs"
       - "analysis/test-decode-holder-token-supply-mutations.mjs"
+      - "analysis/holder_known_account_balance_replay.py"
+      - "tests/test_holder_known_account_balance_replay.py"
       - "analysis/build_holder_inventory_diagnostics.py"
       - "tests/test_holder_inventory_diagnostics.py"
       - "analysis/build_holder_inventory_diagnostics.py"
@@ -81,6 +83,7 @@ jobs:
           node analysis/test-inventory-holder-token-instructions.mjs
           node --check analysis/decode-holder-token-supply-mutations.mjs
           node analysis/test-decode-holder-token-supply-mutations.mjs
+          python -m unittest tests.test_holder_known_account_balance_replay
           node --check collector/execution-ledger.mjs
           node --check collector/parsed-stream.mjs
           node --check collector/stream-gap-tracker.mjs
