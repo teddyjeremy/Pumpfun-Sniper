@@ -61,7 +61,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
                                  instruction_inventory, initializations,
                                  transfers, supply_mutations, closures,
                                  transaction_reconciliations=None,
-                                 authority_changes=None):
+                                 authority_changes=None, reconciliation_snapshot=None):
     mint = snapshot.get("mint")
     decision = next((x for x in decisions if x.get("mint") == mint), None)
     launch = next((x for x in launches if x.get("mint") == mint), None)
@@ -115,6 +115,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         reasons.append("launch_mint_mismatch")
 
     authority_changes = authority_changes or []
+    reconciliation_snapshot = reconciliation_snapshot or {}
     all_rows = [*instruction_inventory, *initializations, *transfers, *supply_mutations,
                 *closures, *authority_changes]
     for row in all_rows:
@@ -304,6 +305,70 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
             else:
                 reasons.append("unhandled_event_kind"); break
 
+    # Compare the reconstructed known-account ledger against a second,
+    # independently captured mint-wide RPC inventory. The history scan must
+    # terminate through the exact context slot returned by that snapshot.
+    final_snapshot_slot = reconciliation_snapshot.get("rpc_context_slot")
+    if (reconciliation_snapshot.get("snapshot_kind") != "post_decision_reconciliation"
+            or reconciliation_snapshot.get("status") != "captured_diagnostic"
+            or reconciliation_snapshot.get("context_slots_match") is not True
+            or not isinstance(final_snapshot_slot, int)
+            or final_snapshot_slot != scan_audit.get("reconciliation_context_slot")
+            or scan_audit.get("reconciliation_snapshot_kind") != "post_decision_reconciliation"):
+        reasons.append("independent_reconciliation_snapshot_missing_or_incoherent")
+    if isinstance(final_snapshot_slot, int) and isinstance(baseline_slot, int) and final_snapshot_slot <= baseline_slot:
+        reasons.append("independent_reconciliation_snapshot_not_after_baseline")
+    if isinstance(final_snapshot_slot, int) and isinstance(decision_slot, int) and final_snapshot_slot < decision_slot:
+        reasons.append("independent_reconciliation_snapshot_before_decision_slot")
+    if (reconciliation_snapshot.get("decision_slot") != decision_slot
+            or reconciliation_snapshot.get("mint") != mint):
+        reasons.append("independent_reconciliation_snapshot_decision_or_mint_mismatch")
+    if isinstance(reconciliation_snapshot.get("observed_at"), str) and decision:
+        from datetime import datetime
+        try:
+            final_observed = datetime.fromisoformat(reconciliation_snapshot["observed_at"].replace("Z", "+00:00"))
+            decision_time = datetime.fromisoformat(decision["decision_at"].replace("Z", "+00:00"))
+            if final_observed.tzinfo is None or decision_time.tzinfo is None or final_observed < decision_time:
+                reasons.append("independent_reconciliation_snapshot_time_invalid")
+        except (ValueError, TypeError):
+            reasons.append("independent_reconciliation_snapshot_time_invalid")
+    else:
+        reasons.append("independent_reconciliation_snapshot_time_missing")
+
+    final_accounts = {}
+    for raw in reconciliation_snapshot.get("accounts", []):
+        if not isinstance(raw, dict) or raw.get("token_program") != "spl_token":
+            continue
+        item = decode_inventory_account(raw)
+        if item is None or item.get("account_program_owner") != LEGACY_TOKEN:
+            reasons.append("independent_reconciliation_snapshot_account_undecodable")
+            continue
+        try:
+            from base64 import b64decode
+            raw_data = b64decode(raw["data_base64"], validate=True)
+        except Exception:
+            reasons.append("independent_reconciliation_snapshot_account_data_invalid")
+            continue
+        if mint_bytes is None or raw_data[:32] != mint_bytes:
+            reasons.append("independent_reconciliation_snapshot_account_mint_mismatch")
+            continue
+        address = item.get("token_account")
+        if not address or address in final_accounts:
+            reasons.append("independent_reconciliation_snapshot_duplicate_or_missing_account")
+            continue
+        final_accounts[address] = item
+    if not reasons:
+        replayed_active = {address: account for address, account in accounts.items() if account["active"]}
+        if set(replayed_active) != set(final_accounts):
+            reasons.append("independent_reconciliation_snapshot_account_set_mismatch")
+        for address in sorted(set(replayed_active) & set(final_accounts)):
+            replayed = replayed_active[address]
+            observed = final_accounts[address]
+            if (replayed["amount"] != int(observed["amount_raw"])
+                    or replayed["token_owner"] != observed["token_owner"]):
+                reasons.append("independent_reconciliation_snapshot_balance_or_owner_mismatch")
+                break
+
     by_owner = defaultdict(int)
     active_total = 0
     for account in accounts.values():
@@ -318,6 +383,8 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
         "replay_reasons": sorted(set(reasons)),
         "baseline_context_slot": snapshot.get("rpc_context_slot"),
         "decision_slot": decision_slot,
+        "reconciliation_snapshot_slot": final_snapshot_slot,
+        "reconciliation_snapshot_accounts": len(final_accounts),
         "baseline_accounts": len(snapshot.get("accounts", [])),
         "instruction_count": len(instruction_inventory),
         "decoded_event_count": len(events),
@@ -348,6 +415,7 @@ def replay_known_legacy_accounts(snapshot, scan_audit, decisions, launches,
             "Only legacy SPL Token is replayed; any Token-2022 instruction blocks the mint.",
             "Unknown token instructions, unsupported authority types, extensions and unsupported lifecycle instructions block replay.",
             "No beneficial ownership or circulating supply is inferred.",
+            "A second coherent RPC inventory is compared at its context slot, but provider account-enumeration completeness remains unknown.",
         ],
     }
 
@@ -365,6 +433,7 @@ def main():
     p.add_argument("--closures", required=True)
     p.add_argument("--transaction-reconciliation", required=True)
     p.add_argument("--authority-changes", required=True)
+    p.add_argument("--reconciliation-snapshots", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args()
     decisions = [x for x in read_jsonl(a.events) if x.get("type") == "launch_filter_decision"]
@@ -376,6 +445,7 @@ def main():
         ("transfers", a.transfers), ("supply", a.supply_mutations), ("closures", a.closures)]}
     reconciliations = grouped(a.transaction_reconciliation)
     authorities = grouped(a.authority_changes)
+    reconciliation_snapshots = grouped(a.reconciliation_snapshots)
     for snap in read_jsonl(a.snapshots):
         mint = snap.get("mint")
         rows.append(replay_known_legacy_accounts(
@@ -383,7 +453,7 @@ def main():
             inputs["inventory"].get(mint, []), inputs["initializations"].get(mint, []),
             inputs["transfers"].get(mint, []), inputs["supply"].get(mint, []),
             inputs["closures"].get(mint, []), reconciliations.get(mint, []),
-            authorities.get(mint, [])))
+            authorities.get(mint, []), reconciliation_snapshots.get(mint, [{}])[0]))
     Path(a.out).write_text("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in rows), encoding="utf-8")
     print(json.dumps({"mints": len(rows),
         "replayed_known_accounts": sum(x["replay_status"] == "replayed_known_accounts" for x in rows),
